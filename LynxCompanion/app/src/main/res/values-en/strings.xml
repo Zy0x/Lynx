@@ -114,7 +114,7 @@
     <string name="battery_status_smart_limit_unconfirmed_detail" formatted="false">The device still reports incoming current; limit protection has not been verified as active.</string>
     <string name="battery_status_manual_bypass" formatted="false">Manual Bypass Active • Battery Bypassed</string>
     <string name="battery_status_night_gentle" formatted="false">Gentle Night Charging (1.5A • Cool Mode)</string>
-    <string name="battery_status_smart_tapering" formatted="false">Active Cooling • Current Reduced (&gt;90%)</string>
+    <string name="battery_status_smart_tapering" formatted="false">Active Cooling • Current Reduced (≥80%)</string>
     <string name="battery_status_fast_charging_max" formatted="false">OEM Maximum Fast Charging Active</string>
     <string name="battery_status_fast_charging_ma" formatted="false">OEM fast charging active</string>
     <string name="battery_status_oem_fast_charge_still_active" formatted="false">Lynx toggle is off • OEM fast charging detected</string>
@@ -1170,7 +1170,7 @@
     <string name="legacy_ui_097a72267d3c5b" formatted="false">Maximum OEM current mode selected; device protection remains active.</string>
     <string name="legacy_ui_70097d62513874" formatted="false">Maximum OEM fast charging enabled; device protection remains active.</string>
     <string name="legacy_ui_5e32a1260d2bbd" formatted="false">Lynx Deity module installed successfully!</string>
-    <string name="legacy_ui_fabf36be60857d" formatted="false">Night Sleep Guard enabled (automatic bypass at 80% from 23:00 to 06:00)</string>
+    <string name="legacy_ui_fabf36be60857d" formatted="false">Night Sleep Guard enabled (1500 mA limit from 23:00 to 06:00)</string>
     <string name="legacy_ui_75719a8ebaf946" formatted="false">Night Sleep Guard disabled</string>
     <string name="legacy_ui_fb64795164b154" formatted="false">Node inspected successfully!</string>
     <string name="legacy_ui_06346e4ddd9bd0" formatted="false">OEM neutralizer enabled</string>
@@ -6638,7 +6638,7 @@
     <string name="i18n_d_9f470f7099d2">Protection &amp; Power Bypass</string>
     <string name="i18n_d_34de5ca7ebc0">Battery current isolation, auto-cut &amp; night charging</string>
     <string name="i18n_d_0bcb948fd361">Route power directly to board (Hardware Dual-Path)</string>
-    <string name="i18n_d_dfdff4b3be92" formatted="false">Smart Slowdown (&gt;90%)</string>
+    <string name="i18n_d_dfdff4b3be92" formatted="false">Smart Slowdown (≥80%)</string>
     <string name="i18n_d_3dd0bdaee43c">Gradually lower current when nearly full to preserve cell health</string>
     <string name="i18n_d_895494573cb4">Layer 1: Auto-Bypass 5V</string>
     <string name="i18n_d_93ae20be164c">Gaming Power Protection (Automation)</string>

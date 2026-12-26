@@ -13,45 +13,43 @@ internal object LynxCpuSchedulerControlRepository {
                 "hmp" -> """
                     if [ -f /sys/devices/system/cpu/eas/enable ]; then
                         chmod 644 /sys/devices/system/cpu/eas/enable 2>/dev/null
-                        echo 0 > /sys/devices/system/cpu/eas/enable 2>/dev/null
+                        echo 0 > /sys/devices/system/cpu/eas/enable 2>/dev/null && wrote=1
                     fi
                     if [ -f /proc/sys/kernel/sched_energy_aware ]; then
                         chmod 644 /proc/sys/kernel/sched_energy_aware 2>/dev/null
-                        echo 0 > /proc/sys/kernel/sched_energy_aware 2>/dev/null
+                        echo 0 > /proc/sys/kernel/sched_energy_aware 2>/dev/null && wrote=1
                     fi
-                    echo ok
                 """.trimIndent()
                 "eas" -> """
                     if [ -f /sys/devices/system/cpu/eas/enable ]; then
                         chmod 644 /sys/devices/system/cpu/eas/enable 2>/dev/null
-                        echo 1 > /sys/devices/system/cpu/eas/enable 2>/dev/null
+                        echo 1 > /sys/devices/system/cpu/eas/enable 2>/dev/null && wrote=1
                     fi
                     if [ -f /proc/sys/kernel/sched_energy_aware ]; then
                         chmod 644 /proc/sys/kernel/sched_energy_aware 2>/dev/null
-                        echo 1 > /proc/sys/kernel/sched_energy_aware 2>/dev/null
+                        echo 1 > /proc/sys/kernel/sched_energy_aware 2>/dev/null && wrote=1
                     fi
-                    echo ok
                 """.trimIndent()
                 "hybrid" -> """
                     if [ -f /sys/devices/system/cpu/eas/enable ]; then
                         chmod 644 /sys/devices/system/cpu/eas/enable 2>/dev/null
-                        echo 2 > /sys/devices/system/cpu/eas/enable 2>/dev/null
+                        echo 2 > /sys/devices/system/cpu/eas/enable 2>/dev/null && wrote=1
                     fi
                     if [ -f /proc/sys/kernel/sched_energy_aware ]; then
                         chmod 644 /proc/sys/kernel/sched_energy_aware 2>/dev/null
-                        echo 1 > /proc/sys/kernel/sched_energy_aware 2>/dev/null
+                        echo 1 > /proc/sys/kernel/sched_energy_aware 2>/dev/null && wrote=1
                     fi
-                    echo ok
                 """.trimIndent()
                 else -> return@withContext false
             }
+            val qMode = com.noir.lynx.core.shell.ShellEscape.quote(mode.lowercase())
             val persistScript = """
                 mkdir -p /data/adb/lynx 2>/dev/null
-                echo "${mode.lowercase()}" > /data/adb/lynx/preferred_architecture 2>/dev/null
+                printf '%s\n' $qMode > /data/adb/lynx/preferred_architecture 2>/dev/null
             """.trimIndent()
-            val finalScript = "$script\n$persistScript\necho ok"
+            val finalScript = "wrote=0\n$script\n$persistScript\n[ \"\$wrote\" = \"1\" ] && echo ok"
             val res = Shell.cmd(finalScript).exec()
-            val ok = res.isSuccess || res.out.any { it.trim() == "ok" }
+            val ok = res.out.any { it.trim() == "ok" }
             if (ok && context != null) {
                 context.getSharedPreferences("lynx_scheduler_prefs", Context.MODE_PRIVATE)
                     .edit()

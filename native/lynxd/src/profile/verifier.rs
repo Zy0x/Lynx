@@ -170,15 +170,18 @@ impl ProfileVerifier {
             );
         }
 
-        // 3. Audit Scheduler & Memory
+        // 3. Audit Scheduler & Memory (exact match with HardwareTranslator)
+        let eff_uclamp_pct = if profile.name == "performance" {
+            tier.performance_uclamp_min_percent(profile.scheduler.uclamp_min_percent)
+        } else {
+            profile.scheduler.uclamp_min_percent
+        };
         if let Some(ref uclamp_min) = cap.scheduler.uclamp_min_node {
-            let global_pct = if profile.name == "performance" {
-                tier.performance_uclamp_min_percent(profile.scheduler.uclamp_min_percent)
-            } else if is_extreme {
-                profile.scheduler.uclamp_min_percent
-            } else {
-                0
-            };
+            let global_pct = HardwareTranslator::resolve_global_uclamp_pct(
+                is_perf_or_ext,
+                eff_uclamp_pct,
+                cap.scheduler.top_app_uclamp_min.is_some(),
+            );
             let expected_uclamp = ((global_pct as u32 * 1024) / 100).to_string();
             Self::audit_exact(
                 &mut items,
@@ -186,6 +189,25 @@ impl ProfileVerifier {
                 "EAS UClamp Min Floor",
                 &uclamp_min.display().to_string(),
                 &expected_uclamp,
+            );
+        }
+        if let Some(ref top_uclamp) = cap.scheduler.top_app_uclamp_min {
+            let cur_raw = SysfsReader::read_trimmed(top_uclamp).ok();
+            let max_raw = top_uclamp
+                .parent()
+                .and_then(|d| SysfsReader::read_trimmed(d.join("cpu.uclamp.max")).ok());
+            let expected_top = crate::subsystems::cluster::format_uclamp_min_for_node(
+                eff_uclamp_pct as u32,
+                cur_raw.as_deref(),
+                max_raw.as_deref(),
+                cap.scheduler.uclamp_max_scale,
+            );
+            Self::audit_exact(
+                &mut items,
+                "Scheduler",
+                "Top-App UClamp Min Floor",
+                &top_uclamp.display().to_string(),
+                &expected_top,
             );
         }
 
@@ -198,8 +220,10 @@ impl ProfileVerifier {
         );
 
         if cap.vendor == Vendor::MediaTek {
-            let (exp_mtk_mig, exp_down_throt) = if is_perf_or_ext {
-                ("200000", "40000")
+            let (exp_mtk_mig, exp_down_throt) = if is_extreme {
+                ("200000", "20000000")
+            } else if is_perf_or_ext {
+                ("200000", "15000000")
             } else {
                 ("50000", "-1")
             };
@@ -217,11 +241,16 @@ impl ProfileVerifier {
                 MtkHardware::PERFMGR_SCHEDPLUS_DOWN_THROTTLE,
                 exp_down_throt,
             );
-            let exp_ta = match profile.name {
-                "extreme" => "100",
-                "performance" => "60",
-                "powersave" => "0",
-                _ => "10",
+            let exp_ta = if is_extreme && profile.cpu.min_percent >= 100 {
+                "100"
+            } else if is_extreme && profile.cpu.min_percent >= 80 {
+                "65"
+            } else if is_extreme {
+                "30"
+            } else if is_perf_or_ext {
+                "60"
+            } else {
+                "0"
             };
             Self::audit_exact(
                 &mut items,

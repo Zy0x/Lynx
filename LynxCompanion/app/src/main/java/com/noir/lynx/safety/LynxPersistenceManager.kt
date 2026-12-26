@@ -19,7 +19,7 @@ object LynxPersistenceManager {
     private const val TAG = "LynxPersistence"
 
     private const val PRIMARY_BOOT_CONFIG = "/data/adb/modules/Lynx/thermal_boot_mode.json"
-    private const val FALLBACK_BOOT_CONFIG = "/data/local/tmp/lynx_backup/thermal/thermal_boot_mode.json"
+    private const val FALLBACK_BOOT_CONFIG = "/data/adb/lynx/thermal_backup/thermal_boot_mode.json"
 
     data class ThermalBootConfig(
         val mode: String,
@@ -142,8 +142,10 @@ object LynxPersistenceManager {
 
     private fun writeToFileViaSu(targetPath: FilePathString, content: String): Boolean {
         return try {
-            val escaped = content.replace("'", "'\\''")
-            val cmd = "mkdir -p \$(dirname '$targetPath') 2>/dev/null && echo '$escaped' > '$targetPath' && chmod 644 '$targetPath'"
+            val qTarget = com.noir.lynx.core.shell.ShellEscape.quote(targetPath)
+            val qDir = com.noir.lynx.core.shell.ShellEscape.quote(targetPath.substringBeforeLast('/', "/data/adb/lynx"))
+            val qContent = com.noir.lynx.core.shell.ShellEscape.quote(content)
+            val cmd = "mkdir -p $qDir 2>/dev/null && printf '%s\\n' $qContent > $qTarget && chmod 644 $qTarget"
             val proc = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
             proc.waitFor() == 0
         } catch (e: Exception) {

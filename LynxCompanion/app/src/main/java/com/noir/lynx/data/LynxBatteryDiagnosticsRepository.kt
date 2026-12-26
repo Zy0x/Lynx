@@ -116,7 +116,8 @@ object LynxBatteryDiagnosticsRepository {
             val uptimeSec = uptimeParts.getOrNull(0)?.toDoubleOrNull()?.toLong() ?: 0L
             val idleSecTotal = uptimeParts.getOrNull(1)?.toDoubleOrNull()?.toLong() ?: 0L
 
-            val idleSec = if (uptimeSec > 0) (idleSecTotal / 8L).coerceAtMost(uptimeSec) else 0L
+            val cpuCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1).toLong()
+            val idleSec = if (uptimeSec > 0) (idleSecTotal / cpuCount).coerceAtMost(uptimeSec) else 0L
             val deepSleepPct = if (uptimeSec > 0) ((idleSec.toFloat() / uptimeSec.toFloat()) * 100f).coerceIn(0f, 100f) else 0f
 
             val actualMah = if (rawFull > 100_000L) (rawFull / 1000L).toInt() else if (rawFull >= 1000L) rawFull.toInt() else 0
@@ -161,7 +162,7 @@ object LynxBatteryDiagnosticsRepository {
                 ((curMa.toFloat() / actualMah.toFloat()) * 100f).coerceIn(1f, 40f)
             } else 0f
 
-            val idleDrain = if (activeDrain > 0f) (activeDrain * 0.08f).coerceIn(0.4f, 3.5f) else 0f
+            val idleDrain = 0f // Unmeasured by instantaneous current_now; avoid fabricating 8% of active drain
 
             BatteryHealthStats(
                 isSupported = designMah > 0 || actualMah > 0,

@@ -43,7 +43,14 @@ impl TunableStore {
         }
 
         // Strict canonical root allowlist: never allow arbitrary filesystem writes outside kernel sysfs/procfs
-        let path_for_check = raw_path.split(':').next().unwrap_or(raw_path);
+        let (path_for_check, is_ppm_virtual) = if let Some(idx) = raw_path.strip_prefix("/proc/ppm/policy_status:") {
+            if idx.is_empty() || !idx.chars().all(|c| c.is_ascii_digit()) {
+                return false;
+            }
+            ("/proc/ppm/policy_status", true)
+        } else {
+            (raw_path, false)
+        };
         let check_lower = path_for_check.to_lowercase();
         const ALLOWED_PREFIXES: &[&str] = &[
             "/proc/sys/",
@@ -64,29 +71,48 @@ impl TunableStore {
         if !ALLOWED_PREFIXES.iter().any(|p| check_lower.starts_with(p)) {
             return false;
         }
+        if check_lower.ends_with("/uevent") || check_lower.ends_with("/bind") || check_lower.ends_with("/unbind") {
+            return false;
+        }
         const BLOCKED_PREFIXES: &[&str] = &[
             "/sys/kernel/debug/",
             "/sys/kernel/security/",
             "/sys/kernel/config/",
             "/sys/kernel/tracing/",
             "/sys/firmware/",
+            "/sys/power/",
             "/proc/sys/kernel/core_pattern",
             "/proc/sys/kernel/modprobe",
             "/proc/sys/kernel/hotplug",
+            "/proc/sys/kernel/poweroff_cmd",
+            "/proc/sys/kernel/uevent_helper",
+            "/proc/sys/kernel/crash_kexec_post_notifiers",
+            "/proc/sys/kernel/modules_disabled",
+            "/proc/sys/kernel/ctrl-alt-del",
+            "/proc/sys/kernel/kptr_restrict",
+            "/proc/sys/kernel/dmesg_restrict",
+            "/proc/sys/kernel/randomize_va_space",
             "/proc/sys/kernel/sysrq",
-            "/proc/sys/vm/panic_on_oom",
             "/proc/sys/kernel/panic",
+            "/proc/sys/fs/suid_dumpable",
+            "/proc/sys/vm/panic_on_oom",
         ];
         if BLOCKED_PREFIXES.iter().any(|p| check_lower.starts_with(p)) {
             return false;
         }
-        if let Ok(canon) = fs::canonicalize(path_for_check) {
-            let canon_s = canon.to_string_lossy().to_lowercase();
-            if !(canon_s.starts_with("/sys/") || canon_s.starts_with("/proc/")) {
-                return false;
-            }
-            if BLOCKED_PREFIXES.iter().any(|p| canon_s.starts_with(p)) {
-                return false;
+        if Path::new(path_for_check).exists() || !is_ppm_virtual {
+            match fs::canonicalize(path_for_check) {
+                Ok(canon) => {
+                    let canon_s = canon.to_string_lossy().to_lowercase();
+                    if !(canon_s.starts_with("/sys/") || canon_s.starts_with("/proc/")) {
+                        return false;
+                    }
+                    if BLOCKED_PREFIXES.iter().any(|p| canon_s.starts_with(p)) {
+                        return false;
+                    }
+                }
+                Err(_) if Path::new(path_for_check).exists() => return false,
+                Err(_) => {}
             }
         }
 
@@ -170,6 +196,13 @@ impl TunableStore {
     }
 
     pub fn save_entries(entries: &BTreeMap<String, UserTunableEntry>) {
+        let esc = |s: &str| {
+            s.replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace('\n', "")
+                .replace('\r', "")
+                .replace('\t', " ")
+        };
         let mut out = String::from("{\n  \"tunables\": [\n");
         for (idx, entry) in entries.values().enumerate() {
             if idx > 0 {
@@ -178,9 +211,9 @@ impl TunableStore {
             let _ = write!(
                 out,
                 "    {{\"path\":\"{}\",\"value\":\"{}\",\"original_value\":\"{}\"}}",
-                entry.path.replace('"', ""),
-                entry.value.replace('"', ""),
-                entry.original_value.replace('"', "")
+                esc(&entry.path),
+                esc(&entry.value),
+                esc(&entry.original_value)
             );
         }
         out.push_str("\n  ]\n}\n");
@@ -188,7 +221,14 @@ impl TunableStore {
         if let Some(parent) = Path::new(USER_TUNABLES_PATH).parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let _ = fs::write(USER_TUNABLES_PATH, out);
+        let tmp = format!("{}.tmp.{}", USER_TUNABLES_PATH, std::process::id());
+        if fs::write(&tmp, out).is_ok() {
+            #[cfg(unix)]
+            {
+                let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o644));
+            }
+            let _ = fs::rename(&tmp, USER_TUNABLES_PATH);
+        }
         Self::ensure_boot_facade_script();
     }
 
@@ -229,9 +269,13 @@ impl TunableStore {
 
     fn write_hardware_node(path: &str, value: &str) -> Result<(), String> {
         if let Some(idx) = path.strip_prefix("/proc/ppm/policy_status:") {
-            let payload = format!("{} {}", idx.trim(), value.trim());
+            let clean_idx = idx.trim();
+            if clean_idx.is_empty() || !clean_idx.chars().all(|c| c.is_ascii_digit()) {
+                return Err(format!("Invalid PPM policy index: {}", clean_idx));
+            }
+            let payload = format!("{} {}", clean_idx, value.trim());
             SysfsWriter::write("/proc/ppm/policy_status", payload, WriteMode::ForcePermission)
-                .map_err(|e| format!("Failed writing PPM policy {}: {}", idx, e))
+                .map_err(|e| format!("Failed writing PPM policy {}: {}", clean_idx, e))
         } else {
             SysfsWriter::write(path, value.trim(), WriteMode::ForcePermission)
                 .map_err(|e| format!("Failed writing {}: {}", path, e))
@@ -272,7 +316,7 @@ impl TunableStore {
 
     pub fn apply_all() -> String {
         if Path::new("/sdcard/Debug/SAFE_MODE").exists()
-            || Path::new("/data/adb/modules/.disable_magisk").exists()
+            || Path::new("/cache/.disable_magisk").exists()
             || Path::new("/data/adb/apatch/.disable").exists()
             || Path::new("/data/adb/modules/Lynx/disable").exists()
         {

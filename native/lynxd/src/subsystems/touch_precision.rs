@@ -22,6 +22,12 @@ impl TouchPrecisionController {
     pub const DEFAULT_MICRO_GAIN: i64 = 1;
     pub const DEFAULT_EDGE_GUARD_PX: i64 = 48;
     pub const DEFAULT_SPI_SPEED_HZ: i64 = 15_000_000;
+    pub const DEFAULT_NVT_GAME_MODE: bool = false;
+    pub const DEFAULT_NVT_HOP_FIX: bool = true;
+    pub const DEFAULT_KTCH_ENABLED: bool = true;
+    pub const DEFAULT_KTCH_DURATION_MS: i64 = 280;
+    pub const DEFAULT_KTCH_EAS_BOOST: i64 = 80;
+    pub const DEFAULT_TOUCH_IRQ_BIG_CORES: bool = true;
 
     fn read_str(key: &str, default: &str) -> String {
         ConfigStore::get(key)
@@ -147,8 +153,8 @@ impl TouchPrecisionController {
         let micro_gain = Self::read_i64("display_touch.nvt_micro_gain", Self::DEFAULT_MICRO_GAIN, 0, 12);
         let edge_guard = Self::read_i64("display_touch.nvt_edge_guard_px", Self::DEFAULT_EDGE_GUARD_PX, 0, 240);
         let spi_hz = Self::read_i64("display_touch.nvt_spi_speed_hz", Self::DEFAULT_SPI_SPEED_HZ, 4_800_000, 24_000_000);
-        let game_mode = Self::read_bool("display_touch.nvt_game_mode", false);
-        let hop_fix = Self::read_bool("display_touch.nvt_hop_fix", true);
+        let game_mode = Self::read_bool("display_touch.nvt_game_mode", Self::DEFAULT_NVT_GAME_MODE);
+        let hop_fix = Self::read_bool("display_touch.nvt_hop_fix", Self::DEFAULT_NVT_HOP_FIX);
         let jitter_lvl = Self::read_i64("display_touch.nvt_jitter_level", 0, 0, 3);
         let smooth_lvl = Self::read_i64("display_touch.nvt_smooth_level", 0, 0, 3);
 
@@ -176,9 +182,9 @@ impl TouchPrecisionController {
             }
         }
 
-        let ktch_en = Self::read_bool("display_touch.ktch_enabled", true);
-        let ktch_dur = Self::read_i64("display_touch.ktch_duration_ms", 150, 0, 2000);
-        let ktch_eas = Self::read_i64("display_touch.ktch_eas_boost", 50, 0, 100);
+        let ktch_en = Self::read_bool("display_touch.ktch_enabled", Self::DEFAULT_KTCH_ENABLED);
+        let ktch_dur = Self::read_i64("display_touch.ktch_duration_ms", Self::DEFAULT_KTCH_DURATION_MS, 0, 2000);
+        let ktch_eas = Self::read_i64("display_touch.ktch_eas_boost", Self::DEFAULT_KTCH_EAS_BOOST, 0, 100);
         if Self::write_node_if_exists(Self::KTCH_ENABLE_NODE, if ktch_en { "1" } else { "0" }) {
             applied += 1;
         }
@@ -189,7 +195,7 @@ impl TouchPrecisionController {
             applied += 1;
         }
 
-        let touch_big_cores = Self::read_bool("display_touch.touch_irq_big_cores", false);
+        let touch_big_cores = Self::read_bool("display_touch.touch_irq_big_cores", Self::DEFAULT_TOUCH_IRQ_BIG_CORES);
         if Self::write_node_if_exists(Self::NVT_IRQ_BIG_CORES_NODE, if touch_big_cores { "1" } else { "0" }) {
             applied += 1;
         }
@@ -338,10 +344,10 @@ impl TouchPrecisionController {
             .unwrap_or_else(|| Self::read_i64("display_touch.nvt_edge_guard_px", Self::DEFAULT_EDGE_GUARD_PX, 0, 240));
         let nvt_irq_big = Self::read_node_i64(Self::NVT_IRQ_BIG_CORES_NODE)
             .map(|v| v != 0)
-            .unwrap_or_else(|| Self::read_bool("display_touch.touch_irq_big_cores", true));
+            .unwrap_or_else(|| Self::read_bool("display_touch.touch_irq_big_cores", Self::DEFAULT_TOUCH_IRQ_BIG_CORES));
         let game_mode = Self::read_node_i64(Self::NVT_GAME_MODE_NODE)
             .map(|v| v != 0)
-            .unwrap_or_else(|| Self::read_bool("display_touch.nvt_game_mode", false));
+            .unwrap_or_else(|| Self::read_bool("display_touch.nvt_game_mode", Self::DEFAULT_NVT_GAME_MODE));
         let spi_raw = fs::read_to_string(Self::NVT_SPI_SPEED_NODE).unwrap_or_default();
         let spi_hz = spi_raw
             .split_whitespace()
@@ -351,13 +357,13 @@ impl TouchPrecisionController {
         let stats = fs::read_to_string(Self::NVT_TOUCH_STATS_NODE).unwrap_or_default();
         let ktch_enabled = Self::read_node_i64(Self::KTCH_ENABLE_NODE)
             .map(|v| v != 0)
-            .unwrap_or_else(|| Self::read_bool("display_touch.ktch_enabled", true));
-        let ktch_dur = Self::read_node_i64(Self::KTCH_DUR_NODE).unwrap_or(280);
-        let ktch_eas = Self::read_node_i64(Self::KTCH_EAS_NODE).unwrap_or(80);
-        let stats_escaped = stats.replace('\n', " ").replace('"', "");
+            .unwrap_or_else(|| Self::read_bool("display_touch.ktch_enabled", Self::DEFAULT_KTCH_ENABLED));
+        let ktch_dur = Self::read_node_i64(Self::KTCH_DUR_NODE).unwrap_or(Self::DEFAULT_KTCH_DURATION_MS);
+        let ktch_eas = Self::read_node_i64(Self::KTCH_EAS_NODE).unwrap_or(Self::DEFAULT_KTCH_EAS_BOOST);
+        let stats_quoted = crate::utils::json::quote(stats.replace('\n', " ").trim());
 
         format!(
-            "{{\"nvt_present\":{},\"nvt_irq_node_present\":{},\"ktch_present\":{},\"resampling_supported\":{},\"touch_irq_supported\":{},\"micro_gain\":{},\"edge_guard_px\":{},\"spi_speed_hz\":{},\"game_mode\":{},\"nvt_irq_big_cores\":{},\"ktch_enabled\":{},\"ktch_duration_ms\":{},\"ktch_eas_boost\":{},\"resampling\":{},\"touch_boot_persist\":{},\"edge_gesture_custom_enabled\":{},\"stats\":\"{}\"}}",
+            "{{\"nvt_present\":{},\"nvt_irq_node_present\":{},\"ktch_present\":{},\"resampling_supported\":{},\"touch_irq_supported\":{},\"micro_gain\":{},\"edge_guard_px\":{},\"spi_speed_hz\":{},\"game_mode\":{},\"nvt_irq_big_cores\":{},\"ktch_enabled\":{},\"ktch_duration_ms\":{},\"ktch_eas_boost\":{},\"resampling\":{},\"touch_boot_persist\":{},\"edge_gesture_custom_enabled\":{},\"stats\":{}}}",
             nvt_present,
             nvt_irq_node_present,
             ktch_present,
@@ -374,7 +380,7 @@ impl TouchPrecisionController {
             Self::configured_input_resampling(),
             Self::is_boot_persist_enabled(),
             Self::is_edge_gesture_custom_enabled(),
-            stats_escaped.trim()
+            stats_quoted
         )
     }
 
@@ -421,6 +427,10 @@ mod tests {
         assert_eq!(TouchPrecisionController::DEFAULT_MICRO_GAIN, 1);
         assert_eq!(TouchPrecisionController::DEFAULT_EDGE_GUARD_PX, 48);
         assert_eq!(TouchPrecisionController::DEFAULT_SPI_SPEED_HZ, 15_000_000);
+        assert!(!TouchPrecisionController::DEFAULT_NVT_GAME_MODE);
+        assert_eq!(TouchPrecisionController::DEFAULT_KTCH_DURATION_MS, 280);
+        assert_eq!(TouchPrecisionController::DEFAULT_KTCH_EAS_BOOST, 80);
+        assert!(TouchPrecisionController::DEFAULT_TOUCH_IRQ_BIG_CORES);
     }
 
     #[test]

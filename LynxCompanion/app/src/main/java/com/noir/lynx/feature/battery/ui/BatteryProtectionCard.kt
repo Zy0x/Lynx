@@ -322,9 +322,9 @@ fun BatteryProtectionCard(
 
             HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f), modifier = Modifier.padding(vertical = 4.dp))
 
-            // 4. Smart Tapering (>90% voltage trickle guard)
+            // 4. Smart Tapering (>=80% voltage trickle guard)
             LynxSwitch(
-                label = "Perlambatan Cerdas (>90%)",
+                label = "Perlambatan Cerdas (≥80%)",
                 subLabel = "Turunkan arus bertahap saat mendekati penuh demi usia sel",
                 checked = state.charging.smartTaperingEnabled,
                 onCheckedChange = { viewModel.setSmartTapering(it) }

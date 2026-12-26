@@ -195,7 +195,7 @@ internal fun HudTouchPage(
                         }
                     }
 
-                    // 3. System-Wide Show Touches Toggle
+                    // 3. Session-restorable Show Touches Toggle (restored automatically by HudTouchSession.restore())
                     AddinToggle(
                         label = hudString(R.string.hud_touch_show_touches),
                         checked = showTouchesEnabled,
@@ -203,7 +203,15 @@ internal fun HudTouchPage(
                         onChange = { isChecked ->
                             showTouchesEnabled = isChecked
                             coroutineScope.launch(Dispatchers.IO) {
-                                Shell.cmd("settings put system show_touches ${if (isChecked) 1 else 0}").exec()
+                                val touchSession = runtime?.touch
+                                if (touchSession != null) {
+                                    touchSession.recordSessionShowTouches(isChecked)
+                                } else {
+                                    Shell.cmd(
+                                        "if [ ! -f /dev/lynx_hud_orig_show_touches ]; then settings get system show_touches 2>/dev/null > /dev/lynx_hud_orig_show_touches; chmod 600 /dev/lynx_hud_orig_show_touches 2>/dev/null; fi; " +
+                                            "settings put system show_touches ${if (isChecked) 1 else 0}"
+                                    ).exec()
+                                }
                             }
                         }
                     )
@@ -240,7 +248,13 @@ internal fun HudTouchPage(
                                             .clickable {
                                                 nvtGain = lv
                                                 coroutineScope.launch(Dispatchers.IO) {
-                                                    com.noir.lynx.data.LynxTouchPrecisionRepository.quickSetNovatekMicroSense(hudCtx, lv)
+                                                    val touchSession = runtime?.touch
+                                                    if (runtime?.activeScopedPackage != null && touchSession != null) {
+                                                        // Per-game live session override: never mutate global prefs/config.json
+                                                        touchSession.recordSessionNvtGain(lv)
+                                                    } else {
+                                                        com.noir.lynx.data.LynxTouchPrecisionRepository.quickSetNovatekMicroSense(hudCtx, lv)
+                                                    }
                                                 }
                                             }
                                     ) {

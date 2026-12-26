@@ -286,62 +286,191 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
             let sec_pat = format!("\"{}\"", sec);
             let fld_pat = format!("\"{}\"", fld);
             let mut in_sec = false;
-            let mut brace_depth = 0i32;
+            let mut depth = 0i32;
 
             for line in content.lines() {
                 let trimmed = line.trim();
+                let line_depth = depth;
+                depth += Self::json_brace_delta(line);
+
                 if !in_sec {
-                    if let Some(pos) = trimmed.find(&sec_pat) {
-                        let after = trimmed[pos + sec_pat.len()..].trim_start();
-                        if after.starts_with(':') && after.contains('{') {
-                            if after.contains('}') {
-                                // Inline object on same line: e.g. "charging": { "charging_mode": "standard" }
-                                if let Some(fpos) = after.find(&fld_pat) {
-                                    let after_fld = after[fpos + fld_pat.len()..].trim_start();
-                                    if after_fld.starts_with(':') {
-                                        let val_raw = after_fld[1..].trim_start();
-                                        let end = val_raw.find(|c| c == ',' || c == '}').unwrap_or(val_raw.len());
-                                        let val = val_raw[..end].trim().trim_matches('"');
-                                        return Some(val.to_string());
-                                    }
+                    if line_depth != 1 || !trimmed.starts_with(&sec_pat) {
+                        continue;
+                    }
+                    let after = trimmed[sec_pat.len()..].trim_start();
+                    if !after.starts_with(':') {
+                        continue;
+                    }
+                    let val_start = after[1..].trim_start();
+                    if val_start.starts_with('{') {
+                        if let Some(close_idx) = Self::find_matching_brace(val_start) {
+                            // Inline single-line object: parse quote/escape-aware members strictly.
+                            let inner = &val_start[1..close_idx];
+                            for (k, v) in Self::split_json_members(inner) {
+                                if k == fld {
+                                    return Some(Self::unquote_json_scalar(&v));
                                 }
-                                continue;
                             }
-                            in_sec = true;
-                            brace_depth = 1;
                             continue;
                         }
+                        in_sec = true;
                     }
-                } else {
+                } else if depth < 2 {
+                    in_sec = false;
+                } else if line_depth == 2 {
                     if let Some(val) = Self::extract_field_value(trimmed, &fld_pat) {
                         return Some(val);
-                    }
-                    for ch in trimmed.chars() {
-                        if ch == '{' {
-                            brace_depth += 1;
-                        } else if ch == '}' {
-                            brace_depth -= 1;
-                            if brace_depth <= 0 {
-                                in_sec = false;
-                                break;
-                            }
-                        }
                     }
                 }
             }
             None
         } else {
             let key_pat = format!("\"{}\"", key);
+            let mut depth = 0i32;
             for line in content.lines() {
                 let trimmed = line.trim();
+                let line_depth = depth;
+                depth += Self::json_brace_delta(line);
+                // Strictly scope unscoped lookups to JSON root depth (depth == 1)
+                // so `overclock.swappiness` / `memory.swappiness` never shadow top-level keys.
+                if line_depth != 1 {
+                    continue;
+                }
                 if let Some(val) = Self::extract_field_value(trimmed, &key_pat) {
-                    if val != "{" && !val.starts_with('{') {
-                        return Some(val);
-                    }
+                    return Some(val);
                 }
             }
             None
         }
+    }
+
+    fn unescape_json(s: &str) -> String {
+        let mut out = String::with_capacity(s.len());
+        let mut chars = s.chars();
+        while let Some(c) = chars.next() {
+            if c == '\\' {
+                match chars.next() {
+                    Some('"') => out.push('"'),
+                    Some('\\') => out.push('\\'),
+                    Some('n') => out.push('\n'),
+                    Some('r') => out.push('\r'),
+                    Some('t') => out.push('\t'),
+                    Some(other) => {
+                        out.push('\\');
+                        out.push(other);
+                    }
+                    None => out.push('\\'),
+                }
+            } else {
+                out.push(c);
+            }
+        }
+        out
+    }
+
+    fn unquote_json_scalar(raw: &str) -> String {
+        let t = raw.trim();
+        if let Some(inner) = t.strip_prefix('"') {
+            let mut escaped = false;
+            for (idx, ch) in inner.char_indices() {
+                if escaped {
+                    escaped = false;
+                    continue;
+                }
+                if ch == '\\' {
+                    escaped = true;
+                } else if ch == '"' {
+                    return Self::unescape_json(&inner[..idx]);
+                }
+            }
+        }
+        t.to_string()
+    }
+
+    fn find_matching_brace(s: &str) -> Option<usize> {
+        let mut depth = 0i32;
+        let mut in_str = false;
+        let mut escaped = false;
+        for (idx, ch) in s.char_indices() {
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            if ch == '\\' && in_str {
+                escaped = true;
+                continue;
+            }
+            if ch == '"' {
+                in_str = !in_str;
+            } else if !in_str {
+                if ch == '{' {
+                    depth += 1;
+                } else if ch == '}' {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(idx);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Quote- and escape-aware JSON object member splitter safe for values with `:`, `,`, `{`, `}`, `\"`.
+    fn split_json_members(inner: &str) -> Vec<(String, String)> {
+        let mut members = Vec::new();
+        let mut start = 0usize;
+        let mut in_str = false;
+        let mut escaped = false;
+        let mut brace_depth = 0i32;
+        let mut bracket_depth = 0i32;
+        let mut colon_pos: Option<usize> = None;
+
+        let flush = |chunk: &str, rel_colon: Option<usize>, out: &mut Vec<(String, String)>| {
+            let Some(cp) = rel_colon else { return };
+            let k_raw = chunk[..cp].trim();
+            let v_raw = chunk[cp + 1..].trim();
+            if !k_raw.is_empty() && !v_raw.is_empty() {
+                out.push((Self::unquote_json_scalar(k_raw), v_raw.to_string()));
+            }
+        };
+
+        for (idx, ch) in inner.char_indices() {
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            if ch == '\\' && in_str {
+                escaped = true;
+                continue;
+            }
+            if ch == '"' {
+                in_str = !in_str;
+                continue;
+            }
+            if in_str {
+                continue;
+            }
+            match ch {
+                '{' => brace_depth += 1,
+                '}' => brace_depth = (brace_depth - 1).max(0),
+                '[' => bracket_depth += 1,
+                ']' => bracket_depth = (bracket_depth - 1).max(0),
+                ':' if brace_depth == 0 && bracket_depth == 0 && colon_pos.is_none() => {
+                    colon_pos = Some(idx - start);
+                }
+                ',' if brace_depth == 0 && bracket_depth == 0 => {
+                    flush(&inner[start..idx], colon_pos, &mut members);
+                    start = idx + 1;
+                    colon_pos = None;
+                }
+                _ => {}
+            }
+        }
+        if start < inner.len() {
+            flush(&inner[start..], colon_pos, &mut members);
+        }
+        members
     }
 
     fn extract_field_value(trimmed_line: &str, quoted_key: &str) -> Option<String> {
@@ -349,33 +478,71 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
             return None;
         }
         let after_key = trimmed_line[quoted_key.len()..].trim_start();
-        if !after_key.starts_with(':') {
+        let val_start = after_key.strip_prefix(':')?.trim_start();
+        if val_start.starts_with('{') || val_start.starts_with('[') {
             return None;
         }
-        let mut val_part = after_key[1..].trim();
+        if let Some(inner) = val_start.strip_prefix('"') {
+            let mut escaped = false;
+            for (idx, ch) in inner.char_indices() {
+                if escaped {
+                    escaped = false;
+                    continue;
+                }
+                if ch == '\\' {
+                    escaped = true;
+                } else if ch == '"' {
+                    return Some(Self::unescape_json(&inner[..idx]));
+                }
+            }
+            return None;
+        }
+        let mut val_part = val_start.trim();
         if val_part.ends_with(',') {
             val_part = val_part[..val_part.len() - 1].trim();
         }
-        if val_part.starts_with('"') && val_part.ends_with('"') && val_part.len() >= 2 {
-            val_part = &val_part[1..val_part.len() - 1];
+        if val_part.is_empty() {
+            None
+        } else {
+            Some(val_part.to_string())
         }
-        Some(val_part.to_string())
     }
 
     fn format_json_value(raw_val: &str, type_hint: Option<&str>) -> String {
+        let esc_json = |s: &str| {
+            s.replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace('\n', "\\n")
+                .replace('\r', "\\r")
+                .replace('\t', "\\t")
+        };
         match type_hint {
-            Some("str") | Some("string") | Some("true") => format!("\"{}\"", raw_val.trim_matches('"')),
-            Some("bool") | Some("val") | Some("int") | Some("false") => raw_val.to_string(),
-            _ => {
-                // Auto-infer JSON value formatting
-                if raw_val == "true" || raw_val == "false" || raw_val == "null" {
-                    raw_val.to_string()
-                } else if raw_val.parse::<i64>().is_ok() || raw_val.parse::<f64>().is_ok() {
-                    raw_val.to_string()
-                } else if raw_val.starts_with('"') && raw_val.ends_with('"') {
-                    raw_val.to_string()
+            Some("str") | Some("string") | Some("true") => {
+                format!("\"{}\"", esc_json(raw_val.trim_matches('"')))
+            }
+            Some("bool") | Some("false") => {
+                let lc = raw_val.trim().to_ascii_lowercase();
+                if lc == "true" || lc == "1" { "true".to_string() } else { "false".to_string() }
+            }
+            Some("int") => {
+                raw_val.trim().parse::<i64>().map(|v| v.to_string()).unwrap_or_else(|_| "0".to_string())
+            }
+            Some("val") => {
+                let t = raw_val.trim();
+                if t == "true" || t == "false" || t == "null" || t.parse::<i64>().is_ok() || t.parse::<f64>().is_ok() {
+                    t.to_string()
                 } else {
-                    format!("\"{}\"", raw_val)
+                    format!("\"{}\"", esc_json(t.trim_matches('"')))
+                }
+            }
+            _ => {
+                let t = raw_val.trim();
+                if t == "true" || t == "false" || t == "null" {
+                    t.to_string()
+                } else if t.parse::<i64>().is_ok() || t.parse::<f64>().is_ok() {
+                    t.to_string()
+                } else {
+                    format!("\"{}\"", esc_json(t.trim_matches('"')))
                 }
             }
         }
@@ -523,7 +690,7 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
         if fs::write(path, target).is_ok() {
             #[cfg(unix)]
             {
-                let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o666));
+                let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o644));
             }
         }
     }
@@ -620,20 +787,12 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
                                     let mut fields: Vec<(String, String)> = Vec::new();
                                     let mut updated = false;
 
-                                    for part in inner.split(',') {
-                                        let part_trimmed = part.trim();
-                                        if part_trimmed.is_empty() {
-                                            continue;
-                                        }
-                                        if let Some((k_raw, v_raw)) = part_trimmed.split_once(':') {
-                                            let k = k_raw.trim().trim_matches('"');
-                                            let v = v_raw.trim();
-                                            if k == fld {
-                                                fields.push((k.to_string(), formatted_val.to_string()));
-                                                updated = true;
-                                            } else {
-                                                fields.push((k.to_string(), v.to_string()));
-                                            }
+                                    for (k, v) in Self::split_json_members(inner) {
+                                        if k == fld {
+                                            fields.push((k, formatted_val.to_string()));
+                                            updated = true;
+                                        } else {
+                                            fields.push((k, v));
                                         }
                                     }
                                     if !updated {
@@ -895,5 +1054,24 @@ mod tests {
         let migrated = ConfigStore::apply_single_mutation(legacy, "charging.game_limit_current_ma", "1500");
         assert_eq!(ConfigStore::get_from_str(&migrated, "charging.game_limit_current_ma").as_deref(), Some("1500"));
         assert_eq!(ConfigStore::get_from_str(&migrated, "charging.charging_mode").as_deref(), Some("hyper"));
+    }
+
+    #[test]
+    fn unscoped_lookup_is_not_shadowed_and_special_chars_parse_cleanly() {
+        let mut content = ConfigStore::DEFAULT_CONFIG_TEMPLATE.to_string();
+        assert_eq!(ConfigStore::get_from_str(&content, "swappiness"), None);
+        assert_eq!(ConfigStore::get_from_str(&content, "overclock.swappiness").as_deref(), Some("50"));
+        assert_eq!(ConfigStore::get_from_str(&content, "memory.swappiness").as_deref(), Some("50"));
+
+        content = ConfigStore::apply_single_mutation(&content, "memory.swappiness", "35");
+        assert_eq!(ConfigStore::get_from_str(&content, "swappiness"), None);
+        assert_eq!(ConfigStore::get_from_str(&content, "overclock.swappiness").as_deref(), Some("50"));
+        assert_eq!(ConfigStore::get_from_str(&content, "memory.swappiness").as_deref(), Some("35"));
+
+        let inline = "{\n  \"note\": {\"text\": \"a:b, {c}, \\\"d\\\"\", \"ok\": true}\n}\n";
+        assert_eq!(ConfigStore::get_from_str(inline, "note.text").as_deref(), Some("a:b, {c}, \"d\""));
+        let updated = ConfigStore::apply_single_mutation(inline, "note.ok", "false");
+        assert_eq!(ConfigStore::get_from_str(&updated, "note.text").as_deref(), Some("a:b, {c}, \"d\""));
+        assert_eq!(ConfigStore::get_from_str(&updated, "note.ok").as_deref(), Some("false"));
     }
 }

@@ -1,5 +1,6 @@
 package com.noir.lynx.data
 
+import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -181,11 +182,12 @@ object LynxKernelDiagnosticsRepository {
 
     suspend fun readDmesgLog(limit: Int = 300, filter: String = ""): List<String> = withContext(Dispatchers.IO) {
         try {
+            val safeLimit = limit.coerceIn(1, 5000)
             val cmd = if (filter.isBlank()) {
-                "dmesg 2>/dev/null | tail -n $limit"
+                "dmesg 2>/dev/null | tail -n $safeLimit"
             } else {
-                val cleanFilter = filter.replace("'", "").trim()
-                "dmesg 2>/dev/null | grep -i '$cleanFilter' | tail -n $limit"
+                val qFilter = ShellEscape.quote(filter.trim())
+                "dmesg 2>/dev/null | grep -iF -- $qFilter | tail -n $safeLimit"
             }
             val res = Shell.cmd(cmd).exec()
             if (res.out.isEmpty()) listOf("[Dmesg kosong atau tidak ada entri yang cocok dengan filter]") else res.out
@@ -197,10 +199,12 @@ object LynxKernelDiagnosticsRepository {
     suspend fun exportDmesgToFile(): String? = withContext(Dispatchers.IO) {
         try {
             val debugDir = "/storage/emulated/0/Debug"
-            Shell.cmd("mkdir -p '$debugDir' 2>/dev/null").exec()
+            val qDebugDir = ShellEscape.quote(debugDir)
+            Shell.cmd("mkdir -p $qDebugDir 2>/dev/null").exec()
             val filename = "dmesg_dump_${System.currentTimeMillis()}.txt"
             val targetPath = "$debugDir/$filename"
-            val res = Shell.cmd("dmesg > '$targetPath' 2>/dev/null && chmod 666 '$targetPath'").exec()
+            val qTarget = ShellEscape.quote(targetPath)
+            val res = Shell.cmd("dmesg > $qTarget 2>/dev/null && chmod 640 $qTarget").exec()
             if (res.isSuccess) targetPath else null
         } catch (e: Exception) {
             null

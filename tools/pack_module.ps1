@@ -72,7 +72,6 @@ if (-not $NoSyncUpdateJson) {
 $builtLynxd = Join-Path $rootDir "native\lynxd\target\aarch64-linux-android\release\lynxd"
 $sysLynxd = Join-Path $rootDir "system\bin\lynxd"
 $assetBinLynxd = Join-Path $rootDir "LynxCompanion\app\src\main\assets\bin\lynxd"
-$assetRootLynxd = Join-Path $rootDir "LynxCompanion\app\src\main\assets\lynxd"
 
 if (Test-Path $builtLynxd) {
     $builtHash = (Get-FileHash -Path $builtLynxd -Algorithm SHA256).Hash
@@ -87,7 +86,6 @@ if ((Test-Path $sysLynxd) -and (Test-Path $assetBinLynxd)) {
     if ($sysHash -ne $assetHash) {
         if ($BuildApk) {
             Copy-Item -Force $sysLynxd $assetBinLynxd
-            if (Test-Path $assetRootLynxd) { Copy-Item -Force $sysLynxd $assetRootLynxd }
             Write-Host "  [*] Synced system/bin/lynxd -> APK assets before build ($($sysHash.Substring(0, 12)))" -ForegroundColor Green
         } else {
             throw "lynxd hash mismatch: system/bin/lynxd ($($sysHash.Substring(0, 12))) != assets/bin/lynxd ($($assetHash.Substring(0, 12))). Pass -BuildApk to rebuild APK in sync."

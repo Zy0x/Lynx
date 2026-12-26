@@ -125,7 +125,7 @@ internal object LynxCpuSetsRepository {
                                 val prefs = ctx?.getSharedPreferences("lynx_cpuset_prefs", Context.MODE_PRIVATE)
                                 val activePreset = prefs?.getString("active_preset", detectedPreset) ?: detectedPreset
                                 val applyOnBoot = prefs?.getBoolean("apply_on_boot", false) ?: false
-                                val totalCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(8)
+                                val totalCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
                                 return@withContext CpuSetsInfo(
                                     isSupported = true,
                                     topAppCpus = topApp,

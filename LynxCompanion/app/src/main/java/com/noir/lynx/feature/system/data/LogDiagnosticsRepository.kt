@@ -285,7 +285,7 @@ object LogDiagnosticsRepository {
                 addEntry("05_DEVICE_TELEMETRY.json", hardwareSpec)
             }
 
-            Shell.cmd("chmod 666 '${zipFile.absolutePath}' 2>/dev/null").exec()
+            Shell.cmd("chmod 640 '${zipFile.absolutePath}' 2>/dev/null").exec()
             zipFile.absolutePath
         } catch (e: Exception) {
             null

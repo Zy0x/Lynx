@@ -18,6 +18,8 @@ const RADIO_OVERRIDE_LOCK_MARKER: &str = "/dev/.lynx_net_active_preset";
 /// Cached last low-latency state applied by screen transitions or manual network calls:
 /// 0 = disabled, 1 = enabled, 2 = unset (first run must apply).
 static LAST_SCREEN_LL_ENGAGED: AtomicU8 = AtomicU8::new(2);
+static ORIG_WIFI_KTHREAD_NICE: std::sync::OnceLock<std::sync::Mutex<HashMap<String, String>>> =
+    std::sync::OnceLock::new();
 
 fn should_apply_screen_ll_transition(prev: u8, engage: bool) -> (bool, u8) {
     let next = if engage { 1 } else { 0 };
@@ -155,7 +157,7 @@ impl ApplyOutcome {
     }
 
     fn to_json(&self, ok_msg: &str) -> String {
-        let ok = self.verified > 0 || self.attempted > 0;
+        let ok = self.verified > 0;
         let msg = if self.notes.is_empty() {
             ok_msg.to_string()
         } else {
@@ -400,7 +402,7 @@ fn is_iface_up(iface_path: &Path, operstate: &str) -> bool {
     false
 }
 
-fn compute_cpu_mask_hex(prefer_avoid_cpu0: bool) -> String {
+fn compute_cpu_mask_hex(prefer_avoid_cpu0: bool) -> Option<String> {
     let mut mask: u64 = 0;
     if let Ok(present_str) = SysfsReader::read_trimmed("/sys/devices/system/cpu/present") {
         for part in present_str.split(',') {
@@ -431,7 +433,7 @@ fn compute_cpu_mask_hex(prefer_avoid_cpu0: bool) -> String {
         }
     }
     if mask == 0 {
-        mask = 0xff;
+        return None;
     }
     if prefer_avoid_cpu0 && mask.count_ones() >= 4 && (mask & !1u64) != 0 {
         mask &= !1u64;
@@ -439,12 +441,24 @@ fn compute_cpu_mask_hex(prefer_avoid_cpu0: bool) -> String {
     // On heterogeneous big.LITTLE / 3-cluster / 4-cluster SoCs, keep network RPS/XPS softirqs
     // strictly inside the lowest-frequency (LITTLE/Efficiency) cluster so Wi-Fi packets never
     // trigger cross-cluster IPIs or preempt game render threads on Mid/Big/Prime cores.
+    // If ANY cluster's real max freq is unreadable, skip RPS pinning rather than risking leaking to Big/Prime.
     let cpu = HardwareCapability::resolve_cpu();
     if cpu.policies.len() >= 2 {
-        if let Some(min_max_freq) = cpu.policies.iter().map(|p| p.max_freq).min() {
+        let mut real_max_freqs: Vec<u64> = Vec::with_capacity(cpu.policies.len());
+        for p in &cpu.policies {
+            let probed = SysfsReader::read_int::<u64>(p.path.join("cpuinfo_max_freq"))
+                .ok()
+                .filter(|&f| f > 0)
+                .or_else(|| p.available_freqs.last().copied().filter(|&f| f > 0));
+            let Some(freq) = probed else {
+                return None;
+            };
+            real_max_freqs.push(freq);
+        }
+        if let Some(&min_max_freq) = real_max_freqs.iter().min() {
             let mut little_mask = 0u64;
-            for p in &cpu.policies {
-                if p.max_freq == min_max_freq {
+            for (p, &freq) in cpu.policies.iter().zip(real_max_freqs.iter()) {
+                if freq == min_max_freq {
                     for tok in p.related_cpus.split_whitespace() {
                         if let Ok(c) = tok.parse::<u32>() {
                             if c < 64 {
@@ -454,7 +468,8 @@ fn compute_cpu_mask_hex(prefer_avoid_cpu0: bool) -> String {
                     }
                 }
             }
-            if prefer_avoid_cpu0 && little_mask.count_ones() >= 2 && (little_mask & !1u64) != 0 {
+            // Only mask off CPU0 when LITTLE cluster has >= 3 cores so 2-core LITTLE clusters aren't starved to 1 core.
+            if prefer_avoid_cpu0 && little_mask.count_ones() >= 3 && (little_mask & !1u64) != 0 {
                 little_mask &= !1u64;
             }
             let intersected = mask & little_mask;
@@ -462,27 +477,12 @@ fn compute_cpu_mask_hex(prefer_avoid_cpu0: bool) -> String {
                 mask = intersected;
             } else if little_mask != 0 {
                 mask = little_mask;
-            } else if let Some(max_freq) = cpu.policies.iter().map(|p| p.max_freq).max() {
-                let mut prime_mask = 0u64;
-                for p in &cpu.policies {
-                    if p.max_freq == max_freq {
-                        for tok in p.related_cpus.split_whitespace() {
-                            if let Ok(c) = tok.parse::<u32>() {
-                                if c < 64 {
-                                    prime_mask |= 1u64 << c;
-                                }
-                            }
-                        }
-                    }
-                }
-                let non_prime = mask & !prime_mask;
-                if non_prime != 0 {
-                    mask = non_prime;
-                }
+            } else {
+                return None;
             }
         }
     }
-    format!("{:x}", mask)
+    Some(format!("{:x}", mask))
 }
 
 fn parse_ip_route_line(line: &str) -> Option<(String, String, String)> {
@@ -600,6 +600,13 @@ impl NetworkController {
         fs::read_to_string(path)
             .map(|c| parse_baseline_map(&c))
             .unwrap_or_default()
+    }
+
+    /// Shared RAM-scaled TCP/UDP buffer parameters `(label, max_buf, def_buf)` so
+    /// `HardwareTranslator` and `NetworkController` apply identical window sizes.
+    pub(crate) fn ram_scaled_tcp_buffers() -> (&'static str, u64, u64) {
+        let (label, max_buf, def_buf, _, _, _, _, _, _) = Self::resolve_ram_scaled_params();
+        (label, max_buf, def_buf)
     }
 
     fn resolve_ram_scaled_params() -> (&'static str, u64, u64, u64, u64, u64, u64, &'static str, u64) {
@@ -997,7 +1004,15 @@ impl NetworkController {
         let baseline = Self::load_baseline();
         let (_, _, _, _, _, total_flows, _, _, _) = Self::resolve_ram_scaled_params();
         let cpu_hex = if enable {
-            compute_cpu_mask_hex(avoid_cpu0)
+            match compute_cpu_mask_hex(avoid_cpu0) {
+                Some(mask) => mask,
+                None => {
+                    outcome
+                        .notes
+                        .push("RPS/XPS dilewati (frekuensi cluster tidak terbaca)".to_string());
+                    return outcome;
+                }
+            }
         } else {
             "0".to_string()
         };
@@ -1137,9 +1152,14 @@ impl NetworkController {
                         if tx_queues > 1 {
                             // Preserve native multi-queue WMM hardware scheduling (`mq` root) so the kernel
                             // attaches `default_qdisc` (fq_codel) independently to every TX queue (:1..:N).
-                            // Replacing root with a single-queue qdisc on multi-queue Wi-Fi collapses WMM queues.
-                            let _ = run_cmd_ok("tc", &["qdisc", "del", "dev", &iface, "root"]);
-                            outcome.record_cmd_ok("tc", &["qdisc", "replace", "dev", &iface, "root", "mq"]);
+                            // Prefer atomic `replace`; only fall back to `del`+`replace` if the kernel refuses.
+                            if run_cmd_ok("tc", &["qdisc", "replace", "dev", &iface, "root", "mq"]) {
+                                outcome.attempted += 1;
+                                outcome.verified += 1;
+                            } else {
+                                let _ = run_cmd_ok("tc", &["qdisc", "del", "dev", &iface, "root"]);
+                                outcome.record_cmd_ok("tc", &["qdisc", "replace", "dev", &iface, "root", "mq"]);
+                            }
                         } else {
                             outcome.record_cmd_ok(
                                 "tc",
@@ -1160,34 +1180,55 @@ impl NetworkController {
         outcome
     }
 
-    fn renice_wifi_kthreads(low_latency: bool) {
-        let nice_val = if low_latency { "-20" } else { "-10" };
-        if let Ok(proc_entries) = fs::read_dir("/proc") {
-            for pe in proc_entries.flatten() {
-                let fname = pe.file_name().to_string_lossy().to_string();
-                if !fname.chars().all(|c| c.is_ascii_digit()) {
-                    continue;
-                }
-                let Ok(comm) = SysfsReader::read_trimmed(pe.path().join("comm")) else {
-                    continue;
-                };
-                let is_wifi_kthread = matches!(
-                    comm.as_str(),
-                    "main_thread"
-                        | "hif_thread"
-                        | "rx_thread"
-                        | "cds_ol_rx_threa"
-                        | "cds_mc_thread"
-                        | "dhd_dpc"
-                        | "dhd_rxf"
-                        | "hip4_bh"
-                        | "hip5_bh"
-                        | "sprdwl_rx"
-                        | "sprdwl_tx"
-                ) || comm.starts_with("napi/wlan");
+    fn read_proc_nice(pid_str: &str) -> Option<String> {
+        let stat = fs::read_to_string(format!("/proc/{}/stat", pid_str)).ok()?;
+        let close = stat.rfind(')')?;
+        let after = stat.get(close + 2..)?;
+        // Field 19 (1-indexed) is nice -> index 16 after comm+space (state is field 3 -> index 0).
+        after.split_whitespace().nth(16).map(|s| s.to_string())
+    }
 
-                if is_wifi_kthread {
-                    let _ = run_cmd_ok("renice", &["-n", nice_val, "-p", &fname]);
+    fn renice_wifi_kthreads(low_latency: bool) {
+        let store = ORIG_WIFI_KTHREAD_NICE.get_or_init(|| std::sync::Mutex::new(HashMap::new()));
+        let Ok(proc_entries) = fs::read_dir("/proc") else {
+            return;
+        };
+        for pe in proc_entries.flatten() {
+            let fname = pe.file_name().to_string_lossy().to_string();
+            if !fname.chars().all(|c| c.is_ascii_digit()) {
+                continue;
+            }
+            let Ok(comm) = SysfsReader::read_trimmed(pe.path().join("comm")) else {
+                continue;
+            };
+            let is_wifi_kthread = matches!(
+                comm.as_str(),
+                "main_thread"
+                    | "hif_thread"
+                    | "rx_thread"
+                    | "cds_ol_rx_threa"
+                    | "cds_mc_thread"
+                    | "dhd_dpc"
+                    | "dhd_rxf"
+                    | "hip4_bh"
+                    | "hip5_bh"
+                    | "sprdwl_rx"
+                    | "sprdwl_tx"
+            ) || comm.starts_with("napi/wlan");
+
+            if !is_wifi_kthread {
+                continue;
+            }
+            if low_latency {
+                if let Ok(mut map) = store.lock() {
+                    map.entry(fname.clone())
+                        .or_insert_with(|| Self::read_proc_nice(&fname).unwrap_or_else(|| "0".to_string()));
+                }
+                let _ = run_cmd_ok("renice", &["-n", "-20", "-p", &fname]);
+            } else {
+                let saved = store.lock().ok().and_then(|mut map| map.remove(&fname));
+                if let Some(orig_nice) = saved {
+                    let _ = run_cmd_ok("renice", &["-n", &orig_nice, "-p", &fname]);
                 }
             }
         }
@@ -1410,9 +1451,9 @@ impl NetworkController {
             outcome.record_write("/proc/sys/net/ipv4/udp_rmem_min", "16384");
             outcome.record_write("/proc/sys/net/ipv4/udp_wmem_min", "16384");
             outcome.record_write("/proc/sys/net/ipv4/udp_mem", udp_mem);
-            // Allocate 50% of receive buffer to TCP window (doubles effective high-BDP download window) + PMTUD
+            // Allocate 50% of receive buffer to TCP window (doubles effective high-BDP download window).
+            // Keep tcp_mtu_probing=0 (managed consistently by apply_tcp_fastopen) to prevent Doze/handoff drops.
             outcome.record_write("/proc/sys/net/ipv4/tcp_adv_win_scale", "1");
-            outcome.record_write("/proc/sys/net/ipv4/tcp_mtu_probing", "1");
 
             let min_rx = def_buf.min(524_288);
             let def_rx = (def_buf * 2).min(1_048_576);

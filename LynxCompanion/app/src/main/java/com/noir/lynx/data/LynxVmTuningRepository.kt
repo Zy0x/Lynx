@@ -1,4 +1,5 @@
 package com.noir.lynx.data
+import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.ceil
@@ -42,11 +43,16 @@ internal object LynxVmTuningRepository {
             val cmd = """
                 before_kb=${'$'}(/system/bin/awk '${'$'}1 == "MemAvailable:" { print ${'$'}2; exit }' /proc/meminfo 2>/dev/null)
                 case "${'$'}before_kb" in ''|*[!0-9]*) echo LYNX_RAM_RECLAIM_ERROR:meminfo_before; exit 2 ;; esac
-                if [ -x '$LYNXD_PATH' ]; then
-                    '$LYNXD_PATH' memory clean >/dev/null 2>&1
+                if [ -x ${ShellEscape.quote(LYNXD_PATH)} ]; then
+                    ${ShellEscape.quote(LYNXD_PATH)} memory clean >/dev/null 2>&1
                 else
-                    sync
-                    echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
+                    # Use drop_caches=1 (pagecache only) with bounded timeout to avoid stalling heavy I/O / gaming
+                    if command -v timeout >/dev/null 2>&1; then
+                        timeout 3 sync 2>/dev/null || true
+                    else
+                        sync 2>/dev/null || true
+                    fi
+                    echo 1 > /proc/sys/vm/drop_caches 2>/dev/null
                     echo 1 > /proc/sys/vm/compact_memory 2>/dev/null
                 fi
                 sleep 1
@@ -172,7 +178,7 @@ internal object LynxVmTuningRepository {
                     fi
                     echo "$curDiskBytes" > /sys/block/zram0/disksize 2>/dev/null || true
                     mkswap /dev/block/zram0 >/dev/null 2>&1 || true
-                    swapon /dev/block/zram0 >/dev/null 2>&1 || swapon -p 32758 /dev/block/zram0 >/dev/null 2>&1 || true
+                    swapon -p 100 /dev/block/zram0 >/dev/null 2>&1 || swapon /dev/block/zram0 >/dev/null 2>&1 || true
                 fi
             """.trimIndent()
 
@@ -226,7 +232,7 @@ if [ "${'$'}actual_bytes" = "0" ] || [ -z "${'$'}actual_bytes" ]; then
     echo "ERR|disksize|14" > '$FLUSH_STATUS_PATH'; exit 14
 fi
 mkswap /dev/block/zram0 >/dev/null 2>&1 || { echo "ERR|mkswap|16" > '$FLUSH_STATUS_PATH'; exit 16; }
-swapon /dev/block/zram0 >/dev/null 2>&1 || swapon -p 32758 /dev/block/zram0 >/dev/null 2>&1 || { echo "ERR|swapon|17" > '$FLUSH_STATUS_PATH'; exit 17; }
+swapon -p 100 /dev/block/zram0 >/dev/null 2>&1 || swapon /dev/block/zram0 >/dev/null 2>&1 || { echo "ERR|swapon|17" > '$FLUSH_STATUS_PATH'; exit 17; }
 active_a=${'$'}(sed -n 's/.*\[\([^]]*\)\].*/\1/p' /sys/block/zram0/comp_algorithm 2>/dev/null | head -n1)
 echo "OK|${'$'}actual_bytes|${'$'}active_a" > '$FLUSH_STATUS_PATH'
 LYNX_EOF
@@ -466,8 +472,19 @@ LYNX_EOF
         try {
             val cmd = """
                 [ -w /proc/sys/vm/drop_caches ] || exit 1
-                sync || exit 1
-                echo 3 > /proc/sys/vm/drop_caches || exit 1
+                # Guard against blocking dentry/inode slab reclaim stalls during active gaming or heavy I/O
+                cur_mode=${'$'}(cat /data/adb/lynx/active_profile 2>/dev/null | tr -d '[:space:]')
+                if command -v timeout >/dev/null 2>&1; then
+                    timeout 5 sync || exit 1
+                else
+                    sync || exit 1
+                fi
+                drop_lvl=1
+                case "${'$'}cur_mode" in
+                    performance|extreme|gaming) drop_lvl=1 ;;
+                    *) drop_lvl=3 ;;
+                esac
+                echo "${'$'}drop_lvl" > /proc/sys/vm/drop_caches || exit 1
                 if [ -w /proc/sys/vm/compact_memory ]; then echo 1 > /proc/sys/vm/compact_memory || exit 1; fi
                 if [ -w /sys/block/zram0/compact ]; then echo 1 > /sys/block/zram0/compact || exit 1; fi
                 echo ok
@@ -635,17 +652,19 @@ LYNX_EOF
                 target=$value
                 [ "${'$'}target" -lt 0 ] && target=0
                 [ "${'$'}target" -gt "${'$'}max_s" ] && target=${'$'}max_s
-                echo "${'$'}target" > /proc/sys/vm/swappiness 2>/dev/null
+                echo "${'$'}target" > /proc/sys/vm/swappiness 2>/dev/null || exit 1
                 direct=$((target / 2))
                 [ "${'$'}target" -gt 0 ] && [ "${'$'}target" -le 20 ] && direct=5
                 [ -w /proc/sys/vm/direct_swappiness ] && echo "${'$'}direct" > /proc/sys/vm/direct_swappiness 2>/dev/null
                 for mc in /dev/memcg/apps/memory.swappiness /dev/memcg/memory.swappiness /sys/fs/cgroup/memory/apps/memory.swappiness /sys/fs/cgroup/memory/memory.swappiness; do
                     [ -w "${'$'}mc" ] && echo "${'$'}target" > "${'$'}mc" 2>/dev/null
                 done
-                cat /proc/sys/vm/swappiness 2>/dev/null
+                actual=${'$'}(cat /proc/sys/vm/swappiness 2>/dev/null)
+                [ "${'$'}actual" = "${'$'}target" ] && echo "OK|${'$'}actual" || exit 2
             """.trimIndent()).exec()
-            val actual = res.out.firstOrNull()?.trim()?.toIntOrNull()
-            if (actual != null) {
+            val okLine = res.out.firstOrNull { it.trim().startsWith("OK|") }?.trim()
+            val actual = okLine?.removePrefix("OK|")?.toIntOrNull()
+            if (res.isSuccess && actual != null) {
                 cachedVmConfig = (cachedVmConfig ?: VirtualMemoryAdvancedConfig()).copy(swappiness = actual)
                 true
             } else false
@@ -741,7 +760,7 @@ LYNX_EOF
         try {
             val lynxdPath = LynxRepository.getLynxdPath()
             if (LynxRepository.isLynxdAvailable()) {
-                val res = Shell.cmd("'$lynxdPath' memory vm-preset ${preset.lowercase()} 2>/dev/null").exec()
+                val res = Shell.cmd("${ShellEscape.quote(lynxdPath)} memory vm-preset ${ShellEscape.quote(preset.lowercase())} 2>/dev/null").exec()
                 if (res.isSuccess) {
                     cachedVmConfig = null
                     return@withContext true

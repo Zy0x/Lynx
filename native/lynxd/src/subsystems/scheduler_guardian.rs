@@ -58,8 +58,8 @@ impl SchedulerGuardian {
     ///   - /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_ta_uclamp_min -> 0o444
     ///
     /// When lock == false (Balance / Powersave):
-    ///   - /dev/stune/top-app/schedtune.boost -> 0o666 (world-writable default)
-    ///   - /dev/stune/top-app/schedtune.prefer_idle -> 0o666
+    ///   - /dev/stune/top-app/schedtune.boost -> 0o644 (owner-writable, not world-writable)
+    ///   - /dev/stune/top-app/schedtune.prefer_idle -> 0o644
     ///   - /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_ta_boost -> 0o664 (system-writable default)
     ///   - /proc/perfmgr/boost_ctrl/eas_ctrl/perfserv_ta_uclamp_min -> 0o664
     /// PowerHAL-cooperative mode for top-app cgroup uclamp nodes (writable by `system` UID 1000).
@@ -83,9 +83,9 @@ impl SchedulerGuardian {
             Self::set_node_mode(Self::GED_CUSTOM_BOOST_GPU_FREQ, 0o444);
             Self::set_node_mode(Self::GED_CUSTOM_UPBOUND_GPU_FREQ, 0o444);
         } else {
-            Self::set_node_mode(Self::STUNE_TOP_BOOST, 0o666);
-            Self::set_node_mode(Self::STUNE_TOP_IDLE, 0o666);
-            Self::set_node_mode(Self::STUNE_TOP_HIGH_CAP, 0o666);
+            Self::set_node_mode(Self::STUNE_TOP_BOOST, 0o644);
+            Self::set_node_mode(Self::STUNE_TOP_IDLE, 0o644);
+            Self::set_node_mode(Self::STUNE_TOP_HIGH_CAP, 0o644);
             Self::set_node_mode(Self::PERFMGR_TA_BOOST, 0o664);
             Self::set_node_mode(Self::PERFMGR_TA_UCLAMP_MIN, 0o664);
             Self::set_node_mode(Self::PERFMGR_PERF_TA_UCLAMP_MIN, 0o664);
@@ -121,7 +121,7 @@ impl SchedulerGuardian {
         let target_ta_boost = match active_profile {
             "extreme" => 100,
             "performance" => if tier.is_low_end_ram { 45 } else { 60 },
-            _ => 10,
+            _ => 0,
         };
         let threshold = ((top_boost as i64) * 3) / 4;
         Some((top_boost, target_ta_boost, fg_boost, enforce_high_cap, threshold))
@@ -144,9 +144,11 @@ impl SchedulerGuardian {
     }
 
     fn read_uclamp_pct(path: &str) -> Option<f64> {
-        SysfsReader::read_trimmed(path)
-            .ok()
-            .and_then(|s| s.parse::<f64>().ok())
+        let cur = SysfsReader::read_trimmed(path).ok()?;
+        let max_raw = Path::new(path)
+            .parent()
+            .and_then(|d| SysfsReader::read_trimmed(d.join("cpu.uclamp.max")).ok());
+        crate::subsystems::cluster::parse_uclamp_to_pct(&cur, max_raw.as_deref())
     }
 
     pub fn tick(active_profile: &str, screen_on: bool) {
@@ -191,27 +193,32 @@ impl SchedulerGuardian {
         if let Some(target_uclamp) =
             Self::resolve_uclamp_floor_pct(active_profile, game_active, cfg_game_min, &tier)
         {
-            if let Some(cur_pct) = Self::read_uclamp_pct(Self::CPUCTL_TOP_UCLAMP_MIN) {
+            let probe_node = if Path::new(Self::CPUCTL_TOP_UCLAMP_MIN).exists() {
+                Self::CPUCTL_TOP_UCLAMP_MIN
+            } else {
+                Self::CG2_TOP_UCLAMP_MIN
+            };
+            if let Some(cur_pct) = Self::read_uclamp_pct(probe_node) {
                 if cur_pct + 1.0 < (target_uclamp as f64) {
-                    let max_raw = SysfsReader::read_trimmed("/dev/cpuctl/top-app/cpu.uclamp.max").ok();
-                    let val = crate::subsystems::game::format_uclamp_min_for_max(
-                        target_uclamp,
-                        max_raw.as_deref(),
-                    );
                     // Keep top-app uclamp nodes cooperative (0o664) so PowerHAL/ADPF never hits fd: -1.
                     Self::set_node_mode(Self::CPUCTL_TOP_UCLAMP_MIN, Self::uclamp_node_mode(is_locked_mode));
                     Self::set_node_mode(Self::CG2_TOP_UCLAMP_MIN, Self::uclamp_node_mode(is_locked_mode));
-                    let _ = SysfsWriter::write(
-                        Path::new(Self::CPUCTL_TOP_UCLAMP_MIN),
-                        &val,
-                        WriteMode::Direct,
-                    );
-                    if Path::new(Self::CG2_TOP_UCLAMP_MIN).exists() {
-                        let _ = SysfsWriter::write(
-                            Path::new(Self::CG2_TOP_UCLAMP_MIN),
-                            &val,
-                            WriteMode::Direct,
+                    for node_str in [Self::CPUCTL_TOP_UCLAMP_MIN, Self::CG2_TOP_UCLAMP_MIN] {
+                        let p = Path::new(node_str);
+                        if !p.exists() {
+                            continue;
+                        }
+                        let cur_raw = SysfsReader::read_trimmed(p).ok();
+                        let max_raw = p
+                            .parent()
+                            .and_then(|d| SysfsReader::read_trimmed(d.join("cpu.uclamp.max")).ok());
+                        let val = crate::subsystems::cluster::format_uclamp_min_for_node(
+                            target_uclamp,
+                            cur_raw.as_deref(),
+                            max_raw.as_deref(),
+                            100,
                         );
+                        let _ = SysfsWriter::write(p, &val, WriteMode::Direct);
                     }
                     // Keep global sched_util_clamp_min at 0 whenever per-cgroup top-app uclamp exists.
                     if SysfsReader::read_int::<u32>("/proc/sys/kernel/sched_util_clamp_min").unwrap_or(0) > 0 {
@@ -251,7 +258,7 @@ impl SchedulerGuardian {
                 // If wiped out below safe threshold (e.g. 1 or 0 by OomAdjuster on app switch / notifications)
                 if cur_val < threshold {
                     if is_locked_mode {
-                        Self::set_node_mode(Self::STUNE_TOP_BOOST, 0o666);
+                        Self::set_node_mode(Self::STUNE_TOP_BOOST, 0o644);
                     }
                     let _ = SysfsWriter::write(
                         Path::new(Self::STUNE_TOP_BOOST),
@@ -267,7 +274,7 @@ impl SchedulerGuardian {
                         let cur_cap = SysfsReader::read_int::<i64>(Self::STUNE_TOP_HIGH_CAP).unwrap_or(0);
                         if cur_cap == 0 {
                             if is_locked_mode {
-                                Self::set_node_mode(Self::STUNE_TOP_HIGH_CAP, 0o666);
+                                Self::set_node_mode(Self::STUNE_TOP_HIGH_CAP, 0o644);
                             }
                             let _ = SysfsWriter::write(
                                 Path::new(Self::STUNE_TOP_HIGH_CAP),

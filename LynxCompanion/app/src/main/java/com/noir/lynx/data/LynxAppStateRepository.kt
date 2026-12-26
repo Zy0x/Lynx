@@ -38,7 +38,8 @@ internal object LynxAppStateRepository {
     private fun getLynxdBinaryPath(): String? {
         cachedLynxdPath?.let { return it }
         val path = LynxRepository.getLynxdPath()
-        val check = Shell.cmd("[ -x '$path' ] && echo 1 || echo 0").exec()
+        val qPath = com.noir.lynx.core.shell.ShellEscape.quote(path)
+        val check = Shell.cmd("[ -x $qPath ] && echo 1 || echo 0").exec()
         if (check.out.firstOrNull()?.trim() == "1") {
             cachedLynxdPath = path
             return path
@@ -122,10 +123,11 @@ internal object LynxAppStateRepository {
     suspend fun readState(): LynxState = withContext(Dispatchers.IO) {
         try {
             val path = getActiveConfigPath()
+            val qPath = com.noir.lynx.core.shell.ShellEscape.quote(path)
             val raw = if (File(path).canRead()) {
                 File(path).readText(Charsets.UTF_8)
             } else {
-                val jsonResult = Shell.cmd("cat '$path' 2>/dev/null").exec()
+                val jsonResult = Shell.cmd("cat $qPath 2>/dev/null").exec()
                 if (jsonResult.isSuccess && jsonResult.out.isNotEmpty()) {
                     jsonResult.out.joinToString("\n")
                 } else ""
@@ -136,7 +138,8 @@ internal object LynxAppStateRepository {
                 val lynxdBin = getLynxdBinaryPath()
                 if (lynxdBin != null) {
                     try {
-                        val healed = Shell.cmd("'$lynxdBin' state list 2>/dev/null").exec().out.joinToString("\n")
+                        val qBin = com.noir.lynx.core.shell.ShellEscape.quote(lynxdBin)
+                        val healed = Shell.cmd("$qBin state list 2>/dev/null").exec().out.joinToString("\n")
                         if (healed.isNotBlank() && healed.trim().startsWith("{") && !healed.contains('\u0000')) {
                             val parsedHealed = LynxStateParser.parseStateJson(healed, readTargetSocFile(), baseProf)
                             LynxRepository.lastActiveProfile = parsedHealed.activeProfile
@@ -145,15 +148,18 @@ internal object LynxAppStateRepository {
                         }
                     } catch (_: Exception) {}
                 }
-                // Generate and save default clean config immediately on initial install
+                // Generate and save default clean config immediately on initial install (aligned with LynxStateParser & LynxModels)
                 val targetSoc = readTargetSocFile()
+                val safeProf = JSONObject.quote(baseProf)
+                val safeSoc = JSONObject.quote(targetSoc)
                 val defaultJson = """
                     {
                       "module_version": "7.0.0",
-                      "release_type": "release",
-                      "active_profile": "$baseProf",
-                      "target_soc": "$targetSoc",
+                      "release_type": "rc",
+                      "active_profile": $safeProf,
+                      "target_soc": $safeSoc,
                       "memory": {
+                        "zram_size_mb": 2048,
                         "comp_algorithm": "lz4",
                         "mglru_enabled": true,
                         "swappiness": 80
@@ -162,34 +168,56 @@ internal object LynxAppStateRepository {
                         "charging_mode": "standard",
                         "bypass_enabled": false,
                         "extreme_charging_enabled": false,
-                        "limit_current_ma": 2000,
-                        "is_unconstrained_max_hw": false
+                        "temp_cutoff_c": 45,
+                        "limit_current_ma": 6000,
+                        "custom_limit_current_ma": 6000,
+                        "is_unconstrained_max_hw": false,
+                        "auto_cut_enabled": false,
+                        "max_battery_percent": 80,
+                        "high_current_target_percent": 90,
+                        "emergency_temp_guard_enabled": true,
+                        "thermal_lockout_bypass_enabled": false,
+                        "smart_tapering_enabled": true,
+                        "night_sleep_guard_enabled": false,
+                        "dual_cell_multiplier": 1,
+                        "game_auto_bypass_enabled": true,
+                        "game_auto_limit_enabled": true,
+                        "game_limit_current_ma": 0
                       },
                       "uclamp": {
                         "game_min_ratio": 70,
                         "game_max_ratio": 100,
-                        "balance_min_ratio": 20
+                        "balance_min_ratio": 20,
+                        "schedutil_up_rate_us": 500,
+                        "schedutil_down_rate_us": 20000
                       },
                       "display_touch": {
                         "touchboost": false,
-                        "refresh_rate_lock": 0
+                        "refresh_rate_lock": 0,
+                        "surfaceflinger_offset_ns": 2000000,
+                        "skia_vulkan_enabled": false
                       },
                       "network": {
-                        "wifi_ping_stabilizer": true,
-                        "tcp_congestion": "cubic",
-                        "fq_codel_enabled": true
+                        "wifi_ping_stabilizer": false,
+                        "tcp_congestion": "",
+                        "fq_codel_enabled": false
                       },
                       "audio": {
                         "low_latency_mmap": false,
-                        "fast_track_enabled": true
+                        "fast_track_enabled": false
                       },
                       "oem_neutralizer": {
                         "joyose_neutralize": true,
-                        "gos_neutralize": true
+                        "gos_neutralize": true,
+                        "freeze_method": "sigstop"
                       },
                       "thermal": {
+                        "mode": "stable",
                         "full_bypass": false,
-                        "custom_temp_limit_c": 50
+                        "custom_temp_limit_c": 52,
+                        "trip_point_override_c": 150,
+                        "hardware_safety_dominant": false,
+                        "anti_dimming": true
                       }
                     }
                 """.trimIndent()
@@ -282,9 +310,12 @@ internal object LynxAppStateRepository {
                 val lynxdBin = getLynxdBinaryPath()
                 if (LynxRepository.isModuleInstalled() || lynxdBin != null) {
                     val safeKey = key.replace(Regex("[^a-zA-Z0-9._\\-]"), "")
-                    val safeVal = value.replace("\"", "\\\"")
                     val bin = lynxdBin ?: LYNXD_PATH
-                    val cmd = "'$bin' state set '$safeKey' '$safeVal' $type"
+                    val qBin = com.noir.lynx.core.shell.ShellEscape.quote(bin)
+                    val qKey = com.noir.lynx.core.shell.ShellEscape.quote(safeKey)
+                    val qVal = com.noir.lynx.core.shell.ShellEscape.quote(value)
+                    val qType = com.noir.lynx.core.shell.ShellEscape.quote(type.replace(Regex("[^a-zA-Z]"), "").ifBlank { "str" })
+                    val cmd = "$qBin state set $qKey $qVal $qType"
                     val result = Shell.cmd(cmd).exec()
                     if (result.isSuccess) {
                         true
@@ -307,7 +338,8 @@ internal object LynxAppStateRepository {
             val raw = if (File(path).canRead()) {
                 File(path).readText(Charsets.UTF_8)
             } else {
-                val readRes = Shell.cmd("cat '$path' 2>/dev/null").exec()
+                val qPath = com.noir.lynx.core.shell.ShellEscape.quote(path)
+                val readRes = Shell.cmd("cat $qPath 2>/dev/null").exec()
                 if (readRes.isSuccess && readRes.out.isNotEmpty()) readRes.out.joinToString("\n") else "{}"
             }
             val root = try { JSONObject(raw) } catch (e: Exception) { JSONObject() }
@@ -370,7 +402,10 @@ internal object LynxAppStateRepository {
             // FAST PATH: Transient automation / per-app game boost (<15ms).
             // Completely bypasses slow eMMC disk writes, JSON serialization, and state fsyncs!
             val lynxdPath = getLynxdBinaryPath() ?: return@withContext false
-            val fastCmd = "echo '$effectiveProfile' > /data/adb/lynx/active_profile 2>/dev/null; setprop lynx.mode '$effectiveProfile' 2>/dev/null; rm -f /dev/lynx_mode.lock 2>/dev/null; '$lynxdPath' profile apply '$profile' --transient --silent 2>/dev/null"
+            val qEff = com.noir.lynx.core.shell.ShellEscape.quote(effectiveProfile)
+            val qProf = com.noir.lynx.core.shell.ShellEscape.quote(profile)
+            val qBin = com.noir.lynx.core.shell.ShellEscape.quote(lynxdPath)
+            val fastCmd = "printf '%s\\n' $qEff > /data/adb/lynx/active_profile 2>/dev/null; setprop lynx.mode $qEff 2>/dev/null; rm -f /dev/lynx_mode.lock 2>/dev/null; $qBin profile apply $qProf --transient --silent 2>/dev/null"
             val ok = Shell.cmd(fastCmd).exec().isSuccess
             if (ok) {
                 LynxRepository.lastActiveProfile = effectiveProfile
@@ -423,7 +458,11 @@ internal object LynxAppStateRepository {
         }
 
         try {
-            Shell.cmd(batchSetup).exec()
+            val execRes = Shell.cmd(batchSetup).exec()
+            if (!execRes.isSuccess) {
+                Log.w(STATE_TAG, "setProfile shell command failed for $effectiveProfile: ${execRes.out}")
+                return@withContext false
+            }
             LynxRepository.lastActiveProfile = effectiveProfile
             // Two-Way Sync across all processes (MainActivity, HUD, Automation)
             com.noir.lynx.core.sync.LynxProfileSyncBus.broadcastProfileChange(
@@ -446,9 +485,10 @@ internal object LynxAppStateRepository {
      */
     suspend fun verifyProfile(profile: String? = null): String = withContext(Dispatchers.IO) {
         try {
-            val profArg = profile ?: ""
-            val cmd = "'$LYNXD_PATH' profile verify $profArg"
-            val res = Shell.cmd(cmd).exec()
+            val bin = getLynxdBinaryPath() ?: return@withContext "lynxd tidak ditemukan."
+            val qBin = com.noir.lynx.core.shell.ShellEscape.quote(bin)
+            val profArg = if (!profile.isNullOrBlank()) " " + com.noir.lynx.core.shell.ShellEscape.quote(profile) else ""
+            val res = Shell.cmd("$qBin profile verify$profArg").exec()
             res.out.joinToString("\n").ifBlank { "Audit selesai." }
         } catch (e: Exception) {
             "Error running profile audit: ${e.message}"
@@ -460,8 +500,14 @@ internal object LynxAppStateRepository {
      */
     suspend fun readProfileAuditJson(profile: String? = null): String? = withContext(Dispatchers.IO) {
         try {
-            val profArg = profile ?: ""
-            val cmd = "if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' profile verify --json $profArg 2>/dev/null; else cat /data/adb/lynx/profile_audit.json 2>/dev/null; fi"
+            val bin = getLynxdBinaryPath()
+            val profArg = if (!profile.isNullOrBlank()) " " + com.noir.lynx.core.shell.ShellEscape.quote(profile) else ""
+            val cmd = if (bin != null) {
+                val qBin = com.noir.lynx.core.shell.ShellEscape.quote(bin)
+                "$qBin profile verify --json$profArg 2>/dev/null"
+            } else {
+                "cat /data/adb/lynx/profile_audit.json 2>/dev/null"
+            }
             val res = Shell.cmd(cmd).exec()
             if (res.isSuccess && res.out.isNotEmpty()) {
                 res.out.joinToString("\n")

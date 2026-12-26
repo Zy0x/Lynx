@@ -26,7 +26,8 @@ import com.noir.lynx.feature.hud.data.*
 
 @Composable
 internal fun HudBypassPage(snapshot: HudSnapshot, bypassStatus: HudBypassStatus, busy: Boolean,
-    onToggleBypass: (Boolean) -> Unit, onRefreshBypass: () -> Unit) {
+    onToggleBypass: (Boolean) -> Unit, onRefreshBypass: () -> Unit,
+    onSetBypassThreshold: ((Int) -> Unit)? = null) {
     LaunchedEffect(Unit) { onRefreshBypass() }
     val isPlugged = bypassStatus.isPlugged
     val capText = if (bypassStatus.capability == HudCapability.READY && !isPlugged) {
@@ -123,7 +124,12 @@ internal fun HudBypassPage(snapshot: HudSnapshot, bypassStatus: HudBypassStatus,
                             threshold = it.toInt()
                         },
                         onValueChangeFinished = {
-                            runtime?.bypass?.setThreshold(threshold)
+                            if (onSetBypassThreshold != null) {
+                                onSetBypassThreshold(threshold)
+                            } else {
+                                runtime?.bypass?.setThreshold(threshold)
+                                onRefreshBypass()
+                            }
                         },
                         valueRange = 20f..90f,
                         modifier = Modifier.heightIn(min = 44.dp)

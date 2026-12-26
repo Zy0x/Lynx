@@ -317,7 +317,7 @@ fun LynxViewModel.setNightSleepGuard(enabled: Boolean) {
         LynxRepository.setNightSleepGuard(enabled)
         _uiState.update {
             it.copy(
-                successMessage = if (enabled) "Night Sleep Guard Aktif (Auto-Bypass 80% pada 23:00 - 06:00)" else "Night Sleep Guard Dinonaktifkan"
+                successMessage = if (enabled) "Night Sleep Guard Aktif (Limit 1500 mA pada 23:00 - 06:00)" else "Night Sleep Guard Dinonaktifkan"
             )
         }
     }
@@ -354,7 +354,7 @@ fun LynxViewModel.runCableQualityBenchmark() {
             _uiState.update { current ->
                 current.copy(
                     batteryInfoStats = current.batteryInfoStats.copy(cableBenchmark = res),
-                    successMessage = "Pengujian Selesai: ${res.starRating}★ (${res.resistanceMohm} mΩ) - ${res.qualityVerdict}"
+                    successMessage = "Uji ESR Selesai: ${res.qualityVerdict}"
                 )
             }
         } catch (e: Exception) {

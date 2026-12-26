@@ -19,25 +19,34 @@ internal object LynxBatteryControlRepository {
             """.trimIndent()
             val out = Shell.cmd(script).exec().out.firstOrNull()?.trim() ?: ""
             val parts = out.split('|')
+            val safeMult = multiplier.coerceIn(1, 2)
             var rawV0 = parts.getOrNull(0)?.toLongOrNull() ?: 0L
-            if (rawV0 > 100000L) rawV0 /= 1000L
+            val isMicroVolt = rawV0 > 100_000L
+            if (isMicroVolt) rawV0 /= 1000L
             var rawI0 = abs(parts.getOrNull(1)?.toLongOrNull() ?: 0L)
-            if (rawI0 > 100000L) rawI0 /= 1000L
+            if (rawI0 >= 10_000L || isMicroVolt) rawI0 /= 1000L
             val hwResistance = parts.getOrNull(2)?.toIntOrNull() ?: 0
             var rawV1 = parts.getOrNull(3)?.toLongOrNull() ?: 0L
-            if (rawV1 > 100000L) rawV1 /= 1000L
+            if (rawV1 > 100_000L) rawV1 /= 1000L
             var rawI1 = abs(parts.getOrNull(4)?.toLongOrNull() ?: 0L)
-            if (rawI1 > 100000L) rawI1 /= 1000L
+            if (rawI1 >= 10_000L || isMicroVolt) rawI1 /= 1000L
 
-            val deltaV_mv = abs(rawV1 - rawV0).toFloat()
+            val deltaV_mv = (abs(rawV1 - rawV0) * safeMult).toFloat()
             val deltaI_ma = abs(rawI1 - rawI0).toFloat()
 
-            val calculatedMohm = if (deltaI_ma > 10f) {
+            // Note: voltage_now/current_now delta reflects battery internal ESR (not USB cable resistance).
+            val calculatedMohm = if (deltaI_ma >= 50f) {
                 ((deltaV_mv / deltaI_ma) * 1000f).toInt()
             } else {
-                hwResistance
+                hwResistance.coerceAtLeast(0)
             }
             val voltageDropV = deltaV_mv / 1000f
+
+            val verdict = when {
+                deltaI_ma >= 50f && calculatedMohm > 0 -> "ESR Sel: $calculatedMohm mΩ"
+                hwResistance > 0 -> "ESR Kernel: $hwResistance mΩ"
+                else -> "ΔI < 50 mA (data tidak cukup)"
+            }
 
             CableBenchmarkResult(
                 isTested = true,
@@ -45,7 +54,7 @@ internal object LynxBatteryControlRepository {
                 resistanceMohm = calculatedMohm,
                 voltageDropV = voltageDropV,
                 starRating = 0,
-                qualityVerdict = if (calculatedMohm > 0) "${calculatedMohm} mΩ" else "-",
+                qualityVerdict = verdict,
                 maxRecommendedWatt = 0,
                 testTimestampMs = System.currentTimeMillis()
             )

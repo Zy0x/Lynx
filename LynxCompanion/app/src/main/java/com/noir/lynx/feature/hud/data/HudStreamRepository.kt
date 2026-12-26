@@ -36,12 +36,12 @@ class HudStreamRepository(private val context: Context) {
         val modLynxd = File("/data/adb/modules/Lynx/system/bin/lynxd")
         if (modLynxd.exists() && modLynxd.canExecute()) return modLynxd.absolutePath
 
-        // Tier 3: Standalone root binary in /data/local/tmp/lynxd
-        val tmpLynxd = File("/data/local/tmp/lynxd")
-        if (tmpLynxd.exists() && tmpLynxd.canExecute()) return tmpLynxd.absolutePath
+        // Tier 3: Root-owned standalone binary in /data/adb/lynx/bin/lynxd (never /data/local/tmp)
+        val standaloneLynxd = File("/data/adb/lynx/bin/lynxd")
+        if (standaloneLynxd.exists() && standaloneLynxd.canExecute()) return standaloneLynxd.absolutePath
 
         if (bundled.exists()) return bundled.absolutePath
-        if (tmpLynxd.exists()) return tmpLynxd.absolutePath
+        if (modLynxd.exists()) return modLynxd.absolutePath
         return null
     }
 
@@ -58,7 +58,8 @@ class HudStreamRepository(private val context: Context) {
             try {
                 // Execute unquoted path to avoid single/double quote nesting parsing bugs in Android sh/toybox
                 val suBin = com.noir.lynx.data.LynxRepository.getSuBinary()
-                child = ProcessBuilder(suBin, "-c", "exec $binPath hud stream")
+                val qBin = com.noir.lynx.core.shell.ShellEscape.quote(binPath)
+                child = ProcessBuilder(suBin, "-c", "exec $qBin hud stream")
                     .redirectError(File("/dev/null"))
                     .start()
                 process = child

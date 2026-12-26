@@ -81,9 +81,20 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
     }
 
     val caps = uiState.thermalCapabilities
-    val socBadge = when (caps?.socVendor?.lowercase()) {
-        "mediatek" -> "MediaTek"
-        "qcom" -> "Snapdragon"
+    val socRaw = caps?.socVendor?.lowercase().orEmpty()
+    val socBadge = when {
+        socRaw.contains("mediatek") || socRaw.contains("mtk") ||
+            socRaw.contains("helio") || socRaw.contains("dimensity") ||
+            Regex("\\bmt\\d").containsMatchIn(socRaw) -> "MediaTek"
+        socRaw.contains("qcom") || socRaw.contains("qualcomm") ||
+            socRaw.contains("snapdragon") || socRaw.contains("sdm") ||
+            socRaw.contains("msm") || socRaw.contains("kona") ||
+            socRaw.contains("taro") || socRaw.contains("lahaina") ||
+            socRaw.contains("kalama") || socRaw.contains("pineapple") ||
+            Regex("\\bsm\\d").containsMatchIn(socRaw) -> "Snapdragon"
+        socRaw.contains("exynos") -> "Exynos"
+        socRaw.contains("tensor") || Regex("\\bgs\\d").containsMatchIn(socRaw) -> "Tensor"
+        socRaw.contains("unisoc") || socRaw.contains("spreadtrum") || socRaw.contains("ums") -> "Unisoc"
         else -> "Generic"
     }
 

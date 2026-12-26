@@ -98,11 +98,12 @@ internal object LynxCpuProcessControlRepository {
     }
 
     suspend fun terminateProcess(pid: Int, packageName: String): Boolean = withContext(Dispatchers.IO) {
-        val cleanPkg = packageName.substringBefore(":").trim()
+        val cleanPkg = packageName.substringBefore(":").trim().replace(Regex("[^a-zA-Z0-9._]"), "")
+        if (pid <= 0) return@withContext false
         val script = if (cleanPkg.contains(".") && !cleanPkg.startsWith("com.noir.lynx") && !cleanPkg.startsWith("com.android.systemui")) {
-            "am force-stop '$cleanPkg' 2>/dev/null; kill -9 $pid 2>/dev/null; echo ok"
+            "(am force-stop '$cleanPkg' 2>/dev/null || kill -9 $pid 2>/dev/null) && echo ok"
         } else {
-            "kill -15 $pid 2>/dev/null || kill -9 $pid 2>/dev/null; echo ok"
+            "(kill -15 $pid 2>/dev/null || kill -9 $pid 2>/dev/null) && echo ok"
         }
         try {
             val res = Shell.cmd(script).exec()

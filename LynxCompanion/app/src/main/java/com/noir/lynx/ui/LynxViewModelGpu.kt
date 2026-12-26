@@ -110,25 +110,11 @@ fun LynxViewModel.setGpuLock(locked: Boolean) {
     val curGpu = _uiState.value.gpuInfo
     if (locked) {
         val targetFreq = if (curGpu.maxFreqMhz > 0) curGpu.maxFreqMhz else (curGpu.availFreqsMhz.maxOrNull() ?: 588)
-        activeGpuIntent = LynxViewModel.GpuIntent(
-            minMhz = targetFreq,
-            maxMhz = targetFreq,
-            isLocked = true,
-            timestamp = System.currentTimeMillis()
-        )
         setGpuFreq(targetFreq, targetFreq)
-        _uiState.update { it.copy(gpuInfo = it.gpuInfo.copy(minFreqMhz = targetFreq, maxFreqMhz = targetFreq, isLocked = true)) }
     } else {
         val minF = curGpu.availFreqsMhz.minOrNull() ?: 160
         val maxF = curGpu.availFreqsMhz.maxOrNull() ?: curGpu.maxFreqMhz
-        activeGpuIntent = LynxViewModel.GpuIntent(
-            minMhz = minF,
-            maxMhz = maxF,
-            isLocked = false,
-            timestamp = System.currentTimeMillis()
-        )
         setGpuFreq(minF, maxF)
-        _uiState.update { it.copy(gpuInfo = it.gpuInfo.copy(minFreqMhz = minF, maxFreqMhz = maxF, isLocked = false)) }
     }
 }
 
@@ -204,29 +190,35 @@ fun LynxViewModel.setGpuFeature(feature: GpuHardwareFeature, targetValue: String
         state.copy(gpuInfo = nextGpu)
     }
 
-    viewModelScope.launch {
-        when (feature.id) {
+    viewModelScope.launch(Dispatchers.IO) {
+        // Single authoritative write path per feature ID to avoid double-writes & conflicting formats
+        val specializedOk: Boolean? = when (feature.id) {
             "kgsl_force_bus_on" -> LynxRepository.setGpuBusAlwaysOn(boolVal)
             "adreno_force_rail" -> LynxRepository.setAdrenoForceRail(boolVal)
             "adreno_thermal_bypass", "mtk_gpufreq_thermal_bypass" -> LynxRepository.setGpuThermalBypass(boolVal)
-            "adreno_idle_timer" -> intVal?.let { LynxRepository.setGpuIdleTimer(it) }
-            "adreno_tz_target_load" -> intVal?.let { LynxRepository.setAdrenoTzTargetLoad(it) }
-            "adreno_pwrlevel" -> intVal?.let { LynxRepository.setAdrenoPwrLevel(it) }
-            "adrenoboost_level", "mtk_ged_boost_level" -> intVal?.let { LynxRepository.setGpuBoostLevel(it) }
+            "adreno_idle_timer" -> intVal?.let { LynxRepository.setGpuIdleTimer(it) } ?: false
+            "adreno_tz_target_load" -> intVal?.let { LynxRepository.setAdrenoTzTargetLoad(it) } ?: false
+            "adreno_pwrlevel" -> intVal?.let { LynxRepository.setAdrenoPwrLevel(it) } ?: false
+            "adrenoboost_level", "mtk_ged_boost_level" -> intVal?.let { LynxRepository.setGpuBoostLevel(it) } ?: false
             "mtk_frame_pacing", "ged_frame_pacing" -> LynxRepository.setGpuFramePacing(boolVal)
             "mtk_ultra_rescue", "fpsgo_ultra_rescue" -> LynxRepository.setFpsgoUltraRescue(boolVal)
-            "mtk_dvfs_margin", "ged_dvfs_margin" -> intVal?.let { LynxRepository.setMaliDvfsMargin(it) }
+            "mtk_dvfs_margin", "ged_dvfs_margin" -> intVal?.let { LynxRepository.setMaliDvfsMargin(it) } ?: false
             "mali_core_mask" -> LynxRepository.setMaliCoreMask(boolVal)
             "mali_power_policy" -> LynxRepository.setMaliPowerPolicy(targetValue)
             "devfreq_governor", "kernel_gpu_governor" -> LynxRepository.setGpuGovernor(targetValue)
+            else -> null
         }
 
-        val actualNodeValue = when (feature.id) {
-            "adreno_thermal_bypass", "adreno_bus_split_disable", "adreno_ifpc", "adreno_hwcg" -> if (boolVal) "0" else "1"
-            "mali_core_mask" -> if (boolVal) "0xFF" else "0x0F"
-            else -> targetValue
+        val result: WriteResult = if (specializedOk != null) {
+            if (specializedOk) WriteResult.Applied
+            else WriteResult.Rejected(readBack = prevValue)
+        } else {
+            val actualNodeValue = when (feature.id) {
+                "adreno_bus_split_disable", "adreno_ifpc", "adreno_hwcg" -> if (boolVal) "0" else "1"
+                else -> targetValue
+            }
+            LynxRepository.writeGpuFeature(feature.nodePath, actualNodeValue)
         }
-        val result = LynxRepository.writeGpuFeature(feature.nodePath, actualNodeValue)
         when (result) {
             is WriteResult.Applied -> {
                 // Feature applied successfully, UI is updated optimistically
@@ -409,6 +401,8 @@ fun LynxViewModel.applyGpuProfile(profile: String, context: android.content.Cont
             )
         )
     }
+    gpuFreqDebounceJob?.cancel()
+    gpuProfileJob?.cancel()
     gpuProfileJob = viewModelScope.launch(Dispatchers.IO) {
         val ok = if (fromMasterProfile && LynxRepository.isModuleInstalled() && profile == _uiState.value.state.activeProfile.let {
                 when (it) { "powersave" -> "battery"; "balance", "balanced" -> "balanced"; "performance" -> "esports"; "extreme" -> "extreme"; else -> "" }
@@ -417,6 +411,7 @@ fun LynxViewModel.applyGpuProfile(profile: String, context: android.content.Cont
         } else {
             LynxRepository.applyGpuProfile(profile, curGpu)
         }
+        ensureActive()
         if (ok) {
             val label = when (profile) {
                 "battery" -> "Profil GPU Hemat Daya Aktif"

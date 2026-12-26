@@ -97,7 +97,7 @@ function renderUI(state) {
     const ocFloor = document.getElementById('oc-floor-slider');
     const ocFloorVal = document.getElementById('oc-floor-val');
     if (ocFloor && !ocFloor.matches(':active')) {
-        const val = (state.overclock && state.overclock.cpu_floor_ratio) || 85;
+        const val = (state.overclock && state.overclock.cpu_floor_ratio != null) ? state.overclock.cpu_floor_ratio : 85;
         ocFloor.value = val;
         if (ocFloorVal) ocFloorVal.textContent = `${val}%`;
     }
@@ -106,7 +106,7 @@ function renderUI(state) {
     const zramSlider = document.getElementById('zram-slider');
     const zramVal = document.getElementById('zram-val');
     if (zramSlider && !zramSlider.matches(':active')) {
-        const mb = (state.memory && state.memory.zram_size_mb) || 2048;
+        const mb = (state.memory && state.memory.zram_size_mb != null) ? state.memory.zram_size_mb : 2048;
         zramSlider.value = mb;
         if (zramVal) zramVal.textContent = `${mb} MB`;
     }
@@ -114,7 +114,7 @@ function renderUI(state) {
     const swapSlider = document.getElementById('swap-slider');
     const swapVal = document.getElementById('swap-val');
     if (swapSlider && !swapSlider.matches(':active')) {
-        const sw = (state.memory && state.memory.swappiness) || 80;
+        const sw = (state.memory && state.memory.swappiness != null) ? state.memory.swappiness : 80;
         swapSlider.value = sw;
         if (swapVal) swapVal.textContent = sw;
     }
@@ -156,13 +156,13 @@ function renderUI(state) {
 
     const smartTaperingToggle = document.getElementById('smart-tapering-toggle');
     if (smartTaperingToggle && !smartTaperingToggle.matches(':focus')) {
-        smartTaperingToggle.checked = !!(state.charging && state.charging.smart_tapering_enabled);
+        smartTaperingToggle.checked = (state.charging && state.charging.smart_tapering_enabled != null) ? !!state.charging.smart_tapering_enabled : true;
     }
 
     const tempSlider = document.getElementById('temp-cutoff-slider');
     const tempVal = document.getElementById('temp-cutoff-val');
     if (tempSlider && !tempSlider.matches(':active')) {
-        const c = (state.charging && state.charging.temp_cutoff_c) || 45;
+        const c = (state.charging && state.charging.temp_cutoff_c != null) ? state.charging.temp_cutoff_c : 45;
         tempSlider.value = c;
         if (tempVal) tempVal.textContent = `${c}°C`;
     }
@@ -170,7 +170,7 @@ function renderUI(state) {
     const currentSlider = document.getElementById('current-limit-slider');
     const currentVal = document.getElementById('current-limit-val');
     if (currentSlider && !currentSlider.matches(':active')) {
-        const ma = (state.charging && state.charging.limit_current_ma) || 1500;
+        const ma = (state.charging && state.charging.limit_current_ma != null) ? state.charging.limit_current_ma : 1500;
         currentSlider.value = ma;
         if (currentVal) currentVal.textContent = `${ma} mA`;
     }
@@ -228,8 +228,8 @@ function renderUI(state) {
     const tcpBtn = document.getElementById(`tcp-${tcp}`);
     if (tcpBtn) tcpBtn.classList.add('active');
 
-    // Display Refresh Rate Active Button
-    const rr = (state.display_touch && state.display_touch.refresh_rate_lock) || 120;
+    // Display Refresh Rate Active Button (0 = Auto/Unlocked, must NOT coerce to 120!)
+    const rr = (state.display_touch && state.display_touch.refresh_rate_lock != null) ? state.display_touch.refresh_rate_lock : 0;
     document.querySelectorAll('#refresh-rate-container button').forEach(b => b.classList.remove('active'));
     const rrBtn = document.getElementById(`rr-${rr}`);
     if (rrBtn) rrBtn.classList.add('active');
@@ -272,6 +272,18 @@ async function updateStateKey(key, value, isString = false) {
             return;
         }
     }
+    if (key === 'overclock.enabled' && (value === true || value === 'true')) {
+        if (!confirm('PERINGATAN: Mode Kernel Overclock (OC) menaikkan floor clock CPU/GPU sehingga konsumsi daya & suhu meningkat. Lanjutkan?')) {
+            await syncState();
+            return;
+        }
+    }
+    if (key === 'charging.bypass_enabled' && (value === true || value === 'true')) {
+        if (!confirm('PERINGATAN: Bypass Charging menghentikan arus pengisian ke sel baterai (single-path PMIC dapat memutus daya input). Pastikan charger terhubung. Lanjutkan?')) {
+            await syncState();
+            return;
+        }
+    }
     isUpdating = true;
     logToConsole(`Updating ${key} -> ${value}...`);
     const type = typeof value === 'boolean' ? 'bool' : isString ? 'str' : 'val';
@@ -298,7 +310,7 @@ async function updateStateKey(key, value, isString = false) {
         } else if (key === 'memory.swappiness') {
             await execCmd(`${LYNXD} memory vm-set swappiness ${shellQuote(value)} >/dev/null 2>&1`);
         } else if (key === 'memory.zram_size_mb') {
-            await execCmd(`${LYNXD} memory zram-set ${shellQuote('size=' + value)} >/dev/null 2>&1`);
+            await execCmd(`${LYNXD} memory zram-set ${shellQuote('size=' + value + 'MB')} >/dev/null 2>&1`);
         } else if (key === 'network.wifi_ping_stabilizer') {
             const nMode = (value === true || value === 'true') ? 'gaming' : 'oem';
             await execCmd(`${LYNXD} network preset ${shellQuote(nMode)} >/dev/null 2>&1`);
@@ -323,9 +335,9 @@ window.toggleAutoCut = function(el) {
 
 async function toggleAdbKeepAlive(enabled) {
     const portEl = document.getElementById('adb-custom-port');
-    const port = portEl ? parseInt(portEl.value, 10) || 5555 : 5555;
+    const port = Math.max(1024, Math.min(65535, portEl ? parseInt(portEl.value, 10) || 5555 : 5555));
     if (enabled) {
-        await execCmd(`${LYNXD} adb enable ${port}`);
+        await execCmd(`${LYNXD} adb enable ${shellQuote(port)}`);
         logToConsole(`ADB Keep-Alive locked on port ${port}`, 'success');
     } else {
         await execCmd(`${LYNXD} adb disable`);
@@ -341,7 +353,7 @@ async function applyAdbPort() {
         logToConsole(`Port tidak valid! Masukkan port 1024 - 65535`, 'error');
         return;
     }
-    await execCmd(`${LYNXD} adb set-port ${port}`);
+    await execCmd(`${LYNXD} adb set-port ${shellQuote(port)}`);
     logToConsole(`ADB Custom Port locked to ${port}`, 'success');
     await syncState();
 }
@@ -379,7 +391,7 @@ async function setProfile(profile) {
     } else if (mapped === 'dormant') {
         await execCmd(`${LYNXD} daemon stop >/dev/null 2>&1; ${LYNXD} profile revert`);
     } else {
-        await execCmd(`${LYNXD} profile apply "${mapped}"`);
+        await execCmd(`${LYNXD} profile apply ${shellQuote(mapped)}`);
     }
     pollNativeStatus();
 }
@@ -531,7 +543,8 @@ async function pollTelemetry() {
                 const engineBadge = document.getElementById('engine-status-badge');
                 if (engineBadge) {
                     if (data.daemon.running) {
-                        engineBadge.innerHTML = `<span style="color:var(--accent-cyan);">● lynxd (${data.daemon.pid || ''})</span>`;
+                        const safePid = escapeHtml(data.daemon.pid || '');
+                        engineBadge.innerHTML = `<span style="color:var(--accent-cyan);">● lynxd (${safePid})</span>`;
                     } else {
                         engineBadge.innerHTML = `<span style="color:var(--text-secondary);">○ lynxd</span>`;
                     }
@@ -563,7 +576,8 @@ async function pollNativeStatus() {
             const engineBadge = document.getElementById('engine-status-badge');
             if (engineBadge) {
                 if (status.daemon && status.daemon.running) {
-                    engineBadge.innerHTML = `<span style="color:var(--accent-cyan);">● lynxd (${status.daemon.pid})</span>`;
+                    const safePid = escapeHtml(status.daemon.pid || '');
+                    engineBadge.innerHTML = `<span style="color:var(--accent-cyan);">● lynxd (${safePid})</span>`;
                 } else {
                     engineBadge.innerHTML = `<span style="color:var(--text-secondary);">○ lynxd</span>`;
                 }
@@ -653,20 +667,20 @@ async function loadClusterTopology(forceRebuild = false) {
                     item.className = 'cluster-item';
                     item.id = `cluster-item-${c.id}`;
 
-                    // Governor dropdown options
-                    const govOptions = (c.avail_govs || []).map(g => 
-                        `<option value="${g}" ${g === c.cur_gov ? 'selected' : ''}>${g}</option>`
+                    // Governor dropdown options (escaped)
+                    const govOptions = (c.avail_govs || []).map(g =>
+                        `<option value="${escapeHtml(g)}" ${g === c.cur_gov ? 'selected' : ''}>${escapeHtml(g)}</option>`
                     ).join('');
 
                     // Frequency options for min & max dropdowns
                     const minOptions = (c.avail_freqs || []).map(f => {
                         const mhz = Math.round(f / 1000);
-                        return `<option value="${f}" ${f === c.cur_min ? 'selected' : ''}>${mhz} MHz</option>`;
+                        return `<option value="${escapeHtml(f)}" ${f === c.cur_min ? 'selected' : ''}>${mhz} MHz</option>`;
                     }).join('');
 
                     const maxOptions = (c.avail_freqs || []).map(f => {
                         const mhz = Math.round(f / 1000);
-                        return `<option value="${f}" ${f === c.cur_max ? 'selected' : ''}>${mhz} MHz</option>`;
+                        return `<option value="${escapeHtml(f)}" ${f === c.cur_max ? 'selected' : ''}>${mhz} MHz</option>`;
                     }).join('');
 
                     const lockSvg = c.is_locked 
@@ -676,8 +690,8 @@ async function loadClusterTopology(forceRebuild = false) {
                     item.innerHTML = `
                         <div class="cluster-header">
                             <div>
-                                <span class="cluster-name">Policy ${c.id}: ${c.role}</span>
-                                <div style="font-size: 11px; color: var(--text-secondary); margin-top:2px;">Cores: ${c.cpus}</div>
+                                <span class="cluster-name">Policy ${escapeHtml(c.id)}: ${escapeHtml(c.role)}</span>
+                                <div style="font-size: 11px; color: var(--text-secondary); margin-top:2px;">Cores: ${escapeHtml(c.cpus)}</div>
                             </div>
                         </div>
                         <div style="display: flex; gap: 8px; align-items: flex-end; margin-top: 10px;">
@@ -720,9 +734,9 @@ async function toggleClusterLock(policyId, shouldLock) {
     const cluster = clusterTopology.find(c => c.id === policyId);
     const min = cluster ? cluster.cur_min : 0;
     const max = cluster ? cluster.cur_max : 0;
-    const cmd = shouldLock 
-        ? `${LYNXD} cluster lock ${policyId} ${min} ${max}`
-        : `${LYNXD} cluster unlock ${policyId}`;
+    const cmd = shouldLock
+        ? `${LYNXD} cluster lock ${shellQuote(policyId)} ${shellQuote(min)} ${shellQuote(max)}`
+        : `${LYNXD} cluster unlock ${shellQuote(policyId)}`;
     const res = await execCmd(cmd);
     if (res.errno === 0) {
         logToConsole(`Cluster ${policyId} ${shouldLock ? 'locked' : 'unlocked'}.`, 'success');
@@ -738,7 +752,7 @@ async function setClusterFreq(policyId, minFreq, maxFreq) {
     const targetMax = maxFreq !== null ? maxFreq : (cluster ? cluster.cur_max : 0);
 
     logToConsole(`Setting Policy ${policyId} Freq: Min=${Math.round(targetMin/1000)}MHz Max=${Math.round(targetMax/1000)}MHz...`);
-    const cmd = `${LYNXD} cluster set_freq ${policyId} ${targetMin} ${targetMax}`;
+    const cmd = `${LYNXD} cluster set_freq ${shellQuote(policyId)} ${shellQuote(targetMin)} ${shellQuote(targetMax)}`;
     const res = await execCmd(cmd);
     if (res.errno === 0) {
         logToConsole(`Policy ${policyId} frequency applied.`, 'success');
@@ -754,7 +768,7 @@ async function setClusterFreq(policyId, minFreq, maxFreq) {
 
 async function setClusterGov(policyId, gov) {
     logToConsole(`Setting Policy ${policyId} Governor: ${gov}...`);
-    const cmd = `${LYNXD} cluster set_gov ${policyId} ${gov}`;
+    const cmd = `${LYNXD} cluster set-gov ${shellQuote(policyId)} ${shellQuote(gov)}`;
     const res = await execCmd(cmd);
     if (res.errno === 0) {
         logToConsole(`Policy ${policyId} governor set to ${gov}.`, 'success');
@@ -797,7 +811,7 @@ async function flashAnyKernel() {
     if (!confirmFlash) return;
 
     logToConsole(`Memulai flashing AnyKernel3: ${zipPath}...`, 'warn');
-    const cmd = `${LYNXD} flasher flash "${zipPath}"`;
+    const cmd = `${LYNXD} flasher flash ${shellQuote(zipPath)}`;
     const res = await execCmd(cmd);
     const output = res.stdout || res.stderr || "";
     logToConsole(output, res.errno === 0 ? 'success' : 'error');
@@ -831,13 +845,21 @@ async function loadBackups() {
                     const mb = (b.size / (1024 * 1024)).toFixed(1);
                     const item = document.createElement('div');
                     item.className = 'backup-item';
-                    item.innerHTML = `
-                        <div>
-                            <div class="backup-name">${b.name}</div>
-                            <div class="backup-sub">${mb} MB • ${b.date || ''}</div>
-                        </div>
-                        <button class="btn-small" onclick="restoreBoot('${b.path}')">Restore</button>
-                    `;
+                    const info = document.createElement('div');
+                    const nameDiv = document.createElement('div');
+                    nameDiv.className = 'backup-name';
+                    nameDiv.textContent = String(b.name || '');
+                    const subDiv = document.createElement('div');
+                    subDiv.className = 'backup-sub';
+                    subDiv.textContent = `${mb} MB • ${b.date || ''}`;
+                    info.appendChild(nameDiv);
+                    info.appendChild(subDiv);
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-small';
+                    btn.textContent = 'Restore';
+                    btn.addEventListener('click', () => restoreBoot(String(b.path || '')));
+                    item.appendChild(info);
+                    item.appendChild(btn);
                     container.appendChild(item);
                 });
             } else {
@@ -854,7 +876,7 @@ async function restoreBoot(path) {
     if (!confirmRestore) return;
 
     logToConsole(`Memulihkan partisi dari ${path}...`, 'warn');
-    const res = await execCmd(`${LYNXD} flasher restore "${path}"`);
+    const res = await execCmd(`${LYNXD} flasher restore ${shellQuote(path)}`);
     logToConsole(res.stdout || res.stderr || "Restore selesai.", res.errno === 0 ? 'success' : 'error');
 }
 
@@ -871,11 +893,13 @@ async function openNativeApp() {
 // ----------------------------------------------------------------
 
 async function setRefreshRate(hz) {
-    logToConsole(`Mengubah refresh rate ke ${hz} Hz...`);
-    const res = await execCmd(`${LYNXD} display set-refresh-rate ${hz}`);
+    const safeHz = parseInt(hz, 10);
+    if (isNaN(safeHz) || safeHz < 0 || safeHz > 240) return;
+    logToConsole(`Mengubah refresh rate ke ${safeHz} Hz...`);
+    const res = await execCmd(`${LYNXD} display set-refresh-rate ${shellQuote(safeHz)}`);
     logToConsole(res.stdout || "Refresh rate disetel", 'success');
     document.querySelectorAll('#refresh-rate-container button').forEach(b => b.classList.remove('active'));
-    const btn = document.getElementById(`rr-${hz}`);
+    const btn = document.getElementById(`rr-${safeHz}`);
     if (btn) btn.classList.add('active');
 }
 
@@ -929,7 +953,7 @@ async function applyWebTouchPrecision() {
     const gameMode = gmChk ? gmChk.checked : true;
     const irqBig = irqChk ? irqChk.checked : true;
     await execCmd(
-        `${LYNXD} state set display_touch.nvt_micro_gain=${gain} display_touch.nvt_edge_guard_px=${eg} display_touch.nvt_game_mode=${gameMode} display_touch.touch_irq_big_cores=${irqBig}`
+        `${LYNXD} state set ${shellQuote(`display_touch.nvt_micro_gain=${gain}`)} ${shellQuote(`display_touch.nvt_edge_guard_px=${eg}`)} ${shellQuote(`display_touch.nvt_game_mode=${gameMode}`)} ${shellQuote(`display_touch.touch_irq_big_cores=${irqBig}`)}`
     );
     const res = await execCmd(`${LYNXD} touch-precision apply-hardware`);
     logToConsole(res.stdout || "Touch Micro-Sense diterapkan", 'success');
@@ -976,13 +1000,13 @@ async function loadWebVmTunables() {
 }
 
 async function setWebVmTunable(param, val) {
-    const res = await execCmd(`${LYNXD} memory vm-set ${param} ${val}`);
+    const res = await execCmd(`${LYNXD} memory vm-set ${shellQuote(param)} ${shellQuote(val)}`);
     logToConsole(res.stdout || `VM ${param} disetel ke ${val}`, 'info');
 }
 
 async function applyWebVmPreset(preset) {
     logToConsole(`Menerapkan preset VM '${preset}'...`);
-    const res = await execCmd(`${LYNXD} memory vm-preset ${preset}`);
+    const res = await execCmd(`${LYNXD} memory vm-preset ${shellQuote(preset)}`);
     logToConsole(res.stdout || `Preset VM '${preset}' diterapkan`, 'success');
     await loadWebVmTunables();
     document.querySelectorAll('#btn-vm-gaming, #btn-vm-balanced, #btn-vm-battery').forEach(b => b.classList.remove('active'));
@@ -1017,7 +1041,7 @@ async function loadTcpCongestion() {
 
 async function setTcpCongestion(alg) {
     logToConsole(`Menyetel TCP Congestion Control ke ${alg}...`);
-    const res = await execCmd(`${LYNXD} network set_algo ${alg}`);
+    const res = await execCmd(`${LYNXD} network set_algo ${shellQuote(alg)}`);
     logToConsole(res.stdout || `TCP disetel ke ${alg}`, 'success');
     await updateStateKey('network.tcp_congestion', alg, true);
     document.querySelectorAll('#tcp-container button').forEach(b => b.classList.remove('active'));
@@ -1053,26 +1077,51 @@ async function loadWebBoefflaAndDoze() {
     }
 }
 
+async function loadWebSecurityAndPrintk() {
+    try {
+        const sRes = await execCmd('getenforce 2>/dev/null');
+        const label = document.getElementById('selinux-mode-label');
+        if (label && sRes.errno === 0 && sRes.stdout) {
+            const mode = sRes.stdout.trim().toLowerCase();
+            if (mode.includes('enforc')) {
+                label.textContent = 'Enforcing';
+                label.style.color = 'var(--accent-green)';
+            } else if (mode.includes('permiss')) {
+                label.textContent = 'Permissive';
+                label.style.color = 'var(--accent-red)';
+            }
+        }
+        const pRes = await execCmd('cat /proc/sys/kernel/printk 2>/dev/null');
+        const pToggle = document.getElementById('printk-toggle');
+        if (pToggle && pRes.errno === 0 && pRes.stdout) {
+            const first = parseInt(pRes.stdout.trim().split(/\s+/)[0], 10);
+            if (!isNaN(first)) pToggle.checked = first <= 1;
+        }
+    } catch (e) {}
+}
+
 async function toggleWebAggressiveDoze(enabled) {
     const p = enabled ? '1' : '0';
     logToConsole(`Menyetel Aggressive Doze ke ${enabled ? 'Aktif' : 'Nonaktif'}...`);
-    const res = await execCmd(`${LYNXD} system set-doze ${p}`);
+    const res = await execCmd(`${LYNXD} system set-doze ${shellQuote(p)}`);
     logToConsole(res.stdout || `Aggressive Doze diperbarui`, 'success');
 }
 
 async function setSelinux(val) {
-    const res = await execCmd(`${LYNXD} system set-selinux ${val}`);
-    logToConsole(res.stdout || `SELinux mode updated`, 'info');
-    const label = document.getElementById('selinux-mode-label');
-    if (label) {
-        label.textContent = val === '1' ? 'Enforcing' : 'Permissive';
-        label.style.color = val === '1' ? 'var(--accent-green)' : 'var(--accent-red)';
+    if (String(val) === '0') {
+        if (!confirm('PERINGATAN KEAMANAN: Menyetel SELinux ke Permissive menonaktifkan isolasi keamanan Android. Lanjutkan?')) {
+            return;
+        }
     }
+    const safeVal = String(val) === '0' ? '0' : '1';
+    const res = await execCmd(`${LYNXD} system set-selinux ${shellQuote(safeVal)}`);
+    logToConsole(res.stdout || `SELinux mode updated`, 'info');
+    await loadWebSecurityAndPrintk();
 }
 
 async function setPrintkSilent(silent) {
     const param = silent ? 'silent' : 'verbose';
-    const res = await execCmd(`${LYNXD} system set-printk ${param}`);
+    const res = await execCmd(`${LYNXD} system set-printk ${shellQuote(param)}`);
     logToConsole(res.stdout || `Printk set to ${param}`, 'info');
 }
 
@@ -1084,19 +1133,20 @@ async function loadApplist() {
         container.innerHTML = '';
         if (res.stdout) {
             const apps = res.stdout.trim().split('\n').filter(Boolean);
-            apps.slice(0, 15).forEach(pkg => {
+            apps.forEach(pkg => {
                 const chip = document.createElement('div');
                 chip.style.cssText = 'background:var(--bg-elevated); border:1px solid var(--border-glass); border-radius:8px; padding:4px 8px; font-size:11px; display:flex; align-items:center; gap:6px; color:var(--accent-green);';
                 const label = pkg.split('.').pop() || pkg;
-                chip.innerHTML = `<span>${label}</span><span style="cursor:pointer; color:var(--text-secondary); font-size:14px; line-height:1;" onclick="removeAppFromWhitelist('${pkg}')">&times;</span>`;
+                const nameSpan = document.createElement('span');
+                nameSpan.textContent = label;
+                const rmSpan = document.createElement('span');
+                rmSpan.style.cssText = 'cursor:pointer; color:var(--text-secondary); font-size:16px; min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center;';
+                rmSpan.textContent = '×';
+                rmSpan.addEventListener('click', () => removeAppFromWhitelist(pkg));
+                chip.appendChild(nameSpan);
+                chip.appendChild(rmSpan);
                 container.appendChild(chip);
             });
-            if (apps.length > 15) {
-                const more = document.createElement('div');
-                more.style.cssText = 'font-size:10px; color:var(--text-secondary); align-self:center;';
-                more.textContent = `+${apps.length - 15} game lainnya`;
-                container.appendChild(more);
-            }
         }
     } catch (e) {}
 }
@@ -1105,14 +1155,14 @@ async function addAppToWhitelist() {
     const input = document.getElementById('applist-input');
     if (!input || !input.value.trim()) return;
     const pkg = input.value.trim();
-    await execCmd(`${LYNXD} applist add "${pkg}"`);
+    await execCmd(`${LYNXD} applist add ${shellQuote(pkg)}`);
     input.value = '';
     logToConsole(`Menambahkan ${pkg} ke whitelist game`, 'success');
     loadApplist();
 }
 
 async function removeAppFromWhitelist(pkg) {
-    await execCmd(`${LYNXD} applist remove "${pkg}"`);
+    await execCmd(`${LYNXD} applist remove ${shellQuote(pkg)}`);
     logToConsole(`Menghapus ${pkg} dari whitelist game`, 'info');
     loadApplist();
 }
@@ -1172,7 +1222,7 @@ async function pollGpuInfo() {
                     const isQcom = (data.vendor && (data.vendor.toLowerCase().includes('adreno') || data.vendor.toLowerCase().includes('qualcomm')));
                     const isMtk = (data.vendor && (data.vendor.toLowerCase().includes('mali') || data.vendor.toLowerCase().includes('mediatek')));
                     const scalingName = isQcom ? 'Devfreq' : (isMtk ? 'DVFS' : 'Scaling');
-                    freqSel.innerHTML = `<option value="0">Auto (Dynamic ${scalingName} / Hemat Idle)</option>`;
+                    freqSel.innerHTML = `<option value="0">Auto (Dynamic ${escapeHtml(scalingName)} / Hemat Idle)</option>`;
                     // Sort descending for gamer intuition: highest clock first!
                     const sortedFreqs = [...data.avail_freqs].sort((a, b) => b - a);
                     const maxFreq = sortedFreqs[0];
@@ -1200,7 +1250,7 @@ async function setWebGpuFreq(freqMhz) {
         logToConsole(res.stdout || "GPU dikembalikan ke Auto Dynamic Scaling", 'success');
     } else {
         logToConsole(`Mengunci frekuensi GPU ke ${freq} MHz...`);
-        const res = await execCmd(`${LYNXD} gpu set_freq ${freq} ${freq}`);
+        const res = await execCmd(`${LYNXD} gpu set_freq ${shellQuote(freq)} ${shellQuote(freq)}`);
         logToConsole(res.stdout || `GPU OPP ${freq} MHz berhasil dikunci`, 'success');
     }
 }
@@ -1209,18 +1259,19 @@ async function setWebGpuGov(gov) {
     if (!gov) return;
     const cleanGov = gov.startsWith('ged_mode_') ? gov.replace('ged_mode_', '') : gov;
     logToConsole(`Menyetel governor GPU ke ${gov}...`);
-    const res = await execCmd(`${LYNXD} gpu set_gov ${cleanGov}`);
+    const res = await execCmd(`${LYNXD} gpu set_gov ${shellQuote(cleanGov)}`);
     logToConsole(res.stdout || `Governor GPU ${gov} diterapkan`, 'success');
 }
 
 async function setWebGpuBoost(lvl) {
-    logToConsole(`Menyetel tingkat GPU Boost ke Level ${lvl}...`);
-    const res = await execCmd(`${LYNXD} gpu set_boost ${lvl}`);
-    logToConsole(res.stdout || `GPU Boost level ${lvl} diterapkan`, 'success');
+    const safeLvl = Math.max(0, Math.min(3, parseInt(lvl, 10) || 0));
+    logToConsole(`Menyetel tingkat GPU Boost ke Level ${safeLvl}...`);
+    const res = await execCmd(`${LYNXD} gpu set_boost ${shellQuote(safeLvl)}`);
+    logToConsole(res.stdout || `GPU Boost level ${safeLvl} diterapkan`, 'success');
     [0, 1, 2].forEach(b => {
         const btn = document.getElementById(`web-btn-gpu-${b}`);
         if (btn) {
-            if (b === lvl) btn.classList.add('active');
+            if (b === safeLvl) btn.classList.add('active');
             else btn.classList.remove('active');
         }
     });
@@ -1228,7 +1279,7 @@ async function setWebGpuBoost(lvl) {
 
 async function setWebGovPreset(preset) {
     logToConsole(`Menerapkan preset governor schedutil: ${preset}...`);
-    const res = await execCmd(`${LYNXD} cluster set-schedutil-preset ${preset}`);
+    const res = await execCmd(`${LYNXD} cluster set-schedutil-preset ${shellQuote(preset)}`);
     logToConsole(res.stdout || `Governor preset ${preset} diterapkan`, 'success');
     ['resp', 'bal', 'power'].forEach(p => {
         const btn = document.getElementById(`web-btn-gov-${p}`);
@@ -1253,8 +1304,9 @@ function renderThermalZones(zones) {
 
         const item = document.createElement('div');
         item.className = 'thermal-pill';
+        const dispType = type.length > 14 ? type.substring(0, 12) + '..' : type;
         item.innerHTML = `
-            <span class="thermal-type">${type.length > 14 ? type.substring(0, 12) + '..' : type}</span>
+            <span class="thermal-type">${escapeHtml(dispType)}</span>
             <span class="thermal-val" style="color: ${color};">${temp}°C</span>
         `;
         container.appendChild(item);
@@ -1290,10 +1342,14 @@ async function pollThermalZones() {
 
                         const item = document.createElement('div');
                         item.className = 'thermal-pill';
-                        item.innerHTML = `
-                            <span class="thermal-type">${type.length > 14 ? type.substring(0, 12) + '..' : type}</span>
-                            <span class="thermal-val" style="color: ${color};">${temp}°C</span>
-                        `;
+                        const typeSpan = document.createElement('span');
+                        typeSpan.className = 'thermal-type';
+                        typeSpan.textContent = type.length > 14 ? type.substring(0, 12) + '..' : type;
+                        const valSpan = document.createElement('span');
+                        valSpan.className = 'thermal-val';
+                        valSpan.style.color = color;
+                        valSpan.textContent = `${temp}°C`;
+                        item.append(typeSpan, valSpan);
                         container.appendChild(item);
                     }
                 });
@@ -1321,10 +1377,13 @@ async function pollWebWakelocks() {
                         const sec = Math.round(parseInt(ms, 10) / 1000);
                         const item = document.createElement('div');
                         item.className = 'wakelock-item';
-                        item.innerHTML = `
-                            <span class="wakelock-name">${name}</span>
-                            <span class="wakelock-stat">${count}x wake • ${sec}s</span>
-                        `;
+                        const nameSpan = document.createElement('span');
+                        nameSpan.className = 'wakelock-name';
+                        nameSpan.textContent = name;
+                        const statSpan = document.createElement('span');
+                        statSpan.className = 'wakelock-stat';
+                        statSpan.textContent = `${count}x wake • ${sec}s`;
+                        item.append(nameSpan, statSpan);
                         list.appendChild(item);
                     }
                 });
@@ -1389,7 +1448,7 @@ async function loadIoDevices() {
 async function setWebIoSched(dev, sched) {
     if (!/^[A-Za-z0-9_-]+$/.test(dev) || !/^[A-Za-z0-9_-]+$/.test(sched)) return;
     logToConsole(`Menyetel scheduler ${dev} ke ${sched}...`);
-    const res = await execCmd(`${LYNXD} io set_scheduler "${dev}" "${sched}"`);
+    const res = await execCmd(`${LYNXD} io set_scheduler ${shellQuote(dev)} ${shellQuote(sched)}`);
     let result = null;
     try { result = JSON.parse(res.stdout); } catch (_) { /* Older engines have no verified result contract. */ }
     if (res.errno === 0 && result?.ok === true && result.updated > 0) {
@@ -1437,7 +1496,11 @@ async function runDeepScan() {
             container.innerHTML = '<div style="font-size:12px; color:var(--accent-red); text-align:center; padding:16px 0;">Gagal menjalankan pemindaian sysfs.</div>';
         }
     } catch (e) {
-        container.innerHTML = `<div style="font-size:12px; color:var(--accent-red); text-align:center; padding:16px 0;">Error: ${e.message}</div>`;
+        container.textContent = '';
+        const errDiv = document.createElement('div');
+        errDiv.style.cssText = 'font-size:12px; color:var(--accent-red); text-align:center; padding:16px 0;';
+        errDiv.textContent = `Error: ${e.message}`;
+        container.appendChild(errDiv);
     } finally {
         if (btn) {
             btn.textContent = 'Pindai Seluruh Sistem & Hardware (Deep Scan)';
@@ -1480,20 +1543,20 @@ function renderDeepTunables() {
         const card = document.createElement('div');
         card.className = 'tunable-card';
 
-        // Description & Tips
+        // Description & Tips (escaped against DOM XSS)
         let descHtml = '';
         if (t.desc && t.desc.trim()) {
             descHtml = `<div style="font-size:11px; color:var(--text-secondary); margin-bottom:6px; line-height:1.4;">${escapeHtml(t.desc)}</div>`;
         }
         let recHtml = '';
         if (t.recommendation && t.recommendation.trim()) {
-            recHtml = `<div style="font-size:10px; color:var(--accent-green); background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); border-radius:6px; padding:4px 8px; margin-bottom:8px;"><b>Tips:</b> ${t.recommendation}</div>`;
+            recHtml = `<div style="font-size:10px; color:var(--accent-green); background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); border-radius:6px; padding:4px 8px; margin-bottom:8px;"><b>Tips:</b> ${escapeHtml(t.recommendation)}</div>`;
         }
 
         // Help text banner (extracting '#' comment lines)
         let helpHtml = '';
         if (t.help && t.help.trim()) {
-            helpHtml = `<div class="tunable-help"><b># Petunjuk Kernel:</b> ${t.help}</div>`;
+            helpHtml = `<div class="tunable-help"><b># Petunjuk Kernel:</b> ${escapeHtml(t.help)}</div>`;
         }
 
         // Control element based on auto-discovered type
@@ -1504,7 +1567,7 @@ function renderDeepTunables() {
                 <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
                     <span style="font-size:11.5px; color:var(--text-secondary);">Status: <b style="color:${isChecked ? 'var(--accent-green)' : 'var(--text-muted)'}">${isChecked ? 'Aktif (1)' : 'Mati (0)'}</b></span>
                     <label class="switch">
-                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="applyDeepTunable('${t.path}', this.checked ? '1' : '0')">
+                        <input type="checkbox" class="tunable-bool-input" ${isChecked ? 'checked' : ''}>
                         <span class="slider"></span>
                     </label>
                 </div>
@@ -1513,11 +1576,11 @@ function renderDeepTunables() {
             const optsHtml = t.options.map(opt => {
                 const val = typeof opt === 'object' ? opt.value : opt;
                 const lbl = typeof opt === 'object' ? (opt.label || opt.value) : opt;
-                return `<option value="${val}" ${val === t.value ? 'selected' : ''}>${lbl}</option>`;
+                return `<option value="${escapeHtml(val)}" ${val === t.value ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
             }).join('');
             ctrlHtml = `
                 <div style="display:flex; gap:8px; width:100%;">
-                    <select class="tunable-input" id="tunable-input-${idx}" onchange="applyDeepTunable('${t.path}', this.value)" style="flex:1;">
+                    <select class="tunable-input tunable-select-input" id="tunable-input-${idx}" style="flex:1;">
                         ${optsHtml}
                     </select>
                 </div>
@@ -1525,8 +1588,8 @@ function renderDeepTunables() {
         } else {
             ctrlHtml = `
                 <div class="tunable-ctrl-row">
-                    <input type="text" class="tunable-input" id="tunable-input-${idx}" value="${t.value || ''}">
-                    <button class="btn-tunable-apply" onclick="applyDeepTunable('${t.path}', document.getElementById('tunable-input-${idx}').value)">
+                    <input type="text" class="tunable-input" id="tunable-input-${idx}" value="${escapeHtml(t.value ?? '')}">
+                    <button class="btn-tunable-apply">
                         Terapkan
                     </button>
                 </div>
@@ -1536,23 +1599,29 @@ function renderDeepTunables() {
         card.innerHTML = `
             <div class="tunable-header">
                 <div>
-                    <div class="tunable-title">${t.name}</div>
-                    <div class="tunable-path">${t.path}</div>
+                    <div class="tunable-title">${escapeHtml(t.name)}</div>
+                    <div class="tunable-path">${escapeHtml(t.path)}</div>
                 </div>
-                <span class="tunable-cat-badge">${t.category || 'General'}</span>
+                <span class="tunable-cat-badge">${escapeHtml(t.category || 'General')}</span>
             </div>
             ${descHtml}
             ${recHtml}
             ${helpHtml}
             ${ctrlHtml}
         `;
+        const boolEl = card.querySelector('.tunable-bool-input');
+        if (boolEl) boolEl.addEventListener('change', () => applyDeepTunable(t.path, boolEl.checked ? '1' : '0'));
+        const selEl = card.querySelector('.tunable-select-input');
+        if (selEl) selEl.addEventListener('change', () => applyDeepTunable(t.path, selEl.value));
+        const btnEl = card.querySelector('.btn-tunable-apply');
+        if (btnEl) btnEl.addEventListener('click', () => applyDeepTunable(t.path, document.getElementById(`tunable-input-${idx}`).value));
         container.appendChild(card);
     });
 }
 
 async function applyDeepTunable(path, value) {
     logToConsole(`Menyetel ${path} -> ${value}...`);
-    const res = await execCmd(`${LYNXD} tunable set "${path}" "${value}"`);
+    const res = await execCmd(`${LYNXD} tunable set ${shellQuote(path)} ${shellQuote(value)}`);
     if (res.errno === 0) {
         logToConsole(`Berhasil menyetel ${path} = ${value}`, 'success');
     } else {
@@ -1568,29 +1637,31 @@ async function inspectManualNode() {
     const path = input.value.trim();
     resultBox.innerHTML = '<div style="font-size:11px; color:var(--text-muted);">Memeriksa node sysfs...</div>';
 
-    const res = await execCmd(`${LYNXD} inspect node "${path}"`);
+    const res = await execCmd(`${LYNXD} inspect node ${shellQuote(path)}`);
     if (res.errno === 0 && res.stdout && res.stdout.startsWith('{')) {
         try {
             const data = JSON.parse(res.stdout);
-            let helpHtml = data.help ? `<div class="tunable-help" style="margin-top:6px;"><b># Petunjuk Kernel:</b> ${data.help}</div>` : '';
+            let helpHtml = data.help ? `<div class="tunable-help" style="margin-top:6px;"><b># Petunjuk Kernel:</b> ${escapeHtml(data.help)}</div>` : '';
             resultBox.innerHTML = `
                 <div class="tunable-card" style="margin-top:6px;">
                     <div class="tunable-header">
                         <div>
-                            <div class="tunable-title">${data.name || path}</div>
-                            <div class="tunable-path">${data.path}</div>
+                            <div class="tunable-title">${escapeHtml(data.name || path)}</div>
+                            <div class="tunable-path">${escapeHtml(data.path)}</div>
                         </div>
                         <span class="tunable-cat-badge">${data.writable ? 'Writable' : 'Read-Only'}</span>
                     </div>
                     ${helpHtml}
                     <div class="tunable-ctrl-row">
-                        <input type="text" class="tunable-input" id="manual-val-input" value="${data.value || ''}">
-                        <button class="btn-tunable-apply" onclick="applyDeepTunable('${data.path}', document.getElementById('manual-val-input').value)">
+                        <input type="text" class="tunable-input" id="manual-val-input" value="${escapeHtml(data.value ?? '')}">
+                        <button class="btn-tunable-apply" id="manual-val-apply-btn">
                             Terapkan
                         </button>
                     </div>
                 </div>
             `;
+            const applyBtn = document.getElementById('manual-val-apply-btn');
+            if (applyBtn) applyBtn.addEventListener('click', () => applyDeepTunable(data.path, document.getElementById('manual-val-input').value));
         } catch (e) {
             resultBox.innerHTML = '<div style="font-size:11px; color:var(--accent-red);">Gagal mem-parsing data node.</div>';
         }
@@ -1613,10 +1684,17 @@ window.addEventListener('DOMContentLoaded', () => {
     loadTcpCongestion();
     loadWebVmTunables();
     loadWebBoefflaAndDoze();
+    loadWebSecurityAndPrintk();
     loadWebTouchPrecision();
 
-    setInterval(syncState, 3000);
-    setInterval(pollTelemetry, 1500);
+    setInterval(() => { if (!document.hidden) syncState(); }, 3000);
+    setInterval(() => { if (!document.hidden) pollTelemetry(); }, 1500);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            syncState();
+            pollTelemetry();
+        }
+    });
 
     // Check Standalone Warning
     if (typeof ksu === 'undefined' || !ksu.exec) {

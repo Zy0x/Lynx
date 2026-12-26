@@ -129,8 +129,44 @@ class HudNetworkStabilizer(
         scope.launch(Dispatchers.IO) { applyNetworkTurboSync(enable) }
     }
 
+    private fun resolveUserNetworkPreset(): String {
+        val valid = setOf("oem", "balanced", "gaming", "powersave")
+        val saved = sharedHudPrefs.getString("user_network_preset", null)?.trim()?.lowercase()
+        if (!saved.isNullOrBlank() && saved in valid) return saved
+        // Fallback to config.json network.preset / network.active_preset before defaulting to "balanced"
+        val cfgRaw = runCatching {
+            Shell.cmd(
+                "if [ -s /data/adb/modules/Lynx/config.json ]; then cat /data/adb/modules/Lynx/config.json; " +
+                    "elif [ -s /data/adb/lynx/config.json ]; then cat /data/adb/lynx/config.json; fi"
+            ).exec().out.joinToString("\n")
+        }.getOrDefault("")
+        if (cfgRaw.isNotBlank()) {
+            val fromCfg = runCatching {
+                val net = org.json.JSONObject(cfgRaw).optJSONObject("network")
+                (net?.optString("preset", "")?.ifBlank { net.optString("active_preset", "") })
+                    ?.trim()?.lowercase()
+            }.getOrNull()
+            if (!fromCfg.isNullOrBlank() && fromCfg in valid) {
+                sharedHudPrefs.edit().putString("user_network_preset", fromCfg).apply()
+                return fromCfg
+            }
+        }
+        return "balanced"
+    }
+
+    fun recordUserNetworkPreset(preset: String) {
+        val norm = preset.trim().lowercase()
+        if (norm in setOf("oem", "balanced", "gaming", "powersave")) {
+            sharedHudPrefs.edit().putString("user_network_preset", norm).apply()
+        }
+    }
+
     private fun applyNetworkTurboSync(enable: Boolean) {
         if (enable) {
+            // Snapshot user's baseline preset before engaging per-game turbo
+            if (!turboApplied && !sharedHudPrefs.contains("user_network_preset")) {
+                recordUserNetworkPreset(resolveUserNetworkPreset())
+            }
             turboApplied = true
             if (Build.VERSION.SDK_INT >= 29 && wifiLock?.isHeld != true) {
                 runCatching {
@@ -144,12 +180,14 @@ class HudNetworkStabilizer(
             val standbyVal = if (mutableCellularStandby.value) "on" else "off"
             val bin = com.noir.lynx.data.LynxSystemControlRepository.resolveNetworkBinary()
             if (bin != null) {
+                val qBin = com.noir.lynx.core.shell.ShellEscape.quote(bin)
+                val qStandby = com.noir.lynx.core.shell.ShellEscape.quote(standbyVal)
                 val presetCmd = if (mutableTcpTuning.value) {
-                    "'$bin' network preset gaming >/dev/null 2>&1"
+                    "$qBin network preset gaming >/dev/null 2>&1"
                 } else {
-                    "'$bin' network feature low_latency on >/dev/null 2>&1; '$bin' network feature scan_guard on >/dev/null 2>&1"
+                    "$qBin network feature low_latency on >/dev/null 2>&1; $qBin network feature scan_guard on >/dev/null 2>&1"
                 }
-                Shell.cmd("$presetCmd; '$bin' network feature mobile_standby $standbyVal >/dev/null 2>&1").exec()
+                Shell.cmd("$presetCmd; $qBin network feature mobile_standby $qStandby >/dev/null 2>&1").exec()
             } else {
                 val standbyCmd = "settings put global mobile_data_always_on ${if (mutableCellularStandby.value) 1 else 0} 2>/dev/null"
                 Shell.cmd("cmd wifi force-low-latency-mode enabled 2>/dev/null; settings put global wifi_scan_always_enabled 0 2>/dev/null; $standbyCmd").exec()
@@ -164,12 +202,9 @@ class HudNetworkStabilizer(
             }
             val bin = com.noir.lynx.data.LynxSystemControlRepository.resolveNetworkBinary()
             if (bin != null) {
-                val restorePreset = com.noir.lynx.LynxApp.instance
-                    .getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
-                    .getString("user_network_preset", "balanced")
-                    ?.takeIf { it in setOf("oem", "balanced", "gaming", "powersave") }
-                    ?: "balanced"
-                Shell.cmd("'$bin' network preset $restorePreset >/dev/null 2>&1").exec()
+                val qBin = com.noir.lynx.core.shell.ShellEscape.quote(bin)
+                val qPreset = com.noir.lynx.core.shell.ShellEscape.quote(resolveUserNetworkPreset())
+                Shell.cmd("$qBin network preset $qPreset >/dev/null 2>&1").exec()
             } else {
                 Shell.cmd("cmd wifi force-low-latency-mode disabled 2>/dev/null; settings put global wifi_scan_always_enabled 1 2>/dev/null").exec()
             }

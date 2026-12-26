@@ -27,6 +27,40 @@ impl ThermalController {
     const BOOT_BURST_MAX_UPTIME_SECS: f64 = 120.0;
     const BOOT_BURST_MAX_BATT_C: f32 = 42.0;
     const BOOT_BURST_MAX_SOC_C: f32 = 82.0;
+    const PERSISTENT_TZ_BASELINE_PATH: &'static str = "/data/adb/lynx/thermal_baseline.json";
+
+    fn json_escape(input: &str) -> String {
+        let mut out = String::with_capacity(input.len());
+        for ch in input.chars() {
+            match ch {
+                '\\' => out.push_str("\\\\"),
+                '"' => out.push_str("\\\""),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+                c => out.push(c),
+            }
+        }
+        out
+    }
+
+    fn list_thermal_entries(prefix: &str) -> Vec<(u32, String)> {
+        let mut items = Vec::new();
+        if let Ok(entries) = std::fs::read_dir("/sys/class/thermal") {
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let name_str = name.to_string_lossy();
+                if let Some(rest) = name_str.strip_prefix(prefix) {
+                    if let Ok(id) = rest.parse::<u32>() {
+                        items.push((id, format!("/sys/class/thermal/{}", name_str)));
+                    }
+                }
+            }
+        }
+        items.sort_by_key(|(id, _)| *id);
+        items
+    }
 
     /// Dynamically parses `/proc/ppm/policy_status` to locate a MediaTek PPM policy index
     /// (e.g., `"[4] PPM_POLICY_THERMAL: enabled"` -> `Some(4)`) without hardcoding indices.
@@ -99,11 +133,7 @@ impl ThermalController {
     /// Returns the highest valid silicon compute thermal zone temperature in °C.
     pub fn max_silicon_temp_c() -> f32 {
         let mut max_c: f32 = 0.0;
-        for id in 0..64 {
-            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
-            if !Path::new(&tz_dir).exists() {
-                continue;
-            }
+        for (_, tz_dir) in Self::list_thermal_entries("thermal_zone") {
             if let Some(t_type) = Self::read_trimmed(format!("{}/type", tz_dir)) {
                 if Self::is_silicon_compute_zone(&t_type) {
                     if let Some(raw_mc) = Self::read_trimmed(format!("{}/temp", tz_dir))
@@ -188,11 +218,7 @@ impl ThermalController {
             }
         }
         // 4. Clear premature adaptive CPU cooling clamps (never touches sysrst/shutdown)
-        for id in 0..64 {
-            let cdev = format!("/sys/class/thermal/cooling_device{}", id);
-            if !Path::new(&cdev).exists() {
-                continue;
-            }
+        for (_, cdev) in Self::list_thermal_entries("cooling_device") {
             if let Some(ct) = Self::read_trimmed(format!("{}/type", cdev)) {
                 let lower = ct.to_lowercase();
                 if lower.contains("sysrst") || lower.contains("shutdown") || lower.contains("rst") {
@@ -357,27 +383,36 @@ impl ThermalController {
                 || t.contains("mtktsabb")
                 || t.contains("mtktspmic")
                 || t.contains("mtktsap")
-                || t.contains("mtktsbts")
                 || t.contains("mtktspa")
                 || t.contains("modem")
                 || t.contains("aoss")
                 || t.contains("wlan")
-                || t.contains("mdss")
-                || t.contains("disp")
-                || t.contains("dsi")
-                || t.contains("panel")
-                || t.contains("xo-therm")
-                || t.contains("msm-therm")
-                || t.contains("backlight")
                 || t.contains("little")
                 || t.contains("big")
                 || t.contains("prime"))
     }
 
+    fn is_peripheral_or_pmic_zone(zone_type: &str) -> bool {
+        let t = zone_type.to_lowercase();
+        t.contains("pm660")
+            || t.contains("pm8")
+            || t.contains("pm7")
+            || t.contains("pmic")
+            || t.contains("mtktspmic")
+            || t.contains("mtktsabb")
+            || t.contains("mtktswmt")
+            || t.contains("mtktspa")
+            || t.contains("camera")
+            || t.contains("video")
+            || t.contains("modem")
+            || t.contains("mdm")
+            || t.contains("wlan")
+    }
+
     /// Decides what millidegree Celsius trip point (if any) should be written for a zone trip node.
-    /// Protects battery zones and hardware critical/hot shutdown trips, prevents clamping silicon
-    /// compute/core-isolate zones down to skin comfort limits (e.g. 52°C), and heals any
-    /// previously poisoned silicon trip points back up to `90000` (90.0°C).
+    /// Protects battery zones, PMIC/peripheral zones, and hardware critical/hot shutdown trips,
+    /// prevents clamping silicon compute/core-isolate zones down to skin comfort limits (e.g. 52°C),
+    /// and heals any previously poisoned CPU/GPU silicon trip points back up to `90000` (90.0°C).
     pub(crate) fn resolve_zone_trip_write(
         zone_type: &str,
         trip_type: &str,
@@ -389,6 +424,11 @@ impl ThermalController {
         }
         let tp_lower = trip_type.trim().to_lowercase();
         if tp_lower == "critical" || tp_lower == "hot" {
+            return None;
+        }
+        // Leave PMIC/modem/camera/peripheral zones strictly untouched so conservative/stable modes
+        // never raise them blindly to 90°C nor lower them down to 46-52°C.
+        if Self::is_peripheral_or_pmic_zone(zone_type) {
             return None;
         }
         if Self::is_silicon_compute_zone(zone_type) && requested_mc < Self::SAFE_SILICON_TRIP_FLOOR_MC {
@@ -409,11 +449,7 @@ impl ThermalController {
     /// preventing kernel `step_wise` hysteresis from trapping CPU cores in `isolate=1`.
     pub fn heal_silicon_trip_points() -> usize {
         let mut healed = 0usize;
-        for id in 0..128 {
-            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
-            if !Path::new(&tz_dir).exists() {
-                continue;
-            }
+        for (_, tz_dir) in Self::list_thermal_entries("thermal_zone") {
             let Some(t_type) = Self::read_trimmed(format!("{}/type", tz_dir)) else {
                 continue;
             };
@@ -458,11 +494,7 @@ impl ThermalController {
             return;
         }
         let mut max_silicon_mc = 0i64;
-        for id in 0..64 {
-            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
-            if !Path::new(&tz_dir).exists() {
-                continue;
-            }
+        for (_, tz_dir) in Self::list_thermal_entries("thermal_zone") {
             if let Some(t_type) = Self::read_trimmed(format!("{}/type", tz_dir)) {
                 if Self::is_silicon_compute_zone(&t_type) {
                     if let Some(temp_mc) = Self::read_trimmed(format!("{}/temp", tz_dir))
@@ -486,13 +518,7 @@ impl ThermalController {
         out.push_str("{\"thermal_zones\":[");
 
         let mut tz_entries = Vec::new();
-        for id in 0..128 {
-            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
-            let p = Path::new(&tz_dir);
-            if !p.exists() {
-                continue;
-            }
-
+        for (id, tz_dir) in Self::list_thermal_entries("thermal_zone") {
             let z_type = Self::read_trimmed(format!("{}/type", tz_dir)).unwrap_or_else(|| "unknown".to_string());
             let z_temp = Self::read_trimmed(format!("{}/temp", tz_dir))
                 .and_then(|s| s.parse::<i64>().ok())
@@ -506,17 +532,17 @@ impl ThermalController {
                 let tp_type_path = format!("{}/trip_point_{}_type", tz_dir, tid);
                 if let Some(t_val) = Self::read_trimmed(&tp_temp_path).and_then(|s| s.parse::<i64>().ok()) {
                     let t_type = Self::read_trimmed(&tp_type_path).unwrap_or_else(|| "unknown".to_string());
-                    trips.push(format!("{{\"id\":{},\"type\":\"{}\",\"temp\":{}}}", tid, t_type, t_val));
+                    trips.push(format!("{{\"id\":{},\"type\":\"{}\",\"temp\":{}}}", tid, Self::json_escape(&t_type), t_val));
                 }
             }
 
             tz_entries.push(format!(
                 "{{\"id\":{},\"type\":\"{}\",\"temp\":{},\"temp_c\":{:.1},\"mode\":\"{}\",\"is_battery\":{},\"trip_points\":[{}]}}",
                 id,
-                z_type,
+                Self::json_escape(&z_type),
                 z_temp,
                 z_temp as f64 / 1000.0,
-                z_mode,
+                Self::json_escape(&z_mode),
                 is_batt,
                 trips.join(",")
             ));
@@ -526,13 +552,7 @@ impl ThermalController {
         out.push_str("],\"cooling_devices\":[");
 
         let mut cdev_entries = Vec::new();
-        for id in 0..128 {
-            let cdev_dir = format!("/sys/class/thermal/cooling_device{}", id);
-            let p = Path::new(&cdev_dir);
-            if !p.exists() {
-                continue;
-            }
-
+        for (id, cdev_dir) in Self::list_thermal_entries("cooling_device") {
             let c_type = Self::read_trimmed(format!("{}/type", cdev_dir)).unwrap_or_else(|| "unknown".to_string());
             let cur_state = Self::read_trimmed(format!("{}/cur_state", cdev_dir))
                 .and_then(|s| s.parse::<i64>().ok())
@@ -543,7 +563,7 @@ impl ThermalController {
 
             cdev_entries.push(format!(
                 "{{\"id\":{},\"type\":\"{}\",\"cur_state\":{},\"max_state\":{}}}",
-                id, c_type, cur_state, max_state
+                id, Self::json_escape(&c_type), cur_state, max_state
             ));
         }
 
@@ -564,7 +584,7 @@ impl ThermalController {
         Self::heal_silicon_trip_points();
 
         // 2. Clear cooling device min_state / cur_state clamps before clearing cpu/isolate sysfs
-        for id in 0..128 {
+        for (id, _) in Self::list_thermal_entries("cooling_device") {
             let cdev_type_path = format!("/sys/class/thermal/cooling_device{}/type", id);
             if let Some(c_type) = Self::read_trimmed(&cdev_type_path) {
                 let lower = c_type.to_lowercase();
@@ -619,11 +639,7 @@ impl ThermalController {
     /// Neutralizes Qualcomm's premature 37°C software skin throttling zone (quiet-therm-step)
     /// and resets the cpufreq QoS clamp on Big cores.
     pub fn neutralize_quiet_therm() {
-        for id in 0..64 {
-            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
-            if !Path::new(&tz_dir).exists() {
-                continue;
-            }
+        for (_, tz_dir) in Self::list_thermal_entries("thermal_zone") {
             if let Some(t_type) = Self::read_trimmed(format!("{}/type", tz_dir)) {
                 let lower = t_type.to_lowercase();
                 if lower.contains("quiet-therm-step") || lower.contains("skin-therm-step") {
@@ -641,11 +657,7 @@ impl ThermalController {
                 }
             }
         }
-        for id in 0..64 {
-            let cdev_dir = format!("/sys/class/thermal/cooling_device{}", id);
-            if !Path::new(&cdev_dir).exists() {
-                continue;
-            }
+        for (_, cdev_dir) in Self::list_thermal_entries("cooling_device") {
             if let Some(c_type) = Self::read_trimmed(format!("{}/type", cdev_dir)) {
                 let lower = c_type.to_lowercase();
                 if lower.contains("thermal-cpufreq") || lower.contains("cpu_adaptive") {
@@ -758,43 +770,109 @@ impl ThermalController {
 
     fn capture_thermal_zone_baseline_once() {
         let base = Path::new(Self::TZ_BASELINE_DIR);
-        if base.exists() || std::fs::create_dir_all(base).is_err() {
+        let persist = Path::new(Self::PERSISTENT_TZ_BASELINE_PATH);
+        if base.exists() && persist.exists() {
             return;
         }
-        for id in 0..128 {
-            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
-            if !Path::new(&tz_dir).exists() {
-                continue;
-            }
-            for attr in &["mode", "policy", "trip_point_0_temp", "trip_point_1_temp"] {
+        let _ = std::fs::create_dir_all(base);
+        let mut entries_json = Vec::new();
+        for (id, tz_dir) in Self::list_thermal_entries("thermal_zone") {
+            for attr in &[
+                "mode", "policy",
+                "trip_point_0_temp", "trip_point_1_temp", "trip_point_2_temp", "trip_point_3_temp",
+                "trip_point_4_temp", "trip_point_5_temp", "trip_point_6_temp", "trip_point_7_temp",
+                "trip_point_8_temp", "trip_point_9_temp", "trip_point_10_temp", "trip_point_11_temp",
+                "trip_point_12_temp", "trip_point_13_temp", "trip_point_14_temp", "trip_point_15_temp",
+            ] {
                 let src = format!("{}/{}", tz_dir, attr);
                 if let Some(val) = Self::read_trimmed(&src) {
-                    let _ = std::fs::write(base.join(format!("tz{}.{}", id, attr)), val);
+                    let key = format!("tz{}.{}", id, attr);
+                    let dev_file = base.join(&key);
+                    if !dev_file.exists() {
+                        let _ = std::fs::write(&dev_file, &val);
+                    }
+                    let effective_val = Self::read_trimmed(&dev_file).unwrap_or(val);
+                    entries_json.push(format!(
+                        "\"{}\":\"{}\"",
+                        Self::json_escape(&key),
+                        Self::json_escape(&effective_val)
+                    ));
                 }
+            }
+        }
+        if !persist.exists() && !entries_json.is_empty() {
+            if let Some(parent) = persist.parent() {
+                let _ = std::fs::create_dir_all(parent);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+                }
+            }
+            let payload = format!("{{\"nodes\":{{{}}}}}\n", entries_json.join(","));
+            let _ = std::fs::write(persist, payload);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(persist, std::fs::Permissions::from_mode(0o600));
             }
         }
     }
 
+    fn read_persistent_baseline_map() -> std::collections::HashMap<String, String> {
+        let mut map = std::collections::HashMap::new();
+        let Ok(raw) = std::fs::read_to_string(Self::PERSISTENT_TZ_BASELINE_PATH) else {
+            return map;
+        };
+        let Some(start) = raw.find("\"nodes\":{") else {
+            return map;
+        };
+        let body = &raw[start + 9..];
+        let Some(end) = body.find('}') else {
+            return map;
+        };
+        for pair in body[..end].split(',') {
+            if let Some((k, v)) = pair.split_once(':') {
+                let key = k.trim().trim_matches('"');
+                let val = v.trim().trim_matches('"');
+                if !key.is_empty() && !val.is_empty() {
+                    map.insert(key.to_string(), val.to_string());
+                }
+            }
+        }
+        map
+    }
+
     fn restore_thermal_zone_baseline_if_saved(hyper_charging: bool) -> bool {
         let base = Path::new(Self::TZ_BASELINE_DIR);
-        if !base.exists() {
+        let persist_map = if !base.exists() {
+            Self::read_persistent_baseline_map()
+        } else {
+            std::collections::HashMap::new()
+        };
+        if !base.exists() && persist_map.is_empty() {
             return false;
         }
         let mut restored_any = false;
-        for id in 0..128 {
-            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
-            if !Path::new(&tz_dir).exists() {
-                continue;
-            }
+        for (id, tz_dir) in Self::list_thermal_entries("thermal_zone") {
             let skip = Self::read_trimmed(format!("{}/type", tz_dir))
                 .map(|t| Self::should_skip_restore_during_hyper(&t.to_lowercase(), hyper_charging))
                 .unwrap_or(false);
             if skip {
                 continue;
             }
-            for attr in &["trip_point_0_temp", "trip_point_1_temp", "policy", "mode"] {
-                let saved_path = base.join(format!("tz{}.{}", id, attr));
-                if let Ok(val) = std::fs::read_to_string(&saved_path) {
+            for attr in &[
+                "trip_point_0_temp", "trip_point_1_temp", "trip_point_2_temp", "trip_point_3_temp",
+                "trip_point_4_temp", "trip_point_5_temp", "trip_point_6_temp", "trip_point_7_temp",
+                "trip_point_8_temp", "trip_point_9_temp", "trip_point_10_temp", "trip_point_11_temp",
+                "trip_point_12_temp", "trip_point_13_temp", "trip_point_14_temp", "trip_point_15_temp",
+                "policy", "mode",
+            ] {
+                let key = format!("tz{}.{}", id, attr);
+                let val_opt = std::fs::read_to_string(base.join(&key))
+                    .ok()
+                    .or_else(|| persist_map.get(&key).cloned());
+                if let Some(val) = val_opt {
                     let v = val.trim();
                     if !v.is_empty() {
                         let _ = Self::write_opt(format!("{}/{}", tz_dir, attr), v);
@@ -854,28 +932,26 @@ impl ThermalController {
         Self::write_opt("/sys/module/msm_thermal/core_control/enabled", "1");
 
         // Re-enable thermal zone modes (skip battery charging zones while Hyper Charge is active)
-        for id in 0..128 {
-            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
-            if Path::new(&tz_dir).exists() {
-                let skip = Self::read_trimmed(format!("{}/type", tz_dir))
-                    .map(|t| Self::should_skip_restore_during_hyper(&t.to_lowercase(), hyper_charging))
-                    .unwrap_or(false);
-                if !skip {
-                    Self::write_opt(format!("{}/mode", tz_dir), "enabled");
-                }
+        for (_, tz_dir) in Self::list_thermal_entries("thermal_zone") {
+            let skip = Self::read_trimmed(format!("{}/type", tz_dir))
+                .map(|t| Self::should_skip_restore_during_hyper(&t.to_lowercase(), hyper_charging))
+                .unwrap_or(false);
+            if !skip {
+                Self::write_opt(format!("{}/mode", tz_dir), "enabled");
             }
         }
 
-        // Reset cooling devices (skip BCCT/ABCCT/battery coolers while Hyper Charge is active)
-        for id in 0..128 {
-            let cdev_dir = format!("/sys/class/thermal/cooling_device{}", id);
-            if Path::new(&cdev_dir).exists() {
-                let skip = Self::read_trimmed(format!("{}/type", cdev_dir))
-                    .map(|t| Self::should_skip_restore_during_hyper(&t.to_lowercase(), hyper_charging))
-                    .unwrap_or(false);
-                if !skip {
-                    Self::write_opt(format!("{}/cur_state", cdev_dir), "0");
-                }
+        // Reset cooling devices (CRITICAL: NEVER touch sysrst/shutdown/rst kernel reset devices!)
+        for (_, cdev_dir) in Self::list_thermal_entries("cooling_device") {
+            let ctype = Self::read_trimmed(format!("{}/type", cdev_dir))
+                .unwrap_or_default()
+                .to_lowercase();
+            if ctype.contains("sysrst") || ctype.contains("shutdown") || ctype.contains("rst") {
+                continue;
+            }
+            let skip = Self::should_skip_restore_during_hyper(&ctype, hyper_charging);
+            if !skip {
+                Self::write_opt(format!("{}/cur_state", cdev_dir), "0");
             }
         }
         Self::un_isolate_all_cpus_opt(restore_fmax);
@@ -957,9 +1033,9 @@ impl ThermalController {
                 Self::write_opt("/sys/module/msm_thermal/parameters/enabled", "0");
                 Self::write_opt("/sys/module/msm_thermal/core_control/enabled", "0");
 
-                // Elevate non-battery zones to 75°C (75000)
-                Self::set_limit_raw(75000);
+                // Neutralize quiet-therm/skin-therm first, then elevate non-battery zones to 75°C (75000)
                 Self::neutralize_quiet_therm();
+                Self::set_limit_raw(75000);
 
                 "Thermal mode configured to Hardware Safety Dominant (Gaming, 75°C limits).".to_string()
             }
@@ -999,29 +1075,12 @@ impl ThermalController {
                 Self::write_opt("/sys/module/msm_thermal/parameters/enabled", "0");
                 Self::write_opt("/sys/module/msm_thermal/core_control/enabled", "0");
 
-                // Elevate non-battery trip points to 85°C (85000)
-                Self::set_limit_raw(85000);
+                // Neutralize quiet-therm/skin-therm first, then elevate non-battery trip points to 85°C (85000)
+                // while keeping thermal zone modes enabled so critical hardware shutdown remains armed.
                 Self::neutralize_quiet_therm();
+                Self::set_limit_raw(85000);
 
-                // Disable thermal zone modes on non-battery zones
-                // CRITICAL HARDWARE SAFETY GUARDS:
-                // 1. MediaTek vendor zones (mtkts*) panic on "disabled" due to unregister bug.
-                // 2. Qualcomm quiet-therm / skin-therm zones read -274°C if "disabled", tripping JEITA 500mA charge lock!
-                for id in 0..128 {
-                    let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
-                    if let Some(t_type) = Self::read_trimmed(format!("{}/type", tz_dir)) {
-                        let lower = t_type.to_lowercase();
-                        if !Self::is_battery_zone(&t_type)
-                            && !lower.starts_with("mtkts")
-                            && !lower.contains("quiet-therm")
-                            && !lower.contains("skin-therm")
-                        {
-                            Self::write_opt(format!("{}/mode", tz_dir), "disabled");
-                        }
-                    }
-                }
-
-                "Thermal mode configured to Extreme Bypass (85°C limits, full relaxation).".to_string()
+                "Thermal mode configured to Extreme Bypass (85°C limits, zones kept armed for hardware safety).".to_string()
             }
 
             unknown => format!("Error: Unknown thermal mode '{}'. Valid: conservative, stable, gaming, extreme.", unknown),
@@ -1031,12 +1090,7 @@ impl ThermalController {
     fn set_limit_raw(milli_c: i64) -> usize {
         let mut modified = 0;
 
-        for id in 0..128 {
-            let tz_dir = format!("/sys/class/thermal/thermal_zone{}", id);
-            if !Path::new(&tz_dir).exists() {
-                continue;
-            }
-
+        for (_, tz_dir) in Self::list_thermal_entries("thermal_zone") {
             // Skip disabled/dummy zones reporting uninitialized negative readings (e.g. -273000)
             if let Some(cur_temp) = Self::read_trimmed(format!("{}/temp", tz_dir))
                 .and_then(|s| s.parse::<i64>().ok())
@@ -1079,7 +1133,11 @@ impl ThermalController {
         let milli_c = (clamped as i64) * 1000;
         let count = Self::set_limit_raw(milli_c);
         Self::recover_stale_cpu_isolation();
-        format!("Successfully updated {} trip points to {}°C across active SoC thermal zones.", count, clamped)
+        if count == 0 {
+            format!("Error: No writable thermal trip points were updated for {}°C.", clamped)
+        } else {
+            format!("Successfully updated {} trip points to {}°C across active SoC thermal zones.", count, clamped)
+        }
     }
 }
 
@@ -1097,12 +1155,21 @@ mod tests {
             "pm660-tz",
             "mpm-lowf",
             "camera-lowf",
-            "msm-therm-step",
-            "xo-therm-step",
         ] {
             assert!(ThermalController::is_silicon_compute_zone(z), "expected silicon zone: {}", z);
         }
-        for z in ["quiet-therm-step", "quiet-therm-adc", "pa-therm0-step", "battery", "bms"] {
+        for z in [
+            "quiet-therm-step",
+            "quiet-therm-adc",
+            "pa-therm0-step",
+            "msm-therm-step",
+            "xo-therm-step",
+            "mtktsbts",
+            "panel",
+            "backlight",
+            "battery",
+            "bms",
+        ] {
             assert!(!ThermalController::is_silicon_compute_zone(z), "unexpected silicon classification: {}", z);
         }
     }

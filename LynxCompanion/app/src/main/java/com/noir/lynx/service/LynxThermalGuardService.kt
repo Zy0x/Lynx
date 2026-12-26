@@ -10,8 +10,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import com.noir.lynx.R
 import com.noir.lynx.data.LynxRepository
@@ -30,7 +32,14 @@ class LynxThermalGuardService : Service() {
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var isWatchdogRunning = false
+    @Volatile
     private var isScreenOn = true
+    @Volatile
+    private var isPluggedCached = false
+    @Volatile
+    private var isHyperChargingCached = false
+    @Volatile
+    private var lastBaselineRestoreMs = 0L
 
     // Dynamic thresholds (configurable per device profile)
     private var batteryWarningC = 45.0f
@@ -46,6 +55,15 @@ class LynxThermalGuardService : Service() {
                 Intent.ACTION_SCREEN_ON -> {
                     isScreenOn = true
                     Log.d(TAG, "Screen ON: Resuming active thermal watchdog polling")
+                }
+                Intent.ACTION_POWER_CONNECTED -> {
+                    isPluggedCached = true
+                    Log.d(TAG, "Power connected: enabling charging thermal watch")
+                }
+                Intent.ACTION_POWER_DISCONNECTED -> {
+                    isPluggedCached = false
+                    isHyperChargingCached = false
+                    Log.d(TAG, "Power disconnected: releasing charging thermal watch")
                 }
                 AppLocale.ACTION_LOCALE_CHANGED -> {
                     createNotificationChannel()
@@ -67,9 +85,18 @@ class LynxThermalGuardService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isScreenOn = runCatching {
+            getSystemService(PowerManager::class.java)?.isInteractive ?: true
+        }.getOrDefault(true)
+        isPluggedCached = runCatching {
+            val sticky = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            (sticky?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) > 0
+        }.getOrDefault(false)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(AppLocale.ACTION_LOCALE_CHANGED)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -111,42 +138,48 @@ class LynxThermalGuardService : Service() {
             Log.i(TAG, "Thermal Guard Watchdog loop started. Batt Limit: ${batteryWarningC}°C, SoC Emergency: ${socEmergencyC}°C")
             while (isActive && isWatchdogRunning) {
                 val screenOnNow = isScreenOn
-                var isHyperCharging = false
+                var isHyperCharging = isPluggedCached && isHyperChargingCached
                 try {
-                    val daemonAlive = com.topjohnwu.superuser.Shell.cmd("pgrep -f '[l]ynxd daemon run' >/dev/null 2>&1 && echo 1 || echo 0")
-                        .exec().out.firstOrNull()?.trim() == "1"
-                    val chg = LynxRepository.readState().charging
-                    isHyperCharging = chg.chargingMode == "hyper" || chg.extremeChargingEnabled
+                    // Deep Sleep Shield: NEVER invoke Shell.cmd while screen is OFF and charger is unplugged
+                    // (or known non-Hyper mode), so the CPU stays in deep C-states.
+                    if (screenOnNow || isPluggedCached) {
+                        val chg = LynxRepository.readState().charging
+                        isHyperCharging = isPluggedCached && (chg.chargingMode == "hyper" || chg.extremeChargingEnabled)
+                        isHyperChargingCached = isHyperCharging
 
-                    // Always check emergency thermal conditions during charging/screen-off too!
-                    if (screenOnNow || isHyperCharging) {
-                        val zones = LynxRepository.readThermalZones()
-                        val battTemp = zones.firstOrNull {
-                            val t = it.type.lowercase()
-                            t.contains("batt") || t.contains("bms") || t.contains("charger")
-                        }?.tempC ?: (LynxRepository.readTelemetry()?.temp?.toFloatOrNull() ?: 0f)
+                        if (screenOnNow || isHyperCharging) {
+                            val daemonAlive = com.topjohnwu.superuser.Shell.cmd("pgrep -f '[l]ynxd daemon run' >/dev/null 2>&1 && echo 1 || echo 0")
+                                .exec().out.firstOrNull()?.trim() == "1"
+                            val zones = LynxRepository.readThermalZones()
+                            val battTemp = zones.firstOrNull {
+                                val t = it.type.lowercase()
+                                t.contains("batt") || t.contains("bms") || t.contains("charger")
+                            }?.tempC ?: (LynxRepository.readTelemetry()?.temp?.toFloatOrNull() ?: 0f)
 
-                        val socTemp = zones.filter {
-                            val t = it.type.lowercase()
-                            t.contains("soc") || t.contains("cpu") || t.contains("tsens") || t.contains("ap")
-                        }.maxOfOrNull { it.tempC } ?: battTemp
+                            val socTemp = zones.filter {
+                                val t = it.type.lowercase()
+                                t.contains("soc") || t.contains("cpu") || t.contains("tsens") || t.contains("ap")
+                            }.maxOfOrNull { it.tempC } ?: battTemp
 
-                        // When native lynxd is active, defer normal 45°C pacing to lynxd to avoid ping-pong
-                        // during performance/extreme gaming; still act as a last-resort hard emergency guard >= 51°C.
-                        val shouldClamp = if (daemonAlive) {
-                            battTemp >= 51f
-                        } else {
-                            (!isHyperCharging && battTemp >= batteryWarningC) || battTemp >= 51f
-                        }
-                        if (shouldClamp) {
-                            Log.w(TAG, "EMERGENCY: Battery temperature reached ${battTemp}°C (hyper=$isHyperCharging, lynxd=$daemonAlive). Applying protective clamp!")
-                            LynxRepository.applyThermalMode("stable")
-                        }
+                            // When native lynxd is active, defer normal 45°C pacing to lynxd to avoid ping-pong
+                            // during performance/extreme gaming; still act as a last-resort hard emergency guard >= 51°C.
+                            val shouldClamp = if (daemonAlive) {
+                                battTemp >= 51f
+                            } else {
+                                (!isHyperCharging && battTemp >= batteryWarningC) || battTemp >= 51f
+                            }
+                            if (shouldClamp) {
+                                Log.w(TAG, "EMERGENCY: Battery temperature reached ${battTemp}°C (hyper=$isHyperCharging, lynxd=$daemonAlive). Applying protective clamp!")
+                                LynxRepository.applyThermalMode("stable")
+                            }
 
-                        // Rule 2: Silicon SoC Emergency Check (always active)
-                        if (socTemp >= socEmergencyC) {
-                            Log.e(TAG, "CRITICAL: Silicon SoC temperature reached ${socTemp}°C (>= ${socEmergencyC}°C). Executing Emergency Baseline Restore!")
-                            OEMRestoreManager.restoreCapturedBaseline()
+                            // Rule 2: Silicon SoC Emergency Check (always active, with 60s cooldown)
+                            val nowMs = System.currentTimeMillis()
+                            if (socTemp >= socEmergencyC && (nowMs - lastBaselineRestoreMs >= BASELINE_RESTORE_COOLDOWN_MS)) {
+                                lastBaselineRestoreMs = nowMs
+                                Log.e(TAG, "CRITICAL: Silicon SoC temperature reached ${socTemp}°C (>= ${socEmergencyC}°C). Executing Emergency Baseline Restore!")
+                                OEMRestoreManager.restoreCapturedBaseline()
+                            }
                         }
                     }
                 } catch (e: Exception) {
@@ -191,6 +224,7 @@ class LynxThermalGuardService : Service() {
         private const val TAG = "LynxThermalGuard"
         private const val CHANNEL_ID = "lynx_thermal_guard_channel"
         private const val NOTIFICATION_ID = 4099
+        private const val BASELINE_RESTORE_COOLDOWN_MS = 60_000L
 
         const val EXTRA_BATT_WARN = "extra_batt_warn"
         const val EXTRA_SOC_EMERGENCY = "extra_soc_emergency"

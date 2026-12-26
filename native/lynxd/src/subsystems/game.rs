@@ -250,7 +250,7 @@ impl GameController {
         Self::write_opt(MtkHardware::GED_GX_BOOST_ON, "1");
         Self::write_opt(MtkHardware::GED_GX_FORCE_CPU_BOOST, "1");
         Self::write_opt(MtkHardware::GED_FB_DVFS_THRESHOLD, "30");
-        Self::write_opt(MtkHardware::GED_BOOST_AMP, "5");
+        Self::write_opt(MtkHardware::GED_BOOST_AMP, "3");
         Self::write_opt(MtkHardware::GED_BOOST_EXTRA, "1");
         Self::write_opt(MtkHardware::GED_BOOST_GPU_ENABLE, "1");
         Self::write_opt(MtkHardware::GED_GPU_IDLE, "0");
@@ -355,9 +355,8 @@ impl GameController {
             Self::write_opt("/sys/kernel/ged/hal/gpu_boost_level", "100");
             Self::write_opt("/sys/kernel/ged/hal/dvfs_loading_mode", "1");
 
-            // MediaTek GPU Hardware Throttling Bypass (Disable THERMAL ID 3 & PBM ID 7)
-            Self::write_opt("/proc/gpufreq/gpufreq_limit_table", "3 0 0");
-            Self::write_opt("/proc/gpufreq/gpufreq_limit_table", "7 0 0");
+            // MediaTek GPU Hardware Throttling Bypass (gpufreq v1 + gpufreqv2)
+            MtkHardware::set_gpufreq_thermal_limit_bypass(true);
         }
 
         Self::write_opt(MtkHardware::FPSGO_ENABLE, "1");
@@ -377,7 +376,9 @@ impl GameController {
         Self::write_opt("/sys/kernel/fpsgo/fbt/enable_switch_down_throttle", "0");
         Self::write_opt("/sys/kernel/fpsgo/common/gpu_block_boost", "1 1 -1");
         Self::write_opt("/sys/kernel/fpsgo/common/force_onoff", "1");
-        Self::write_opt(MtkHardware::PPM_POLICY_STATUS, "9 1");
+        if let Some(sys_boost_id) = MtkHardware::resolve_ppm_policy_id("PPM_POLICY_SYS_BOOST") {
+            Self::write_opt(MtkHardware::PPM_POLICY_STATUS, format!("{} 1", sys_boost_id));
+        }
         Self::write_opt(MtkHardware::PERFMGR_TA_BOOST, "60");
         Self::write_opt(MtkHardware::PERFMGR_BIG_TASK_ROTATION, "1");
 
@@ -387,13 +388,15 @@ impl GameController {
         Self::write_opt("/dev/stune/top-app/schedtune.prefer_high_cap", "1");
         crate::subsystems::SchedulerGuardian::enforce_permission_shield(true);
 
-        // Dynamic Mali Bifrost/Valhall GPU Driver Tuning
+        // Dynamic Mali Bifrost/Valhall GPU Driver Tuning (aligned with GpuController::compute_mali_pool_targets)
         let mem_info = HardwareCapability::resolve_memory();
-        let (mali_4k, mali_2m, _, _) =
-            crate::subsystems::GpuController::compute_mali_pool_targets(mem_info.total_ram_mb, "performance");
+        let active_prof_for_mali = ConfigStore::get("active_profile").unwrap_or_default();
+        let mali_prof = if active_prof_for_mali.eq_ignore_ascii_case("extreme") { "extreme" } else { "performance" };
+        let (mali_4k, mali_2m, mali_dvfs_period, mali_power_policy) =
+            crate::subsystems::GpuController::compute_mali_pool_targets(mem_info.total_ram_mb, mali_prof);
         for entry in MtkHardware::mali_sysfs_paths() {
-            Self::write_opt(entry.join("dvfs_period"), "10");
-            Self::write_opt(entry.join("power_policy"), "always_on");
+            Self::write_opt(entry.join("dvfs_period"), mali_dvfs_period);
+            Self::write_opt(entry.join("power_policy"), mali_power_policy);
             Self::write_opt(entry.join("js_scheduling_period"), "10");
             Self::write_opt(entry.join("js_ctx_scheduling_mode"), "0");
             crate::subsystems::GpuController::sync_mali_mempool_dir(&entry, mali_4k, mali_2m);
@@ -483,9 +486,9 @@ impl GameController {
                         }
                     }
                     crate::hardware::capability::BlockDeviceType::Ufs
-                    | crate::hardware::capability::BlockDeviceType::Nvme => &["ssg", "none", "mq-deadline", "deadline", "kyber", "bfq", "noop"],
-                    crate::hardware::capability::BlockDeviceType::Sd => &["mq-deadline", "deadline", "bfq", "noop", "none"],
-                    _ => &["mq-deadline", "deadline", "none"],
+                    | crate::hardware::capability::BlockDeviceType::Nvme => &["ssg", "none", "mq-deadline", "deadline", "kyber", "bfq"],
+                    crate::hardware::capability::BlockDeviceType::Sd => &["mq-deadline", "deadline", "kyber", "bfq", "none"],
+                    _ => &["mq-deadline", "deadline", "kyber", "none"],
                 };
                 if let Some(chosen) = sched_candidates.iter().find(|&&c| dev.available_schedulers.iter().any(|s| s == c)) {
                     Self::write_opt(dev.queue_path.join("scheduler"), chosen);
@@ -497,7 +500,7 @@ impl GameController {
                 Self::apply_game_block_params(&dev.queue_path, &params);
                 Self::write_opt(dev.queue_path.join("nomerges"), "0");
                 if effective_type == crate::hardware::capability::BlockDeviceType::Ufs {
-                    Self::write_opt(Path::new("/sys/devices/platform/bootdevice/clkgate_enable"), "0");
+                    Self::set_ufs_clkgate(false);
                 }
             }
         }
@@ -550,7 +553,9 @@ impl GameController {
             );
         }
         Self::set_wifi_low_latency(true);
-        if Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
+        if crate::subsystems::MemoryController::is_mglru_enabled_by_user()
+            && Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists()
+        {
             Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", "500");
         }
         if crate::subsystems::DisplayController::active_refresh_rate_hz() >= 90 {
@@ -609,8 +614,11 @@ impl GameController {
         Self::write_opt(QcomHardware::KGSL_THROTTLING, "0");
         Self::write_opt(QcomHardware::KGSL_THERMAL_PWRLEVEL, "0");
         Self::write_opt(QcomHardware::KGSL_PMQOS_ACTIVE_LATENCY, "0");
-        Self::write_opt(QcomHardware::KGSL_ADRENOBOOST, "2");
-        Self::write_opt("/sys/class/kgsl/kgsl-3d0/adrenoboost", "2");
+        let is_ext_qcom = ConfigStore::get("active_profile")
+            .is_some_and(|p| p.trim().eq_ignore_ascii_case("extreme"));
+        let game_adreno = if is_ext_qcom { "3" } else { "2" };
+        Self::write_opt(QcomHardware::KGSL_ADRENOBOOST, game_adreno);
+        Self::write_opt("/sys/class/kgsl/kgsl-3d0/adrenoboost", game_adreno);
         Self::write_opt(QcomHardware::KGSL_SPTP_PC, "0");
         Self::write_opt(QcomHardware::KGSL_SKIPSAVERESTORE, "1");
         Self::write_opt(QcomHardware::KGSL_WAKE_NICE, "-20");
@@ -989,7 +997,8 @@ impl GameController {
             Self::write_opt(node, "0");
         }
 
-        // 6. Universal GPU Clock Restore: preserve saved user GPU lock if configured, else reset to Auto DVFS
+        // 6. Universal GPU Clock Restore: clear game peak lock, preserve saved user GPU lock if configured, else reset to Auto DVFS
+        crate::subsystems::GpuController::clear_game_peak_lock();
         let saved_locked = ConfigStore::get("gpu.is_locked")
             .map(|v| v == "true" || v == "1")
             .unwrap_or(false);
@@ -1007,11 +1016,8 @@ impl GameController {
         let topo_for_reclaim = TopologyMasks::from_policies(&cap_for_reclaim.cpu.policies, cap_for_reclaim.cpu.total_cores);
         Self::offload_kswapd_kcompactd(&topo_for_reclaim, false);
 
-        // Restore MediaTek GPU limit table (Re-enable THERMAL ID 3 & PBM ID 7 & gpufreqv2)
-        Self::write_opt("/proc/gpufreq/gpufreq_limit_table", "3 1 1");
-        Self::write_opt("/proc/gpufreq/gpufreq_limit_table", "7 1 1");
-        Self::write_opt("/proc/gpufreqv2/gpufreq_power_limited", "ignore_thermal_protect 0");
-        Self::write_opt("/proc/gpufreqv2/gpufreq_power_limited", "ignore_pbm_limited 0");
+        // Restore MediaTek GPU limit table (gpufreq v1 + gpufreqv2)
+        MtkHardware::set_gpufreq_thermal_limit_bypass(false);
         Self::write_opt("/sys/kernel/ged/hal/gpu_boost_level", "0");
         Self::write_opt("/sys/kernel/ged/hal/dvfs_loading_mode", "1");
 
@@ -1064,16 +1070,28 @@ impl GameController {
         Self::write_opt(MtkHardware::FBT_CPU_GCC_ENABLE, "0");
         Self::write_opt("/proc/sys/kernel/sol_game_boost", "0");
 
-        Self::write_opt(MtkHardware::PPM_POLICY_STATUS, "9 0");
-        Self::write_opt(MtkHardware::PERFMGR_TA_BOOST, "10");
+        let active_prof_for_st = ConfigStore::get("active_profile").unwrap_or_else(|| "balance".to_string());
+        let norm_prof_for_st = match active_prof_for_st.trim().to_ascii_lowercase().as_str() {
+            "balanced" | "default" | "" => "balance",
+            "extreme" => "extreme",
+            "performance" => "performance",
+            "powersave" | "battery" => "powersave",
+            "dormant" => "dormant",
+            _ => "balance",
+        };
+        if let Some(sys_boost_id) = MtkHardware::resolve_ppm_policy_id("PPM_POLICY_SYS_BOOST") {
+            let flag = if matches!(norm_prof_for_st, "powersave" | "dormant") { "0" } else { "1" };
+            Self::write_opt(MtkHardware::PPM_POLICY_STATUS, format!("{} {}", sys_boost_id, flag));
+        }
+        let ta_restore = match norm_prof_for_st {
+            "extreme" => "100",
+            "performance" => "60",
+            _ => "0",
+        };
+        Self::write_opt(MtkHardware::PERFMGR_TA_BOOST, ta_restore);
         Self::write_opt(MtkHardware::PERFMGR_BIG_TASK_ROTATION, "1");
 
         // EAS Schedtune Top-App Restore to active profile baseline & Unlock Shield
-        let active_prof_for_st = ConfigStore::get("active_profile").unwrap_or_else(|| "balance".to_string());
-        let norm_prof_for_st = match active_prof_for_st.trim() {
-            "balanced" | "default" | "" => "balance",
-            other => other,
-        };
         let (st_top, _, _) = crate::hardware::DeviceTier::cached_live().stune_targets(norm_prof_for_st);
         let st_high = if matches!(norm_prof_for_st, "extreme") { "1" } else { "0" };
         Self::write_opt("/dev/stune/top-app/schedtune.boost", st_top);
@@ -1082,11 +1100,11 @@ impl GameController {
         crate::subsystems::SchedulerGuardian::enforce_permission_shield(false);
 
         let mem_info = HardwareCapability::resolve_memory();
-        let (mali_4k, mali_2m, _, _) =
-            crate::subsystems::GpuController::compute_mali_pool_targets(mem_info.total_ram_mb, "balanced");
+        let (mali_4k, mali_2m, mali_dvfs_period, mali_power_policy) =
+            crate::subsystems::GpuController::compute_mali_pool_targets(mem_info.total_ram_mb, norm_prof_for_st);
         for entry in MtkHardware::mali_sysfs_paths() {
-            Self::write_opt(entry.join("dvfs_period"), "20");
-            Self::write_opt(entry.join("power_policy"), "coarse_demand");
+            Self::write_opt(entry.join("dvfs_period"), mali_dvfs_period);
+            Self::write_opt(entry.join("power_policy"), mali_power_policy);
             Self::write_opt(entry.join("js_scheduling_period"), "100");
             Self::write_opt(entry.join("js_ctx_scheduling_mode"), "1");
             crate::subsystems::GpuController::sync_mali_mempool_dir(&entry, mali_4k, mali_2m);
@@ -1154,8 +1172,18 @@ impl GameController {
             .unwrap_or(vm.swappiness);
         let _ = fs::remove_file("/dev/lynx_orig_game_swappiness");
         crate::subsystems::MemoryController::sync_swappiness_controls(restored_swap);
-        if Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
-            Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", "1000");
+        if crate::subsystems::MemoryController::is_mglru_enabled_by_user()
+            && Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists()
+        {
+            let ttl_ms = if matches!(norm_prof_for_st, "performance" | "extreme") {
+                "500"
+            } else {
+                crate::subsystems::MemoryController::mglru_min_ttl_ms_for_tier(
+                    restored_swap,
+                    tier.is_low_end_ram,
+                )
+            };
+            Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", ttl_ms);
         }
         Self::write_opt("/proc/sys/vm/min_free_kbytes", eff_min_free.to_string());
         let has_dirty_bytes_caps = if let Some((bg_b, fg_b)) = tier.dirty_bytes_caps("balance") {
@@ -1169,7 +1197,15 @@ impl GameController {
         Self::write_opt("/proc/sys/vm/extra_free_kbytes", vm.extra_free_kbytes.to_string());
         Self::write_opt("/proc/sys/vm/watermark_scale_factor", vm.watermark_scale_factor.to_string());
         Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
-        Self::write_opt("/proc/sys/vm/extfrag_threshold", "850");
+        let extfrag_restore = if matches!(norm_prof_for_st, "performance" | "extreme")
+            && !tier.is_low_end_ram
+            && !tier.is_emmc_primary
+        {
+            "350"
+        } else {
+            "750"
+        };
+        Self::write_opt("/proc/sys/vm/extfrag_threshold", extfrag_restore);
 
         for id in 0..16 {
             Self::write_opt(
@@ -1183,8 +1219,14 @@ impl GameController {
         Self::write_opt(QcomHardware::KGSL_THROTTLING, "1");
         Self::write_opt(QcomHardware::KGSL_THERMAL_PWRLEVEL, "0");
         Self::write_opt(QcomHardware::KGSL_PMQOS_ACTIVE_LATENCY, "100");
-        Self::write_opt(QcomHardware::KGSL_ADRENOBOOST, "0");
-        Self::write_opt("/sys/class/kgsl/kgsl-3d0/adrenoboost", "0");
+        let restore_adreno = match norm_prof_for_st {
+            "extreme" => "3",
+            "performance" => "2",
+            "powersave" | "dormant" => "0",
+            _ => "1",
+        };
+        Self::write_opt(QcomHardware::KGSL_ADRENOBOOST, restore_adreno);
+        Self::write_opt("/sys/class/kgsl/kgsl-3d0/adrenoboost", restore_adreno);
         Self::write_opt(QcomHardware::KGSL_BUS_SPLIT, "1");
         Self::write_opt(QcomHardware::KGSL_FORCE_BUS_ON, "0");
         Self::write_opt(QcomHardware::KGSL_FORCE_CLK_ON, "0");
@@ -1210,7 +1252,7 @@ impl GameController {
 
         // Restore physical block device runtime PM (`auto`) & UFS clock gating so standby battery drain stays untouched.
         Self::restore_block_runtime_pm();
-        Self::write_opt("/sys/devices/platform/bootdevice/clkgate_enable", "1");
+        Self::set_ufs_clkgate(true);
 
         // Restore MountX-protected SD queue & smooth compile/download writeback pacing
         let orig_sd_path = Path::new("/dev/lynx_orig_sd_io");
@@ -1259,10 +1301,15 @@ impl GameController {
         THERMAL_STEP_ACTIVE.store(false, std::sync::atomic::Ordering::Relaxed);
         ADAPTIVE_LAST_FLOOR_PCT.store(0, std::sync::atomic::Ordering::Relaxed);
 
-        // 9. Restore Network only when active profile isn't powersave/extreme (respect active profile buffers)
-        let active_prof_now = ConfigStore::get("active_profile").unwrap_or_default().to_ascii_lowercase();
-        if !matches!(active_prof_now.as_str(), "powersave" | "battery" | "extreme" | "dormant") {
-            crate::subsystems::NetworkController::apply_balance();
+        // 9. Always restore NetworkController baseline on game exit so game_on() radio tweaks never leak
+        // into extreme, powersave, or dormant.
+        match norm_prof_for_st {
+            "powersave" | "dormant" => {
+                let _ = crate::subsystems::NetworkController::apply_preset("oem");
+            }
+            _ => {
+                let _ = crate::subsystems::NetworkController::apply_balance();
+            }
         }
 
         // 10. Drain any deferred AOT game compilations safely in the background now that gameplay ended
@@ -1378,6 +1425,27 @@ impl GameController {
         Self::write_opt(&pm_ctrl, "on");
     }
 
+    fn set_ufs_clkgate(enable: bool) {
+        let val = if enable { "1" } else { "0" };
+        let bootdev = Path::new("/sys/devices/platform/bootdevice/clkgate_enable");
+        if bootdev.exists() {
+            Self::write_opt(bootdev, val);
+        }
+        for scan_root in ["/sys/devices/platform/soc", "/sys/devices/platform"] {
+            if let Ok(entries) = fs::read_dir(scan_root) {
+                for entry in entries.flatten() {
+                    let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                    if name.ends_with(".ufshc") {
+                        let cg = entry.path().join("clkgate_enable");
+                        if cg.exists() {
+                            Self::write_opt(cg, val);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fn tune_dynamic_core_ctl(gaming: bool) {
         let cpu = HardwareCapability::resolve_cpu();
         let total_pols = cpu.policies.len();
@@ -1385,7 +1453,12 @@ impl GameController {
         for pol in &cpu.policies {
             let is_little = pol.role.contains("Little")
                 || pol.role.contains("Efisiensi")
-                || (total_pols > 1 && pol.index == 0);
+                || (total_pols > 1
+                    && pol.index == 0
+                    && !pol.role.contains("Big")
+                    && !pol.role.contains("Prime")
+                    && !pol.role.contains("Performa")
+                    && !pol.role.contains("Mid"));
             if is_little {
                 continue;
             }
@@ -1406,13 +1479,25 @@ impl GameController {
             }
         }
         if !touched {
-            for (dir, n_cores) in [(QcomHardware::CORE_CTL_DIR_CPU4, 3usize), (QcomHardware::CORE_CTL_DIR_CPU7, 1usize)] {
-                if Path::new(dir).is_dir() {
-                    let min_cpus = if gaming { n_cores } else { 1 };
-                    let up_val = if gaming { "40" } else { "60" };
-                    Self::write_opt(format!("{}/min_cpus", dir), min_cpus.to_string());
-                    Self::write_opt(format!("{}/busy_up_thres", dir), vec![up_val; n_cores].join(" "));
+            for dir in [QcomHardware::CORE_CTL_DIR_CPU4, QcomHardware::CORE_CTL_DIR_CPU7] {
+                let dpath = Path::new(dir);
+                if !dpath.is_dir() {
+                    continue;
                 }
+                let n_cores = SysfsReader::read_int::<usize>(dpath.join("max_cpus"))
+                    .ok()
+                    .filter(|&n| n >= 1 && n <= 16)
+                    .or_else(|| {
+                        SysfsReader::read_trimmed(dpath.join("busy_up_thres"))
+                            .ok()
+                            .map(|s| s.split_whitespace().count())
+                            .filter(|&n| n >= 1 && n <= 16)
+                    })
+                    .unwrap_or(1);
+                let min_cpus = if gaming { n_cores } else { 1 };
+                let up_val = if gaming { "40" } else { "60" };
+                Self::write_opt(format!("{}/min_cpus", dir), min_cpus.to_string());
+                Self::write_opt(format!("{}/busy_up_thres", dir), vec![up_val; n_cores].join(" "));
             }
         }
     }

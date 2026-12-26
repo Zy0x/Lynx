@@ -132,6 +132,8 @@ class HudScreenRecorder(private val context: Context) {
     }
     fun setFps(targetFps: Int) {
         if (state.value.busy) return
+        // Stored as user preference/metadata: stock AOSP /system/bin/screenrecord does not support an --fps flag
+        // and derives frame pacing from the active display compositor refresh rate.
         mutableFps.value = targetFps.coerceIn(30, 120)
         prefs.edit().putInt("fps_target", mutableFps.value).apply()
     }
@@ -184,12 +186,18 @@ class HudScreenRecorder(private val context: Context) {
                     val codec = if (resolvedCodec != null) "--codec-name $resolvedCodec" else ""
                     val appPid = android.os.Process.myPid()
                     val processName = android.app.Application.getProcessName().takeIf { it.matches(Regex("[A-Za-z0-9_.:]+")) } ?: error("invalid process identity")
+                    val pidFile = File(context.filesDir, "lynx_rec.pid").absolutePath
+                    val qPidFile = com.noir.lynx.core.shell.ShellEscape.quote(pidFile)
+                    val qOutPath = com.noir.lynx.core.shell.ShellEscape.quote(output.path)
+                    // NOTE: Stock AOSP /system/bin/screenrecord does not accept --fps (causes immediate exit);
+                    // capture FPS follows the display compositor refresh rate.
                     val command = """
                         mkdir -p /storage/emulated/0/Movies/Lynx 2>/dev/null
-                        /system/bin/screenrecord $codec --size ${size.first}x${size.second} --bit-rate $bitrateBps --time-limit $seconds '${output.path}' &
+                        /system/bin/screenrecord $codec --size ${size.first}x${size.second} --bit-rate $bitrateBps --time-limit $seconds $qOutPath &
                         rec=${'$'}!
                         echo LYNX_REC_PID=${'$'}rec
-                        echo ${'$'}rec > /data/local/tmp/lynx_rec.pid 2>/dev/null
+                        umask 077
+                        echo ${'$'}rec > $qPidFile 2>/dev/null
                         (
                             while [ -d /proc/${'$'}rec ]; do
                                 parent=${'$'}(tr '\000' ' ' < /proc/$appPid/cmdline 2>/dev/null)
@@ -207,7 +215,7 @@ class HudScreenRecorder(private val context: Context) {
                         watcher=${'$'}!
                         wait "${'$'}rec"
                         result=${'$'}?
-                        rm -f /data/local/tmp/lynx_rec.pid 2>/dev/null
+                        rm -f $qPidFile 2>/dev/null
                         owner=${'$'}(awk '/^PPid:/ {print ${'$'}2}' /proc/${'$'}watcher/status 2>/dev/null)
                         [ "${'$'}owner" = "${'$'}${'$'}" ] && kill "${'$'}watcher" 2>/dev/null
                         wait "${'$'}watcher" 2>/dev/null
@@ -234,7 +242,7 @@ class HudScreenRecorder(private val context: Context) {
                             }
                             if (pid <= 1) {
                                 val filePid = runCatching {
-                                    com.topjohnwu.superuser.Shell.cmd("cat /data/local/tmp/lynx_rec.pid 2>/dev/null")
+                                    com.topjohnwu.superuser.Shell.cmd("cat $qPidFile 2>/dev/null")
                                         .exec().out.firstOrNull()?.trim()?.toIntOrNull()
                                 }.getOrNull()
                                 if (filePid != null && filePid > 1) {
@@ -251,10 +259,13 @@ class HudScreenRecorder(private val context: Context) {
                         if (started == 0L) started = SystemClock.elapsedRealtime()
                         mutable.value = HudRecordingState(HudRecordingPhase.RECORDING, startedAt = started, segments = completed, lastUri = lastUri, software = software)
 
-                        // Start optional parallel audio capture (Mic / Internal)
+                        // Optional parallel microphone capture:
+                        // NOTE: MediaRecorder.AudioSource.VOICE_PERFORMANCE records low-latency microphone input,
+                        // NOT internal app playback audio (AOSP forbids silent internal audio capture without AudioPlaybackCapture projection).
                         if (audioSrc > 0) {
                             runCatching {
-                                Shell.cmd("pm grant ${context.packageName} android.permission.RECORD_AUDIO").exec()
+                                val qPkg = com.noir.lynx.core.shell.ShellEscape.quote(context.packageName)
+                                Shell.cmd("pm grant $qPkg android.permission.RECORD_AUDIO").exec()
                                 val af = File(context.cacheDir, "lynx_audio_${System.currentTimeMillis()}.m4a")
                                 val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
                                 val sourceConstant = when (audioSrc) {
@@ -385,15 +396,9 @@ class HudScreenRecorder(private val context: Context) {
             runCatching {
                 context.contentResolver.update(output.uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
             }
-            android.media.MediaScannerConnection.scanFile(
-                context,
-                arrayOf(output.path),
-                arrayOf("video/mp4")
-            ) { _, scannedUri ->
-                if (scannedUri != null) {
-                    prefs.edit().putString("last_saved", scannedUri.toString()).apply()
-                }
-            }
+            // Do NOT call MediaScannerConnection.scanFile() when output.uri already exists in MediaStore
+            // (re-scanning the same Movies/Lynx path creates duplicate Gallery entries).
+            prefs.edit().putString("last_saved", output.uri.toString()).apply()
             return true
         } else {
             runCatching { file.delete() }

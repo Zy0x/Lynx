@@ -200,6 +200,87 @@ impl DevOptsController {
         out
     }
 
+    fn sh_quote(s: &str) -> String {
+        let mut out = String::with_capacity(s.len() + 2);
+        out.push('\'');
+        for ch in s.chars() {
+            if ch == '\'' {
+                out.push_str("'\\''");
+            } else {
+                out.push(ch);
+            }
+        }
+        out.push('\'');
+        out
+    }
+
+    fn is_safe_value(s: &str) -> bool {
+        !s.chars().any(|c| c == '\0' || c == '\n' || c == '\r')
+    }
+
+    fn unescape_json(s: &str) -> String {
+        let mut out = String::with_capacity(s.len());
+        let mut chars = s.chars();
+        while let Some(c) = chars.next() {
+            if c == '\\' {
+                match chars.next() {
+                    Some('"') => out.push('"'),
+                    Some('\\') => out.push('\\'),
+                    Some('n') => out.push('\n'),
+                    Some('r') => out.push('\r'),
+                    Some('t') => out.push('\t'),
+                    Some(other) => {
+                        out.push('\\');
+                        out.push(other);
+                    }
+                    None => out.push('\\'),
+                }
+            } else {
+                out.push(c);
+            }
+        }
+        out
+    }
+
+    fn parse_json_kv_line(line: &str) -> Option<(String, String)> {
+        let rest = line.strip_prefix('"')?;
+        let mut escaped = false;
+        let mut key_end = None;
+        for (idx, ch) in rest.char_indices() {
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                key_end = Some(idx);
+                break;
+            }
+        }
+        let key_end = key_end?;
+        let key = Self::unescape_json(&rest[..key_end]);
+        let after_colon = rest[key_end + 1..].trim_start().strip_prefix(':')?.trim_start();
+        let val_rest = after_colon.strip_prefix('"')?;
+        let mut escaped = false;
+        let mut val_end = None;
+        for (idx, ch) in val_rest.char_indices() {
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                val_end = Some(idx);
+                break;
+            }
+        }
+        let val_end = val_end?;
+        let val = Self::unescape_json(&val_rest[..val_end]);
+        Some((key, val))
+    }
+
     pub(crate) fn parse_baseline_json(raw: &str) -> (u64, BTreeMap<String, String>) {
         let mut ts = 0u64;
         let mut map = BTreeMap::new();
@@ -220,10 +301,8 @@ impl DevOptsController {
             if t == "}" {
                 break;
             }
-            if let Some((k_raw, v_raw)) = t.split_once(':') {
-                let k = k_raw.trim().trim_matches('"').to_string();
-                let v = v_raw.trim().trim_matches('"').replace("\\\"", "\"");
-                if !k.is_empty() {
+            if let Some((k, v)) = Self::parse_json_kv_line(t) {
+                if !k.is_empty() && Self::tracked_keys().contains(&k.as_str()) && Self::is_safe_value(&v) {
                     map.insert(k, v);
                 }
             }
@@ -312,28 +391,34 @@ impl DevOptsController {
     }
 
     pub(crate) fn build_restore_command(entries: &BTreeMap<String, String>) -> String {
+        let allowed = Self::tracked_keys();
         let mut cmds = Vec::new();
         for (k, v) in entries {
+            // Strict allowlist + control-char guard prevents command injection from tampered baseline JSON.
+            if !allowed.contains(&k.as_str()) || !Self::is_safe_value(v) {
+                continue;
+            }
             let is_null = v == NULL_SENTINEL || v.trim().is_empty();
+            let qv = Self::sh_quote(v);
             if let Some(name) = k.strip_prefix("global.") {
                 if is_null {
                     cmds.push(format!("settings delete global {} 2>/dev/null", name));
                 } else {
-                    cmds.push(format!("settings put global {} '{}' 2>/dev/null", name, v));
+                    cmds.push(format!("settings put global {} {} 2>/dev/null", name, qv));
                 }
             } else if let Some(name) = k.strip_prefix("secure.") {
                 if is_null {
                     cmds.push(format!("settings delete secure {} 2>/dev/null", name));
                 } else {
-                    cmds.push(format!("settings put secure {} '{}' 2>/dev/null", name, v));
+                    cmds.push(format!("settings put secure {} {} 2>/dev/null", name, qv));
                 }
             } else if let Some(name) = k.strip_prefix("device_config.activity_manager.") {
                 if is_null {
                     cmds.push(format!("device_config delete activity_manager {} 2>/dev/null", name));
                 } else {
                     cmds.push(format!(
-                        "device_config put activity_manager {} '{}' 2>/dev/null",
-                        name, v
+                        "device_config put activity_manager {} {} 2>/dev/null",
+                        name, qv
                     ));
                 }
             } else if let Some(name) = k.strip_prefix("device_config.activity_manager_native_boot.") {
@@ -344,8 +429,8 @@ impl DevOptsController {
                     ));
                 } else {
                     cmds.push(format!(
-                        "device_config put activity_manager_native_boot {} '{}' 2>/dev/null",
-                        name, v
+                        "device_config put activity_manager_native_boot {} {} 2>/dev/null",
+                        name, qv
                     ));
                 }
             } else if let Some(prop) = k.strip_prefix("prop.") {
@@ -355,7 +440,7 @@ impl DevOptsController {
                         p = prop
                     ));
                 } else {
-                    cmds.push(format!("setprop {} '{}' 2>/dev/null", prop, v));
+                    cmds.push(format!("setprop {} {} 2>/dev/null", prop, qv));
                 }
             }
         }
@@ -468,12 +553,13 @@ impl DevOptsController {
         let trimmed = saved.trim();
         if trimmed == NULL_SENTINEL || trimmed.is_empty() {
             "settings delete global heads_up_notifications_enabled 2>/dev/null".to_string()
-        } else {
-            let clean = trimmed.replace('\'', "");
+        } else if matches!(trimmed, "0" | "1") {
             format!(
                 "settings put global heads_up_notifications_enabled '{}' 2>/dev/null",
-                clean
+                trimmed
             )
+        } else {
+            "settings delete global heads_up_notifications_enabled 2>/dev/null".to_string()
         }
     }
 
@@ -623,11 +709,10 @@ impl DevOptsController {
                     let _ = Self::run_shell_ok(
                         "settings delete global disable_window_blurs 2>/dev/null; setprop persist.sys.sf.disable_blurs 0 2>/dev/null",
                     );
-                } else {
-                    let clean = val.replace('\'', "");
+                } else if matches!(val, "0" | "1") {
                     let _ = Self::run_shell_ok(&format!(
-                        "settings put global disable_window_blurs '{}' 2>/dev/null; setprop persist.sys.sf.disable_blurs '{}' 2>/dev/null",
-                        clean, clean
+                        "settings put global disable_window_blurs {v} 2>/dev/null; setprop persist.sys.sf.disable_blurs {v} 2>/dev/null",
+                        v = val
                     ));
                 }
                 let _ = fs::remove_file(GAME_BLURS_ACTIVE_PATH);
@@ -638,11 +723,10 @@ impl DevOptsController {
                 if val == NULL_SENTINEL || val.is_empty() {
                     let _ = Self::run_shell_ok("device_config delete activity_manager max_cached_processes 2>/dev/null");
                     crate::subsystems::MemoryController::sync_cached_process_cap();
-                } else {
-                    let clean = val.replace('\'', "");
+                } else if val.parse::<u32>().is_ok() {
                     let _ = Self::run_shell_ok(&format!(
-                        "device_config put activity_manager max_cached_processes '{}' 2>/dev/null",
-                        clean
+                        "device_config put activity_manager max_cached_processes {} 2>/dev/null",
+                        val
                     ));
                 }
                 let _ = fs::remove_file(GAME_BG_LIMIT_ORIG_PATH);
@@ -1066,6 +1150,16 @@ mod tests {
         assert!(restore_cmd.contains("settings delete global cached_apps_freezer"));
         assert!(restore_cmd.contains("settings put global window_animation_scale '1.0'"));
         assert!(restore_cmd.contains("resetprop --delete persist.logd.size"));
+
+        // Injection payloads: untrusted keys rejected, single quotes escaped, newlines rejected
+        let mut evil = BTreeMap::new();
+        evil.insert("global.evil;id".to_string(), "1".to_string());
+        evil.insert("global.window_animation_scale".to_string(), "1'; reboot #".to_string());
+        evil.insert("global.transition_animation_scale".to_string(), "1\nreboot".to_string());
+        let evil_cmd = DevOptsController::build_restore_command(&evil);
+        assert!(!evil_cmd.contains("evil;id"));
+        assert!(!evil_cmd.contains("transition_animation_scale"));
+        assert!(evil_cmd.contains("'1'\\''; reboot #'"));
     }
 
     #[test]

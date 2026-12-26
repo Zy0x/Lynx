@@ -128,11 +128,12 @@ class HudController(private val context: Context, private val scope: CoroutineSc
                     if (savedProf != null) {
                         val payload = buildHudOverridePayload(nextPkg, savedProf)
                         if (payload != null) {
+                            val qPayload = com.noir.lynx.core.shell.ShellEscape.quote(payload)
                             Shell.cmd(
-                                "printf '%s' '$payload' > /dev/lynx_hud_override 2>/dev/null; " +
-                                    "chmod 666 /dev/lynx_hud_override 2>/dev/null; " +
-                                    "printf '%s' '$payload' > /data/adb/lynx/hud_override 2>/dev/null; " +
-                                    "chmod 666 /data/adb/lynx/hud_override 2>/dev/null"
+                                "printf '%s' $qPayload > /dev/lynx_hud_override 2>/dev/null; " +
+                                    "chmod 644 /dev/lynx_hud_override 2>/dev/null; " +
+                                    "printf '%s' $qPayload > /data/adb/lynx/hud_override 2>/dev/null; " +
+                                    "chmod 644 /data/adb/lynx/hud_override 2>/dev/null"
                             ).exec()
                             com.noir.lynx.service.LynxAppAutomationService.notifyHudSessionOverride(context, nextPkg, savedProf)
                             LynxRepository.setProfile(savedProf, caller = "hud_game")
@@ -149,7 +150,10 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             gaming.setRootAvailable(runCatching { Shell.getShell().isRoot }.getOrDefault(false))
             displaySession.restore()
             gaming.focus.restore()
-            gaming.touch.restore()
+            // Only restore touch state when an orphaned active touch session exists (never wipe global/OEM touch on idle init)
+            if (gaming.touch.hasActiveSession()) {
+                gaming.touch.restore()
+            }
             gaming.bypass.restore()
             gaming.qos.restore()
             gaming.qos.probe()
@@ -333,7 +337,7 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         if (Shell.isAppGrantedRoot() == false) return null
         // Read via persistent root shell to avoid untrusted_app SELinux avc audit denials on /dev or /data/local/tmp
         val rootText = runCatching {
-            Shell.cmd("cat /dev/lynxd_status.json 2>/dev/null || cat /data/local/tmp/lynxd_status.json 2>/dev/null").exec().out.joinToString("\n").trim()
+            Shell.cmd("cat /dev/lynxd_status.json 2>/dev/null").exec().out.joinToString("\n").trim()
         }.getOrNull()
         if (!rootText.isNullOrBlank()) {
             val candidate = parseDaemonStatusApp(rootText)
@@ -391,11 +395,12 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             val safePayload = buildHudOverridePayload(pkg, profile)
             // 1. Write RAM & persistent session override BEFORE updating active_profile so lynxd never reverts mid-session
             if (safePayload != null) {
+                val qPayload = com.noir.lynx.core.shell.ShellEscape.quote(safePayload)
                 Shell.cmd(
-                    "printf '%s' '$safePayload' > /dev/lynx_hud_override 2>/dev/null; " +
-                        "chmod 666 /dev/lynx_hud_override 2>/dev/null; " +
-                        "printf '%s' '$safePayload' > /data/adb/lynx/hud_override 2>/dev/null; " +
-                        "chmod 666 /data/adb/lynx/hud_override 2>/dev/null"
+                    "printf '%s' $qPayload > /dev/lynx_hud_override 2>/dev/null; " +
+                        "chmod 644 /dev/lynx_hud_override 2>/dev/null; " +
+                        "printf '%s' $qPayload > /data/adb/lynx/hud_override 2>/dev/null; " +
+                        "chmod 644 /data/adb/lynx/hud_override 2>/dev/null"
                 ).exec()
             }
             // 2. Notify companion automation service across processes so notifications & standalone fallback stay synced
@@ -417,12 +422,14 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         val binPath = runCatching {
             val bundled = File(context.applicationInfo.nativeLibraryDir, "liblynxhud.so")
             if (bundled.exists()) bundled.absolutePath else LynxRepository.getLynxdPath()
-        }.getOrDefault("/data/local/tmp/lynxd")
+        }.getOrDefault("/data/adb/lynx/bin/lynxd")
 
         val expected = profile
         // Brief settle delay to allow multi-core frequency scaling and sysfs kernel commits to land
         delay(120)
-        val output = Shell.cmd("$binPath profile verify $expected --json").exec()
+        val qBin = com.noir.lynx.core.shell.ShellEscape.quote(binPath)
+        val qExp = com.noir.lynx.core.shell.ShellEscape.quote(expected)
+        val output = Shell.cmd("$qBin profile verify $qExp --json").exec()
         val audit = runCatching { JSONObject(output.out.joinToString("\n").substringAfter('{', "").let { "{$it" }) }.getOrNull()
         LynxRepository.invalidateCurrentProfileCache()
         val actual = LynxRepository.readCurrentProfileFast()
@@ -565,11 +572,12 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         scope.launch(Dispatchers.IO) {
             val before = readHudMeminfo()
             val path = File(context.applicationInfo.nativeLibraryDir, "liblynxhud.so").absolutePath
+            val qPath = com.noir.lynx.core.shell.ShellEscape.quote(path)
             val targetPkg = foregroundPkg?.trim()?.ifBlank { null }
             val cleanCmd = if (targetPkg != null) {
-                "'$path' memory clean '$targetPkg'"
+                "$qPath memory clean ${com.noir.lynx.core.shell.ShellEscape.quote(targetPkg)}"
             } else {
-                "'$path' memory clean"
+                "$qPath memory clean"
             }
             Shell.cmd(cleanCmd).exec()
             delay(400)
@@ -618,7 +626,8 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             try {
                 val tempFile = File(context.cacheDir, "lynx_snap_${System.currentTimeMillis()}.png")
                 val tempPath = tempFile.absolutePath
-                val res = Shell.cmd("screencap -p '$tempPath' && chmod 666 '$tempPath'").exec()
+                val qTemp = com.noir.lynx.core.shell.ShellEscape.quote(tempPath)
+                val res = Shell.cmd("screencap -p $qTemp && chmod 644 $qTemp").exec()
                 if (res.isSuccess && tempFile.exists() && tempFile.length() > 1024L) {
                     resolver.openOutputStream(uri)?.use { output ->
                         tempFile.inputStream().use { input ->
@@ -626,7 +635,7 @@ class HudController(private val context: Context, private val scope: CoroutineSc
                         }
                     }
                     tempFile.delete()
-                    Shell.cmd("rm -f '$tempPath'").exec()
+                    Shell.cmd("rm -f $qTemp").exec()
                     success = true
                     if (Build.VERSION.SDK_INT >= 29) {
                         resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)

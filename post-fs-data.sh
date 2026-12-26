@@ -5,9 +5,12 @@
 MODPATH=${0%/*}
 [ -d "$MODPATH" ] || MODPATH="/data/adb/modules/Lynx"
 
+# Critical Safe Mode / Disable guard
+for _flag in /cache/.disable_magisk /data/adb/apatch/.disable "$MODPATH/disable" /sdcard/Debug/SAFE_MODE; do
+    [ -e "$_flag" ] && exit 0
+done
+
 # Ensure executable permissions for core binaries
-[ -f "$MODPATH/system/bin/busybox" ] && chmod 755 "$MODPATH/system/bin/busybox" 2>/dev/null
-[ -f "$MODPATH/system/bin/Lxcore" ] && chmod 755 "$MODPATH/system/bin/Lxcore" 2>/dev/null
 [ -f "$MODPATH/system/bin/lynx" ] && chmod 755 "$MODPATH/system/bin/lynx" 2>/dev/null
 [ -f "$MODPATH/system/bin/lynxd" ] && chmod 755 "$MODPATH/system/bin/lynxd" 2>/dev/null
 

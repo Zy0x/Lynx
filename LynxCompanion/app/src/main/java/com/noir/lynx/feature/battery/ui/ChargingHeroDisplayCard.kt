@@ -114,7 +114,7 @@ fun ChargingHeroDisplayCard(
                     val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
                     osPlugged = plugged > 0
                     osCharging = status == BatteryManager.BATTERY_STATUS_CHARGING
-                    if (level > 0) osLevel = level
+                    if (level in 0..100) osLevel = level
                 }
             }
         }
@@ -126,7 +126,7 @@ fun ChargingHeroDisplayCard(
             val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             osPlugged = plugged > 0
             osCharging = status == BatteryManager.BATTERY_STATUS_CHARGING
-            if (level > 0) osLevel = level
+            if (level in 0..100) osLevel = level
         }
         onDispose {
             try { context.unregisterReceiver(receiver) } catch (_: Exception) {}
@@ -473,8 +473,9 @@ fun ChargingHeroDisplayCard(
         else -> 0f
     }
 
-    // Hardware Electrical Telemetry Calculations
-    val liveVolts = (if (liveHardwareVoltageMv > 0) liveHardwareVoltageMv else if (batt.voltageMv > 0) batt.voltageMv else tel.battVoltMv) / 1000f
+    // Hardware Electrical Telemetry Calculations (honor dual-cell 2S pack scaling when kernel reports 1S cell voltage)
+    val rawLiveVolts = (if (liveHardwareVoltageMv > 0) liveHardwareVoltageMv else if (batt.voltageMv > 0) batt.voltageMv else tel.battVoltMv) / 1000f
+    val liveVolts = if (chargingConfig.dualCellMultiplier == 2 && rawLiveVolts in 2.5f..5.0f) rawLiveVolts * 2f else rawLiveVolts
     val liveWatts = if (isBypass) 0.0f else if (tel.battWatt > 0.05f) tel.battWatt else {
         ((liveVolts * (if (isCharging) effectiveCurrentMa else kotlin.math.abs(rawCurrentMa.toFloat()))) / 1000f)
     }

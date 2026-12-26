@@ -2,6 +2,7 @@ package com.noir.lynx.data
 import android.content.Context
 import android.util.Log
 import com.noir.lynx.LynxApp
+import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -76,7 +77,8 @@ internal object LynxDisplayRepository {
             }
 
             // 2. Fallback to lynxd config state (protects Auto badge even if OEM clamped min/peak)
-            val lynxLock = Shell.cmd("/data/adb/modules/Lynx/system/bin/lynxd state get display_touch.refresh_rate_lock 2>/dev/null").exec()
+            val qLynxd = ShellEscape.quote(LynxRepository.getLynxdPath())
+            val lynxLock = Shell.cmd("if [ -x $qLynxd ]; then $qLynxd state get display_touch.refresh_rate_lock 2>/dev/null; fi").exec()
             val lockVal = lynxLock.out.firstOrNull()?.trim()?.toIntOrNull()
             if (lockVal != null) {
                 return@withContext lockVal == 0
@@ -110,58 +112,73 @@ internal object LynxDisplayRepository {
             }
             val persistCmd = if (persistConfig) {
                 val lockVal = if (isAuto) "0" else "$hz"
+                val qLynxd = ShellEscape.quote(LynxRepository.getLynxdPath())
                 """
                 # 5. Notify Native Lynx Daemon Governor (Autonomous Multi-Factor Display Scaler)
                 lock_val="$lockVal"
-                if [ -x /system/bin/lynxd ]; then
-                    /system/bin/lynxd state set display_touch.refresh_rate_lock="${'$'}lock_val" 2>/dev/null
-                elif [ -x /data/adb/modules/Lynx/system/bin/lynxd ]; then
-                    /data/adb/modules/Lynx/system/bin/lynxd state set display_touch.refresh_rate_lock="${'$'}lock_val" 2>/dev/null
+                lynxd_bin=$qLynxd
+                if [ ! -x "${'$'}lynxd_bin" ]; then
+                    for cand in /data/adb/modules/Lynx/system/bin/lynxd /data/adb/lynx/bin/lynxd /system/bin/lynxd; do
+                        if [ -x "${'$'}cand" ]; then lynxd_bin="${'$'}cand"; break; fi
+                    done
+                fi
+                if [ -x "${'$'}lynxd_bin" ]; then
+                    "${'$'}lynxd_bin" state set display_touch.refresh_rate_lock="${'$'}lock_val" 2>/dev/null
                 fi
                 if [ -f /data/adb/lynx/config.json ]; then
-                    sed -i -E 's/"refresh_rate_lock":\s*[0-9]+/"refresh_rate_lock": '"${'$'}lock_val"'/' /data/adb/lynx/config.json 2>/dev/null
+                    tmp_cfg="/data/adb/lynx/config.json.tmp.${'$'}${'$'}"
+                    if awk -v lv="${'$'}lock_val" '{ sub(/"refresh_rate_lock":[[:space:]]*[0-9]+/, "\"refresh_rate_lock\": " lv); print }' /data/adb/lynx/config.json > "${'$'}tmp_cfg" 2>/dev/null && [ -s "${'$'}tmp_cfg" ]; then
+                        chmod 644 "${'$'}tmp_cfg" 2>/dev/null
+                        mv -f "${'$'}tmp_cfg" /data/adb/lynx/config.json 2>/dev/null || rm -f "${'$'}tmp_cfg" 2>/dev/null
+                    else
+                        rm -f "${'$'}tmp_cfg" 2>/dev/null
+                    fi
                 fi
                 """.trimIndent()
             } else {
                 "# Ephemeral session override: baseline config.json refresh_rate_lock preserved"
             }
             val script = """
+                applied=0
                 # Sync daemon & session lock FIRST so Dynamic Display Scaler never rolls SurfaceFlinger
                 # back to the previous refresh rate mid-transition (eliminates 60 -> 90 -> 60 -> 90 glitch).
                 $sessionCmd
                 $persistCmd
 
                 # 1. Standard Android Settings Provider
-                settings put system min_refresh_rate $minVal 2>/dev/null
-                settings put system peak_refresh_rate $peakVal 2>/dev/null
-                settings put system user_refresh_rate ${if (isAuto) "0" else "$hz"} 2>/dev/null
+                settings put system min_refresh_rate $minVal 2>/dev/null && applied=1
+                settings put system peak_refresh_rate $peakVal 2>/dev/null && applied=1
+                settings put system user_refresh_rate ${if (isAuto) "0" else "$hz"} 2>/dev/null && applied=1
                 settings put secure user_refresh_rate ${if (isAuto) "0" else "$hz"} 2>/dev/null
                 settings put global min_refresh_rate $minVal 2>/dev/null
                 settings put global peak_refresh_rate $peakVal 2>/dev/null
                 settings put global user_refresh_rate ${if (isAuto) "0" else "$hz"} 2>/dev/null
-                settings put global infinix_refresh_rate_mode ${if (isAuto) "0" else "$hz"} 2>/dev/null
+                infinix_cur=${'$'}(settings get global infinix_refresh_rate_mode 2>/dev/null)
+                if [ -n "${'$'}infinix_cur" ] && [ "${'$'}infinix_cur" != "null" ]; then
+                    settings put global infinix_refresh_rate_mode ${if (isAuto) "0" else "$hz"} 2>/dev/null && applied=1
+                fi
 
                 # 2. Android DisplayManager User Preferred Display Mode (Android 11+)
                 if [ "$isAuto" = "true" ]; then
-                    cmd display clear-user-preferred-display-mode 0 2>/dev/null
+                    cmd display clear-user-preferred-display-mode 0 2>/dev/null && applied=1
                 else
                     res=${'$'}(wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | head -n 1)
                     if [ -n "${'$'}res" ]; then
                         w=${'$'}(echo "${'$'}res" | cut -dx -f1)
                         h=${'$'}(echo "${'$'}res" | cut -dx -f2)
-                        cmd display set-user-preferred-display-mode "${'$'}w" "${'$'}h" "$hz.0" 0 2>/dev/null
+                        cmd display set-user-preferred-display-mode "${'$'}w" "${'$'}h" "$hz.0" 0 2>/dev/null && applied=1
                     fi
                 fi
 
                 # 3. Direct SurfaceFlinger Hardware Composer Mode Switching (Multi-SoC Physical Lock)
                 if [ "$isAuto" = "true" ]; then
                     # Release backdoor lock to allow adaptive / dynamic switching
-                    service call SurfaceFlinger 1035 i32 -1 2>/dev/null
+                    service call SurfaceFlinger 1035 i32 -1 2>/dev/null && applied=1
                 else
                     # Query exact SurfaceFlinger mode index matching target Hz (integer or decimal refreshRate/fps)
                     sf_mode=${'$'}(dumpsys SurfaceFlinger 2>/dev/null | grep -E "id=[0-9]+.*(refreshRate|fps)=${hz}(\.[0-9]+|[^0-9]|$)" | grep -oE 'id=[0-9]+' | cut -d= -f2 | head -n 1)
                     if [ -n "${'$'}sf_mode" ]; then
-                        service call SurfaceFlinger 1035 i32 "${'$'}sf_mode" 2>/dev/null
+                        service call SurfaceFlinger 1035 i32 "${'$'}sf_mode" 2>/dev/null && applied=1
                     fi
                 fi
 
@@ -171,14 +188,14 @@ internal object LynxDisplayRepository {
                             /proc/driver/disp_fps \
                             /sys/devices/platform/soc/soc:qcom,dsi-display-primary/fps; do
                     if [ -w "${'$'}node" ]; then
-                        echo "$hz" > "${'$'}node" 2>/dev/null
+                        echo "$hz" > "${'$'}node" 2>/dev/null && applied=1
                     fi
                 done
 
-                echo ok
+                [ "${'$'}applied" = "1" ] && echo ok
             """.trimIndent()
             val r = Shell.cmd(script).exec()
-            r.isSuccess && r.out.any { it.contains("ok") }
+            r.isSuccess && r.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
@@ -430,25 +447,27 @@ internal object LynxDisplayRepository {
             prefs.edit().putInt("forced_fps_unlocker_hz", hz).apply()
 
             if (hz > 0) {
+                val safeHz = hz.coerceIn(48, 240)
                 val script = """
-                    settings put system peak_refresh_rate $hz.0 2>/dev/null
-                    settings put system min_refresh_rate $hz.0 2>/dev/null
-                    settings put secure user_refresh_rate $hz 2>/dev/null
-                    settings put global user_refresh_rate $hz 2>/dev/null
-                    setprop ro.surface_flinger.has_wide_color_display true 2>/dev/null
-                    echo ok
+                    applied=0
+                    settings put system peak_refresh_rate $safeHz.0 2>/dev/null && applied=1
+                    settings put system min_refresh_rate $safeHz.0 2>/dev/null && applied=1
+                    settings put secure user_refresh_rate $safeHz 2>/dev/null && applied=1
+                    settings put global user_refresh_rate $safeHz 2>/dev/null && applied=1
+                    [ "${'$'}applied" = "1" ] && echo ok
                 """.trimIndent()
                 val r = Shell.cmd(script).exec()
-                r.isSuccess
+                r.isSuccess && r.out.any { it.trim() == "ok" }
             } else {
                 val script = """
-                    settings delete system peak_refresh_rate 2>/dev/null
-                    settings delete system min_refresh_rate 2>/dev/null
-                    settings delete secure user_refresh_rate 2>/dev/null
-                    echo ok
+                    applied=0
+                    settings delete system peak_refresh_rate 2>/dev/null && applied=1
+                    settings delete system min_refresh_rate 2>/dev/null && applied=1
+                    settings delete secure user_refresh_rate 2>/dev/null && applied=1
+                    [ "${'$'}applied" = "1" ] && echo ok
                 """.trimIndent()
                 val r = Shell.cmd(script).exec()
-                r.isSuccess
+                r.isSuccess && r.out.any { it.trim() == "ok" }
             }
         } catch (e: Exception) { false }
     }

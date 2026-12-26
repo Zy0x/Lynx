@@ -23,17 +23,17 @@ impl ConfigLock {
                 .read(true)
                 .write(true)
                 .create(true)
-                .mode(0o666)
+                .mode(0o600)
                 .open(path);
             let file = match file_res {
                 Ok(f) => f,
                 Err(_) => {
-                    let fallback_path = Path::new("/data/local/tmp/lynx_config.lock");
+                    let fallback_path = Path::new("/dev/lynx_config.lock");
                     OpenOptions::new()
                         .read(true)
                         .write(true)
                         .create(true)
-                        .mode(0o666)
+                        .mode(0o600)
                         .open(fallback_path)
                         .map_err(|_| "config_lock_unavailable".to_string())?
                 }

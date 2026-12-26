@@ -40,48 +40,47 @@ object ExtremeChargingScript {
                 if [ "${'$'}?" -eq 0 ]; then applied=1; fi
             done
             ${if (isUnconstrainedMaxHw) """
-            chmod 666 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
+            chmod 644 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
             echo 0 > /sys/devices/platform/odm/odm:tran_battery/Charging_CallState 2>/dev/null
             echo 0 > /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
-            chmod 666 /sys/devices/platform/odm/odm:tran_battery/pcb_thermal_debug /sys/devices/platform/tran_battery/pcb_thermal_debug 2>/dev/null
+            chmod 644 /sys/devices/platform/odm/odm:tran_battery/pcb_thermal_debug /sys/devices/platform/tran_battery/pcb_thermal_debug 2>/dev/null
             echo "[95,7000,100,7000,7000000]" > /sys/devices/platform/odm/odm:tran_battery/pcb_thermal_debug 2>/dev/null
             echo "[95,7000,100,7000,7000000]" > /sys/devices/platform/tran_battery/pcb_thermal_debug 2>/dev/null
-            chmod 444 /sys/devices/platform/odm/odm:tran_battery/pcb_thermal_debug /sys/devices/platform/tran_battery/pcb_thermal_debug 2>/dev/null
             if ! grep -q "7000" /sys/devices/platform/pca_dv2_algo/dv2_debug 2>/dev/null && ! grep -q "6000" /sys/devices/platform/pca_dv2_algo/dv2_debug 2>/dev/null; then
-                chmod 666 /sys/devices/platform/pca_dv2_algo/dv2_debug 2>/dev/null
+                chmod 644 /sys/devices/platform/pca_dv2_algo/dv2_debug 2>/dev/null
                 echo "[101,85,88,90,7000,7000,7000]" > /sys/devices/platform/pca_dv2_algo/dv2_debug 2>/dev/null
                 echo "[102,85,88,90,7000,7000,7000]" > /sys/devices/platform/pca_dv2_algo/dv2_debug 2>/dev/null
-                chmod 444 /sys/devices/platform/pca_dv2_algo/dv2_debug 2>/dev/null
             fi
-            if [ -f /sys/devices/platform/battery/Battery_Temperature ]; then
-                curr_bt=${'$'}(cat /sys/devices/platform/battery/Battery_Temperature 2>/dev/null)
-                if [ "${'$'}curr_bt" != "25" ]; then
-                    chmod 666 /sys/devices/platform/battery/Battery_Temperature 2>/dev/null
-                    echo 25 > /sys/devices/platform/battery/Battery_Temperature 2>/dev/null
-                    chmod 444 /sys/devices/platform/battery/Battery_Temperature 2>/dev/null
-                fi
-            fi
-            echo 250 > /dev/lynx_spoofed_batt_temp 2>/dev/null
-            chmod 644 /dev/lynx_spoofed_batt_temp 2>/dev/null
-            echo 25000 > /dev/lynx_spoofed_quiet_therm 2>/dev/null
-            chmod 644 /dev/lynx_spoofed_quiet_therm 2>/dev/null
+            # Preserve authentic physical battery temperature (never spoof 25°C to PMIC thermal protection)
+            rm -f /dev/lynx_spoofed_batt_temp /dev/lynx_spoofed_quiet_therm 2>/dev/null
             # Clean up any legacy kernfs mounts to prevent kernel panics
             for target in /sys/class/power_supply/battery/temp /sys/class/power_supply/bms/temp /sys/class/power_supply/battery/batt_temp; do
                 if grep -q "${'$'}target" /proc/mounts 2>/dev/null; then
                     umount "${'$'}target" 2>/dev/null
-                    nsenter -t 1 -m umount "${'$'}target" 2>/dev/null
+                    nsenter -t 1 -m -- umount "${'$'}target" 2>/dev/null
                 fi
             done
             for tz in /sys/class/thermal/thermal_zone*; do
                 if [ -e "${'$'}tz/temp" ] && grep -q "${'$'}tz/temp" /proc/mounts 2>/dev/null; then
                     umount "${'$'}tz/temp" 2>/dev/null
-                    nsenter -t 1 -m umount "${'$'}tz/temp" 2>/dev/null
+                    nsenter -t 1 -m -- umount "${'$'}tz/temp" 2>/dev/null
                 fi
             done
-            chmod 666 /proc/driver/thermal/clabcct /proc/driver/thermal/clabcct_lcmoff 2>/dev/null
-            echo "70000 1000 200000 6000 6000 0 1 1 0" > /proc/driver/thermal/clabcct 2>/dev/null
-            echo "1 70000 1000 200000 6000 6000 0 6000 0" > /proc/driver/thermal/clabcct_lcmoff 2>/dev/null
-            chmod 444 /proc/driver/thermal/clabcct /proc/driver/thermal/clabcct_lcmoff 2>/dev/null
+            if [ -e /proc/driver/thermal/clabcct ]; then
+                chmod 644 /proc/driver/thermal/clabcct 2>/dev/null
+                cur_n=${'$'}(awk '{print NF}' /proc/driver/thermal/clabcct 2>/dev/null | head -n 1)
+                if [ "${'$'}cur_n" = "12" ]; then
+                    echo "70000 1000 200000 6000 6000 0 1 1 0 6000 6000 0" > /proc/driver/thermal/clabcct 2>/dev/null
+                elif [ "${'$'}cur_n" = "7" ]; then
+                    echo "1 70000 1000 200000 6000 6000 0" > /proc/driver/thermal/clabcct 2>/dev/null
+                else
+                    echo "70000 1000 200000 6000 6000 0 1 1 0" > /proc/driver/thermal/clabcct 2>/dev/null
+                fi
+            fi
+            if [ -e /proc/driver/thermal/clabcct_lcmoff ]; then
+                chmod 644 /proc/driver/thermal/clabcct_lcmoff 2>/dev/null
+                echo "1 70000 1000 200000 6000 6000 0 6000 0" > /proc/driver/thermal/clabcct_lcmoff 2>/dev/null
+            fi
             echo 7000000 > /sys/devices/platform/charger/input_current 2>/dev/null
             echo 12000 > /sys/devices/platform/charger/sc_ibat_limit 2>/dev/null
             echo 7000000 > /sys/devices/platform/charger/chg1_current 2>/dev/null
@@ -97,13 +96,12 @@ object ExtremeChargingScript {
                 is_qcom=true
             fi
             if [ "${'$'}is_qcom" = "false" ]; then
-                for daemon in thermalloadalgod com.xiaomi.joyose mi_thermald; do
-                    killall -STOP "${'$'}daemon" 2>/dev/null
-                done
+                # Keep thermalloadalgod running so hardware thermal safety remains armed in fallback shell mode
+                :
             else
                 killall -CONT thermal-engine thermal-engine-v2 2>/dev/null
                 has_cp=0
-                if [ -d /sys/class/power_supply/smb1390 ] || [ -d /sys/class/power_supply/smb1396 ] || [ -d /sys/class/power_supply/charge_pump ] || [ -d /sys/class/power_supply/charge_pump_master ]; then
+                if [ -d /sys/class/power_supply/smb1390 ] || [ -d /sys/class/power_supply/smb1396 ] || [ -d /sys/class/power_supply/smb1398 ] || [ -d /sys/class/power_supply/charge_pump ] || [ -d /sys/class/power_supply/charge_pump_master ] || [ -d /sys/class/power_supply/cp_standalone ] || [ -d /sys/bus/i2c/drivers/ln8000 ] || [ -d /sys/bus/i2c/drivers/ln8410 ] || [ -d /sys/bus/i2c/drivers/sc8551 ] || [ -d /sys/bus/i2c/drivers/sc8541 ] || [ -d /sys/bus/i2c/drivers/bq25970 ] || [ -d /sys/bus/i2c/drivers/bq25980 ] || [ -d /sys/bus/i2c/drivers/pca9468 ] || [ -d /sys/bus/i2c/drivers/nu2105 ]; then
                     has_cp=1
                 fi
                 qcom_ua=3150000
@@ -119,13 +117,13 @@ object ExtremeChargingScript {
                             /sys/class/power_supply/main/constant_charge_current_max \
                             /sys/class/power_supply/battery_ext/chg_pwr_fcc \
                             /sys/class/power_supply/battery_ext/max_charge_current; do
-                    [ -e "${'$'}node" ] && chmod 666 "${'$'}node" 2>/dev/null && echo "${'$'}qcom_ua" > "${'$'}node" 2>/dev/null
+                    [ -e "${'$'}node" ] && chmod 644 "${'$'}node" 2>/dev/null && echo "${'$'}qcom_ua" > "${'$'}node" 2>/dev/null
                 done
                 for node in /sys/class/power_supply/usb/current_max \
                             /sys/class/power_supply/battery/input_current_limit \
                             /sys/class/power_supply/main/current_max \
                             /sys/class/power_supply/battery_ext/chg_pwr_icl; do
-                    [ -e "${'$'}node" ] && chmod 666 "${'$'}node" 2>/dev/null && echo "${'$'}qcom_usb_ua" > "${'$'}node" 2>/dev/null
+                    [ -e "${'$'}node" ] && chmod 644 "${'$'}node" 2>/dev/null && echo "${'$'}qcom_usb_ua" > "${'$'}node" 2>/dev/null
                 done
 
                 # Qualcomm Safe Non-Flapping Negotiation: Keep input_suspend strictly 0
@@ -134,7 +132,7 @@ object ExtremeChargingScript {
 
                 for hvdcp in /sys/class/power_supply/usb/allow_hvdcp3 /sys/class/power_supply/battery/allow_hvdcp3 /sys/class/power_supply/main/allow_hvdcp3; do
                     if [ -e "${'$'}hvdcp" ]; then
-                        chmod 666 "${'$'}hvdcp" 2>/dev/null
+                        chmod 644 "${'$'}hvdcp" 2>/dev/null
                         echo 1 > "${'$'}hvdcp" 2>/dev/null
                     fi
                 done
@@ -164,10 +162,10 @@ object ExtremeChargingScript {
                 echo 1 > /sys/class/power_supply/battery/soc_decimal 2>/dev/null
                 echo 0 > /sys/class/power_supply/battery/night_charging 2>/dev/null
                 for bms in /sys/class/power_supply/bms /sys/class/power_supply/battery; do
-                    [ -e "${'$'}bms/temp_hot" ] && chmod 666 "${'$'}bms/temp_hot" 2>/dev/null && echo 750 > "${'$'}bms/temp_hot" 2>/dev/null
-                    [ -e "${'$'}bms/temp_warm" ] && chmod 666 "${'$'}bms/temp_warm" 2>/dev/null && echo 650 > "${'$'}bms/temp_warm" 2>/dev/null
-                    [ -e "${'$'}bms/temp_cool" ] && chmod 666 "${'$'}bms/temp_cool" 2>/dev/null && echo 50 > "${'$'}bms/temp_cool" 2>/dev/null
-                    [ -e "${'$'}bms/temp_cold" ] && chmod 666 "${'$'}bms/temp_cold" 2>/dev/null && echo 0 > "${'$'}bms/temp_cold" 2>/dev/null
+                    [ -e "${'$'}bms/temp_hot" ] && chmod 644 "${'$'}bms/temp_hot" 2>/dev/null && echo 750 > "${'$'}bms/temp_hot" 2>/dev/null
+                    [ -e "${'$'}bms/temp_warm" ] && chmod 644 "${'$'}bms/temp_warm" 2>/dev/null && echo 650 > "${'$'}bms/temp_warm" 2>/dev/null
+                    [ -e "${'$'}bms/temp_cool" ] && chmod 644 "${'$'}bms/temp_cool" 2>/dev/null && echo 50 > "${'$'}bms/temp_cool" 2>/dev/null
+                    [ -e "${'$'}bms/temp_cold" ] && chmod 644 "${'$'}bms/temp_cold" 2>/dev/null && echo 0 > "${'$'}bms/temp_cold" 2>/dev/null
                 done
 
                 # Universal Dynamic Thermal Zone Governor Neutralization (Strictly Battery / BMS Only)
@@ -180,10 +178,10 @@ object ExtremeChargingScript {
                     case "${'$'}tz_type" in
                         battery|bms|mtktsbattery|battery_*|bms_*)
                             if [ -f "${'$'}tz/available_policies" ] && grep -q "user_space" "${'$'}tz/available_policies" 2>/dev/null; then
-                                chmod 666 "${'$'}tz/policy" 2>/dev/null
+                                chmod 644 "${'$'}tz/policy" 2>/dev/null
                                 echo "user_space" > "${'$'}tz/policy" 2>/dev/null
                             elif [ -f "${'$'}tz/available_policies" ] && grep -q "low_limits_floor" "${'$'}tz/available_policies" 2>/dev/null; then
-                                chmod 666 "${'$'}tz/policy" 2>/dev/null
+                                chmod 644 "${'$'}tz/policy" 2>/dev/null
                                 echo "low_limits_floor" > "${'$'}tz/policy" 2>/dev/null
                             fi
                             ;;
@@ -196,24 +194,20 @@ object ExtremeChargingScript {
                     case "${'$'}ps" in
                         */pc_port) continue ;;
                     esac
-                    [ -f "${'$'}ps/temp_warm" ] && chmod 666 "${'$'}ps/temp_warm" 2>/dev/null && echo 650 > "${'$'}ps/temp_warm" 2>/dev/null
-                    [ -f "${'$'}ps/temp_hot" ] && chmod 666 "${'$'}ps/temp_hot" 2>/dev/null && echo 750 > "${'$'}ps/temp_hot" 2>/dev/null
-                    [ -f "${'$'}ps/temp_cool" ] && chmod 666 "${'$'}ps/temp_cool" 2>/dev/null && echo 50 > "${'$'}ps/temp_cool" 2>/dev/null
-                    [ -f "${'$'}ps/temp_cold" ] && chmod 666 "${'$'}ps/temp_cold" 2>/dev/null && echo 0 > "${'$'}ps/temp_cold" 2>/dev/null
-                    [ -f "${'$'}ps/system_temp_level" ] && chmod 666 "${'$'}ps/system_temp_level" 2>/dev/null && echo 0 > "${'$'}ps/system_temp_level" 2>/dev/null
-                    [ -f "${'$'}ps/temp_state" ] && chmod 666 "${'$'}ps/temp_state" 2>/dev/null && echo 0 > "${'$'}ps/temp_state" 2>/dev/null
-                    [ -f "${'$'}ps/thermal_input_current_limit" ] && chmod 666 "${'$'}ps/thermal_input_current_limit" 2>/dev/null && echo -1 > "${'$'}ps/thermal_input_current_limit" 2>/dev/null
-                    [ -f "${'$'}ps/step_charging_enabled" ] && chmod 666 "${'$'}ps/step_charging_enabled" 2>/dev/null && echo 0 > "${'$'}ps/step_charging_enabled" 2>/dev/null
-                    [ -f "${'$'}ps/sw_jeita_enabled" ] && chmod 666 "${'$'}ps/sw_jeita_enabled" 2>/dev/null && echo 0 > "${'$'}ps/sw_jeita_enabled" 2>/dev/null
-                    [ -f "${'$'}ps/restricted_charging" ] && chmod 666 "${'$'}ps/restricted_charging" 2>/dev/null && echo 0 > "${'$'}ps/restricted_charging" 2>/dev/null
-                    [ -f "${'$'}ps/restrict_cur" ] && chmod 666 "${'$'}ps/restrict_cur" 2>/dev/null && echo "${'$'}qcom_ma" > "${'$'}ps/restrict_cur" 2>/dev/null
+                    [ -f "${'$'}ps/temp_warm" ] && chmod 644 "${'$'}ps/temp_warm" 2>/dev/null && echo 650 > "${'$'}ps/temp_warm" 2>/dev/null
+                    [ -f "${'$'}ps/temp_hot" ] && chmod 644 "${'$'}ps/temp_hot" 2>/dev/null && echo 750 > "${'$'}ps/temp_hot" 2>/dev/null
+                    [ -f "${'$'}ps/temp_cool" ] && chmod 644 "${'$'}ps/temp_cool" 2>/dev/null && echo 50 > "${'$'}ps/temp_cool" 2>/dev/null
+                    [ -f "${'$'}ps/temp_cold" ] && chmod 644 "${'$'}ps/temp_cold" 2>/dev/null && echo 0 > "${'$'}ps/temp_cold" 2>/dev/null
+                    [ -f "${'$'}ps/system_temp_level" ] && chmod 644 "${'$'}ps/system_temp_level" 2>/dev/null && echo 0 > "${'$'}ps/system_temp_level" 2>/dev/null
+                    [ -f "${'$'}ps/temp_state" ] && chmod 644 "${'$'}ps/temp_state" 2>/dev/null && echo 0 > "${'$'}ps/temp_state" 2>/dev/null
+                    [ -f "${'$'}ps/thermal_input_current_limit" ] && chmod 644 "${'$'}ps/thermal_input_current_limit" 2>/dev/null && echo -1 > "${'$'}ps/thermal_input_current_limit" 2>/dev/null
+                    [ -f "${'$'}ps/step_charging_enabled" ] && chmod 644 "${'$'}ps/step_charging_enabled" 2>/dev/null && echo 0 > "${'$'}ps/step_charging_enabled" 2>/dev/null
+                    [ -f "${'$'}ps/sw_jeita_enabled" ] && chmod 644 "${'$'}ps/sw_jeita_enabled" 2>/dev/null && echo 0 > "${'$'}ps/sw_jeita_enabled" 2>/dev/null
+                    [ -f "${'$'}ps/restricted_charging" ] && chmod 644 "${'$'}ps/restricted_charging" 2>/dev/null && echo 0 > "${'$'}ps/restricted_charging" 2>/dev/null
+                    [ -f "${'$'}ps/restrict_cur" ] && chmod 644 "${'$'}ps/restrict_cur" 2>/dev/null && echo "${'$'}qcom_ma" > "${'$'}ps/restrict_cur" 2>/dev/null
                 done
 
                 if [ -d /sys/class/qcom-battery ]; then
-                    has_cp=0
-                    if [ -d /sys/class/power_supply/smb1390 ] || [ -d /sys/class/power_supply/smb1396 ] || [ -d /sys/class/power_supply/charge_pump ] || [ -d /sys/class/power_supply/charge_pump_master ]; then
-                        has_cp=1
-                    fi
                     echo "${'$'}has_cp" > /sys/class/qcom-battery/direct_charging 2>/dev/null
                     echo 0 > /sys/class/qcom-battery/restricted_charging 2>/dev/null
                     echo "${'$'}qcom_ma" > /sys/class/qcom-battery/restrict_cur 2>/dev/null
@@ -247,35 +241,42 @@ object ExtremeChargingScript {
                             /sys/class/power_supply/battery/constant_charge_voltage_max \
                             /sys/class/power_supply/battery/voltage_max; do
                     if [ -e "${'$'}node" ]; then
-                        chmod 666 "${'$'}node" 2>/dev/null
+                        chmod 644 "${'$'}node" 2>/dev/null
                         echo "${'$'}target_fv" > "${'$'}node" 2>/dev/null
-                        chmod 444 "${'$'}node" 2>/dev/null
                     fi
                 done
                 [ -e /sys/class/power_supply/battery/step_charging_enabled ] && echo 0 > /sys/class/power_supply/battery/step_charging_enabled 2>/dev/null
                 [ -e /sys/class/power_supply/battery/sw_jeita_enabled ] && echo 0 > /sys/class/power_supply/battery/sw_jeita_enabled 2>/dev/null
                 for j_node in /sys/class/power_supply/battery/temp_hot /sys/class/power_supply/bms/temp_hot \
                               /sys/class/power_supply/battery/hot_bat_decidegc /sys/class/power_supply/bms/hot_bat_decidegc; do
-                    [ -e "${'$'}j_node" ] && chmod 666 "${'$'}j_node" 2>/dev/null && echo 750 > "${'$'}j_node" 2>/dev/null
+                    [ -e "${'$'}j_node" ] && chmod 644 "${'$'}j_node" 2>/dev/null && echo 750 > "${'$'}j_node" 2>/dev/null
                 done
                 for j_node in /sys/class/power_supply/battery/temp_warm /sys/class/power_supply/bms/temp_warm \
                               /sys/class/power_supply/battery/warm_bat_decidegc /sys/class/power_supply/bms/warm_bat_decidegc; do
-                    [ -e "${'$'}j_node" ] && chmod 666 "${'$'}j_node" 2>/dev/null && echo 650 > "${'$'}j_node" 2>/dev/null
+                    [ -e "${'$'}j_node" ] && chmod 644 "${'$'}j_node" 2>/dev/null && echo 650 > "${'$'}j_node" 2>/dev/null
                 done
+                # Respect charge-pump vs single-path USB ICL ceiling (do NOT overwrite usb/current_max with 3.5A!)
                 for cur_node in /sys/class/power_supply/battery/constant_charge_current_max \
                                 /sys/class/power_supply/main/constant_charge_current_max \
-                                /sys/class/power_supply/main/current_max \
-                                /sys/class/power_supply/usb/current_max \
                                 /sys/class/power_supply/battery/current_max; do
                     if [ -e "${'$'}cur_node" ]; then
-                        chmod 666 "${'$'}cur_node" 2>/dev/null
-                        echo 3500000 > "${'$'}cur_node" 2>/dev/null || echo 3100000 > "${'$'}cur_node" 2>/dev/null || echo 3000000 > "${'$'}cur_node" 2>/dev/null
+                        chmod 644 "${'$'}cur_node" 2>/dev/null
+                        echo "${'$'}qcom_ua" > "${'$'}cur_node" 2>/dev/null || echo 3000000 > "${'$'}cur_node" 2>/dev/null
+                    fi
+                done
+                for cur_node in /sys/class/power_supply/main/current_max \
+                                /sys/class/power_supply/usb/current_max; do
+                    if [ -e "${'$'}cur_node" ]; then
+                        chmod 644 "${'$'}cur_node" 2>/dev/null
+                        echo "${'$'}qcom_usb_ua" > "${'$'}cur_node" 2>/dev/null || echo 3000000 > "${'$'}cur_node" 2>/dev/null
                     fi
                 done
                 if [ -d /sys/class/qcom-battery ]; then
-                    chmod 666 /sys/class/qcom-battery/* 2>/dev/null
+                    for qn in /sys/class/qcom-battery/restricted_charging /sys/class/qcom-battery/restrict_cur /sys/class/qcom-battery/system_temp_level; do
+                        [ -e "${'$'}qn" ] && chmod 644 "${'$'}qn" 2>/dev/null
+                    done
                     echo 0 > /sys/class/qcom-battery/restricted_charging 2>/dev/null
-                    echo 3100 > /sys/class/qcom-battery/restrict_cur 2>/dev/null || echo 3000 > /sys/class/qcom-battery/restrict_cur 2>/dev/null
+                    echo "${'$'}qcom_ma" > /sys/class/qcom-battery/restrict_cur 2>/dev/null || echo 3000 > /sys/class/qcom-battery/restrict_cur 2>/dev/null
                     echo 0 > /sys/class/qcom-battery/system_temp_level 2>/dev/null
                 fi
 
@@ -306,10 +307,10 @@ object ExtremeChargingScript {
                     read -r t < "${'$'}tz/type" 2>/dev/null
                     case "${'$'}t" in
                         *quiet-therm*)
-                            [ -f "${'$'}tz/trip_point_0_temp" ] && chmod 666 "${'$'}tz/trip_point_0_temp" 2>/dev/null && echo 75000 > "${'$'}tz/trip_point_0_temp" 2>/dev/null
-                            [ -f "${'$'}tz/trip_point_1_temp" ] && chmod 666 "${'$'}tz/trip_point_1_temp" 2>/dev/null && echo 80000 > "${'$'}tz/trip_point_1_temp" 2>/dev/null
-                            [ -f "${'$'}tz/mode" ] && chmod 666 "${'$'}tz/mode" 2>/dev/null
-                            [ -f "${'$'}tz/policy" ] && chmod 666 "${'$'}tz/policy" 2>/dev/null
+                            [ -f "${'$'}tz/trip_point_0_temp" ] && chmod 644 "${'$'}tz/trip_point_0_temp" 2>/dev/null && echo 75000 > "${'$'}tz/trip_point_0_temp" 2>/dev/null
+                            [ -f "${'$'}tz/trip_point_1_temp" ] && chmod 644 "${'$'}tz/trip_point_1_temp" 2>/dev/null && echo 80000 > "${'$'}tz/trip_point_1_temp" 2>/dev/null
+                            [ -f "${'$'}tz/mode" ] && chmod 644 "${'$'}tz/mode" 2>/dev/null
+                            [ -f "${'$'}tz/policy" ] && chmod 644 "${'$'}tz/policy" 2>/dev/null
                             ;;
                     esac
                 done
@@ -321,15 +322,14 @@ object ExtremeChargingScript {
             for cd in /sys/class/thermal/cooling_device*; do
                 if [ -f "${'$'}cd/type" ]; then
                     read -r t < "${'$'}cd/type" 2>/dev/null
-                    case "${'$'}t" in
+                    case "${'$'}(echo "${'$'}t" | tr '[:upper:]' '[:lower:]')" in
                         *sysrst*|*shutdown*|*rst*) ;; # CRITICAL: NEVER write to kernel reset devices!
                         *bcct*|*abcct*)
-                            chmod 666 "${'$'}cd/cur_state" 2>/dev/null
+                            chmod 644 "${'$'}cd/cur_state" 2>/dev/null
                             echo 0 > "${'$'}cd/cur_state" 2>/dev/null
-                            chmod 444 "${'$'}cd/cur_state" 2>/dev/null
                             ;;
                         *isolate*|*thermal-cpufreq*|battery|*charger*)
-                            chmod 666 "${'$'}cd/cur_state" 2>/dev/null
+                            chmod 644 "${'$'}cd/cur_state" 2>/dev/null
                             echo 0 > "${'$'}cd/cur_state" 2>/dev/null
                             # Keep readable/writable so Android ThermalEngine doesn't crash with EACCES
                             ;;

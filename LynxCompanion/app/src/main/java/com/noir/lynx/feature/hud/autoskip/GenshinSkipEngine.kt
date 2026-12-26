@@ -729,12 +729,12 @@ object GenshinSkipEngine {
             userLabel = userLabelStr
         )
         val jsonContent = telemetry.toJson().replace("'", "'\\''")
-        Shell.cmd("echo '$jsonContent' > '${jsonFile.absolutePath}' && chmod 666 '${fullFile.absolutePath}' '${jsonFile.absolutePath}'").exec()
+        Shell.cmd("echo '$jsonContent' > '${jsonFile.absolutePath}' && chmod 644 '${fullFile.absolutePath}' '${jsonFile.absolutePath}'").exec()
 
         var slicePath: String? = null
         if (fullFile.exists() && fullFile.length() > 1024L) {
             runCatching {
-                Shell.cmd("chmod 666 '${fullFile.absolutePath}'").exec()
+                Shell.cmd("chmod 644 '${fullFile.absolutePath}'").exec()
                 val bmp = BitmapFactory.decodeFile(fullFile.absolutePath)
                 if (bmp != null) {
                     val cropY = y.toInt().coerceIn(0, bmp.height - 1)
@@ -748,7 +748,7 @@ object GenshinSkipEngine {
                     FileOutputStream(tempSlice).use { out ->
                         cropped.compress(Bitmap.CompressFormat.PNG, 100, out)
                     }
-                    Shell.cmd("cp '${tempSlice.absolutePath}' '${sliceFile.absolutePath}' && chmod 666 '${sliceFile.absolutePath}'").exec()
+                    Shell.cmd("cp '${tempSlice.absolutePath}' '${sliceFile.absolutePath}' && chmod 644 '${sliceFile.absolutePath}'").exec()
                     tempSlice.delete()
                     slicePath = sliceFile.absolutePath
                     bmp.recycle()

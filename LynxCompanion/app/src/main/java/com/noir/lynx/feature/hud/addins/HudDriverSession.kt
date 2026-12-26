@@ -107,26 +107,29 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
             )
         }
 
-        // 3. Digitizer / Touchscreen Game Mode Nodes
-        val digitizerCandidates = listOf(
-            "/proc/touchpanel/game_switch_enable",
-            "/sys/devices/platform/goodix_ts.0/game_mode",
-            "/sys/devices/platform/goodix_ts.*/game_mode",
-            "/sys/devices/platform/tp_wake_switch/game_mode",
-            "/sys/class/touch/touch_dev/game_mode",
-            "/sys/class/touch/touch_dev/touch_game_mode",
-            "/sys/devices/virtual/touch/touch_dev/game_mode",
-            "/sys/devices/virtual/touch/touch_dev/bump_sample_rate",
-            "/proc/touchscreen/game_mode"
-        )
-        val digitizerNode = digitizerCandidates.firstOrNull {
-            Shell.cmd("[ -e '$it' ] && echo 1").exec().out.any { line -> line.trim() == "1" }
-        }
+        // 3. Digitizer / Touchscreen Game Mode Nodes (expand globs unquoted via shell loop)
+        val digitizerNode = Shell.cmd("""
+            for p in /proc/touchpanel/game_switch_enable \
+                     /sys/devices/platform/goodix_ts.0/game_mode \
+                     /sys/devices/platform/goodix_ts.*/game_mode \
+                     /sys/devices/platform/tp_wake_switch/game_mode \
+                     /sys/class/touch/touch_dev/game_mode \
+                     /sys/class/touch/touch_dev/touch_game_mode \
+                     /sys/devices/virtual/touch/touch_dev/game_mode \
+                     /sys/devices/virtual/touch/touch_dev/bump_sample_rate \
+                     /proc/touchscreen/game_mode; do
+                if [ -e "${'$'}p" ]; then
+                    printf '%s\n' "${'$'}p"
+                    break
+                fi
+            done
+        """.trimIndent()).exec().out.firstOrNull()?.trim()?.takeIf { it.startsWith("/") }
         if (digitizerNode != null) {
+            val qNode = com.noir.lynx.core.shell.ShellEscape.quote(digitizerNode)
             val isBoosted = Shell.cmd("""
                 active=0
                 [ -f /data/adb/lynx/hud_touch_active ] && active=1
-                cat '$digitizerNode' 2>/dev/null | grep -q '^[1-9]' && active=1
+                cat $qNode 2>/dev/null | grep -q '^[1-9]' && active=1
                 echo ${'$'}active
             """.trimIndent()).exec().out.any { it.trim() == "1" }
             return HudTouchStatus(
@@ -150,6 +153,35 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
         return HudTouchStatus(capability = HudCapability.UNSUPPORTED)
     }
 
+    fun hasActiveSession(): Boolean {
+        if (journal.getBoolean("touch_boost_enabled", false) || journal.contains("path")) return true
+        if (journal.getBoolean("session_show_touches_dirty", false) || journal.getBoolean("session_nvt_gain_dirty", false)) return true
+        return root() && Shell.cmd(
+            "[ -f /data/adb/lynx/hud_touch_active ] || [ -f /dev/lynx_hud_orig_show_touches ] || [ -f /dev/lynx_hud_orig_nvt_gain ] || [ -f /dev/lynx_hud_orig_usrtch ]"
+        ).exec().isSuccess
+    }
+
+    fun recordSessionShowTouches(enabled: Boolean): Boolean {
+        if (!root()) return false
+        journal.edit().putBoolean("session_show_touches_dirty", true).commit()
+        val target = if (enabled) "1" else "0"
+        return Shell.cmd(
+            "if [ ! -f /dev/lynx_hud_orig_show_touches ]; then settings get system show_touches 2>/dev/null > /dev/lynx_hud_orig_show_touches; chmod 600 /dev/lynx_hud_orig_show_touches 2>/dev/null; fi; " +
+                "settings put system show_touches $target 2>/dev/null"
+        ).exec().isSuccess
+    }
+
+    fun recordSessionNvtGain(level: Int): Boolean {
+        if (!root()) return false
+        val clamped = level.coerceIn(0, 12)
+        journal.edit().putBoolean("session_nvt_gain_dirty", true).commit()
+        return Shell.cmd(
+            "if [ -e /proc/nvt_micro_gain ]; then " +
+                "[ ! -f /dev/lynx_hud_orig_nvt_gain ] && cat /proc/nvt_micro_gain 2>/dev/null > /dev/lynx_hud_orig_nvt_gain && chmod 600 /dev/lynx_hud_orig_nvt_gain 2>/dev/null; " +
+                "echo '$clamped' > /proc/nvt_micro_gain 2>/dev/null; fi"
+        ).exec().isSuccess
+    }
+
     @Synchronized
     override fun set(enabled: Boolean): Boolean {
         if (!root()) return false
@@ -158,16 +190,42 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
         val easBoost = if (enabled) "100" else "80"
         val touchOpp = if (enabled) "0" else "2"
         val qcomMs = if (enabled) "60" else "0"
-        val script = """
-            # 1. MediaTek PerfMgr & PPM
+        val usrtchCmd = if (enabled) {
+            """
             if [ -f /proc/perfmgr/tchbst/user/usrtch ]; then
+                if [ ! -f /dev/lynx_hud_orig_usrtch ]; then
+                    cat /proc/perfmgr/tchbst/user/usrtch 2>/dev/null > /dev/lynx_hud_orig_usrtch
+                    chmod 600 /dev/lynx_hud_orig_usrtch 2>/dev/null
+                fi
                 echo "enable 1" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
                 echo "eas_boost $easBoost" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
                 echo "touch_opp $touchOpp" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
                 echo "deboost_when_render 0" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
             fi
+            """.trimIndent()
+        } else {
+            """
+            if [ -f /proc/perfmgr/tchbst/user/usrtch ]; then
+                orig_en=0; orig_eas=80; orig_opp=2; orig_deb=1
+                if [ -f /dev/lynx_hud_orig_usrtch ]; then
+                    orig_en=${'$'}(awk '/^enable[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
+                    orig_eas=${'$'}(awk '/^eas_boost[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
+                    orig_opp=${'$'}(awk '/^touch_opp[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
+                    orig_deb=${'$'}(awk '/^deboost_when_render[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
+                    rm -f /dev/lynx_hud_orig_usrtch 2>/dev/null
+                fi
+                echo "eas_boost ${'$'}{orig_eas:-80}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+                echo "touch_opp ${'$'}{orig_opp:-2}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+                echo "deboost_when_render ${'$'}{orig_deb:-1}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+                echo "enable ${'$'}{orig_en:-0}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+            fi
+            """.trimIndent()
+        }
+        val script = """
+            # 1. MediaTek PerfMgr & PPM
+            $usrtchCmd
             if [ -f /proc/ppm/policy_status ]; then
-                chmod 664 /proc/ppm/policy_status 2>/dev/null
+                chmod 644 /proc/ppm/policy_status 2>/dev/null
                 echo "9 $valStr" > /proc/ppm/policy_status 2>/dev/null
             fi
 
@@ -212,8 +270,32 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
         journal.edit().clear().commit()
         val script = """
             if [ -f /proc/perfmgr/tchbst/user/usrtch ]; then
-                echo "eas_boost 80" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-                echo "touch_opp 2" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+                orig_en=0; orig_eas=80; orig_opp=2; orig_deb=1
+                if [ -f /dev/lynx_hud_orig_usrtch ]; then
+                    orig_en=${'$'}(awk '/^enable[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
+                    orig_eas=${'$'}(awk '/^eas_boost[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
+                    orig_opp=${'$'}(awk '/^touch_opp[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
+                    orig_deb=${'$'}(awk '/^deboost_when_render[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
+                    rm -f /dev/lynx_hud_orig_usrtch 2>/dev/null
+                fi
+                echo "eas_boost ${'$'}{orig_eas:-80}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+                echo "touch_opp ${'$'}{orig_opp:-2}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+                echo "deboost_when_render ${'$'}{orig_deb:-1}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+                echo "enable ${'$'}{orig_en:-0}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+            fi
+            if [ -f /dev/lynx_hud_orig_show_touches ]; then
+                st=${'$'}(tr -d '[:space:]' < /dev/lynx_hud_orig_show_touches 2>/dev/null)
+                if [ "${'$'}st" = "0" ] || [ "${'$'}st" = "1" ]; then
+                    settings put system show_touches "${'$'}st" 2>/dev/null
+                else
+                    settings delete system show_touches 2>/dev/null
+                fi
+                rm -f /dev/lynx_hud_orig_show_touches 2>/dev/null
+            fi
+            if [ -f /dev/lynx_hud_orig_nvt_gain ]; then
+                ng=${'$'}(tr -dc '0-9' < /dev/lynx_hud_orig_nvt_gain 2>/dev/null)
+                [ -n "${'$'}ng" ] && [ -e /proc/nvt_micro_gain ] && echo "${'$'}ng" > /proc/nvt_micro_gain 2>/dev/null
+                rm -f /dev/lynx_hud_orig_nvt_gain 2>/dev/null
             fi
             [ -f /sys/module/cpu_boost/parameters/input_boost_ms ] && echo 0 > /sys/module/cpu_boost/parameters/input_boost_ms 2>/dev/null
             [ -f /sys/module/cpu_boost/parameters/sched_boost_on_input ] && echo 0 > /sys/module/cpu_boost/parameters/sched_boost_on_input 2>/dev/null
@@ -221,8 +303,12 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
             [ -f /sys/devices/system/cpu_boost/input_boost_ms ] && echo 0 > /sys/devices/system/cpu/cpu_boost/input_boost_ms 2>/dev/null
             for d in /proc/touchpanel/game_switch_enable \
                      /sys/devices/platform/goodix_ts.0/game_mode \
+                     /sys/devices/platform/goodix_ts.*/game_mode \
+                     /sys/devices/platform/tp_wake_switch/game_mode \
                      /sys/devices/virtual/touch/touch_dev/bump_sample_rate \
+                     /sys/devices/virtual/touch/touch_dev/game_mode \
                      /sys/class/touch/touch_dev/game_mode \
+                     /sys/class/touch/touch_dev/touch_game_mode \
                      /proc/touchscreen/game_mode; do
                 [ -e "${'$'}d" ] && echo 0 > "${'$'}d" 2>/dev/null
             done
@@ -270,9 +356,15 @@ class HudBypassSession(context: Context) : HudDriverSession(context, "bypass", l
         val clamped = pct.coerceIn(20, 90)
         journal.edit().putInt("threshold_pct", clamped).commit()
         if (root()) {
-            Shell.cmd(
-                "mkdir -p /data/adb/lynx 2>/dev/null; printf '%s\\n' '$clamped' > /data/adb/lynx/hud_bypass_threshold 2>/dev/null"
-            ).submit()
+            val active = journal.getBoolean("enabled", false) || journal.getBoolean("active", false)
+            if (active) {
+                Shell.cmd(
+                    "mkdir -p /data/adb/lynx 2>/dev/null; printf '%s\\n' '$clamped' > /data/adb/lynx/hud_bypass_threshold 2>/dev/null"
+                ).submit()
+            } else {
+                // Never leave stale threshold file behind while HUD bypass is disabled
+                Shell.cmd("rm -f /data/adb/lynx/hud_bypass_threshold 2>/dev/null").submit()
+            }
         }
     }
 
@@ -410,13 +502,17 @@ class HudBypassSession(context: Context) : HudDriverSession(context, "bypass", l
         val bin = binaryPath()
         if (bin != null) {
             val cmd = if (enabled) {
+                val clamped = getThreshold()
                 """
+                mkdir -p /data/adb/lynx 2>/dev/null
+                printf '%s\n' '$clamped' > /data/adb/lynx/hud_bypass_threshold 2>/dev/null
                 if '$bin' charging bypass 2>/dev/null; then
                     echo ok
                 fi
                 """.trimIndent()
             } else {
                 """
+                rm -f /data/adb/lynx/hud_bypass_threshold 2>/dev/null
                 '$bin' state set charging.bypass_enabled=false 2>/dev/null
                 '$bin' charging apply 2>/dev/null
                 rm -f /dev/lynx_bypass_active 2>/dev/null
@@ -449,9 +545,10 @@ class HudBypassSession(context: Context) : HudDriverSession(context, "bypass", l
                     return false
                 }
                 if (enabled) {
-                    Shell.cmd("touch /dev/lynx_bypass_active 2>/dev/null").exec()
+                    val clamped = getThreshold()
+                    Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; printf '%s\\n' '$clamped' > /data/adb/lynx/hud_bypass_threshold 2>/dev/null; touch /dev/lynx_bypass_active 2>/dev/null").exec()
                 } else {
-                    Shell.cmd("rm -f /dev/lynx_bypass_active 2>/dev/null").exec()
+                    Shell.cmd("rm -f /dev/lynx_bypass_active /data/adb/lynx/hud_bypass_threshold 2>/dev/null").exec()
                 }
                 journal.edit().putBoolean("enabled", enabled).putBoolean("active", enabled).commit()
                 return true
@@ -476,9 +573,9 @@ class HudBypassSession(context: Context) : HudDriverSession(context, "bypass", l
                 '$bin' state set charging.bypass_enabled=false 2>/dev/null
                 '$bin' charging apply 2>/dev/null
             fi
-            rm -f /dev/lynx_bypass_active 2>/dev/null
+            rm -f /dev/lynx_bypass_active /data/adb/lynx/hud_bypass_threshold 2>/dev/null
             if [ -e /proc/lynx/bypass_charging ]; then
-                chmod 666 /proc/lynx/bypass_charging 2>/dev/null
+                chmod 644 /proc/lynx/bypass_charging 2>/dev/null
                 grep -q '^1' /proc/lynx/bypass_charging 2>/dev/null && echo 0 > /proc/lynx/bypass_charging 2>/dev/null
             else
                 for n in /sys/class/power_supply/battery/charging_enabled \

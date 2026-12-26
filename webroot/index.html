@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LYNX KERNEL MANAGER — Dashboard</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -18,7 +18,7 @@
                 </div>
             </div>
             <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
-                <select id="language-picker" aria-label="Bahasa" title="Bahasa" onchange="setWebLocale(this.value)" style="min-height:36px; color:var(--text-primary); background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:8px; padding:4px 8px;">
+                <select id="language-picker" aria-label="Bahasa" title="Bahasa" onchange="setWebLocale(this.value)" style="min-height:44px; color:var(--text-primary); background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:8px; padding:6px 10px;">
                     <option value="system">System / Sistem</option>
                     <option value="id">Bahasa Indonesia</option>
                     <option value="en">English</option>
@@ -653,8 +653,8 @@
                         Mode SELinux: <b id="selinux-mode-label" style="color: var(--accent-green);">Enforcing</b>
                     </span>
                     <div style="display: flex; gap: 6px;">
-                        <button class="btn btn-primary" style="padding: 4px 10px; font-size: 11px; width:auto;" onclick="setSelinux('1')">Enforcing</button>
-                        <button class="btn btn-primary" style="padding: 4px 10px; font-size: 11px; width:auto;" onclick="setSelinux('0')">Permissive</button>
+                        <button class="btn btn-primary" style="padding: 8px 12px; min-height: 44px; font-size: 12px; width:auto;" onclick="setSelinux('1')">Enforcing</button>
+                        <button class="btn btn-primary" style="padding: 8px 12px; min-height: 44px; font-size: 12px; width:auto;" onclick="setSelinux('0')">Permissive</button>
                     </div>
                 </div>
                 <div class="switch-row">

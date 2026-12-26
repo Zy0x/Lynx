@@ -44,9 +44,9 @@ object LynxDisplayScale {
     private const val LARGE_FACTOR = 1.08f
 
     private const val STABILIZED_MIN_FONT_SCALE = 0.85f
-    private const val STABILIZED_MAX_FONT_SCALE = 1.35f
+    private const val STABILIZED_MAX_FONT_SCALE = 1.50f
     private const val SYSTEM_MIN_FONT_SCALE = 0.85f
-    private const val SYSTEM_MAX_FONT_SCALE = 1.50f
+    private const val SYSTEM_MAX_FONT_SCALE = 2.00f
 
     private const val PHONE_MIN_SAFE_LOGICAL_WIDTH_DP = 360f
     private const val PHONE_MAX_SAFE_LOGICAL_WIDTH_DP = 480f
@@ -117,11 +117,10 @@ object LynxDisplayScale {
     ): Density {
         val (widthPx, heightPx) = readFullDisplayPixels(context)
         val shortSidePx = min(widthPx, heightPx).toFloat()
-        val longSidePx = max(widthPx, heightPx).toFloat()
-        val aspectRatio = longSidePx / shortSidePx.coerceAtLeast(1f)
 
-        val isTabletLike = shortSidePx >= 1400f && aspectRatio < 1.55f
-        val isLargeTablet = shortSidePx >= 1800f && aspectRatio < 1.55f
+        // Treat any large-panel display (short side >= 1400px, including 16:9 tablets & 4K monitors) as tablet-like
+        val isTabletLike = shortSidePx >= 1400f
+        val isLargeTablet = shortSidePx >= 1800f
 
         val refShortSideDp = when {
             isLargeTablet -> LARGE_TABLET_REF_SHORT_SIDE_DP

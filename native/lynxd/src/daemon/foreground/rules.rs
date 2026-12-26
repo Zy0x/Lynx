@@ -38,9 +38,21 @@ pub struct ForegroundApp {
     pub target_refresh_rate: Option<u32>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AppRuleMeta {
+    pub adaptive_authority: Option<i32>,
+    pub gpu_min_freq_khz: Option<u64>,
+    pub gpu_max_freq_khz: Option<u64>,
+    pub gpu_boost_level: Option<i32>,
+    pub auto_floating_hud: Option<bool>,
+    pub color_profile: Option<String>,
+    pub is_game: Option<bool>,
+}
+
 pub struct RulesEngine {
     custom_games: Vec<String>,
     app_rules: Vec<(String, String, Option<u32>)>, // (packageName lowercase, targetProfile lowercase, optional targetRefreshRate Hz)
+    rule_meta: Vec<(String, AppRuleMeta)>,
     disabled_packages: Vec<String>,
 }
 
@@ -49,29 +61,24 @@ impl RulesEngine {
         let mut engine = Self {
             custom_games: Vec::new(),
             app_rules: Vec::new(),
+            rule_meta: Vec::new(),
             disabled_packages: Vec::new(),
         };
         engine.load_default_custom_lists();
         engine
     }
 
+    pub fn get_rule_meta(&self, package: &str) -> Option<&AppRuleMeta> {
+        let pkg_lower = package.to_lowercase();
+        self.rule_meta
+            .iter()
+            .find(|(p, _)| p == &pkg_lower)
+            .map(|(_, m)| m)
+    }
+
     /// Loads custom target apps from user storage, module root, TSV rules, app_rules.json, and config.json.
     pub fn load_default_custom_lists(&mut self) {
-        // 1. Check all applist_perf.txt candidates and merge them (root-only paths; never public /sdcard)
-        let candidates = [
-            "/data/adb/lynx/applist_perf.txt",
-            "/data/adb/modules/Lynx/core/applist_perf.txt",
-            "./core/applist_perf.txt",
-        ];
-
-        for &c in &candidates {
-            let p = PathBuf::from(c);
-            if p.exists() {
-                self.load_custom_file(&p);
-            }
-        }
-
-        // 2. Check app_rules.json: sort candidates by mtime ascending so the newest saved file takes precedence
+        // 1. Load app_rules.json FIRST so disabled_packages suppresses stale TSV / applist_perf entries.
         let json_candidates = [
             "/data/adb/modules/Lynx/core/app_rules.json",
             "/data/adb/lynx/app_rules.json",
@@ -93,9 +100,23 @@ impl RulesEngine {
             self.load_app_rules_json(&p);
         }
 
-        // 3. Check app_rules.tsv: sort candidates by mtime ascending as well
+        // 2. Check all applist_perf.txt candidates and merge them (root-only paths; never public /sdcard)
+        let candidates = [
+            "/data/adb/lynx/applist_perf.txt",
+            "/data/adb/modules/Lynx/core/applist_perf.txt",
+            "./core/applist_perf.txt",
+        ];
+        for &c in &candidates {
+            let p = PathBuf::from(c);
+            if p.exists() {
+                self.load_custom_file(&p);
+            }
+        }
+
+        // 3. Check app_rules.tsv (including /core/app_rules.tsv matching Kotlin writer)
         let tsv_candidates = [
             "/data/adb/lynx/app_rules.tsv",
+            "/data/adb/modules/Lynx/core/app_rules.tsv",
             "/data/adb/modules/Lynx/app_rules.tsv",
             "./app_rules.tsv",
         ];
@@ -131,10 +152,7 @@ impl RulesEngine {
 
     pub fn load_app_rules_json(&mut self, path: &Path) {
         let Ok(content) = fs::read_to_string(path) else { return };
-        for obj_block in content.split('{') {
-            let Some(end_idx) = obj_block.find('}') else { continue };
-            let block = &obj_block[..end_idx];
-
+        for block in split_json_objects(&content) {
             let pkg = extract_json_string(block, "packageName");
             if let Some(pkg) = pkg {
                 let pkg_lower = pkg.trim().to_lowercase();
@@ -148,6 +166,19 @@ impl RulesEngine {
                 let target_hz = extract_json_i32(block, "targetRefreshRate")
                     .and_then(|v| if (30..=240).contains(&v) { Some(v as u32) } else { None });
                 let enabled = extract_json_bool(block, "enabled").unwrap_or(true);
+                let meta = AppRuleMeta {
+                    adaptive_authority: extract_json_i32(block, "adaptiveAuthority"),
+                    gpu_min_freq_khz: extract_json_i32(block, "gpuMinFreqKhz")
+                        .and_then(|v| if v > 0 { Some(v as u64) } else { None }),
+                    gpu_max_freq_khz: extract_json_i32(block, "gpuMaxFreqKhz")
+                        .and_then(|v| if v > 0 { Some(v as u64) } else { None }),
+                    gpu_boost_level: extract_json_i32(block, "gpuBoostLevel")
+                        .filter(|v| (0..=3).contains(v)),
+                    auto_floating_hud: extract_json_bool(block, "autoFloatingHud"),
+                    color_profile: extract_json_string(block, "colorProfile")
+                        .filter(|s| !s.trim().is_empty()),
+                    is_game: extract_json_bool(block, "isGame"),
+                };
 
                 if enabled {
                     self.disabled_packages.retain(|p| p != &pkg_lower);
@@ -155,13 +186,16 @@ impl RulesEngine {
                         self.custom_games.push(pkg_lower.clone());
                     }
                     self.app_rules.retain(|(p, _, _)| p != &pkg_lower);
-                    self.app_rules.push((pkg_lower, profile, target_hz));
+                    self.app_rules.push((pkg_lower.clone(), profile, target_hz));
+                    self.rule_meta.retain(|(p, _)| p != &pkg_lower);
+                    self.rule_meta.push((pkg_lower, meta));
                 } else {
                     if !self.disabled_packages.contains(&pkg_lower) {
                         self.disabled_packages.push(pkg_lower.clone());
                     }
                     self.custom_games.retain(|p| p != &pkg_lower);
                     self.app_rules.retain(|(p, _, _)| p != &pkg_lower);
+                    self.rule_meta.retain(|(p, _)| p != &pkg_lower);
                 }
             }
         }
@@ -173,7 +207,7 @@ impl RulesEngine {
                 let trimmed = line.trim();
                 if !trimmed.is_empty() && !trimmed.starts_with('#') {
                     let lower = trimmed.to_lowercase();
-                    if !self.custom_games.contains(&lower) {
+                    if !self.disabled_packages.contains(&lower) && !self.custom_games.contains(&lower) {
                         self.custom_games.push(lower);
                     }
                 }
@@ -228,7 +262,7 @@ impl RulesEngine {
                     let array_str = &rem[b_start + 1..b_end];
                     for token in array_str.split(',') {
                         let clean = token.replace('"', "").replace('\\', "").trim().to_lowercase();
-                        if !clean.is_empty() && !self.custom_games.contains(&clean) {
+                        if !clean.is_empty() && !self.disabled_packages.contains(&clean) && !self.custom_games.contains(&clean) {
                             self.custom_games.push(clean);
                         }
                     }
@@ -240,6 +274,16 @@ impl RulesEngine {
     /// Deterministically categorizes an application package.
     pub fn categorize(&self, package: &str) -> ForegroundApp {
         let pkg_lower = package.to_lowercase();
+        // Honor explicit disabled rules from app_rules.json even for KNOWN_GAMES / BENCHMARKS
+        if self.disabled_packages.contains(&pkg_lower) {
+            return ForegroundApp {
+                package: package.to_string(),
+                category: AppCategory::Normal,
+                confidence: Confidence::High,
+                target_profile: None,
+                target_refresh_rate: None,
+            };
+        }
         // 1. Exact match takes absolute priority
         let exact_rule = self.app_rules.iter().find(|(p, _, _)| p == &pkg_lower);
         // 2. Substring match finds the longest matching pattern (most specific match)
@@ -250,8 +294,17 @@ impl RulesEngine {
             .max_by_key(|(p, _, _)| p.len());
 
         let matched_rule = exact_rule.or(substring_rule);
-        let custom_target_profile = matched_rule.map(|(_, prof, _)| prof.clone());
+        let matched_meta = matched_rule.and_then(|(p, _, _)| {
+            self.rule_meta.iter().find(|(mp, _)| mp == p).map(|(_, m)| m)
+        });
+        // Honor adaptiveAuthority == 0 (telemetry-only: do not force target_profile)
+        let custom_target_profile = if matched_meta.and_then(|m| m.adaptive_authority) == Some(0) {
+            None
+        } else {
+            matched_rule.map(|(_, prof, _)| prof.clone())
+        };
         let custom_target_hz = matched_rule.and_then(|(_, _, hz)| *hz);
+        let meta_is_game = matched_meta.and_then(|m| m.is_game);
 
         // ── Tier 1: Exact Benchmark Signatures ──────────────────────────────
         const BENCHMARKS: &[&str] = &[
@@ -371,10 +424,21 @@ impl RulesEngine {
         for custom in &self.custom_games {
             if pkg_lower.contains(custom) {
                 let target = custom_target_profile
-                    .or_else(|| Some("performance".to_string()));
+                    .or_else(|| {
+                        if matched_meta.and_then(|m| m.adaptive_authority) == Some(0) {
+                            None
+                        } else {
+                            Some("performance".to_string())
+                        }
+                    });
+                let cat = if meta_is_game == Some(false) {
+                    AppCategory::Normal
+                } else {
+                    AppCategory::Game
+                };
                 return ForegroundApp {
                     package: package.to_string(),
-                    category: AppCategory::Game,
+                    category: cat,
                     confidence: Confidence::High,
                     target_profile: target,
                     target_refresh_rate: custom_target_hz,
@@ -382,11 +446,16 @@ impl RulesEngine {
             }
         }
 
-        // ── Tier 5: System Services & UI ────────────────────────────────────
+        // ── Tier 5: System Services, UI & OEM Launchers ─────────────────────
         if pkg_lower.starts_with("com.android.systemui")
             || pkg_lower.starts_with("com.android.settings")
             || pkg_lower.starts_with("com.android.launcher")
             || pkg_lower.starts_with("com.google.android.apps.nexuslauncher")
+            || pkg_lower.starts_with("com.miui.home")
+            || pkg_lower.starts_with("com.transsion.xoslauncher")
+            || pkg_lower.starts_with("com.sec.android.app.launcher")
+            || pkg_lower.starts_with("com.oppo.launcher")
+            || pkg_lower.starts_with("com.bbk.launcher2")
             || pkg_lower == "android"
         {
             return ForegroundApp {
@@ -504,7 +573,11 @@ impl RulesEngine {
             "org.mozilla",
             "com.sec.android.",
             "com.miui.",
+            "com.miui.home",
             "com.transsion.",
+            "com.transsion.xoslauncher",
+            "com.oppo.launcher",
+            "com.bbk.launcher2",
             "com.itel.",
             "com.tecno.",
             "com.grabtaxi.",
@@ -657,15 +730,72 @@ impl RulesEngine {
     }
 }
 
+/// Scans JSON text for top-level/nested object slices while properly respecting
+/// string quotes and backslash-escaped characters (`\"`, `\\`).
+fn split_json_objects(content: &str) -> Vec<&str> {
+    let mut objects = Vec::new();
+    let bytes = content.as_bytes();
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut stack: Vec<usize> = Vec::new();
+
+    for (i, &b) in bytes.iter().enumerate() {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == b'"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match b {
+            b'"' => in_string = true,
+            b'{' => stack.push(i + 1),
+            b'}' => {
+                if let Some(start) = stack.pop() {
+                    if stack.is_empty() && start <= i {
+                        objects.push(&content[start..i]);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    objects
+}
+
 fn extract_json_string(block: &str, key: &str) -> Option<String> {
     let key_pattern = format!("\"{}\"", key);
     let key_pos = block.find(&key_pattern)?;
     let rem = &block[key_pos + key_pattern.len()..];
     let colon_pos = rem.find(':')?;
-    let val_rem = &rem[colon_pos + 1..];
-    let first_quote = val_rem.find('"')?;
-    let second_quote = val_rem[first_quote + 1..].find('"')?;
-    Some(val_rem[first_quote + 1..first_quote + 1 + second_quote].to_string())
+    let val_rem = rem[colon_pos + 1..].trim_start();
+    if !val_rem.starts_with('"') {
+        return None;
+    }
+    let mut out = String::new();
+    let mut chars = val_rem[1..].chars();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\\' => match chars.next() {
+                Some('"') => out.push('"'),
+                Some('\\') => out.push('\\'),
+                Some('/') => out.push('/'),
+                Some('n') => out.push('\n'),
+                Some('r') => out.push('\r'),
+                Some('t') => out.push('\t'),
+                Some('b') => out.push('\x08'),
+                Some('f') => out.push('\x0c'),
+                Some(other) => out.push(other),
+                None => return None,
+            },
+            '"' => return Some(out),
+            other => out.push(other),
+        }
+    }
+    None
 }
 
 fn extract_json_bool(block: &str, key: &str) -> Option<bool> {

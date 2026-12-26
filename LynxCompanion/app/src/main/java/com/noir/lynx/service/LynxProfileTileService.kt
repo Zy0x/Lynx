@@ -19,7 +19,13 @@ import kotlinx.coroutines.launch
 @RequiresApi(Build.VERSION_CODES.N)
 class LynxProfileTileService : TileService() {
 
-    private val scope = CoroutineScope(Dispatchers.Main)
+    private val scopeJob = kotlinx.coroutines.SupervisorJob()
+    private val scope = CoroutineScope(Dispatchers.Main + scopeJob)
+
+    override fun onDestroy() {
+        super.onDestroy()
+        scopeJob.cancel()
+    }
 
     override fun onStartListening() {
         super.onStartListening()
@@ -37,23 +43,26 @@ class LynxProfileTileService : TileService() {
                 "extreme" -> "balance"
                 else -> "balance"
             }
-            val inActiveGame = com.topjohnwu.superuser.Shell.cmd("[ -s /dev/lynx_active_game ] && echo 1 || echo 0")
-                .exec().out.firstOrNull()?.trim() == "1"
-            if (inActiveGame) {
-                // During active gameplay, override session via hud_override marker so baseline_profile is never poisoned
-                val qProf = com.noir.lynx.core.shell.ShellEscape.quote(nextProfile)
-                com.topjohnwu.superuser.Shell.cmd(
-                    "printf '%s\\n' $qProf > /dev/lynx_hud_override && chmod 644 /dev/lynx_hud_override 2>/dev/null"
+            val activeGamePkg = com.topjohnwu.superuser.Shell.cmd("cat /dev/lynx_active_game 2>/dev/null")
+                .exec().out.firstOrNull()?.trim().orEmpty()
+            val applied = if (activeGamePkg.isNotEmpty() && com.noir.lynx.core.shell.ShellEscape.isSafePackageName(activeGamePkg)) {
+                // Format expected by lynxd runner: "<pkg>|<profile>"
+                val payload = com.noir.lynx.core.shell.ShellEscape.quote("$activeGamePkg|$nextProfile")
+                val res = com.topjohnwu.superuser.Shell.cmd(
+                    "printf '%s\\n' $payload > /dev/lynx_hud_override && chmod 644 /dev/lynx_hud_override 2>/dev/null"
                 ).exec()
+                res.isSuccess
             } else {
                 LynxRepository.setProfile(nextProfile)
             }
-            val toastIntent = android.content.Intent("com.noir.lynx.PROFILE_CHANGED").apply {
-                setPackage(packageName)
-                putExtra("profile", nextProfile)
-                putExtra("reason", AppLocale.getString(this@LynxProfileTileService, R.string.tile_profile_label))
+            if (applied) {
+                val toastIntent = android.content.Intent("com.noir.lynx.PROFILE_CHANGED").apply {
+                    setPackage(packageName)
+                    putExtra("profile", nextProfile)
+                    putExtra("reason", AppLocale.getString(this@LynxProfileTileService, R.string.tile_profile_label))
+                }
+                sendBroadcast(toastIntent)
             }
-            sendBroadcast(toastIntent)
             launch(Dispatchers.Main) {
                 updateTileState()
             }

@@ -1,6 +1,7 @@
 package com.noir.lynx.data
 import android.os.StatFs
 import android.util.Log
+import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -537,7 +538,7 @@ internal object LynxSystemTuningRepository {
             val ok: Boolean
             val count: Int
             if (LynxRepository.isLynxdAvailable()) {
-                val res = Shell.cmd("'$LYNXD_PATH' io group-tune '$cleanTarget' '$safeParam' '$cleanVal' 2>/dev/null").exec()
+                val res = Shell.cmd("${ShellEscape.quote(LYNXD_PATH)} io group-tune ${ShellEscape.quote(cleanTarget)} ${ShellEscape.quote(safeParam)} ${ShellEscape.quote(cleanVal)} 2>/dev/null").exec()
                 val json = res.out.firstOrNull { it.trim().startsWith("{") }
                     ?.let { runCatching { JSONObject(it) }.getOrNull() }
                 if (json != null && json.has("updated")) {
@@ -560,8 +561,8 @@ internal object LynxSystemTuningRepository {
                     for d in $argStr; do
                       p="/sys/block/${'$'}d/queue/scheduler"
                       [ -w "${'$'}p" ] || continue
-                      echo "$cleanVal" > "${'$'}p" 2>/dev/null
-                      grep -q "\[$cleanVal\]" "${'$'}p" 2>/dev/null && ok_cnt=$((ok_cnt + 1))
+                      printf '%s\n' ${ShellEscape.quote(cleanVal)} > "${'$'}p" 2>/dev/null
+                      grep -qF "[${cleanVal}]" "${'$'}p" 2>/dev/null && ok_cnt=$((ok_cnt + 1))
                     done
                     echo "cnt:${'$'}ok_cnt"
                 """.trimIndent()
@@ -571,8 +572,8 @@ internal object LynxSystemTuningRepository {
                     for d in $argStr; do
                       p="/sys/block/${'$'}d/queue/$safeParam"
                       [ -w "${'$'}p" ] || continue
-                      echo "$cleanVal" > "${'$'}p" 2>/dev/null
-                      [ "${'$'}(cat "${'$'}p" 2>/dev/null)" = "$cleanVal" ] && ok_cnt=$((ok_cnt + 1))
+                      printf '%s\n' ${ShellEscape.quote(cleanVal)} > "${'$'}p" 2>/dev/null
+                      [ "${'$'}(cat "${'$'}p" 2>/dev/null)" = ${ShellEscape.quote(cleanVal)} ] && ok_cnt=$((ok_cnt + 1))
                     done
                     echo "cnt:${'$'}ok_cnt"
                 """.trimIndent()
@@ -776,12 +777,13 @@ internal object LynxSystemTuningRepository {
             var ok = false
             val bin = LynxSystemControlRepository.resolveNetworkBinary()
             if (bin != null) {
-                val cmd = "'$bin' network set-algo '$safe' && echo ok"
+                val cmd = "${ShellEscape.quote(bin)} network set-algo ${ShellEscape.quote(safe)} && echo ok"
                 val res = Shell.cmd(cmd).exec()
                 if (res.out.any { it.contains("ok") || it.contains("set to") }) ok = true
             }
             if (!ok) {
-                val cmd = "echo '$safe' > /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null && [ \"$(cat /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null)\" = \"$safe\" ] && echo ok"
+                val qSafe = ShellEscape.quote(safe)
+                val cmd = "printf '%s\\n' $qSafe > /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null && [ \"$(cat /proc/sys/net/ipv4/tcp_congestion_control 2>/dev/null)\" = $qSafe ] && echo ok"
                 ok = Shell.cmd(cmd).exec().out.firstOrNull()?.trim() == "ok"
             }
             if (ok) {
@@ -880,18 +882,22 @@ internal object LynxSystemTuningRepository {
             val safeGov = governor.replace(Regex("[^a-zA-Z0-9_]"), "")
             val safeKey = key.replace(Regex("[^a-zA-Z0-9_]"), "")
             val safeVal = value.replace(Regex("[^a-zA-Z0-9. _-]"), "")
+            if (safeGov.isBlank() || safeKey.isBlank()) return@withContext false
+            val qVal = ShellEscape.quote(safeVal)
             val script = """
+                wrote=0
                 for p in "/sys/devices/system/cpu/cpufreq/policy$policyId/$safeGov/$safeKey" \
                          "/sys/devices/system/cpu/cpufreq/$safeGov/$safeKey" \
                          "/sys/devices/system/cpu/cpufreq/schedutil/$safeKey"; do
                     if [ -f "${'$'}p" ]; then
                         chmod 644 "${'$'}p" 2>/dev/null
-                        echo '$safeVal' > "${'$'}p" 2>/dev/null
+                        if printf '%s\n' $qVal > "${'$'}p" 2>/dev/null; then wrote=1; fi
                     fi
                 done
-                echo ok
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
@@ -902,114 +908,125 @@ internal object LynxSystemTuningRepository {
                 val isLittle = policyId == 0
                 when (preset) {
                     "esports" -> """
+                        wrote=0
                         [ -d "$d" ] && chmod 644 "$d"/* 2>/dev/null
-                        echo 0 > "$d/up_rate_limit_us" 2>/dev/null
-                        echo ${if (isLittle) 5000 else 2000} > "$d/down_rate_limit_us" 2>/dev/null
-                        echo 0 > "$d/rate_limit_us" 2>/dev/null
-                        echo ok
+                        echo 0 > "$d/up_rate_limit_us" 2>/dev/null && wrote=1
+                        echo ${if (isLittle) 5000 else 2000} > "$d/down_rate_limit_us" 2>/dev/null && wrote=1
+                        echo 0 > "$d/rate_limit_us" 2>/dev/null && wrote=1
+                        [ "${'$'}wrote" = "1" ] && echo ok
                     """.trimIndent()
                     "responsive" -> """
+                        wrote=0
                         [ -d "$d" ] && chmod 644 "$d"/* 2>/dev/null
-                        echo 0 > "$d/up_rate_limit_us" 2>/dev/null
-                        echo ${if (isLittle) 10000 else 5000} > "$d/down_rate_limit_us" 2>/dev/null
-                        echo 0 > "$d/rate_limit_us" 2>/dev/null
-                        echo ok
+                        echo 0 > "$d/up_rate_limit_us" 2>/dev/null && wrote=1
+                        echo ${if (isLittle) 10000 else 5000} > "$d/down_rate_limit_us" 2>/dev/null && wrote=1
+                        echo 0 > "$d/rate_limit_us" 2>/dev/null && wrote=1
+                        [ "${'$'}wrote" = "1" ] && echo ok
                     """.trimIndent()
                     "powersave" -> """
+                        wrote=0
                         [ -d "$d" ] && chmod 644 "$d"/* 2>/dev/null
-                        echo ${if (isLittle) 10000 else 20000} > "$d/up_rate_limit_us" 2>/dev/null
-                        echo ${if (isLittle) 1000 else 500} > "$d/down_rate_limit_us" 2>/dev/null
-                        echo ok
+                        echo ${if (isLittle) 10000 else 20000} > "$d/up_rate_limit_us" 2>/dev/null && wrote=1
+                        echo ${if (isLittle) 1000 else 500} > "$d/down_rate_limit_us" 2>/dev/null && wrote=1
+                        [ "${'$'}wrote" = "1" ] && echo ok
                     """.trimIndent()
                     "oem" -> """
+                        wrote=0
                         [ -d "$d" ] && chmod 644 "$d"/* 2>/dev/null
-                        echo 0 > "$d/up_rate_limit_us" 2>/dev/null
-                        echo 30000 > "$d/down_rate_limit_us" 2>/dev/null
-                        echo ok
+                        echo 0 > "$d/up_rate_limit_us" 2>/dev/null && wrote=1
+                        echo 30000 > "$d/down_rate_limit_us" 2>/dev/null && wrote=1
+                        [ "${'$'}wrote" = "1" ] && echo ok
                     """.trimIndent()
                     else -> """
+                        wrote=0
                         [ -d "$d" ] && chmod 644 "$d"/* 2>/dev/null
-                        echo ${if (isLittle) 1000 else 0} > "$d/up_rate_limit_us" 2>/dev/null
-                        echo ${if (isLittle) 20000 else 10000} > "$d/down_rate_limit_us" 2>/dev/null
-                        echo ok
+                        echo ${if (isLittle) 1000 else 0} > "$d/up_rate_limit_us" 2>/dev/null && wrote=1
+                        echo ${if (isLittle) 20000 else 10000} > "$d/down_rate_limit_us" 2>/dev/null && wrote=1
+                        [ "${'$'}wrote" = "1" ] && echo ok
                     """.trimIndent()
                 }
             } else {
                 when (preset) {
                     "esports" -> """
+                        wrote=0
                         for d in /sys/devices/system/cpu/cpufreq/policy*/schedutil; do
                             [ -d "${'$'}d" ] || continue
                             chmod 644 "${'$'}d"/* 2>/dev/null
                             pol_id=${'$'}(echo "${'$'}d" | tr -dc '0-9')
                             if [ "${'$'}pol_id" = "0" ]; then
-                                echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null
-                                echo 5000 > "${'$'}d/down_rate_limit_us" 2>/dev/null
+                                echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null && wrote=1
+                                echo 5000 > "${'$'}d/down_rate_limit_us" 2>/dev/null && wrote=1
                             else
-                                echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null
-                                echo 2000 > "${'$'}d/down_rate_limit_us" 2>/dev/null
+                                echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null && wrote=1
+                                echo 2000 > "${'$'}d/down_rate_limit_us" 2>/dev/null && wrote=1
                             fi
-                            echo 0 > "${'$'}d/rate_limit_us" 2>/dev/null
+                            echo 0 > "${'$'}d/rate_limit_us" 2>/dev/null && wrote=1
                         done
-                        echo ok
+                        [ "${'$'}wrote" = "1" ] && echo ok
                     """.trimIndent()
                     "responsive" -> """
+                        wrote=0
                         for d in /sys/devices/system/cpu/cpufreq/policy*/schedutil; do
                             [ -d "${'$'}d" ] || continue
                             chmod 644 "${'$'}d"/* 2>/dev/null
                             pol_id=${'$'}(echo "${'$'}d" | tr -dc '0-9')
                             if [ "${'$'}pol_id" = "0" ]; then
-                                echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null
-                                echo 10000 > "${'$'}d/down_rate_limit_us" 2>/dev/null
+                                echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null && wrote=1
+                                echo 10000 > "${'$'}d/down_rate_limit_us" 2>/dev/null && wrote=1
                             else
-                                echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null
-                                echo 5000 > "${'$'}d/down_rate_limit_us" 2>/dev/null
+                                echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null && wrote=1
+                                echo 5000 > "${'$'}d/down_rate_limit_us" 2>/dev/null && wrote=1
                             fi
-                            echo 0 > "${'$'}d/rate_limit_us" 2>/dev/null
+                            echo 0 > "${'$'}d/rate_limit_us" 2>/dev/null && wrote=1
                         done
-                        echo ok
+                        [ "${'$'}wrote" = "1" ] && echo ok
                     """.trimIndent()
                     "powersave" -> """
+                        wrote=0
                         for d in /sys/devices/system/cpu/cpufreq/policy*/schedutil; do
                             [ -d "${'$'}d" ] || continue
                             chmod 644 "${'$'}d"/* 2>/dev/null
                             pol_id=${'$'}(echo "${'$'}d" | tr -dc '0-9')
                             if [ "${'$'}pol_id" = "0" ]; then
-                                echo 10000 > "${'$'}d/up_rate_limit_us" 2>/dev/null
-                                echo 1000 > "${'$'}d/down_rate_limit_us" 2>/dev/null
+                                echo 10000 > "${'$'}d/up_rate_limit_us" 2>/dev/null && wrote=1
+                                echo 1000 > "${'$'}d/down_rate_limit_us" 2>/dev/null && wrote=1
                             else
-                                echo 20000 > "${'$'}d/up_rate_limit_us" 2>/dev/null
-                                echo 500 > "${'$'}d/down_rate_limit_us" 2>/dev/null
+                                echo 20000 > "${'$'}d/up_rate_limit_us" 2>/dev/null && wrote=1
+                                echo 500 > "${'$'}d/down_rate_limit_us" 2>/dev/null && wrote=1
                             fi
                         done
-                        echo ok
+                        [ "${'$'}wrote" = "1" ] && echo ok
                     """.trimIndent()
                     "oem" -> """
+                        wrote=0
                         for d in /sys/devices/system/cpu/cpufreq/policy*/schedutil; do
                             [ -d "${'$'}d" ] || continue
                             chmod 644 "${'$'}d"/* 2>/dev/null
-                            echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null
-                            echo 30000 > "${'$'}d/down_rate_limit_us" 2>/dev/null
+                            echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null && wrote=1
+                            echo 30000 > "${'$'}d/down_rate_limit_us" 2>/dev/null && wrote=1
                         done
-                        echo ok
+                        [ "${'$'}wrote" = "1" ] && echo ok
                     """.trimIndent()
                     else -> """
+                        wrote=0
                         for d in /sys/devices/system/cpu/cpufreq/policy*/schedutil; do
                             [ -d "${'$'}d" ] || continue
                             chmod 644 "${'$'}d"/* 2>/dev/null
                             pol_id=${'$'}(echo "${'$'}d" | tr -dc '0-9')
                             if [ "${'$'}pol_id" = "0" ]; then
-                                echo 1000 > "${'$'}d/up_rate_limit_us" 2>/dev/null
-                                echo 20000 > "${'$'}d/down_rate_limit_us" 2>/dev/null
+                                echo 1000 > "${'$'}d/up_rate_limit_us" 2>/dev/null && wrote=1
+                                echo 20000 > "${'$'}d/down_rate_limit_us" 2>/dev/null && wrote=1
                             else
-                                echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null
-                                echo 10000 > "${'$'}d/down_rate_limit_us" 2>/dev/null
+                                echo 0 > "${'$'}d/up_rate_limit_us" 2>/dev/null && wrote=1
+                                echo 10000 > "${'$'}d/down_rate_limit_us" 2>/dev/null && wrote=1
                             fi
                         done
-                        echo ok
+                        [ "${'$'}wrote" = "1" ] && echo ok
                     """.trimIndent()
                 }
             }
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
@@ -1020,25 +1037,28 @@ internal object LynxSystemTuningRepository {
             val script = if (policyId != null) {
                 val d = "/sys/devices/system/cpu/cpufreq/policy$policyId/schedutil"
                 """
+                    wrote=0
                     [ -d "$d" ] && chmod 644 "$d"/* 2>/dev/null
-                    echo $safeUp > "$d/up_rate_limit_us" 2>/dev/null
-                    echo $safeDown > "$d/down_rate_limit_us" 2>/dev/null
-                    echo 0 > "$d/rate_limit_us" 2>/dev/null
-                    echo ok
+                    echo $safeUp > "$d/up_rate_limit_us" 2>/dev/null && wrote=1
+                    echo $safeDown > "$d/down_rate_limit_us" 2>/dev/null && wrote=1
+                    echo 0 > "$d/rate_limit_us" 2>/dev/null && wrote=1
+                    [ "${'$'}wrote" = "1" ] && echo ok
                 """.trimIndent()
             } else {
                 """
+                    wrote=0
                     for d in /sys/devices/system/cpu/cpufreq/policy*/schedutil; do
                         [ -d "${'$'}d" ] || continue
                         chmod 644 "${'$'}d"/* 2>/dev/null
-                        echo $safeUp > "${'$'}d/up_rate_limit_us" 2>/dev/null
-                        echo $safeDown > "${'$'}d/down_rate_limit_us" 2>/dev/null
-                        echo 0 > "${'$'}d/rate_limit_us" 2>/dev/null
+                        echo $safeUp > "${'$'}d/up_rate_limit_us" 2>/dev/null && wrote=1
+                        echo $safeDown > "${'$'}d/down_rate_limit_us" 2>/dev/null && wrote=1
+                        echo 0 > "${'$'}d/rate_limit_us" 2>/dev/null && wrote=1
                     done
-                    echo ok
+                    [ "${'$'}wrote" = "1" ] && echo ok
                 """.trimIndent()
             }
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (_: Exception) { false }
     }
 
@@ -1077,10 +1097,16 @@ internal object LynxSystemTuningRepository {
 
     suspend fun setSocOverride(soc: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            val safe = soc.trim().lowercase()
-            Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; echo '$safe' > /data/adb/lynx/soc_override").exec()
-            LynxRepository.writeStateKey("target_soc_override", safe, "val")
-            true
+            val safe = when (soc.trim().lowercase()) {
+                "auto", "qcom", "mtk", "generic", "exynos", "tensor", "unisoc" -> soc.trim().lowercase()
+                else -> return@withContext false
+            }
+            val qSafe = ShellEscape.quote(safe)
+            val res = Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null && printf '%s\\n' $qSafe > /data/adb/lynx/soc_override && echo ok").exec()
+            if (res.isSuccess && res.out.any { it.trim() == "ok" }) {
+                LynxRepository.writeStateKey("target_soc_override", safe, "val")
+                true
+            } else false
         } catch (e: Exception) { false }
     }
 
@@ -1193,18 +1219,20 @@ internal object LynxSystemTuningRepository {
             }
 
             // 2. Try lynxd first when swap is empty (or updated lynxd binary handles MemAvailable guard)
+            val qLynxd = ShellEscape.quote(LYNXD_PATH)
             val lynxdCmd = if (zramSizeMb == 0) {
-                "'$LYNXD_PATH' memory zram-disable"
+                "$qLynxd memory zram-disable"
             } else {
-                val algoArg = if (safeAlgo.isNotEmpty()) "'algo=$safeAlgo'" else ""
-                "'$LYNXD_PATH' memory zram-set 'size=${zramSizeMb}M' $algoArg"
+                val algoArg = if (safeAlgo.isNotEmpty()) ShellEscape.quote("algo=$safeAlgo") else ""
+                "$qLynxd memory zram-set ${ShellEscape.quote("size=${zramSizeMb}M")} $algoArg"
             }
-            val lynxdAttempt = Shell.cmd("[ -x '$LYNXD_PATH' ] && $lynxdCmd").exec()
+            val lynxdAttempt = Shell.cmd("[ -x $qLynxd ] && $lynxdCmd").exec()
             if (lynxdAttempt.isSuccess) {
                 val live = verifyZramLiveState(zramSizeMb, safeAlgo)
                 if (live != null) {
                     val (verifiedMb, verifiedAlgo, isSwapped) = live
-                    if ((zramSizeMb == 0 && verifiedMb == 0 && !isSwapped) || (zramSizeMb > 0 && verifiedMb > 0 && isSwapped)) {
+                    val algoMatches = safeAlgo.isEmpty() || verifiedAlgo == safeAlgo
+                    if (((zramSizeMb == 0 && verifiedMb == 0 && !isSwapped) || (zramSizeMb > 0 && verifiedMb > 0 && isSwapped)) && algoMatches) {
                         LynxRepository.writeStateKey("memory.zram_size_mb", verifiedMb.toString(), "val")
                         val resolvedAlgo = verifiedAlgo.ifBlank { safeAlgo }
                         if (resolvedAlgo.isNotEmpty()) {
@@ -1255,9 +1283,12 @@ internal object LynxSystemTuningRepository {
                 done
                 [ "${'$'}reset_ok" = "1" ] || { echo "ZRAM_ERR:reset"; exit 12; }
                 if [ -n "$safeAlgo" ] && [ -e /sys/block/zram0/comp_algorithm ]; then
-                    if grep -qw "$safeAlgo" /sys/block/zram0/comp_algorithm 2>/dev/null; then
-                        echo "$safeAlgo" > /sys/block/zram0/comp_algorithm 2>/dev/null || { echo "ZRAM_ERR:algo"; exit 13; }
+                    if ! grep -qw "$safeAlgo" /sys/block/zram0/comp_algorithm 2>/dev/null; then
+                        echo "ZRAM_ERR:algo"; exit 13
                     fi
+                    echo "$safeAlgo" > /sys/block/zram0/comp_algorithm 2>/dev/null || { echo "ZRAM_ERR:algo"; exit 13; }
+                    check_a=${'$'}(sed -n 's/.*\[\([^]]*\)\].*/\1/p' /sys/block/zram0/comp_algorithm 2>/dev/null | head -n1)
+                    [ "${'$'}check_a" = "$safeAlgo" ] || { echo "ZRAM_ERR:algo"; exit 13; }
                 fi
                 echo "$targetBytes" > /sys/block/zram0/disksize 2>/dev/null || true
                 actual_bytes=${'$'}(cat /sys/block/zram0/disksize 2>/dev/null || echo 0)
@@ -1265,7 +1296,7 @@ internal object LynxSystemTuningRepository {
                     echo "ZRAM_ERR:disksize"; exit 14
                 fi
                 mkswap /dev/block/zram0 >/dev/null 2>&1 || { echo "ZRAM_ERR:mkswap"; exit 16; }
-                swapon /dev/block/zram0 >/dev/null 2>&1 || swapon -p 32758 /dev/block/zram0 >/dev/null 2>&1 || { echo "ZRAM_ERR:swapon"; exit 17; }
+                swapon -p 100 /dev/block/zram0 >/dev/null 2>&1 || swapon /dev/block/zram0 >/dev/null 2>&1 || { echo "ZRAM_ERR:swapon"; exit 17; }
                 active_a=${'$'}(sed -n 's/.*\[\([^]]*\)\].*/\1/p' /sys/block/zram0/comp_algorithm 2>/dev/null | head -n1)
                 echo "ZRAM_OK|${'$'}actual_bytes|${'$'}active_a"
                 """.trimIndent()

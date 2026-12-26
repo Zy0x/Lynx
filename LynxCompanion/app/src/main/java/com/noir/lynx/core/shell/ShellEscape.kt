@@ -1,7 +1,7 @@
 package com.noir.lynx.core.shell
 
 /**
- * Safe POSIX shell quoting and kernel path allowlist helpers for root shell execution.
+ * Safe POSIX shell quoting and strict kernel path allowlist helpers for root shell execution.
  */
 object ShellEscape {
     fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
@@ -20,11 +20,7 @@ object ShellEscape {
         "/proc/mali/",
         "/proc/cpufreq/",
         "/proc/driver/thermal/",
-        "/proc/mtk_",
-        "/dev/cpuset/",
-        "/dev/cpuctl/",
-        "/dev/stune/",
-        "/dev/memcg/"
+        "/proc/mtk_"
     )
 
     private val BLOCKED_KERNEL_PREFIXES = listOf(
@@ -33,20 +29,42 @@ object ShellEscape {
         "/sys/kernel/config/",
         "/sys/kernel/tracing/",
         "/sys/firmware/",
+        "/sys/power/",
         "/proc/sys/kernel/core_pattern",
         "/proc/sys/kernel/modprobe",
         "/proc/sys/kernel/hotplug",
+        "/proc/sys/kernel/poweroff_cmd",
+        "/proc/sys/kernel/uevent_helper",
+        "/proc/sys/kernel/crash_kexec_post_notifiers",
+        "/proc/sys/kernel/modules_disabled",
+        "/proc/sys/kernel/ctrl-alt-del",
+        "/proc/sys/kernel/kptr_restrict",
+        "/proc/sys/kernel/dmesg_restrict",
+        "/proc/sys/kernel/randomize_va_space",
         "/proc/sys/kernel/sysrq",
         "/proc/sys/kernel/panic",
+        "/proc/sys/fs/suid_dumpable",
         "/proc/sys/vm/panic_on_oom"
     )
 
+    private val SHELL_META_REGEX = Regex("[\$`\"';|&\\\\\\s<>(){}\\[\\]*?]")
+
     fun isSafeKernelPath(rawPath: String): Boolean {
-        val path = rawPath.trim().substringBefore(':')
-        if (path.isEmpty() || !path.startsWith('/') || path.contains("..") ||
-            path.contains('\u0000') || path.contains('\n') || path.contains('\r')
+        val trimmed = rawPath.trim()
+        if (trimmed.isEmpty() || !trimmed.startsWith('/') || trimmed.contains("..") ||
+            trimmed.contains('\u0000') || trimmed.contains('\n') || trimmed.contains('\r') ||
+            SHELL_META_REGEX.containsMatchIn(trimmed)
         ) return false
-        val lower = path.lowercase()
+        // Support virtual PPM policy selector strictly for numeric indices
+        val checkPath = if (trimmed.startsWith("/proc/ppm/policy_status:")) {
+            val idx = trimmed.removePrefix("/proc/ppm/policy_status:")
+            if (!idx.matches(Regex("^\\d+$"))) return false
+            "/proc/ppm/policy_status"
+        } else {
+            trimmed
+        }
+        val lower = checkPath.lowercase()
+        if (lower.endsWith("/uevent") || lower.endsWith("/bind") || lower.endsWith("/unbind")) return false
         if (BLOCKED_KERNEL_PREFIXES.any { lower.startsWith(it) }) return false
         return ALLOWED_KERNEL_PREFIXES.any { lower.startsWith(it) }
     }

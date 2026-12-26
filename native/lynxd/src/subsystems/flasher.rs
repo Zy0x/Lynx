@@ -193,9 +193,15 @@ impl FlasherController {
                     .map(|d| d.as_secs().to_string())
                     .unwrap_or_default();
 
+                let esc = |s: &str| {
+                    s.replace('\\', "\\\\")
+                        .replace('"', "\\\"")
+                        .replace('\n', " ")
+                        .replace('\r', " ")
+                };
                 items.push(format!(
                     "{{\"name\":\"{}\",\"path\":\"{}\",\"size\":{},\"date\":\"{}\"}}",
-                    name, full_path, size, ts
+                    esc(&name), esc(&full_path), size, ts
                 ));
             }
         }
@@ -218,6 +224,10 @@ impl FlasherController {
             "init_boot"
         } else if filename.starts_with("vendor_boot") {
             "vendor_boot"
+        } else if filename.starts_with("dtbo") {
+            "dtbo"
+        } else if filename.starts_with("recovery") {
+            "recovery"
         } else {
             "boot"
         };
@@ -263,7 +273,13 @@ impl FlasherController {
         logs.push(ui("Mengamankan kernel lama...", "Securing the current kernel...").to_string());
         match Self::backup_boot() {
             Ok(b_msg) => logs.push(b_msg),
-            Err(e) => logs.push(if is_english() { format!("Warning: Automatic backup failed ({}); continuing...", e) } else { format!("Peringatan: Auto-backup gagal ({}), melanjutkan...", e) }),
+            Err(e) => {
+                return Err(if is_english() {
+                    format!("ABORTED: Automatic pre-flash backup failed ({}); refusing to flash without a recovery backup.", e)
+                } else {
+                    format!("DIBATALKAN: Auto-backup sebelum flash gagal ({}); flash dibatalkan demi mencegah bootloop.", e)
+                });
+            }
         }
 
         let _ = fs::remove_dir_all(TMP_DIR);

@@ -210,10 +210,11 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         hudExpanded = hudOpen
         recordingIndicator.update(recorder.state.value, !hudExpanded)
         val lowerPkg = pkg.trim().lowercase()
+        // Transiently opening Lynx Companion or SystemUI MUST NOT tear down an active game session.
+        if (lowerPkg == "com.noir.lynx" || lowerPkg.startsWith("com.noir.lynx:") || lowerPkg == "com.android.systemui") {
+            return
+        }
         val isIgnoredPkg = lowerPkg.isBlank() || lowerPkg == "null" ||
-            lowerPkg == "com.noir.lynx" ||
-            lowerPkg.startsWith("com.noir.lynx:") ||
-            lowerPkg == "com.android.systemui" ||
             lowerPkg.contains("launcher") ||
             lowerPkg == "com.android.launcher" ||
             lowerPkg == "com.android.launcher3" ||
@@ -234,15 +235,13 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
             perGameStore.setActivePackage(nextGamePkg)
             val shouldRestore = transition == com.noir.lynx.feature.hud.data.HudPerGameConfig.Companion.ScopeTransition.EXIT_GAME ||
                 transition == com.noir.lynx.feature.hud.data.HudPerGameConfig.Companion.ScopeTransition.SWITCH_GAME
-            if (shouldRestore) {
-                zoneTouch.exitGameScope()
-                networkTurbo.exitGameScope()
-                onScopeExitOrSwitch?.invoke(prevPkg, nextGamePkg)
-            }
             scope.launch(Dispatchers.IO) {
                 sessionMutex.lock()
                 try {
                     if (shouldRestore) {
+                        zoneTouch.exitGameScope()
+                        networkTurbo.exitGameScope()
+                        onScopeExitOrSwitch?.invoke(prevPkg, nextGamePkg)
                         if (qos.state.value.enabled) qos.restore()
                         touch.restore()
                         bypass.restore()

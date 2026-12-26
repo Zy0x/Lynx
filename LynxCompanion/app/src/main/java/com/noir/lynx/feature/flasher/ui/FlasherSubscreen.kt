@@ -151,15 +151,28 @@ fun FlasherSubscreen(
             scope.launch {
                 try {
                     val contentResolver = context.contentResolver
-                    var displayName = "picked_file"
+                    var rawDisplayName = "picked_file"
                     contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                         val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                         if (nameIndex != -1 && cursor.moveToFirst()) {
-                            displayName = cursor.getString(nameIndex)
+                            rawDisplayName = cursor.getString(nameIndex).orEmpty()
                         }
                     }
+                    // Strict path traversal & control-char sanitization on untrusted OpenableColumns.DISPLAY_NAME
+                    val safeName = rawDisplayName
+                        .substringAfterLast('/')
+                        .substringAfterLast('\\')
+                        .replace(Regex("[\\x00-\\x1f\\x7f:*?\"<>|]"), "_")
+                        .replace("..", "_")
+                        .trim(' ', '.')
+                        .take(120)
+                        .ifBlank { "picked_file" }
 
-                    val cacheFile = File(context.cacheDir, displayName)
+                    val cacheDirCanonical = context.cacheDir.canonicalFile
+                    val cacheFile = File(cacheDirCanonical, safeName).canonicalFile
+                    if (cacheFile.parentFile != cacheDirCanonical) {
+                        throw SecurityException("Nama berkas tidak valid.")
+                    }
                     withContext(Dispatchers.IO) {
                         contentResolver.openInputStream(uri)?.use { input ->
                             FileOutputStream(cacheFile).use { output ->

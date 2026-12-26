@@ -1,5 +1,6 @@
 package com.noir.lynx.hardware
 
+import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,14 +18,18 @@ object NodeWriter {
      * Evaluates file existence, read, and write permissions without modifying file modes.
      */
     suspend fun probeNode(path: String): NodeAccessInfo = withContext(Dispatchers.IO) {
+        if (!ShellEscape.isSafeKernelPath(path)) {
+            return@withContext NodeAccessInfo(exists = false, readable = false, writable = false)
+        }
         try {
+            val qPath = ShellEscape.quote(path)
             val script = """
-                if [ ! -e "$path" ]; then
+                if [ ! -e $qPath ]; then
                     echo "MISSING"
                 else
                     r=0; w=0
-                    [ -r "$path" ] && r=1
-                    [ -w "$path" ] && w=1
+                    [ -r $qPath ] && r=1
+                    [ -w $qPath ] && w=1
                     echo "ACCESS:${'$'}r:${'$'}w"
                 fi
             """.trimIndent()
@@ -51,8 +56,11 @@ object NodeWriter {
         try {
             val sb = java.lang.StringBuilder()
             for (p in paths) {
-                sb.append("if [ -e \"$p\" ]; then r=0; w=0; [ -r \"$p\" ] && r=1; [ -w \"$p\" ] && w=1; echo \"$p|1|\$r|\$w\"; else echo \"$p|0|0|0\"; fi\n")
+                if (!ShellEscape.isSafeKernelPath(p)) continue
+                val qP = ShellEscape.quote(p)
+                sb.append("if [ -e $qP ]; then r=0; w=0; [ -r $qP ] && r=1; [ -w $qP ] && w=1; printf '%s|1|%s|%s\\n' $qP \"\$r\" \"\$w\"; else printf '%s|0|0|0\\n' $qP; fi\n")
             }
+            if (sb.isEmpty()) return@withContext emptyMap()
             val res = Shell.cmd(sb.toString()).exec().out
             val map = mutableMapOf<String, NodeAccessInfo>()
             for (line in res) {
@@ -84,23 +92,38 @@ object NodeWriter {
         return trimmed.split(Regex("\\s+")).firstOrNull()?.trim() ?: trimmed
     }
 
+    private fun isWriteVerified(expectedRaw: String, readRaw: String): Boolean {
+        val expected = expectedRaw.trim().replace(Regex("\\s+"), " ")
+        val readVal = readRaw.trim().replace(Regex("\\s+"), " ")
+        if (expected.isEmpty() || readVal.isEmpty()) return false
+        if (readVal.equals(expected, ignoreCase = true)) return true
+        if (Regex("\\[([^\\]]+)\\]").containsMatchIn(readVal)) {
+            return extractActiveValue(readVal).equals(expected, ignoreCase = true)
+        }
+        return false
+    }
+
     /**
      * Transactional write verification.
      * Flow: Pre-read -> Non-destructive write -> Read-back -> Verify.
      * Returns Applied if kernel accepted the value, or Rejected if locked/unsupported.
      */
     suspend fun writeVerified(path: String, value: String): WriteResult = withContext(Dispatchers.IO) {
+        if (!ShellEscape.isSafeKernelPath(path)) return@withContext WriteResult.Unsupported
         try {
-            val expected = value.trim()
+            val safeValue = ShellEscape.sanitizeSingleLineValue(value)
+            val expected = safeValue.trim()
+            val qPath = ShellEscape.quote(path)
+            val qValue = ShellEscape.quote(safeValue)
 
             // Special handling for MediaTek GPUFreq v1 multi-row limit table
             if (path.endsWith("gpufreq_limit_table")) {
                 val limitEnable = if (expected == "1" || expected.equals("true", ignoreCase = true)) "0" else "1"
                 val cmd = """
                     for id in 3 4 5 6 7; do
-                        echo "${'$'}id $limitEnable $limitEnable" > "$path" 2>/dev/null
+                        echo "${'$'}id $limitEnable $limitEnable" > $qPath 2>/dev/null
                     done
-                    awk '${'$'}1 == "THERMAL" || ${'$'}2 == "THERMAL" { print (${'$'}5 == "0" ? "1" : "0") }' "$path" 2>/dev/null | head -n 1
+                    awk '${'$'}1 == "THERMAL" || ${'$'}2 == "THERMAL" { print (${'$'}5 == "0" ? "1" : "0") }' $qPath 2>/dev/null | head -n 1
                 """.trimIndent()
                 val readVal = Shell.cmd(cmd).exec().out.firstOrNull()?.trim() ?: ""
                 return@withContext if (readVal == expected) WriteResult.Applied else WriteResult.Rejected(readVal)
@@ -110,12 +133,11 @@ object NodeWriter {
             if (path.endsWith("gpufreq_power_limited")) {
                 val ignoreFlag = if (expected == "1" || expected.equals("true", ignoreCase = true)) "1" else "0"
                 val cmd = """
-                    echo "ignore_thermal_protect $ignoreFlag" > "$path" 2>/dev/null
-                    echo "ignore_pbm_limited $ignoreFlag" > "$path" 2>/dev/null
-                    echo "ignore_batt_oc $ignoreFlag" > "$path" 2>/dev/null
-                    echo "ignore_batt_low $ignoreFlag" > "$path" 2>/dev/null
-                    echo "ignore_batt_percent $ignoreFlag" > "$path" 2>/dev/null
-                    echo "$expected"
+                    ok=1
+                    for key in ignore_thermal_protect ignore_pbm_limited ignore_batt_oc ignore_batt_low ignore_batt_percent; do
+                        printf '%s %s\n' "${'$'}key" '$ignoreFlag' > $qPath 2>/dev/null || ok=0
+                    done
+                    [ "${'$'}ok" = "1" ] && printf '%s\n' ${ShellEscape.quote(expected)} || echo ""
                 """.trimIndent()
                 val readVal = Shell.cmd(cmd).exec().out.firstOrNull()?.trim() ?: ""
                 return@withContext if (readVal == expected) WriteResult.Applied else WriteResult.Rejected(readVal)
@@ -124,13 +146,13 @@ object NodeWriter {
             // Single-pass atomic write verification:
             // Combines existence check, chmod write-permission fallback, write, and readback into 1 shell call.
             val singleCmd = """
-                if [ ! -e "$path" ]; then
+                if [ ! -e $qPath ]; then
                     echo "MISSING"
                 else
-                    [ ! -w "$path" ] && chmod 644 "$path" 2>/dev/null
-                    echo "$value" > "$path" 2>/dev/null
-                    rb=${'$'}(cat "$path" 2>/dev/null | head -n 1 | tr -d '\r\n')
-                    echo "READBACK:${'$'}rb"
+                    [ ! -w $qPath ] && chmod 644 $qPath 2>/dev/null
+                    printf '%s\n' $qValue > $qPath 2>/dev/null
+                    rb=${'$'}(cat $qPath 2>/dev/null | head -n 1 | tr -d '\r\n')
+                    printf 'READBACK:%s\n' "${'$'}rb"
                 fi
             """.trimIndent()
 
@@ -139,18 +161,10 @@ object NodeWriter {
 
             if (line.startsWith("READBACK:")) {
                 val readVal = line.removePrefix("READBACK:").trim()
-                val activeBracket = extractActiveValue(readVal)
-                val tokens = readVal.split(Regex("[\\s:]+")).map { it.trim() }.filter { it.isNotEmpty() }
-                val firstToken = tokens.firstOrNull() ?: readVal
-                val isApplied = readVal.equals(expected, ignoreCase = true) ||
-                    activeBracket.equals(expected, ignoreCase = true) ||
-                    firstToken.equals(expected, ignoreCase = true) ||
-                    readVal.contains("[$expected]", ignoreCase = true) ||
-                    tokens.any { it.equals(expected, ignoreCase = true) }
-                if (isApplied) {
-                    return@withContext WriteResult.Applied
+                return@withContext if (isWriteVerified(expected, readVal)) {
+                    WriteResult.Applied
                 } else {
-                    return@withContext WriteResult.Rejected(readVal)
+                    WriteResult.Rejected(readVal)
                 }
             }
 
@@ -169,14 +183,20 @@ object NodeWriter {
         if (writes.isEmpty()) return@withContext emptyMap()
         try {
             val sb = java.lang.StringBuilder()
+            val sanitizedMap = linkedMapOf<String, String>()
             for ((path, value) in writes) {
-                val expected = value.trim()
-                sb.append("if [ ! -e \"$path\" ]; then echo \"$path|MISSING|\"; else ")
-                sb.append("[ ! -w \"$path\" ] && chmod 644 \"$path\" 2>/dev/null; ")
-                sb.append("echo \"$expected\" > \"$path\" 2>/dev/null; ")
-                sb.append("rb=\$(cat \"$path\" 2>/dev/null | head -n 1 | tr -d '\\r\\n'); ")
-                sb.append("echo \"$path|READBACK|\$rb\"; fi\n")
+                if (!ShellEscape.isSafeKernelPath(path)) continue
+                val expected = ShellEscape.sanitizeSingleLineValue(value)
+                sanitizedMap[path] = expected
+                val qPath = ShellEscape.quote(path)
+                val qExpected = ShellEscape.quote(expected)
+                sb.append("if [ ! -e $qPath ]; then printf '%s|MISSING|\\n' $qPath; else ")
+                sb.append("[ ! -w $qPath ] && chmod 644 $qPath 2>/dev/null; ")
+                sb.append("printf '%s\\n' $qExpected > $qPath 2>/dev/null; ")
+                sb.append("rb=\$(cat $qPath 2>/dev/null | head -n 1 | tr -d '\\r\\n'); ")
+                sb.append("printf '%s|READBACK|%s\\n' $qPath \"\$rb\"; fi\n")
             }
+            if (sb.isEmpty()) return@withContext writes.associate { it.first to WriteResult.Unsupported }
             val lines = Shell.cmd(sb.toString()).exec().out
             val resultMap = mutableMapOf<String, WriteResult>()
             for (line in lines) {
@@ -185,20 +205,15 @@ object NodeWriter {
                     val p = parts[0].trim()
                     val status = parts[1].trim()
                     val readVal = parts.subList(2, parts.size).joinToString("|").trim()
-                    val targetWrite = writes.find { it.first == p }
-                    val expected = targetWrite?.second?.trim() ?: ""
+                    val expected = sanitizedMap[p] ?: ""
                     if (status == "MISSING") {
                         resultMap[p] = WriteResult.Unsupported
                     } else if (status == "READBACK") {
-                        val activeBracket = extractActiveValue(readVal)
-                        val tokens = readVal.split(Regex("[\\s:]+")).map { it.trim() }.filter { it.isNotEmpty() }
-                        val firstToken = tokens.firstOrNull() ?: readVal
-                        val isApplied = readVal.equals(expected, ignoreCase = true) ||
-                            activeBracket.equals(expected, ignoreCase = true) ||
-                            firstToken.equals(expected, ignoreCase = true) ||
-                            readVal.contains("[$expected]", ignoreCase = true) ||
-                            tokens.any { it.equals(expected, ignoreCase = true) }
-                        resultMap[p] = if (isApplied) WriteResult.Applied else WriteResult.Rejected(readVal)
+                        resultMap[p] = if (isWriteVerified(expected, readVal)) {
+                            WriteResult.Applied
+                        } else {
+                            WriteResult.Rejected(readVal)
+                        }
                     }
                 }
             }

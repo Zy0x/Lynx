@@ -1,6 +1,7 @@
 package com.noir.lynx.safety
 
 import android.util.Log
+import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.hardware.NodeWriter
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +36,8 @@ data class OemBaselineSnapshot(
 object OEMRestoreManager {
     private const val TAG = "OEMRestoreManager"
     private const val PRIMARY_BASELINE = "/data/adb/modules/Lynx/thermal_baseline.json"
-    private const val FALLBACK_BASELINE = "/data/local/tmp/lynx_backup/thermal/oem_baseline_snapshot.json"
+    private const val FALLBACK_BASELINE = "/data/adb/lynx/thermal_baseline.json"
+    private const val LEGACY_TMP_BASELINE = "/data/local/tmp/lynx_backup/thermal/oem_baseline_snapshot.json"
 
     /**
      * Reads parsed OEM baseline snapshot from disk if present.
@@ -84,8 +86,10 @@ object OEMRestoreManager {
 
             Log.i(TAG, "Capturing fresh OEM thermal baseline snapshot (force=$force)...")
             val captureScript = """
-                mkdir -p /data/local/tmp/lynx_backup/thermal 2>/dev/null
+                mkdir -p /data/adb/lynx 2>/dev/null
+                chmod 700 /data/adb/lynx 2>/dev/null
                 mkdir -p /data/adb/modules/Lynx 2>/dev/null
+                rm -f '$LEGACY_TMP_BASELINE' 2>/dev/null
 
                 kernel=${'$'}(uname -r 2>/dev/null || echo "unknown")
                 fp=${'$'}(getprop ro.build.fingerprint 2>/dev/null || echo "unknown")
@@ -101,8 +105,15 @@ object OEMRestoreManager {
                     done
                 done
 
-                # Capture cooling devices
+                # Capture non-critical cooling devices (NEVER capture sysrst/shutdown/rst)
                 for c in /sys/class/thermal/cooling_device*; do
+                    [ -d "${'$'}c" ] || continue
+                    if [ -f "${'$'}c/type" ]; then
+                        read -r ctype < "${'$'}c/type" 2>/dev/null
+                        case "${'$'}(echo "${'$'}ctype" | tr '[:upper:]' '[:lower:]')" in
+                            *sysrst*|*shutdown*|*rst*) continue ;;
+                        esac
+                    fi
                     [ -f "${'$'}c/cur_state" ] && echo "NODE|${'$'}c/cur_state|${'$'}(cat "${'$'}c/cur_state" 2>/dev/null)"
                 done
 
@@ -147,16 +158,24 @@ object OEMRestoreManager {
             }
 
             val jsonStr = json.toString(2)
-            // Save to primary or fallback
+            val b64 = android.util.Base64.encodeToString(jsonStr.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
+            // Save strictly inside root-only storage (never /data/local/tmp)
             val saveScript = """
                 mkdir -p /data/adb/modules/Lynx 2>/dev/null
-                mkdir -p /data/local/tmp/lynx_backup/thermal 2>/dev/null
-                cat << 'EOF' > '$FALLBACK_BASELINE'
-$jsonStr
-EOF
-                chmod 644 '$FALLBACK_BASELINE' 2>/dev/null
-                if [ -d /data/adb/modules/Lynx ]; then
-                    cp -af '$FALLBACK_BASELINE' '$PRIMARY_BASELINE' 2>/dev/null
+                mkdir -p /data/adb/lynx 2>/dev/null
+                chmod 700 /data/adb/lynx 2>/dev/null
+                rm -f '$LEGACY_TMP_BASELINE' 2>/dev/null
+                printf '%s' ${ShellEscape.quote(b64)} | base64 -d > '$FALLBACK_BASELINE.tmp' 2>/dev/null
+                if [ -s '$FALLBACK_BASELINE.tmp' ]; then
+                    chmod 600 '$FALLBACK_BASELINE.tmp' 2>/dev/null
+                    mv -f '$FALLBACK_BASELINE.tmp' '$FALLBACK_BASELINE' 2>/dev/null
+                    if [ -d /data/adb/modules/Lynx ]; then
+                        cp -af '$FALLBACK_BASELINE' '$PRIMARY_BASELINE.tmp' 2>/dev/null && \
+                        chmod 600 '$PRIMARY_BASELINE.tmp' 2>/dev/null && \
+                        mv -f '$PRIMARY_BASELINE.tmp' '$PRIMARY_BASELINE' 2>/dev/null
+                    fi
+                else
+                    rm -f '$FALLBACK_BASELINE.tmp' 2>/dev/null
                 fi
             """.trimIndent()
 
@@ -189,18 +208,35 @@ EOF
             for (i in 0 until nodesArr.length()) {
                 val obj = nodesArr.getJSONObject(i)
                 val path = obj.getString("path")
-                val value = obj.getString("value")
-                if (!(path.startsWith("/sys/") || path.startsWith("/proc/")) || path.contains("..") || path.contains('\n') || value.contains('\n')) {
+                val value = ShellEscape.sanitizeSingleLineValue(obj.getString("value"))
+                if (!ShellEscape.isSafeKernelPath(path) || value.isEmpty()) {
                     continue
                 }
-                val qPath = com.noir.lynx.core.shell.ShellEscape.quote(path)
-                val qVal = com.noir.lynx.core.shell.ShellEscape.quote(value)
-                commands.append("""
-                    if [ -e $qPath ] && [ ! -L $qPath ]; then
-                        chmod 644 $qPath 2>/dev/null
-                        printf '%s\n' $qVal > $qPath 2>/dev/null
-                    fi
-                """).append("\n")
+                val qPath = ShellEscape.quote(path)
+                val qVal = ShellEscape.quote(value)
+                if (path.contains("/cooling_device") && path.endsWith("/cur_state")) {
+                    val cdir = ShellEscape.quote(path.substringBeforeLast('/'))
+                    commands.append("""
+                        if [ -e $qPath ] && [ ! -L $qPath ]; then
+                            ctype=""
+                            [ -f $cdir/type ] && read -r ctype < $cdir/type 2>/dev/null
+                            case "${'$'}(echo "${'$'}ctype" | tr '[:upper:]' '[:lower:]')" in
+                                *sysrst*|*shutdown*|*rst*) ;;
+                                *)
+                                    chmod 644 $qPath 2>/dev/null
+                                    printf '%s\n' $qVal > $qPath 2>/dev/null
+                                    ;;
+                            esac
+                        fi
+                    """).append("\n")
+                } else {
+                    commands.append("""
+                        if [ -e $qPath ] && [ ! -L $qPath ]; then
+                            chmod 644 $qPath 2>/dev/null
+                            printf '%s\n' $qVal > $qPath 2>/dev/null
+                        fi
+                    """).append("\n")
+                }
             }
 
             // Unfreeze daemons and reset Android thermalservice
@@ -232,21 +268,11 @@ EOF
                 esac
                 [ -f "${'$'}tz/mode" ] && echo "enabled" > "${'$'}tz/mode" 2>/dev/null
                 [ -f "${'$'}tz/policy" ] && echo "step_wise" > "${'$'}tz/policy" 2>/dev/null
-                for tp in "${'$'}tz"/trip_point_*_temp; do
-                    [ -f "${'$'}tp" ] || continue
-                    cur_tp=""
-                    read -r cur_tp < "${'$'}tp" 2>/dev/null
-                    case "${'$'}cur_tp" in
-                        ''|*[!0-9-]*) continue ;;
-                    esac
-                    # Never alter critical/shutdown trip points >= 95°C or invalid negative trips
-                    [ "${'$'}cur_tp" -gt 0 ] && [ "${'$'}cur_tp" -lt 95000 ] && echo "85000" > "${'$'}tp" 2>/dev/null
-                done
             done
             for c in /sys/class/thermal/cooling_device*; do
                 if [ -f "${'$'}c/type" ]; then
                     read -r t < "${'$'}c/type" 2>/dev/null
-                    case "${'$'}t" in *sysrst*|*shutdown*|*rst*) continue ;; esac
+                    case "${'$'}(echo "${'$'}t" | tr '[:upper:]' '[:lower:]')" in *sysrst*|*shutdown*|*rst*) continue ;; esac
                 fi
                 [ -f "${'$'}c/cur_state" ] && echo "0" > "${'$'}c/cur_state" 2>/dev/null
             done

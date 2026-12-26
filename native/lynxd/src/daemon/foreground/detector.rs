@@ -75,6 +75,10 @@ impl ForegroundDetector {
                 | "com.google.android.permissioncontroller"
                 | "com.android.packageinstaller"
                 | "com.google.android.packageinstaller"
+                | "com.android.intentresolver"
+                | "com.android.vpndialogs"
+                | "com.android.captiveportallogin"
+                | "com.google.android.captiveportallogin"
         ) || base.starts_with("com.android.systemui.")
     }
 
@@ -108,7 +112,7 @@ impl ForegroundDetector {
 
     pub(crate) fn dumpsys_cache_ttl_secs(same_candidates: bool) -> u64 {
         if same_candidates {
-            30
+            5
         } else {
             1
         }
@@ -166,7 +170,7 @@ impl ForegroundDetector {
 
                 if oom_adj <= 0 {
                     Self::push_unique_candidate(candidates_oom0, clean_pkg);
-                } else if oom_adj < 200
+                } else if oom_adj < 100
                     && best_fallback
                         .as_ref()
                         .map_or(true, |(score, _)| oom_adj < *score)
@@ -726,7 +730,7 @@ mod tests {
         assert_eq!(sig_a, "com.mihoyo.genshinimpact,com.noir.lynx");
         assert_eq!(sig_a, sig_b);
 
-        assert_eq!(ForegroundDetector::dumpsys_cache_ttl_secs(true), 30);
+        assert_eq!(ForegroundDetector::dumpsys_cache_ttl_secs(true), 5);
         assert_eq!(ForegroundDetector::dumpsys_cache_ttl_secs(false), 1);
 
         assert!(ForegroundDetector::should_include_root_cgroup_fallback(&[]));

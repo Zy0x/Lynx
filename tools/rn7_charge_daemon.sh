@@ -25,7 +25,7 @@ write_sysfs() {
     val="$1"
     node="$2"
     if [ -e "$node" ]; then
-        chmod 666 "$node" 2>/dev/null
+        chmod 644 "$node" 2>/dev/null
         echo "$val" > "$node" 2>/dev/null
     fi
 }

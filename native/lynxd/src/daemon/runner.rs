@@ -434,8 +434,8 @@ impl DaemonRunner {
                 }
             }
 
-            // Universal Reapply Trigger (/data/local/tmp/lynx_reapply or /data/adb/lynx/reapply)
-            for reapply_trigger in &["/data/local/tmp/lynx_reapply", "/data/adb/lynx/reapply"] {
+            // Universal Reapply Trigger (root-only /data/adb/lynx/reapply; never watch shell-writable /data/local/tmp)
+            for reapply_trigger in &["/data/adb/lynx/reapply"] {
                 if std::path::Path::new(reapply_trigger).exists() {
                     let _ = std::fs::remove_file(reapply_trigger);
                     if let Some(cur_prof) = get_profile_by_name(decision_engine.current_profile()) {
@@ -693,8 +693,7 @@ impl DaemonRunner {
                 })
                 .unwrap_or(false);
             let fg_is_game = current_screen == ScreenState::On
-                && fg_app
-                    .as_ref()
+                && eval_fg
                     .map(|a| a.category == AppCategory::Game || a.category == AppCategory::Benchmark)
                     .unwrap_or(false);
             let gaming_charge_guard_active = current_screen == ScreenState::On
@@ -982,9 +981,10 @@ impl DaemonRunner {
                 last_bg_reclaim_at = 0;
                 Self::maybe_refresh_ufs_hotcache_on_game_exit(&mut last_hotcache_refresh_at, now);
                 ChargingRegulator::set_game_charging_context(false);
-                // Re-apply baseline execution plan when exiting a game while baseline is performance/extreme
-                // so game_off() never leaves the kernel silently downgraded to balance.
-                if matches!(active_prof, "performance" | "extreme") {
+                ChargingRegulator::apply_from_config();
+                // Re-apply baseline execution plan for performance/extreme/powersave so game_off()
+                // never leaves the kernel silently downgraded/upgraded to balance.
+                if matches!(active_prof, "performance" | "extreme" | "powersave") {
                     if let Some(base_prof) = get_profile_by_name(active_prof) {
                         let plan = ExecutionPlan::build(&base_prof);
                         let _ = ProfileExecutor::execute(&plan, false);
@@ -1110,12 +1110,12 @@ impl DaemonRunner {
                 active_prof,
                 current_screen == ScreenState::On,
                 is_multitask,
-                fg_app.as_ref(),
+                eval_fg,
             );
 
             // Autonomous Universal Dynamic Display Governor tick (Auto 60 <-> 90 <-> 120Hz)
             crate::subsystems::DisplayController::tick_dynamic_display_scaler(
-                fg_app.as_ref(),
+                eval_fg,
                 active_prof,
                 current_screen == ScreenState::On,
                 is_multitask,
@@ -1353,7 +1353,7 @@ impl DaemonRunner {
                         }
 
                         crate::subsystems::DisplayController::tick_dynamic_display_scaler(
-                            fg_app.as_ref(),
+                            eval_fg,
                             active_prof,
                             true,
                             is_multitask,
@@ -1364,7 +1364,7 @@ impl DaemonRunner {
                             active_prof,
                             true,
                             is_multitask,
-                            fg_app.as_ref(),
+                            eval_fg,
                         );
                     }
                 } else {
@@ -1452,7 +1452,7 @@ impl DaemonRunner {
                 let tmp_path = std::path::Path::new("/data/local/tmp/lynxd_telemetry.json");
                 if std::fs::write(tmp_path, content).is_ok() {
                     use std::os::unix::fs::PermissionsExt;
-                    let _ = std::fs::set_permissions(tmp_path, std::fs::Permissions::from_mode(0o666));
+                    let _ = std::fs::set_permissions(tmp_path, std::fs::Permissions::from_mode(0o644));
                 }
             }
         }
@@ -1474,8 +1474,13 @@ impl DaemonRunner {
         };
 
         let content = format!(
-            "{{\"profile\":\"{}\",\"modifier\":\"{}\",\"modifier_desc\":\"{}\",\"app\":\"{}\",\"temp_c\":{:.1},\"battery_pct\":{}}}\n",
-            profile, mod_name, mod_desc, app_desc, temp_c, battery_pct
+            "{{\"profile\":{},\"modifier\":{},\"modifier_desc\":{},\"app\":{},\"temp_c\":{:.1},\"battery_pct\":{}}}\n",
+            crate::utils::json::quote(profile),
+            crate::utils::json::quote(mod_name),
+            crate::utils::json::quote(mod_desc),
+            crate::utils::json::quote(app_desc),
+            temp_c,
+            battery_pct
         );
 
         let status_path = Self::status_snapshot_path();
@@ -1483,7 +1488,7 @@ impl DaemonRunner {
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
-                let _ = std::fs::set_permissions(&status_path, std::fs::Permissions::from_mode(0o666));
+                let _ = std::fs::set_permissions(&status_path, std::fs::Permissions::from_mode(0o644));
             }
         }
         if mirror_to_tmp {
@@ -1492,7 +1497,7 @@ impl DaemonRunner {
                 let tmp_path = std::path::Path::new("/data/local/tmp/lynxd_status.json");
                 if std::fs::write(tmp_path, &content).is_ok() {
                     use std::os::unix::fs::PermissionsExt;
-                    let _ = std::fs::set_permissions(tmp_path, std::fs::Permissions::from_mode(0o666));
+                    let _ = std::fs::set_permissions(tmp_path, std::fs::Permissions::from_mode(0o644));
                 }
             }
         }
@@ -1740,21 +1745,36 @@ impl DaemonRunner {
         if !journal.exists() {
             return;
         }
-        // Only clean up when :hud process is confirmed dead (avoid racing live HUD transitions)
+        // Only clean up when :hud process (release OR debug) is confirmed dead
         let hud_alive = std::process::Command::new("/system/bin/pgrep")
-            .args(["-f", "com.noir.lynx:hud"])
+            .args(["-f", r"com\.noir\.lynx(\.debug)?:hud"])
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status()
             .map(|s| s.success())
-            .unwrap_or(true);
+            .unwrap_or(false);
         if !hud_alive {
+            let content = std::fs::read_to_string(journal).unwrap_or_default();
+            let flag_true = |k: &str| content.contains(&format!("\"{}\":true", k)) || content.contains(&format!("\"{}\": true", k));
+            if flag_true("kernel_touch") || flag_true("touch_esports") || flag_true("touch_sampling") {
+                let _ = std::fs::remove_file("/data/adb/lynx/hud_touch_active");
+                let _ = std::fs::write("/sys/module/tpd_setting/parameters/tpd_em_debounce_time", "4");
+                let _ = std::fs::write("/sys/module/tpd_setting/parameters/tpd_em_auto_time_interval", "10");
+                let _ = std::process::Command::new("settings").args(["put", "system", "touch_game_mode", "0"]).status();
+            }
+            if flag_true("net_turbo") {
+                let _ = crate::subsystems::NetworkController::apply_balance();
+            }
+            if flag_true("focus_auto") {
+                let _ = std::process::Command::new("settings").args(["put", "global", "zen_mode", "0"]).status();
+                let _ = std::process::Command::new("settings").args(["put", "global", "heads_up_notifications_enabled", "1"]).status();
+            }
             let _ = std::fs::remove_file(journal);
             let _ = std::fs::remove_file("/dev/lynx_hud_override");
             let _ = std::fs::remove_file("/data/adb/lynx/hud_override");
             ChargingRegulator::set_game_charging_context(false);
             ChargingRegulator::apply_from_config();
-            Logger::info("[DAEMON] Reconciled orphaned /dev/lynx_hud_session.json after :hud exit.");
+            Logger::info("[DAEMON] Reconciled orphaned /dev/lynx_hud_session.json and restored active HUD mutations.");
         }
     }
 

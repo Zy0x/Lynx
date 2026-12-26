@@ -381,9 +381,16 @@ impl ZramController {
     }
 
     /// Always locks `page-cluster=0` & `zram0` RA=0; on <=4.5GB RAM devices using heavy `zstd`/`deflate`,
-    /// switches safely to `lz4` when sufficient MemAvailable headroom exists.
+    /// switches safely to `lz4` ONLY when `memory.comp_algorithm` is unset or `"auto"` so explicit
+    /// user choices (`zstd`, `deflate`, etc.) are never silently overwritten.
     pub fn ensure_low_end_zram_tuned() {
         Self::disable_swap_readahead();
+        let configured_algo = crate::state::ConfigStore::get("memory.comp_algorithm")
+            .map(|s| s.trim().to_ascii_lowercase())
+            .unwrap_or_default();
+        if !configured_algo.is_empty() && configured_algo != "auto" {
+            return;
+        }
         let mem = HardwareCapability::resolve_memory();
         let tier = crate::hardware::DeviceTier::detect_live();
         if !tier.is_low_end_ram || !mem.zram_available {
@@ -463,5 +470,14 @@ mod tests {
         assert_eq!(ZramController::preferred_zram_algo(&algos, false), Some("lz4"));
         let no_lz4: Vec<String> = ["lzo-rle", "zstd"].iter().map(|s| s.to_string()).collect();
         assert_eq!(ZramController::preferred_zram_algo(&no_lz4, true), Some("lzo-rle"));
+    }
+
+    #[test]
+    fn parses_zram_size_units_and_bare_bytes() {
+        assert_eq!(ZramController::parse_size_bytes("2048MB"), Some(2048 * 1_048_576));
+        assert_eq!(ZramController::parse_size_bytes("2048M"), Some(2048 * 1_048_576));
+        assert_eq!(ZramController::parse_size_bytes("2G"), Some(2 * 1_073_741_824));
+        assert_eq!(ZramController::parse_size_bytes("2048B"), Some(2048));
+        assert_eq!(ZramController::parse_size_bytes("2147483648"), Some(2_147_483_648));
     }
 }

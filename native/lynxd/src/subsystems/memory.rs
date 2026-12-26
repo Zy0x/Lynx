@@ -115,8 +115,33 @@ impl MemoryController {
         false
     }
 
+    /// Returns whether MGLRU is enabled in `config.json` (defaults to `true` when unset).
+    pub fn is_mglru_enabled_by_user() -> bool {
+        !ConfigStore::get("memory.mglru_enabled")
+            .map(|v| v.trim().eq_ignore_ascii_case("false") || v.trim() == "0")
+            .unwrap_or(false)
+    }
+
+    /// Resolves effective swappiness honoring `memory.swappiness_custom` and strictly scoped
+    /// `memory.swappiness` (never shadowed by `overclock.swappiness`, allowing `0..=200`).
+    pub fn resolve_effective_swappiness(default_swap: u32) -> u32 {
+        let custom = ConfigStore::get("memory.swappiness_custom")
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("true") || v.trim() == "1");
+        if !custom {
+            return default_swap;
+        }
+        ConfigStore::get("memory.swappiness")
+            .and_then(|v| v.trim().parse::<u32>().ok())
+            .filter(|&n| n <= 200)
+            .unwrap_or(default_swap)
+    }
+
     /// Enables Linux MGLRU across bitmask (`7` -> full 0x0007) and boolean (`y`) kernels.
+    /// Honors explicit user opt-out in `config.json` (`memory.mglru_enabled == false`).
     pub fn enable_mglru() {
+        if !Self::is_mglru_enabled_by_user() {
+            return;
+        }
         let p = Path::new("/sys/kernel/mm/lru_gen/enabled");
         if p.exists()
             && SysfsWriter::write(p, "7", WriteMode::ForcePermission).is_err()
@@ -359,7 +384,8 @@ impl MemoryController {
         let mem = HardwareCapability::resolve_memory();
 
         let tier = crate::hardware::DeviceTier::detect_live();
-        if mem.mglru_supported {
+        let mglru_on = mem.mglru_supported && Self::is_mglru_enabled_by_user();
+        if mglru_on {
             Self::enable_mglru();
             Self::write_opt(
                 "/sys/kernel/mm/lru_gen/min_ttl_ms",
@@ -430,9 +456,10 @@ impl MemoryController {
         let lmkd = Self::lmkd_policy_for_ram(mem.total_ram_mb);
 
         Self::write_opt("/proc/sys/vm/vfs_cache_pressure", vm.vfs_cache_pressure.to_string());
-        Self::sync_swappiness_controls(vm.swappiness);
-        if std::path::Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
-            let ttl_ms = Self::mglru_min_ttl_ms_for_tier(vm.swappiness, tier.is_low_end_ram);
+        let effective_swap = Self::resolve_effective_swappiness(vm.swappiness);
+        Self::sync_swappiness_controls(effective_swap);
+        if mglru_on && std::path::Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
+            let ttl_ms = Self::mglru_min_ttl_ms_for_tier(effective_swap, tier.is_low_end_ram);
             Self::write_opt("/sys/kernel/mm/lru_gen/min_ttl_ms", ttl_ms);
         }
 
@@ -515,17 +542,7 @@ impl MemoryController {
             .status();
         Self::sync_cached_process_cap();
 
-        let default_swap = vm.swappiness.to_string();
-        let swappiness_custom = ConfigStore::get("memory.swappiness_custom")
-            .is_some_and(|v| v == "true" || v == "1");
-        let swap_val = if swappiness_custom {
-            ConfigStore::get("swappiness")
-                .or_else(|| ConfigStore::get("memory.swappiness"))
-                .filter(|v| !v.is_empty() && v != "0")
-                .unwrap_or(default_swap)
-        } else {
-            default_swap
-        };
+        let swap_val = effective_swap.to_string();
 
         Self::write_opt("/proc/sys/vm/swappiness", &swap_val);
         if !Self::apply_multitask_memcg(&tier, "balance") {
@@ -540,10 +557,17 @@ impl MemoryController {
             "0",
         );
 
+        let mglru_status = if !mem.mglru_supported {
+            "N/A"
+        } else if mglru_on {
+            "Active"
+        } else {
+            "Disabled (user)"
+        };
         format!(
             "Universal Memory & VM optimization applied (RAM: {} MB, MGLRU: {}, Swappiness: {}).",
             mem.total_ram_mb,
-            if mem.mglru_supported { "Active" } else { "N/A" },
+            mglru_status,
             swap_val
         )
     }
@@ -1158,7 +1182,18 @@ impl MemoryController {
                 Self::write_opt(memcg_path, memcg.to_string());
             }
         }
-        Self::write_opt("/proc/sys/vm/extfrag_threshold", "850");
+        // Match HardwareTranslator extfrag tier policy instead of blindly hardcoding 850
+        let tier = crate::hardware::DeviceTier::cached_live();
+        let active_p = ConfigStore::get("active_profile").unwrap_or_default().to_ascii_lowercase();
+        let extfrag_target = if matches!(active_p.as_str(), "performance" | "extreme")
+            && !tier.is_low_end_ram
+            && !tier.is_emmc_primary
+        {
+            "350"
+        } else {
+            "750"
+        };
+        Self::write_opt("/proc/sys/vm/extfrag_threshold", extfrag_target);
     }
 
     /// Returns a non-zero MGLRU working-set protection TTL (in ms) so kswapd does not
@@ -1184,7 +1219,7 @@ impl MemoryController {
         Self::write_opt("/sys/module/page_writeback/parameters/dirty_background_ratio", &dbr);
         Self::write_opt("/proc/sys/vm/vfs_cache_pressure", vm.vfs_cache_pressure.to_string());
         Self::sync_swappiness_controls(vm.swappiness);
-        if std::path::Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
+        if Self::is_mglru_enabled_by_user() && std::path::Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
             Self::write_opt(
                 "/sys/kernel/mm/lru_gen/min_ttl_ms",
                 Self::mglru_min_ttl_ms_for_tier(vm.swappiness, is_low_end_ram),

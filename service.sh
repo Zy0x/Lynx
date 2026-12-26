@@ -10,14 +10,10 @@ fi
 
 ACTIVE_PROF_EARLY=$(grep -o '"active_profile"[[:space:]]*:[[:space:]]*"[^"]*"' "$MODPATH/config.json" 2>/dev/null | head -n1 | cut -d'"' -f4)
 
-# VMA Limit Expansion Shield (RAM-Proportional Anti-Scudo NO MEMORY Abort, matches memory.rs 4500MB threshold)
+# Save stock max_map_count once for uninstall reversibility; lynxd boot sets tuned value natively
 if [ "$ACTIVE_PROF_EARLY" != "dormant" ] && [ -f /proc/sys/vm/max_map_count ]; then
-    TOTAL_RAM_KB=$(grep MemTotal /proc/meminfo | awk '{print $2}')
-    if [ -n "$TOTAL_RAM_KB" ] && [ "$TOTAL_RAM_KB" -gt 4608000 ]; then
-        echo 1048576 > /proc/sys/vm/max_map_count 2>/dev/null
-    else
-        echo 524288 > /proc/sys/vm/max_map_count 2>/dev/null
-    fi
+    mkdir -p "$MODPATH/stock_state" 2>/dev/null
+    [ ! -s "$MODPATH/stock_state/max_map_count" ] && cat /proc/sys/vm/max_map_count > "$MODPATH/stock_state/max_map_count" 2>/dev/null
 fi
 
 
@@ -25,12 +21,26 @@ fi
     while [ "$(getprop sys.boot_completed)" != "1" ]; do
         sleep 2
     done
-    sleep 8
+    # Wait for native `lynxd boot` marker (max 40s) so late shell steps never race lynxd boot writes
+    waited_boot=0
+    while [ ! -f /dev/lynx_boot_applied ] && [ "$waited_boot" -lt 20 ]; do
+        sleep 2
+        waited_boot=$((waited_boot + 1))
+    done
 
-    # Self-heal companion APK upgrade on first boot if recovery/installer skipped pm install -r
+    # Self-heal companion APK upgrade on first boot if recovery/installer skipped pm install -r (with versionCode anti-downgrade guard)
     if [ -f "$MODPATH/LynxKernelManager.apk" ] && command -v pm >/dev/null 2>&1; then
-        if pm install -r "$MODPATH/LynxKernelManager.apk" >/dev/null 2>&1; then
-            rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null
+        CUR_APP_VC=$(dumpsys package com.noir.lynx 2>/dev/null | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -n 1)
+        BUNDLED_APP_VC=$(cat "$MODPATH/.companion_vc" 2>/dev/null | tr -dc '0-9')
+        if [ -n "$CUR_APP_VC" ] && [ -n "$BUNDLED_APP_VC" ] && [ "$CUR_APP_VC" -ge "$BUNDLED_APP_VC" ] 2>/dev/null; then
+            rm -f "$MODPATH/LynxKernelManager.apk" "$MODPATH/.companion_vc" 2>/dev/null
+        else
+            APK_SIZE=$(wc -c < "$MODPATH/LynxKernelManager.apk" 2>/dev/null | tr -dc '0-9')
+            if [ -n "$APK_SIZE" ] && [ "$APK_SIZE" -gt 0 ] 2>/dev/null; then
+                pm install -r -S "$APK_SIZE" < "$MODPATH/LynxKernelManager.apk" >/dev/null 2>&1 && rm -f "$MODPATH/LynxKernelManager.apk" "$MODPATH/.companion_vc" 2>/dev/null
+            elif pm install -r "$MODPATH/LynxKernelManager.apk" >/dev/null 2>&1; then
+                rm -f "$MODPATH/LynxKernelManager.apk" "$MODPATH/.companion_vc" 2>/dev/null
+            fi
         fi
     fi
 
@@ -80,9 +90,14 @@ fi
                 fi
                 ;;
         esac
-        if [ -n "$H_VC_NODE" ] && [ -f "$H_VC_NODE" ] && [ -n "$H_VC" ]; then
-            echo "$H_VC" > "$H_VC_NODE" 2>/dev/null
-        fi
+        case "$H_VC_NODE" in
+            *..*) ;;
+            /sys/class/leds/vibrator/*|/sys/class/timed_output/vibrator/*|/sys/devices/*)
+                if [ -f "$H_VC_NODE" ] && [ -n "$H_VC" ]; then
+                    echo "$H_VC" > "$H_VC_NODE" 2>/dev/null
+                fi
+                ;;
+        esac
     fi
 
     # Preserve genuine OEM /vendor/firmware/wifi.cfg RF/EDCCA/antenna calibration on MediaTek gen4m

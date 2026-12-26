@@ -1,13 +1,32 @@
 package com.noir.lynx.ui
 
 import android.content.Context
+import android.util.Log
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.AppLocale
+import com.noir.lynx.core.shell.ShellEscape
 import androidx.lifecycle.viewModelScope
 import com.noir.lynx.data.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
+
+private fun safeStartService(context: Context, intent: android.content.Intent, foreground: Boolean = false): Boolean {
+    return try {
+        if (foreground && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            context.startForegroundService(intent)
+        } else {
+            context.startService(intent)
+        }
+        true
+    } catch (e: IllegalStateException) {
+        Log.w("LynxViewModelAutomation", "Background service start blocked: ${e.message}")
+        false
+    } catch (e: SecurityException) {
+        Log.w("LynxViewModelAutomation", "Service start denied: ${e.message}")
+        false
+    }
+}
 
 
     fun LynxViewModel.toggleGameHud(context: android.content.Context, enable: Boolean) {
@@ -44,18 +63,17 @@ import kotlinx.coroutines.flow.update
                 val intent = android.content.Intent(context, com.noir.lynx.service.LynxFloatingHudService::class.java).apply {
                     action = com.noir.lynx.service.LynxFloatingHudService.ACTION_START
                 }
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                    context.startForegroundService(intent)
-                } else {
-                    context.startService(intent)
+                val started = safeStartService(context, intent, foreground = true)
+                _uiState.update {
+                    if (started) it.copy(successMessage = "Lynx Engine Diaktifkan")
+                    else it.copy(isGameHudActive = false, errorMessage = "Tidak dapat memulai layanan HUD dari latar belakang.")
                 }
-                _uiState.update { it.copy(successMessage = "Lynx Engine Diaktifkan") }
             } else {
                 _uiState.update { it.copy(isGameHudActive = false) }
                 val intent = android.content.Intent(context, com.noir.lynx.service.LynxFloatingHudService::class.java).apply {
                     action = com.noir.lynx.service.LynxFloatingHudService.ACTION_STOP
                 }
-                context.startService(intent)
+                safeStartService(context, intent)
                 _uiState.update { it.copy(successMessage = "Lynx Engine Dinonaktifkan") }
             }
         }
@@ -74,7 +92,7 @@ import kotlinx.coroutines.flow.update
             putExtra(com.noir.lynx.service.LynxFloatingHudService.EXTRA_MODE, clamped)
         }
         if (com.noir.lynx.service.LynxFloatingHudService.isRunning) {
-            context.startService(intent)
+            safeStartService(context, intent)
         }
     }
 
@@ -90,7 +108,7 @@ import kotlinx.coroutines.flow.update
             putExtra(com.noir.lynx.service.LynxFloatingHudService.EXTRA_PIN_FPS, pin)
         }
         if (com.noir.lynx.service.LynxFloatingHudService.isRunning) {
-            context.startService(intent)
+            safeStartService(context, intent)
         }
     }
 
@@ -120,7 +138,7 @@ import kotlinx.coroutines.flow.update
                 java.io.File("/data/adb/lynx/feedback_style").takeIf { it.exists() && it.canRead() }?.readText()?.trim()
             } catch (_: Exception) { null }
             if (currentFile != feedbackStyle) {
-                com.topjohnwu.superuser.Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; echo '$feedbackStyle' > /data/adb/lynx/feedback_style 2>/dev/null").exec()
+                com.topjohnwu.superuser.Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; printf '%s\\n' ${ShellEscape.quote(feedbackStyle)} > /data/adb/lynx/feedback_style 2>/dev/null").exec()
             }
         }
     }
@@ -137,7 +155,7 @@ import kotlinx.coroutines.flow.update
         feedbackStyleSaveJob?.cancel()
         feedbackStyleSaveJob = viewModelScope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(250L)
-            com.topjohnwu.superuser.Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; echo '$normalized' > /data/adb/lynx/feedback_style 2>/dev/null").submit()
+            com.topjohnwu.superuser.Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; printf '%s\\n' ${ShellEscape.quote(normalized)} > /data/adb/lynx/feedback_style 2>/dev/null").submit()
         }
     }
 
@@ -162,7 +180,7 @@ import kotlinx.coroutines.flow.update
             putExtra(com.noir.lynx.service.LynxFloatingHudService.EXTRA_STYLE, clamped)
         }
         if (com.noir.lynx.service.LynxFloatingHudService.isRunning) {
-            context.startService(intent)
+            safeStartService(context, intent)
         }
     }
 
@@ -197,7 +215,7 @@ import kotlinx.coroutines.flow.update
                     val intent = android.content.Intent(context, com.noir.lynx.service.LynxAppAutomationService::class.java).apply {
                         action = com.noir.lynx.service.LynxAppAutomationService.ACTION_RELOAD_RULES
                     }
-                    context.startService(intent)
+                    safeStartService(context, intent)
                 }
             } else {
                 _uiState.update { it.copy(errorMessage = "Gagal menyimpan aturan aplikasi") }
@@ -219,7 +237,7 @@ import kotlinx.coroutines.flow.update
                     val intent = android.content.Intent(context, com.noir.lynx.service.LynxAppAutomationService::class.java).apply {
                         action = com.noir.lynx.service.LynxAppAutomationService.ACTION_RELOAD_RULES
                     }
-                    context.startService(intent)
+                    safeStartService(context, intent)
                 }
             }
         }
@@ -240,7 +258,7 @@ import kotlinx.coroutines.flow.update
                     val intent = android.content.Intent(context, com.noir.lynx.service.LynxAppAutomationService::class.java).apply {
                         action = com.noir.lynx.service.LynxAppAutomationService.ACTION_RELOAD_RULES
                     }
-                    context.startService(intent)
+                    safeStartService(context, intent)
                 }
             }
         }
@@ -257,7 +275,7 @@ import kotlinx.coroutines.flow.update
                     val intent = android.content.Intent(context, com.noir.lynx.service.LynxAppAutomationService::class.java).apply {
                         action = com.noir.lynx.service.LynxAppAutomationService.ACTION_RELOAD_RULES
                     }
-                    context.startService(intent)
+                    safeStartService(context, intent)
                 }
             } else {
                 _uiState.update { it.copy(errorMessage = "Gagal menghapus aturan aplikasi") }
@@ -291,26 +309,27 @@ import kotlinx.coroutines.flow.update
     }
 
     fun LynxViewModel.setAppAutomationCooldownSeconds(context: android.content.Context, seconds: Int) {
-        _uiState.update { it.copy(appAutomationCooldownSeconds = seconds) }
+        val safeSeconds = seconds.coerceAtLeast(0)
+        _uiState.update { it.copy(appAutomationCooldownSeconds = safeSeconds) }
         context.getSharedPreferences("lynx_hud_prefs", android.content.Context.MODE_PRIVATE)
             .edit()
-            .putInt("app_cooldown_seconds", seconds)
+            .putInt("app_cooldown_seconds", safeSeconds)
             .apply()
 
         viewModelScope.launch(Dispatchers.IO) {
             com.topjohnwu.superuser.Shell.cmd(
-                "echo '$seconds' > /data/adb/lynx/cooldown_duration 2>/dev/null; chmod 644 /data/adb/lynx/cooldown_duration 2>/dev/null"
+                "echo '$safeSeconds' > /data/adb/lynx/cooldown_duration 2>/dev/null; chmod 644 /data/adb/lynx/cooldown_duration 2>/dev/null"
             ).submit()
         }
 
-        val label = if (seconds == 0) context.getString(R.string.audit_persistent)
-            else context.resources.getQuantityString(R.plurals.audit_cooldown_seconds, seconds, seconds)
+        val label = if (safeSeconds == 0) context.getString(R.string.audit_persistent)
+            else context.resources.getQuantityString(R.plurals.audit_cooldown_seconds, safeSeconds, safeSeconds)
         _uiState.update { it.copy(successMessage = context.getString(R.string.audit_cooldown_feedback, label)) }
     }
 
     fun LynxViewModel.loadAppAutomationCooldown(context: android.content.Context) {
         val prefs = context.getSharedPreferences("lynx_hud_prefs", android.content.Context.MODE_PRIVATE)
-        val defaultSec = prefs.getInt("app_cooldown_seconds", 30)
+        val defaultSec = prefs.getInt("app_cooldown_seconds", 30).coerceAtLeast(0)
         _uiState.update { it.copy(appAutomationCooldownSeconds = defaultSec) }
     }
 
@@ -344,7 +363,7 @@ import kotlinx.coroutines.flow.update
             )
 
             val path = LynxRepository.getLynxdPath()
-            val result = com.topjohnwu.superuser.Shell.cmd("'$path' io mountx-info 2>/dev/null").exec()
+            val result = com.topjohnwu.superuser.Shell.cmd("${ShellEscape.quote(path)} io mountx-info 2>/dev/null").exec()
             val out = result.out.joinToString("\n").trim()
             if (out.startsWith("{") && out.endsWith("}")) {
                 try {
@@ -462,10 +481,11 @@ import kotlinx.coroutines.flow.update
                 return@launch
             }
             val path = LynxRepository.getLynxdPath()
+            val qPath = ShellEscape.quote(path)
             val cmd = if (boost) {
-                "'$path' io mountx-tune"
+                "$qPath io mountx-tune"
             } else {
-                "'$path' io mountx-restore"
+                "$qPath io mountx-restore"
             }
             val res = com.topjohnwu.superuser.Shell.cmd(cmd).exec()
             val result = runCatching { org.json.JSONObject(res.out.joinToString("\n")) }.getOrNull()

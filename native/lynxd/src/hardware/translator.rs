@@ -166,15 +166,15 @@ impl HardwareTranslator {
         }
         let lower = dev_name.to_ascii_lowercase();
         let candidates: &[&str] = if lower.contains("latfloor") {
-            &["compute", "mem_latency", "simple_ondemand", "powersave"]
+            &["compute", "mem_latency", "simple_ondemand"]
         } else if lower.contains("lat") {
-            &["mem_latency", "compute", "simple_ondemand", "powersave"]
+            &["mem_latency", "compute", "simple_ondemand"]
         } else if lower.contains("gpubw") {
-            &["simple_ondemand", "gpubw_mon", "powersave"]
+            &["simple_ondemand", "gpubw_mon"]
         } else if is_powersave {
             &["bw_hwmon", "mem_latency", "gpubw_mon", "simple_ondemand", "powersave"]
         } else {
-            &["bw_hwmon", "mem_latency", "gpubw_mon", "simple_ondemand", "ondemand", "powersave"]
+            &["bw_hwmon", "mem_latency", "gpubw_mon", "simple_ondemand", "ondemand"]
         };
         candidates.iter().copied().find(|c| has(c))
     }
@@ -203,7 +203,12 @@ impl HardwareTranslator {
         let is_powersave = profile.name == "powersave";
         let is_little = pol.role.contains("Little")
             || pol.role.contains("Efisiensi")
-            || (total_policies > 1 && pol.index == 0);
+            || (total_policies > 1
+                && pol.index == 0
+                && !pol.role.contains("Big")
+                && !pol.role.contains("Prime")
+                && !pol.role.contains("Performa")
+                && !pol.role.contains("Mid"));
 
         let (target_gov, min_pct, max_pct) = if is_extreme && profile.cpu.min_percent >= 100 {
             let picked_gov = if pol.available_governors.iter().any(|g| g == "performance") {
@@ -274,18 +279,8 @@ impl HardwareTranslator {
                     cap.cpu.policies.len(),
                 );
 
-            // Respect manual CPU frequency locks (e.g. chmod 0444 or user lock) without ForcePermission overwrite
+            // Respect manual CPU frequency locks (e.g. chmod 0444 or user lock) without overwriting freqs or governor
             if pol.is_locked {
-                if target_gov != pol.current_governor {
-                    Self::push_op(
-                        &mut ops,
-                        "CPU",
-                        format!("Policy {} ({}) governor", pol.index, pol.role),
-                        pol.path.join("scaling_governor"),
-                        target_gov,
-                        false,
-                    );
-                }
                 continue;
             }
 
@@ -366,7 +361,14 @@ impl HardwareTranslator {
             // Tier-aware Balance: Low-RAM/eMMC/single-cluster keeps instant 1ms ramp + 4ms hold;
             // UFS devices use Little 1.5/2.5ms & Big 4.5/1.5ms to filter idle wakes without slowing app launch.
             let is_little_pol = cap.cpu.policies.len() > 1
-                && (pol.role.contains("Little") || pol.role.contains("Efficiency") || pol.index == 0);
+                && (pol.role.contains("Little")
+                    || pol.role.contains("Efisiensi")
+                    || pol.role.contains("Efficiency")
+                    || (pol.index == 0
+                        && !pol.role.contains("Big")
+                        && !pol.role.contains("Prime")
+                        && !pol.role.contains("Performa")
+                        && !pol.role.contains("Mid")));
             let is_single_cluster = cap.cpu.policies.len() <= 1;
             let (up_rate, down_rate) = match profile.name {
                 "extreme" => ("0", "25000"),
@@ -647,29 +649,32 @@ impl HardwareTranslator {
                         false,
                     );
 
-                    let mtk_opp_val = if is_gpu_locked && locked_freq > 0 {
-                        Some(resolved_locked_khz.to_string())
-                    } else if is_extreme {
-                        Some(target_max_opp.freq_khz.to_string())
-                    } else {
-                        let already_disabled = std::fs::read_to_string("/proc/gpufreq/gpufreq_opp_freq")
-                            .map(|s| s.to_ascii_lowercase().contains("disabled"))
-                            .unwrap_or(false);
-                        if already_disabled {
-                            None
+                    let opp_nodes = MtkHardware::gpufreq_opp_freq_nodes();
+                    for opp_node in opp_nodes {
+                        let mtk_opp_val = if is_gpu_locked && locked_freq > 0 {
+                            Some(resolved_locked_khz.to_string())
+                        } else if is_extreme {
+                            Some(target_max_opp.freq_khz.to_string())
                         } else {
-                            Some("0".to_string())
+                            let already_disabled = std::fs::read_to_string(opp_node)
+                                .map(|s| s.to_ascii_lowercase().contains("disabled"))
+                                .unwrap_or(false);
+                            if already_disabled {
+                                None
+                            } else {
+                                Some("0".to_string())
+                            }
+                        };
+                        if let Some(opp_val) = mtk_opp_val {
+                            Self::push_op(
+                                &mut ops,
+                                "GPU",
+                                "MediaTek GPUFreq Fixed OPP Lock/Release",
+                                opp_node,
+                                opp_val,
+                                false,
+                            );
                         }
-                    };
-                    if let Some(opp_val) = mtk_opp_val {
-                        Self::push_op(
-                            &mut ops,
-                            "GPU",
-                            "MediaTek GPUFreq Fixed OPP Lock/Release",
-                            "/proc/gpufreq/gpufreq_opp_freq",
-                            opp_val,
-                            false,
-                        );
                     }
                 }
 
@@ -754,14 +759,33 @@ impl HardwareTranslator {
                     });
                 }
 
-                // MediaTek PPM Policy 9 (PPM_POLICY_SYS_BOOST) & Policy 3 (PPM_POLICY_PWR_THRO)
-                // Active in Balanced, Performance, and Extreme to guarantee instantaneous touch-boost reaction!
-                let ppm_sys_boost = if is_powersave { "9 0" } else { "9 1" };
-                Self::push_op(&mut ops, "MTK-PPM", "MediaTek PPM System Boost Policy", MtkHardware::PPM_POLICY_STATUS, ppm_sys_boost, false);
-                if is_extreme {
-                    Self::push_op(&mut ops, "MTK-PPM", "MediaTek PPM Power Throttling Disable", MtkHardware::PPM_POLICY_STATUS, "3 0", false);
-                } else {
-                    Self::push_op(&mut ops, "MTK-PPM", "MediaTek PPM Power Throttling Restore", MtkHardware::PPM_POLICY_STATUS, "3 1", false);
+                // MediaTek PPM Policies resolved dynamically from /proc/ppm/policy_status
+                // (never hardcode indices since SoC kernels reorder PPM_POLICY_* entries).
+                if let Some(sys_boost_id) = MtkHardware::resolve_ppm_policy_id("PPM_POLICY_SYS_BOOST") {
+                    let flag = if is_powersave { "0" } else { "1" };
+                    Self::push_op(
+                        &mut ops,
+                        "MTK-PPM",
+                        "MediaTek PPM System Boost Policy",
+                        MtkHardware::PPM_POLICY_STATUS,
+                        format!("{} {}", sys_boost_id, flag),
+                        false,
+                    );
+                }
+                if let Some(pwr_thro_id) = MtkHardware::resolve_ppm_policy_id("PPM_POLICY_PWR_THRO") {
+                    let (desc, flag) = if is_extreme {
+                        ("MediaTek PPM Power Throttling Disable", "0")
+                    } else {
+                        ("MediaTek PPM Power Throttling Restore", "1")
+                    };
+                    Self::push_op(
+                        &mut ops,
+                        "MTK-PPM",
+                        desc,
+                        MtkHardware::PPM_POLICY_STATUS,
+                        format!("{} {}", pwr_thro_id, flag),
+                        false,
+                    );
                 }
 
                 // MediaTek FPSGO / Game Hook Cleanup on Balance & Powersave (zero leak if game_off wasn't run)
@@ -911,7 +935,13 @@ impl HardwareTranslator {
                 Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT min task util for boost", QcomHardware::SCHED_MIN_TASK_UTIL_FOR_BOOST, min_task_util, false);
                 Self::push_op(&mut ops, "Qualcomm", "Qualcomm WALT rotate big tasks", QcomHardware::SCHED_WALT_ROTATE_BIG_TASKS, "1", false);
 
-                let little_max_freq = cap.cpu.policies.first().map(|p| p.max_freq).unwrap_or(1_800_000);
+                let little_max_freq = cap
+                    .cpu
+                    .policies
+                    .iter()
+                    .map(|p| p.max_freq)
+                    .min()
+                    .unwrap_or(1_800_000);
                 let coloc_fmin = if is_perf_or_ext {
                     ((little_max_freq * 55) / 100).max(800_000).to_string()
                 } else if is_powersave {
@@ -930,7 +960,12 @@ impl HardwareTranslator {
                 for (pol_idx, pol) in cap.cpu.policies.iter().enumerate() {
                     let is_little = pol.role.contains("Little")
                         || pol.role.contains("Efisiensi")
-                        || (total_pols > 1 && pol_idx == 0 && !pol.role.contains("Big") && !pol.role.contains("Prime"));
+                        || (total_pols > 1
+                            && pol_idx == 0
+                            && !pol.role.contains("Big")
+                            && !pol.role.contains("Prime")
+                            && !pol.role.contains("Performa")
+                            && !pol.role.contains("Mid"));
                     if is_little {
                         continue;
                     }
@@ -960,19 +995,32 @@ impl HardwareTranslator {
                     Self::push_op(&mut ops, "Qualcomm", format!("Dynamic core_ctl {} busy_down_thres", pol.role), format!("{}/busy_down_thres", cctl_dir), down_str, false);
                 }
                 if !pushed_core_ctl {
-                    // Legacy fallback if policy discovery couldn't match cpu*/core_ctl
-                    for (dir, n_cores) in [(QcomHardware::CORE_CTL_DIR_CPU4, 3usize), (QcomHardware::CORE_CTL_DIR_CPU7, 1usize)] {
-                        if Path::new(dir).is_dir() {
-                            let (min_c, up_p, dn_p) = match profile.name {
-                                "extreme" => (n_cores, 40, 20),
-                                "performance" => ((n_cores.min(2)).max(1), 50, 30),
-                                "powersave" => (0, 80, 40),
-                                _ => (1, 60, 30),
-                            };
-                            Self::push_op(&mut ops, "Qualcomm", "Legacy core_ctl min_cpus", format!("{}/min_cpus", dir), min_c.to_string(), false);
-                            Self::push_op(&mut ops, "Qualcomm", "Legacy core_ctl busy_up_thres", format!("{}/busy_up_thres", dir), vec![up_p.to_string(); n_cores].join(" "), false);
-                            Self::push_op(&mut ops, "Qualcomm", "Legacy core_ctl busy_down_thres", format!("{}/busy_down_thres", dir), vec![dn_p.to_string(); n_cores].join(" "), false);
+                    // Legacy fallback if policy discovery couldn't match cpu*/core_ctl:
+                    // probe real cluster core counts via max_cpus / busy_up_thres token count.
+                    for dir in [QcomHardware::CORE_CTL_DIR_CPU4, QcomHardware::CORE_CTL_DIR_CPU7] {
+                        let dpath = Path::new(dir);
+                        if !dpath.is_dir() {
+                            continue;
                         }
+                        let n_cores = SysfsReader::read_int::<usize>(dpath.join("max_cpus"))
+                            .ok()
+                            .filter(|&n| n >= 1 && n <= 16)
+                            .or_else(|| {
+                                SysfsReader::read_trimmed(dpath.join("busy_up_thres"))
+                                    .ok()
+                                    .map(|s| s.split_whitespace().count())
+                                    .filter(|&n| n >= 1 && n <= 16)
+                            })
+                            .unwrap_or(1);
+                        let (min_c, up_p, dn_p) = match profile.name {
+                            "extreme" => (n_cores, 40, 20),
+                            "performance" => ((n_cores.min(2)).max(1), 50, 30),
+                            "powersave" => (0, 80, 40),
+                            _ => (1, 60, 30),
+                        };
+                        Self::push_op(&mut ops, "Qualcomm", "Legacy core_ctl min_cpus", format!("{}/min_cpus", dir), min_c.to_string(), false);
+                        Self::push_op(&mut ops, "Qualcomm", "Legacy core_ctl busy_up_thres", format!("{}/busy_up_thres", dir), vec![up_p.to_string(); n_cores].join(" "), false);
+                        Self::push_op(&mut ops, "Qualcomm", "Legacy core_ctl busy_down_thres", format!("{}/busy_down_thres", dir), vec![dn_p.to_string(); n_cores].join(" "), false);
                     }
                 }
 
@@ -990,15 +1038,35 @@ impl HardwareTranslator {
                 if let Ok(entries) = std::fs::read_dir("/sys/devices/system/cpu/bus_dcvs") {
                     for entry in entries.flatten() {
                         let d = entry.path();
+                        let d_name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                        let is_ddr_domain = d_name.contains("ddr")
+                            || d_name.contains("llcc")
+                            || d_name.contains("memlat")
+                            || d_name.contains("latfloor")
+                            || d_name.contains("gpubw")
+                            || d_name.contains("bwmon");
+                        if !is_ddr_domain {
+                            continue;
+                        }
                         if d.join("governor").exists() && !bus_dirs.contains(&d) {
                             bus_dirs.push(d);
                         } else if d.is_dir() {
                             // Support 2-level nested bus_dcvs layouts on Snapdragon 8 Gen 1-Elite
-                            // (e.g. /sys/devices/system/cpu/bus_dcvs/DDR/<dev>/governor, LLCC, L3, DDRQOS)
+                            // scoped strictly to DDR/LLCC/memlat domains (skip non-DDR compute/power nodes).
                             if let Ok(sub_entries) = std::fs::read_dir(&d) {
                                 for sub in sub_entries.flatten() {
+                                    let sub_name = sub.file_name().to_string_lossy().to_ascii_lowercase();
+                                    let is_non_ddr = sub_name.contains("cdsp")
+                                        || sub_name.contains("npu")
+                                        || sub_name.contains("adsp")
+                                        || sub_name.contains("venus")
+                                        || sub_name.contains("cam")
+                                        || sub_name.contains("disp")
+                                        || sub_name.contains("mdss")
+                                        || sub_name.contains("power")
+                                        || sub_name.contains("l3");
                                     let sd = sub.path();
-                                    if sd.join("governor").exists() && !bus_dirs.contains(&sd) {
+                                    if !is_non_ddr && sd.join("governor").exists() && !bus_dirs.contains(&sd) {
                                         bus_dirs.push(sd);
                                     }
                                 }
@@ -1402,17 +1470,22 @@ impl HardwareTranslator {
         }
 
         if let Some(ref top_uclamp) = cap.scheduler.top_app_uclamp_min {
-            let scaled = if cap.scheduler.uclamp_max_scale > 100 {
-                (eff_uclamp_pct as u32 * 1024) / 100
-            } else {
-                eff_uclamp_pct as u32
-            };
+            let cur_raw = SysfsReader::read_trimmed(top_uclamp).ok();
+            let max_raw = top_uclamp
+                .parent()
+                .and_then(|d| SysfsReader::read_trimmed(d.join("cpu.uclamp.max")).ok());
+            let scaled = crate::subsystems::cluster::format_uclamp_min_for_node(
+                eff_uclamp_pct as u32,
+                cur_raw.as_deref(),
+                max_raw.as_deref(),
+                cap.scheduler.uclamp_max_scale,
+            );
             Self::push_op(
                 &mut ops,
                 "Scheduler",
                 format!("Top-App cpuset uclamp.min ({}%)", eff_uclamp_pct),
                 top_uclamp.clone(),
-                scaled.to_string(),
+                scaled,
                 false,
             );
         }
@@ -1495,7 +1568,8 @@ impl HardwareTranslator {
         );
 
         // ── 4. Memory, VM & MGLRU (Proportional to Physical RAM) ────────────
-        if cap.memory.mglru_supported {
+        let mglru_user_opt_out = !crate::subsystems::MemoryController::is_mglru_enabled_by_user();
+        if cap.memory.mglru_supported && !mglru_user_opt_out {
             Self::push_op(
                 &mut ops,
                 "Memory",
@@ -1507,8 +1581,9 @@ impl HardwareTranslator {
         }
 
         // Unified Hardware-Tiered VM parameters (eMMC + <=4.5GB ZRAM Shield vs UFS High-End)
-        let (direct_swap, memcg_swap) = crate::subsystems::MemoryController::derived_swappiness_targets(vm_targets.swappiness);
-        Self::push_op(&mut ops, "Memory", "VM swappiness (hardware-tiered)", "/proc/sys/vm/swappiness", vm_targets.swappiness.to_string(), false);
+        let eff_swappiness = crate::subsystems::MemoryController::resolve_effective_swappiness(vm_targets.swappiness);
+        let (direct_swap, memcg_swap) = crate::subsystems::MemoryController::derived_swappiness_targets(eff_swappiness);
+        Self::push_op(&mut ops, "Memory", "VM swappiness (hardware-tiered)", "/proc/sys/vm/swappiness", eff_swappiness.to_string(), false);
         Self::push_op(&mut ops, "Memory", "VM direct_swappiness (OPLUS/MGLRU direct reclaim clamp)", "/proc/sys/vm/direct_swappiness", direct_swap.to_string(), false);
         for memcg_path in &[
             "/dev/memcg/apps/memory.swappiness",
@@ -1527,12 +1602,12 @@ impl HardwareTranslator {
         };
         Self::push_op(&mut ops, "Memory", "VM extfrag_threshold (keep contiguous order-4+ pools in gaming)", "/proc/sys/vm/extfrag_threshold", extfrag_target, false);
         Self::push_op(&mut ops, "Memory", "VM compact_unevictable_allowed (skip mlocked GPU pages)", "/proc/sys/vm/compact_unevictable_allowed", "0", false);
-        if cap.memory.mglru_supported && Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
+        if cap.memory.mglru_supported && !mglru_user_opt_out && Path::new("/sys/kernel/mm/lru_gen/min_ttl_ms").exists() {
             let ttl_ms = if is_perf_or_ext {
                 "500"
             } else {
                 crate::subsystems::MemoryController::mglru_min_ttl_ms_for_tier(
-                    vm_targets.swappiness,
+                    eff_swappiness,
                     tier.is_low_end_ram,
                 )
             };
@@ -1604,12 +1679,15 @@ impl HardwareTranslator {
             Self::push_op(&mut ops, "Scheduler", "Schedtune background prefer_high_cap clamp", stune_bg.join("schedtune.prefer_high_cap"), "0", false);
         }
 
-        // B. CFS CPU Controller Shares & Background UClamp Caps (/dev/cpuctl + /sys/fs/cgroup)
+        // B. CFS CPU Controller Shares (v1) & Weights (pure cgroup v2) + Background UClamp Caps
         // Always keep `top-app` & `foreground` uncapped (`max`) so multitasking & app launches stay instant,
         // while limiting background daemons proportionally to hardware tier in Balance/Powersave.
         let top_shares = if is_perf_or_ext { "4096" } else if is_powersave { "1024" } else { "2048" };
         let fg_shares = if is_perf_or_ext { "2048" } else if is_powersave { "1024" } else { "1536" };
         let bg_shares = if is_perf_or_ext { "64" } else { "128" };
+        let top_weight = if is_perf_or_ext { "400" } else if is_powersave { "100" } else { "200" };
+        let fg_weight = if is_perf_or_ext { "200" } else if is_powersave { "100" } else { "150" };
+        let bg_weight = if is_perf_or_ext { "10" } else { "15" };
         for base_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
             let root = Path::new(base_dir);
             if root.is_dir() {
@@ -1619,6 +1697,13 @@ impl HardwareTranslator {
                 Self::push_op(&mut ops, "Scheduler", "CFS system-background cpu.shares clamp", root.join("system-background/cpu.shares"), "256", false);
                 Self::push_op(&mut ops, "Scheduler", "CFS background cpu.shares clamp", root.join("background/cpu.shares"), bg_shares, false);
                 Self::push_op(&mut ops, "Scheduler", "CFS dex2oat cpu.shares clamp", root.join("dex2oat/cpu.shares"), "128", false);
+                // Pure cgroup v2 cpu.weight (1..=10000, default 100)
+                Self::push_op(&mut ops, "Scheduler", "cgroup v2 top-app cpu.weight priority", root.join("top-app/cpu.weight"), top_weight, false);
+                Self::push_op(&mut ops, "Scheduler", "cgroup v2 foreground cpu.weight priority", root.join("foreground/cpu.weight"), fg_weight, false);
+                Self::push_op(&mut ops, "Scheduler", "cgroup v2 system cpu.weight priority", root.join("system/cpu.weight"), "100", false);
+                Self::push_op(&mut ops, "Scheduler", "cgroup v2 system-background cpu.weight clamp", root.join("system-background/cpu.weight"), "25", false);
+                Self::push_op(&mut ops, "Scheduler", "cgroup v2 background cpu.weight clamp", root.join("background/cpu.weight"), bg_weight, false);
+                Self::push_op(&mut ops, "Scheduler", "cgroup v2 dex2oat cpu.weight clamp", root.join("dex2oat/cpu.weight"), "15", false);
             }
         }
         if Path::new("/dev/cpuctl").is_dir() || Path::new("/sys/fs/cgroup/top-app").is_dir() {
@@ -1640,9 +1725,12 @@ impl HardwareTranslator {
                     for base_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
                         let p = Path::new(base_dir).join(grp).join("cpu.uclamp.max");
                         if p.exists() {
-                            let val = crate::subsystems::game::format_uclamp_min_for_max(
+                            let cur_raw = SysfsReader::read_trimmed(&p).ok();
+                            let val = crate::subsystems::cluster::format_uclamp_min_for_node(
                                 pct,
+                                cur_raw.as_deref(),
                                 top_max_ref.as_deref(),
+                                cap.scheduler.uclamp_max_scale,
                             );
                             Self::push_op(
                                 &mut ops,
@@ -1714,19 +1802,19 @@ impl HardwareTranslator {
                 let candidate_schedulers: &[&str] = match effective_type {
                     crate::hardware::capability::BlockDeviceType::Emmc => {
                         if kernel_ge_54 {
-                            &["bfq", "mq-deadline", "deadline", "cfq", "noop", "none"]
+                            &["bfq", "mq-deadline", "deadline", "kyber", "cfq", "none"]
                         } else {
-                            &["mq-deadline", "deadline", "bfq", "cfq", "noop", "none"]
+                            &["mq-deadline", "deadline", "bfq", "kyber", "cfq", "none"]
                         }
                     }
                     crate::hardware::capability::BlockDeviceType::Ufs
                     | crate::hardware::capability::BlockDeviceType::Nvme => {
-                        &["ssg", "none", "mq-deadline", "deadline", "kyber", "bfq", "noop"]
+                        &["ssg", "none", "mq-deadline", "deadline", "kyber", "bfq"]
                     }
                     crate::hardware::capability::BlockDeviceType::Sd => {
-                        &["mq-deadline", "deadline", "bfq", "noop", "none"]
+                        &["mq-deadline", "deadline", "kyber", "bfq", "none"]
                     }
-                    _ => &["mq-deadline", "deadline", "noop", "none"],
+                    _ => &["mq-deadline", "deadline", "kyber", "none"],
                 };
 
                 let chosen_sched = candidate_schedulers
@@ -1965,6 +2053,29 @@ impl HardwareTranslator {
                 }
             }
         }
+        // Pure cgroup v2 io.weight / io.bfq.weight prioritization
+        let cg2_root = Path::new("/sys/fs/cgroup");
+        if cg2_root.is_dir() {
+            for (rel, weight_num) in [
+                ("foreground/io.weight", "1000"),
+                ("top-app/io.weight", "1000"),
+                ("background/io.weight", "100"),
+                ("foreground/io.bfq.weight", "1000"),
+                ("top-app/io.bfq.weight", "1000"),
+                ("background/io.bfq.weight", "100"),
+            ] {
+                let leaf = cg2_root.join(rel);
+                if leaf.exists() {
+                    let cur = SysfsReader::read_trimmed(&leaf).unwrap_or_default();
+                    let payload = if cur.starts_with("default") {
+                        format!("default {}", weight_num)
+                    } else {
+                        weight_num.to_string()
+                    };
+                    Self::push_op(&mut ops, "Storage", "cgroup v2 io weight", leaf, payload, false);
+                }
+            }
+        }
 
         // D. F2FS Dynamic In-Place Updates (IPU) & Checkpoint Interval (Module 15)
         let f2fs_dir = Path::new("/sys/fs/f2fs");
@@ -2140,11 +2251,21 @@ impl HardwareTranslator {
             "1",
             false,
         );
-        // Video streaming buffer optimization (dynamic buffer growth up to 6MB prevents video buffer starvation on Twitter/TikTok)
+        // RAM-scaled TCP/UDP socket buffer windows aligned with NetworkController::resolve_ram_scaled_params()
+        let (_, scaled_max_buf, scaled_def_buf) = crate::subsystems::NetworkController::ram_scaled_tcp_buffers();
         let (tcp_rmem, tcp_wmem, max_buf) = if is_powersave {
-            ("4096 87380 2097152", "4096 16384 2097152", "2097152")
+            let ps_max = scaled_max_buf.min(2_097_152);
+            (
+                format!("4096 87380 {}", ps_max),
+                format!("4096 16384 {}", ps_max),
+                ps_max.to_string(),
+            )
         } else {
-            ("4096 87380 6291456", "4096 65536 6291456", "6291456")
+            (
+                format!("4096 {} {}", scaled_def_buf, scaled_max_buf),
+                format!("4096 {} {}", scaled_def_buf / 2, scaled_max_buf),
+                scaled_max_buf.to_string(),
+            )
         };
         Self::push_op(
             &mut ops,
@@ -2167,7 +2288,7 @@ impl HardwareTranslator {
             "Network",
             "Core socket receive buffer max",
             "/proc/sys/net/core/rmem_max",
-            max_buf,
+            max_buf.as_str(),
             false,
         );
         Self::push_op(
@@ -2175,7 +2296,7 @@ impl HardwareTranslator {
             "Network",
             "Core socket send buffer max",
             "/proc/sys/net/core/wmem_max",
-            max_buf,
+            max_buf.as_str(),
             false,
         );
 
@@ -2272,17 +2393,22 @@ impl HardwareTranslator {
         }
 
         // ── 9. Top-App Latency Sensitivity (Instant UI/Touch/App-Launch Wake) ─
-        let top_lat_path = Path::new("/dev/cpuctl/top-app/cpu.uclamp.latency_sensitive");
-        if top_lat_path.exists() {
-            let lat_val = if is_powersave { "0" } else { "1" };
-            Self::push_op(
-                &mut ops,
-                "Scheduler",
-                "Top-App uclamp latency sensitivity",
-                top_lat_path,
-                lat_val,
-                false,
-            );
+        let lat_val = if is_powersave { "0" } else { "1" };
+        for top_lat in [
+            "/dev/cpuctl/top-app/cpu.uclamp.latency_sensitive",
+            "/sys/fs/cgroup/top-app/cpu.uclamp.latency_sensitive",
+        ] {
+            let top_lat_path = Path::new(top_lat);
+            if top_lat_path.exists() {
+                Self::push_op(
+                    &mut ops,
+                    "Scheduler",
+                    "Top-App uclamp latency sensitivity",
+                    top_lat_path,
+                    lat_val,
+                    false,
+                );
+            }
         }
 
         ops

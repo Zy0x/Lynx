@@ -232,6 +232,29 @@ impl GpuController {
         out
     }
 
+    fn detect_unit_mult(primary: &Path, secondary: Option<&Path>) -> u64 {
+        let raw = SysfsReader::read_trimmed(primary)
+            .ok()
+            .or_else(|| secondary.and_then(|s| SysfsReader::read_trimmed(s).ok()));
+        if let Some(txt) = raw {
+            if txt.split_whitespace().any(|tok| tok.parse::<u64>().unwrap_or(0) > 10_000_000) {
+                return 1_000_000;
+            }
+            if txt.split_whitespace().any(|tok| tok.parse::<u64>().unwrap_or(0) > 10_000) {
+                return 1_000;
+            }
+            if txt.split_whitespace().any(|tok| tok.parse::<u64>().unwrap_or(0) > 0) {
+                return 1;
+            }
+        }
+        1_000_000
+    }
+
+    /// Clears the game peak-lock flag when leaving Game Mode even while staying in Performance.
+    pub fn clear_game_peak_lock() {
+        ACTIVE_GAME_PEAK_LOCK.store(false, Ordering::Relaxed);
+    }
+
     /// Resets dynamic GPU scaler flags synchronously on profile switch so Extreme/Game peak locks cannot leak into Balance/Powersave.
     pub fn reset_dynamic_state_for_profile(profile_name: &str) {
         let tier = match profile_name {
@@ -330,8 +353,12 @@ impl GpuController {
                         gpu.idle_opp(),
                         gpu.peak_opp(),
                     ) {
-                        Self::write_opt(devpath.join("min_freq"), (lowest.freq_mhz * 1_000_000).to_string());
-                        Self::write_opt(devpath.join("max_freq"), (highest.freq_mhz * 1_000_000).to_string());
+                        let mult = Self::detect_unit_mult(
+                            &devpath.join("available_frequencies"),
+                            Some(&devpath.join("cur_freq")),
+                        );
+                        Self::write_opt(devpath.join("min_freq"), (lowest.freq_mhz * mult).to_string());
+                        Self::write_opt(devpath.join("max_freq"), (highest.freq_mhz * mult).to_string());
                     }
                     return "Devfreq GPU clock reset to Auto DVFS.".to_string();
                 }
@@ -372,9 +399,13 @@ impl GpuController {
 
         match gpu.driver {
             GpuDriver::QcomKgsl => {
+                let max_gpuclk_mult = Self::detect_unit_mult(
+                    Path::new("/sys/class/kgsl/kgsl-3d0/max_gpuclk"),
+                    Some(Path::new("/sys/class/kgsl/kgsl-3d0/gpuclk")),
+                );
                 Self::write_opt("/sys/class/kgsl/kgsl-3d0/max_clock_mhz", target_max.to_string());
                 Self::write_opt("/sys/class/kgsl/kgsl-3d0/min_clock_mhz", target_min.to_string());
-                Self::write_opt("/sys/class/kgsl/kgsl-3d0/max_gpuclk", (target_max * 1_000_000).to_string());
+                Self::write_opt("/sys/class/kgsl/kgsl-3d0/max_gpuclk", (target_max * max_gpuclk_mult).to_string());
                 Self::write_opt("/sys/class/kgsl/kgsl-3d0/devfreq/min_freq", "0");
                 Self::write_opt("/sys/class/kgsl/kgsl-3d0/devfreq/max_freq", (target_max * unit_mult).to_string());
                 Self::write_opt("/sys/class/kgsl/kgsl-3d0/devfreq/min_freq", (target_min * unit_mult).to_string());
@@ -440,12 +471,20 @@ impl GpuController {
             }
             GpuDriver::GenericDevfreq => {
                 if let Some(ref devpath) = gpu.devfreq_path {
-                    Self::write_opt(devpath.join("min_freq"), (target_min * 1_000_000).to_string());
-                    Self::write_opt(devpath.join("max_freq"), (target_max * 1_000_000).to_string());
+                    let mult = Self::detect_unit_mult(
+                        &devpath.join("available_frequencies"),
+                        Some(&devpath.join("cur_freq")),
+                    );
+                    Self::write_opt(devpath.join("min_freq"), (target_min * mult).to_string());
+                    Self::write_opt(devpath.join("max_freq"), (target_max * mult).to_string());
                 }
                 if Path::new("/sys/kernel/gpu/gpu_min_clock").exists() {
-                    Self::write_opt("/sys/kernel/gpu/gpu_min_clock", (target_min * 1000).to_string());
-                    Self::write_opt("/sys/kernel/gpu/gpu_max_clock", (target_max * 1000).to_string());
+                    let g_mult = Self::detect_unit_mult(
+                        Path::new("/sys/kernel/gpu/gpu_max_clock"),
+                        Some(Path::new("/sys/kernel/gpu/gpu_min_clock")),
+                    );
+                    Self::write_opt("/sys/kernel/gpu/gpu_min_clock", (target_min * g_mult).to_string());
+                    Self::write_opt("/sys/kernel/gpu/gpu_max_clock", (target_max * g_mult).to_string());
                 }
                 format!("Devfreq GPU clock set to {} - {} MHz.", target_min, target_max)
             }
@@ -961,6 +1000,10 @@ impl GpuController {
                     }
                 });
 
+                let max_gpuclk_mult = Self::detect_unit_mult(
+                    Path::new("/sys/class/kgsl/kgsl-3d0/max_gpuclk"),
+                    Some(Path::new("/sys/class/kgsl/kgsl-3d0/gpuclk")),
+                );
                 let num_pwr = gpu.num_pwrlevels.max(1);
                 let lowest_pwr_idx = num_pwr.saturating_sub(1);
                 let light_pwr_idx = (lowest_pwr_idx * 3) / 4;
@@ -998,7 +1041,7 @@ impl GpuController {
                         }
                         if let Some(high) = peak_opp {
                             Self::write_opt("/sys/class/kgsl/kgsl-3d0/max_clock_mhz", high.freq_mhz.to_string());
-                            Self::write_opt("/sys/class/kgsl/kgsl-3d0/max_gpuclk", (high.freq_khz * 1000).to_string());
+                            Self::write_opt("/sys/class/kgsl/kgsl-3d0/max_gpuclk", (high.freq_mhz * max_gpuclk_mult).to_string());
                             Self::write_opt("/sys/class/kgsl/kgsl-3d0/devfreq/max_freq", (high.freq_khz * unit_mult / 1000).to_string());
                         }
                         Self::write_opt("/sys/class/kgsl/kgsl-3d0/thermal_pwrlevel", "0");
@@ -1013,7 +1056,7 @@ impl GpuController {
                         if let Some(high) = peak_opp {
                             Self::write_opt("/sys/class/kgsl/kgsl-3d0/min_clock_mhz", high.freq_mhz.to_string());
                             Self::write_opt("/sys/class/kgsl/kgsl-3d0/max_clock_mhz", high.freq_mhz.to_string());
-                            Self::write_opt("/sys/class/kgsl/kgsl-3d0/max_gpuclk", (high.freq_khz * 1000).to_string());
+                            Self::write_opt("/sys/class/kgsl/kgsl-3d0/max_gpuclk", (high.freq_mhz * max_gpuclk_mult).to_string());
                             Self::write_opt("/sys/class/kgsl/kgsl-3d0/devfreq/min_freq", (high.freq_khz * unit_mult / 1000).to_string());
                             Self::write_opt("/sys/class/kgsl/kgsl-3d0/devfreq/max_freq", (high.freq_khz * unit_mult / 1000).to_string());
                         }

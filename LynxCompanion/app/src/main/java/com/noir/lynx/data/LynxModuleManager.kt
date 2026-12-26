@@ -65,7 +65,7 @@ object LynxModuleManager {
                 while (keys.hasNext()) {
                     val key = keys.next()
                     val hash = trackedObj.optString(key, "").trim().lowercase()
-                    if (key.isNotBlank() && hash.length == 64) {
+                    if (isSafeManifestRelPath(key) && hash.matches(Regex("^[0-9a-f]{64}$"))) {
                         tracked[key] = hash
                     }
                 }
@@ -82,6 +82,13 @@ object LynxModuleManager {
             Log.w(TAG, "Failed to read bundled module manifest: ${e.message}")
             null
         }
+    }
+
+    private fun isSafeManifestRelPath(path: String): Boolean {
+        if (path.isBlank() || path.startsWith("/") || path.contains("\\") || path.contains("..")) return false
+        if (path.contains('\u0000') || path.contains('\n') || path.contains('\r')) return false
+        if (!path.matches(Regex("^[a-zA-Z0-9._\\-/]+$"))) return false
+        return path.split("/").none { it.isEmpty() || it == "." || it == ".." }
     }
 
     private fun copyAssetFolderRecursively(context: Context, assetPath: String, target: File) {
@@ -159,15 +166,19 @@ object LynxModuleManager {
                     throw IllegalStateException("Failed to extract bundled lynxd binary.")
                 }
 
-                val safeStaging = stagingDir.absolutePath.replace("'", "'\\''")
+                val qStaging = com.noir.lynx.core.shell.ShellEscape.quote(stagingDir.absolutePath)
+                val bundledVc = manifest?.moduleVersionCode ?: BuildConfig.BUNDLED_LYNXD_REV
                 val installScript = """
                     set -e
-                    STAGE='$safeStaging'
+                    STAGE=$qStaging
                     MODDIR='$LIVE_MOD_DIR'
                     LEGACY_DIR='$LEGACY_MOD_DIR'
                     PENDING_DIR='$PENDING_MOD_DIR'
                     DATA_DIR='$LYNX_DATA_DIR'
-                    BAK="/data/local/tmp/lynx_sync_bak.${'$'}${'$'}"
+                    BUNDLED_VC='$bundledVc'
+                    BAK="${'$'}DATA_DIR/sync_bak.${'$'}${'$'}"
+                    SWAP_DIR="${'$'}MODDIR.stage_swap"
+                    OLD_BAK="${'$'}MODDIR.old_bak.${'$'}${'$'}"
 
                     if [ ! -s "${'$'}STAGE/module.prop" ] || [ ! -s "${'$'}STAGE/system/bin/lynxd" ]; then
                         echo "ERROR: Staging payload incomplete."
@@ -175,6 +186,7 @@ object LynxModuleManager {
                     fi
 
                     mkdir -p "${'$'}DATA_DIR" /data/adb/modules 2>/dev/null || true
+                    chmod 700 "${'$'}DATA_DIR" 2>/dev/null || true
 
                     # 1. Legacy v4/v5/v6 migration safety (module exists without lynxd)
                     if [ -d "${'$'}MODDIR" ] && [ -f "${'$'}MODDIR/module.prop" ] && [ ! -f "${'$'}MODDIR/system/bin/lynxd" ]; then
@@ -183,10 +195,12 @@ object LynxModuleManager {
                         touch "${'$'}LEGACY_DIR/disable" 2>/dev/null || true
                     fi
 
-                    # 2. Backup existing user state, configs, rules & stock baseline unless reset requested
+                    # 2. Backup existing user state, configs, rules & stock baseline into root-only /data/adb/lynx/
                     HAS_BAK=0
+                    rm -rf "${'$'}BAK" 2>/dev/null || true
                     if [ -d "${'$'}MODDIR" ] && [ ! -f "${'$'}DATA_DIR/reset_config" ]; then
                         mkdir -p "${'$'}BAK/core" "${'$'}BAK/state" "${'$'}BAK/logs" "${'$'}BAK/stock_state" 2>/dev/null || true
+                        chmod 700 "${'$'}BAK" 2>/dev/null || true
                         [ -s "${'$'}MODDIR/config.json" ] && { cp -af "${'$'}MODDIR/config.json" "${'$'}BAK/config.json"; HAS_BAK=1; } || true
                         [ -s "${'$'}MODDIR/kernel_profiles.json" ] && cp -af "${'$'}MODDIR/kernel_profiles.json" "${'$'}BAK/kernel_profiles.json" 2>/dev/null || true
                         [ -s "${'$'}MODDIR/haptic_boot.conf" ] && cp -af "${'$'}MODDIR/haptic_boot.conf" "${'$'}BAK/haptic_boot.conf" 2>/dev/null || true
@@ -203,24 +217,27 @@ object LynxModuleManager {
                         done
                     fi
 
-                    # 3. Gracefully stop running lynxd daemon so replacement never hits ETXTBSY
-                    pkill -9 -f "[l]ynxd daemon run" 2>/dev/null || true
-                    pkill -9 -x lynxd 2>/dev/null || true
-                    rm -f /dev/lynxd.pid /dev/lynx_mode.lock 2>/dev/null || true
+                    # 3. Verify PENDING_DIR version before removing (never delete a newer staged update)
+                    if [ -d "${'$'}PENDING_DIR" ]; then
+                        PVC=0
+                        if [ -f "${'$'}PENDING_DIR/module.prop" ]; then
+                            PVC=${'$'}(grep -E '^versionCode=' "${'$'}PENDING_DIR/module.prop" 2>/dev/null | head -n1 | cut -d= -f2 | tr -dc '0-9')
+                        fi
+                        if [ "${'$'}{PVC:-0}" -le "${'$'}BUNDLED_VC" ] 2>/dev/null; then
+                            rm -rf "${'$'}PENDING_DIR" 2>/dev/null || true
+                        fi
+                    fi
 
-                    # 4. Copy clean module payload into staged temp dir first; only swap after copy succeeds
-                    rm -rf "${'$'}PENDING_DIR" "${'$'}MODDIR.stage_swap" 2>/dev/null || true
-                    mkdir -p "${'$'}MODDIR.stage_swap" "${'$'}MODDIR" 2>/dev/null || true
-                    if ! cp -af "${'$'}STAGE/." "${'$'}MODDIR.stage_swap/"; then
-                        rm -rf "${'$'}MODDIR.stage_swap" 2>/dev/null || true
+                    # 4. Prepare complete new module inside same-filesystem staging dir before touching live MODDIR
+                    rm -rf "${'$'}SWAP_DIR" "${'$'}OLD_BAK" 2>/dev/null || true
+                    mkdir -p "${'$'}SWAP_DIR" 2>/dev/null || true
+                    if ! cp -af "${'$'}STAGE/." "${'$'}SWAP_DIR/"; then
+                        rm -rf "${'$'}SWAP_DIR" "${'$'}BAK" 2>/dev/null || true
                         echo "ERR|COPY_STAGE_FAILED"
                         exit 1
                     fi
-                    rm -rf "${'$'}MODDIR/system" "${'$'}MODDIR/core" "${'$'}MODDIR/platforms" "${'$'}MODDIR/webroot" "${'$'}MODDIR/zygisk" "${'$'}MODDIR/vendor" 2>/dev/null || true
-                    cp -af "${'$'}MODDIR.stage_swap/." "${'$'}MODDIR/"
-                    rm -rf "${'$'}MODDIR.stage_swap" 2>/dev/null || true
 
-                    # 5. Hardware Anti-Spoofing Ground Truth SoC Detection (mirrors customize.sh)
+                    # 5. Hardware Anti-Spoofing Ground Truth SoC Detection (strict DT/driver ground truth)
                     TARGET_SOC="generic"
                     IS_SPOOFED=false
                     HW_SOC="unknown"
@@ -254,105 +271,142 @@ object LynxModuleManager {
                             TARGET_SOC="qcom"
                         fi
                     fi
-                    echo "${'$'}TARGET_SOC" > "${'$'}MODDIR/target_soc"
+                    echo "${'$'}TARGET_SOC" > "${'$'}SWAP_DIR/target_soc"
 
-                    # 6. Dynamic module.prop metadata & conditional HAL injection (mirrors customize.sh guards)
+                    # 6. Dynamic module.prop metadata & conditional HAL injection inside SWAP_DIR
                     PROP_PLAT_LC=${'$'}(getprop ro.board.platform 2>/dev/null | tr '[:upper:]' '[:lower:]')
                     case "${'$'}TARGET_SOC" in
                         mtk)
-                            sed -i 's/^name=.*/name=Lynx - Deity (MediaTek)/' "${'$'}MODDIR/module.prop" 2>/dev/null || true
-                            sed -i 's/^description=.*/description=[ MediaTek Dimensity\/Helio Engine Active ]/' "${'$'}MODDIR/module.prop" 2>/dev/null || true
-                            [ -d "${'$'}MODDIR/platforms/mtk/system" ] && cp -af "${'$'}MODDIR/platforms/mtk/system/"* "${'$'}MODDIR/system/" 2>/dev/null || true
+                            sed -i 's/^name=.*/name=Lynx - Deity (MediaTek)/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
+                            sed -i 's/^description=.*/description=[ MediaTek Dimensity\/Helio Engine Active ]/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
+                            [ -d "${'$'}SWAP_DIR/platforms/mtk/system" ] && cp -af "${'$'}SWAP_DIR/platforms/mtk/system/"* "${'$'}SWAP_DIR/system/" 2>/dev/null || true
                             IS_MT6785=0
-                            case "${'$'}DT_COMPAT:${'$'}PROP_PLAT_LC" in *mt6785*) IS_MT6785=1 ;; esac
+                            case "${'$'}DT_COMPAT" in *mt6785*) IS_MT6785=1 ;; esac
                             if [ "${'$'}IS_MT6785" != "1" ]; then
-                                rm -rf "${'$'}MODDIR/system/vendor/etc/.tp" "${'$'}MODDIR/vendor/etc/.tp" 2>/dev/null || true
+                                rm -rf "${'$'}SWAP_DIR/system/vendor/etc/.tp" "${'$'}SWAP_DIR/vendor/etc/.tp" 2>/dev/null || true
                             fi
-                            rm -f "${'$'}MODDIR/system/vendor/firmware/wifi.cfg" "${'$'}MODDIR/vendor/firmware/wifi.cfg" 2>/dev/null || true
-                            if [ -f "${'$'}MODDIR/platforms/mtk/system.prop" ]; then
-                                echo "" >> "${'$'}MODDIR/system.prop"
-                                cat "${'$'}MODDIR/platforms/mtk/system.prop" >> "${'$'}MODDIR/system.prop"
+                            rm -f "${'$'}SWAP_DIR/system/vendor/firmware/wifi.cfg" "${'$'}SWAP_DIR/vendor/firmware/wifi.cfg" 2>/dev/null || true
+                            if [ -f "${'$'}SWAP_DIR/platforms/mtk/system.prop" ]; then
+                                echo "" >> "${'$'}SWAP_DIR/system.prop"
+                                cat "${'$'}SWAP_DIR/platforms/mtk/system.prop" >> "${'$'}SWAP_DIR/system.prop"
                             fi
                             ;;
                         qcom)
-                            sed -i 's/^name=.*/name=Lynx - Deity (Qualcomm)/' "${'$'}MODDIR/module.prop" 2>/dev/null || true
-                            sed -i 's/^description=.*/description=[ Qualcomm Snapdragon Engine Active ]/' "${'$'}MODDIR/module.prop" 2>/dev/null || true
-                            [ -d "${'$'}MODDIR/platforms/qcom/system" ] && cp -af "${'$'}MODDIR/platforms/qcom/system/"* "${'$'}MODDIR/system/" 2>/dev/null || true
-                            if [ -d "${'$'}MODDIR/platforms/qcom/system/vendor" ]; then
-                                mkdir -p "${'$'}MODDIR/vendor" 2>/dev/null || true
-                                cp -af "${'$'}MODDIR/platforms/qcom/system/vendor/"* "${'$'}MODDIR/vendor/" 2>/dev/null || true
+                            sed -i 's/^name=.*/name=Lynx - Deity (Qualcomm)/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
+                            sed -i 's/^description=.*/description=[ Qualcomm Snapdragon Engine Active ]/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
+                            [ -d "${'$'}SWAP_DIR/platforms/qcom/system" ] && cp -af "${'$'}SWAP_DIR/platforms/qcom/system/"* "${'$'}SWAP_DIR/system/" 2>/dev/null || true
+                            if [ -d "${'$'}SWAP_DIR/platforms/qcom/system/vendor" ]; then
+                                mkdir -p "${'$'}SWAP_DIR/vendor" 2>/dev/null || true
+                                cp -af "${'$'}SWAP_DIR/platforms/qcom/system/vendor/"* "${'$'}SWAP_DIR/vendor/" 2>/dev/null || true
                             fi
                             IS_SDM660=0
-                            case "${'$'}DT_COMPAT:${'$'}PROP_PLAT_LC" in *sdm660*) IS_SDM660=1 ;; esac
+                            case "${'$'}DT_COMPAT" in *sdm660*) IS_SDM660=1 ;; esac
                             if [ "${'$'}IS_SDM660" != "1" ]; then
-                                rm -f "${'$'}MODDIR/system/vendor/etc/thermal-engine.conf" "${'$'}MODDIR/vendor/etc/thermal-engine.conf" 2>/dev/null || true
+                                rm -f "${'$'}SWAP_DIR/system/vendor/etc/thermal-engine.conf" "${'$'}SWAP_DIR/vendor/etc/thermal-engine.conf" 2>/dev/null || true
                             fi
-                            if [ -f "${'$'}MODDIR/platforms/qcom/system.prop" ]; then
-                                echo "" >> "${'$'}MODDIR/system.prop"
-                                cat "${'$'}MODDIR/platforms/qcom/system.prop" >> "${'$'}MODDIR/system.prop"
+                            if [ -f "${'$'}SWAP_DIR/platforms/qcom/system.prop" ]; then
+                                echo "" >> "${'$'}SWAP_DIR/system.prop"
+                                cat "${'$'}SWAP_DIR/platforms/qcom/system.prop" >> "${'$'}SWAP_DIR/system.prop"
                             fi
                             ;;
                         *)
-                            sed -i 's/^name=.*/name=Lynx - Deity (Universal)/' "${'$'}MODDIR/module.prop" 2>/dev/null || true
-                            sed -i 's/^description=.*/description=[ Generic Linux Engine Active ]/' "${'$'}MODDIR/module.prop" 2>/dev/null || true
+                            sed -i 's/^name=.*/name=Lynx - Deity (Universal)/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
+                            sed -i 's/^description=.*/description=[ Generic Linux Engine Active ]/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
                             ;;
                     esac
-                    [ -d "${'$'}MODDIR/system/vendor" ] && rmdir "${'$'}MODDIR/system/vendor" 2>/dev/null || true
+                    [ -d "${'$'}SWAP_DIR/system/vendor" ] && find "${'$'}SWAP_DIR/system/vendor" -type d -empty -delete 2>/dev/null || true
+                    [ -d "${'$'}SWAP_DIR/vendor" ] && find "${'$'}SWAP_DIR/vendor" -type d -empty -delete 2>/dev/null || true
 
-                    # 7. Restore preserved user configs, profiles, rules, logs & stock baseline
-                    mkdir -p "${'$'}MODDIR/logs" "${'$'}MODDIR/state" "${'$'}MODDIR/stock_state" 2>/dev/null || true
+                    # 7. Restore preserved user configs, profiles, rules, logs & stock baseline into SWAP_DIR
+                    mkdir -p "${'$'}SWAP_DIR/logs" "${'$'}SWAP_DIR/state" "${'$'}SWAP_DIR/stock_state" 2>/dev/null || true
                     if [ "${'$'}HAS_BAK" = "1" ] && [ -s "${'$'}BAK/config.json" ]; then
-                        cp -af "${'$'}BAK/config.json" "${'$'}MODDIR/config.json" 2>/dev/null || true
+                        cp -af "${'$'}BAK/config.json" "${'$'}SWAP_DIR/config.json" 2>/dev/null || true
                     fi
                     if [ -d "${'$'}BAK" ]; then
-                        [ -s "${'$'}BAK/kernel_profiles.json" ] && cp -af "${'$'}BAK/kernel_profiles.json" "${'$'}MODDIR/kernel_profiles.json" 2>/dev/null || true
-                        [ -s "${'$'}BAK/haptic_boot.conf" ] && cp -af "${'$'}BAK/haptic_boot.conf" "${'$'}MODDIR/haptic_boot.conf" 2>/dev/null || true
-                        [ -d "${'$'}BAK/state" ] && cp -af "${'$'}BAK/state/." "${'$'}MODDIR/state/" 2>/dev/null || true
-                        [ -d "${'$'}BAK/logs" ] && cp -af "${'$'}BAK/logs/." "${'$'}MODDIR/logs/" 2>/dev/null || true
-                        [ -d "${'$'}BAK/stock_state" ] && cp -af "${'$'}BAK/stock_state/." "${'$'}MODDIR/stock_state/" 2>/dev/null || true
+                        [ -s "${'$'}BAK/kernel_profiles.json" ] && cp -af "${'$'}BAK/kernel_profiles.json" "${'$'}SWAP_DIR/kernel_profiles.json" 2>/dev/null || true
+                        [ -s "${'$'}BAK/haptic_boot.conf" ] && cp -af "${'$'}BAK/haptic_boot.conf" "${'$'}SWAP_DIR/haptic_boot.conf" 2>/dev/null || true
+                        [ -d "${'$'}BAK/state" ] && cp -af "${'$'}BAK/state/." "${'$'}SWAP_DIR/state/" 2>/dev/null || true
+                        [ -d "${'$'}BAK/logs" ] && cp -af "${'$'}BAK/logs/." "${'$'}SWAP_DIR/logs/" 2>/dev/null || true
+                        [ -d "${'$'}BAK/stock_state" ] && cp -af "${'$'}BAK/stock_state/." "${'$'}SWAP_DIR/stock_state/" 2>/dev/null || true
                         for rule_file in app_rules.json app_rules.tsv applist_perf.txt; do
-                            [ -s "${'$'}BAK/core/${'$'}rule_file" ] && cp -af "${'$'}BAK/core/${'$'}rule_file" "${'$'}MODDIR/core/${'$'}rule_file" 2>/dev/null || true
+                            [ -s "${'$'}BAK/core/${'$'}rule_file" ] && cp -af "${'$'}BAK/core/${'$'}rule_file" "${'$'}SWAP_DIR/core/${'$'}rule_file" 2>/dev/null || true
                         done
-                        rm -rf "${'$'}BAK" 2>/dev/null || true
-                    fi
-                    if [ -f "${'$'}MODDIR/config.json" ] && [ -x "${'$'}MODDIR/system/bin/lynxd" ]; then
-                        "${'$'}MODDIR/system/bin/lynxd" state set target_soc "${'$'}TARGET_SOC" >/dev/null 2>&1 || true
-                        "${'$'}MODDIR/system/bin/lynxd" state set soc_type "${'$'}TARGET_SOC" >/dev/null 2>&1 || true
-                        "${'$'}MODDIR/system/bin/lynxd" state set is_spoofed "${'$'}IS_SPOOFED" >/dev/null 2>&1 || true
-                        if [ "${'$'}HAS_BAK" = "0" ] || grep -qE '"soc_name"[[:space:]]*:[[:space:]]*"(generic|mtk|qcom|unknown)?"' "${'$'}MODDIR/config.json" 2>/dev/null; then
-                            "${'$'}MODDIR/system/bin/lynxd" state set soc_name "${'$'}TARGET_SOC" >/dev/null 2>&1 || true
-                        fi
                     fi
 
                     # Capture stock baseline values if missing
                     for n in /proc/sys/vm/dirty_ratio /proc/sys/vm/dirty_background_ratio /proc/sys/vm/vfs_cache_pressure /proc/sys/vm/swappiness /proc/sys/kernel/sched_util_clamp_min /proc/sys/kernel/sched_util_clamp_max; do
                         if [ -f "${'$'}n" ]; then
                             bname=${'$'}(basename "${'$'}n")
-                            [ ! -s "${'$'}MODDIR/stock_state/${'$'}bname" ] && cat "${'$'}n" > "${'$'}MODDIR/stock_state/${'$'}bname" 2>/dev/null || true
+                            [ ! -s "${'$'}SWAP_DIR/stock_state/${'$'}bname" ] && cat "${'$'}n" > "${'$'}SWAP_DIR/stock_state/${'$'}bname" 2>/dev/null || true
                         fi
                     done
 
                     # Copy user docs to /storage/emulated/0/Lynx once
                     mkdir -p /storage/emulated/0/Lynx 2>/dev/null || true
-                    [ -f "${'$'}MODDIR/README.md" ] && cp -af "${'$'}MODDIR/README.md" /storage/emulated/0/Lynx/ 2>/dev/null || true
-                    [ ! -f /storage/emulated/0/Lynx/applist_perf.txt ] && [ -f "${'$'}MODDIR/core/applist_perf.txt" ] && cp -af "${'$'}MODDIR/core/applist_perf.txt" /storage/emulated/0/Lynx/ 2>/dev/null || true
+                    [ -f "${'$'}SWAP_DIR/README.md" ] && cp -af "${'$'}SWAP_DIR/README.md" /storage/emulated/0/Lynx/ 2>/dev/null || true
+                    [ ! -f /storage/emulated/0/Lynx/applist_perf.txt ] && [ -f "${'$'}SWAP_DIR/core/applist_perf.txt" ] && cp -af "${'$'}SWAP_DIR/core/applist_perf.txt" /storage/emulated/0/Lynx/ 2>/dev/null || true
 
-                    # 8. Zero-Residue Policy: remove install-only assets & stale flags
-                    rm -rf "${'$'}MODDIR/META-INF" "${'$'}MODDIR/addon" "${'$'}MODDIR/archive" "${'$'}MODDIR/docs" "${'$'}MODDIR/references" "${'$'}MODDIR/tests" 2>/dev/null || true
-                    rm -f "${'$'}MODDIR/customize.sh" "${'$'}MODDIR/module_manifest.json" "${'$'}MODDIR/core/locale.sh" "${'$'}MODDIR/core/Charging-Controller.sh" 2>/dev/null || true
-                    rm -f "${'$'}MODDIR/changelog.md" "${'$'}MODDIR/UserGuide-EN.html" "${'$'}MODDIR/UserGuide-ID.html" "${'$'}MODDIR/README.md" "${'$'}MODDIR/LynxKernelManager.apk" 2>/dev/null || true
-                    rm -f "${'$'}MODDIR"/*.bak* "${'$'}MODDIR"/*.tmp "${'$'}MODDIR/disable" "${'$'}MODDIR/remove" 2>/dev/null || true
-                    rm -f /data/local/tmp/Lynx_install.zip /data/local/tmp/lynx_auto_install 2>/dev/null || true
+                    # 8. Zero-Residue Policy & permissions inside SWAP_DIR prior to atomic swap
+                    rm -rf "${'$'}SWAP_DIR/META-INF" "${'$'}SWAP_DIR/addon" "${'$'}SWAP_DIR/archive" "${'$'}SWAP_DIR/docs" "${'$'}SWAP_DIR/references" "${'$'}SWAP_DIR/tests" 2>/dev/null || true
+                    rm -f "${'$'}SWAP_DIR/customize.sh" "${'$'}SWAP_DIR/module_manifest.json" "${'$'}SWAP_DIR/core/locale.sh" 2>/dev/null || true
+                    rm -f "${'$'}SWAP_DIR/changelog.md" "${'$'}SWAP_DIR/UserGuide-EN.html" "${'$'}SWAP_DIR/UserGuide-ID.html" "${'$'}SWAP_DIR/README.md" "${'$'}SWAP_DIR/LynxKernelManager.apk" 2>/dev/null || true
+                    rm -f "${'$'}SWAP_DIR"/*.bak* "${'$'}SWAP_DIR"/*.tmp "${'$'}SWAP_DIR/disable" "${'$'}SWAP_DIR/remove" 2>/dev/null || true
 
-                    # Update module.prop sync only; chmod 644 on markers
-                    find "${'$'}MODDIR" -type d -exec chmod 755 {} + 2>/dev/null || true
-                    find "${'$'}MODDIR" -type f -exec chmod 644 {} + 2>/dev/null || true
-                    [ -d "${'$'}MODDIR/system/bin" ] && find "${'$'}MODDIR/system/bin" -type f -exec chmod 755 {} + 2>/dev/null || true
-                    [ -d "${'$'}MODDIR/system/vendor/bin" ] && find "${'$'}MODDIR/system/vendor/bin" -type f -exec chmod 755 {} + 2>/dev/null || true
-                    chmod 755 "${'$'}MODDIR/post-fs-data.sh" "${'$'}MODDIR/service.sh" "${'$'}MODDIR/uninstall.sh" "${'$'}MODDIR/action.sh" "${'$'}MODDIR/core/audio_policy_guard.sh" "${'$'}MODDIR/core/freezer_profile_guard.sh" 2>/dev/null || true
-                    chcon -R u:object_r:system_file:s0 "${'$'}MODDIR/system" "${'$'}MODDIR/core" "${'$'}MODDIR/zygisk" "${'$'}MODDIR/platforms" 2>/dev/null || true
-                    chcon u:object_r:system_file:s0 "${'$'}MODDIR/game_unlocker.conf" 2>/dev/null || true
-                    chown -R 0:0 "${'$'}MODDIR" 2>/dev/null || true
+                    find "${'$'}SWAP_DIR" -type d -exec chmod 755 {} + 2>/dev/null || true
+                    find "${'$'}SWAP_DIR" -type f -exec chmod 644 {} + 2>/dev/null || true
+                    [ -d "${'$'}SWAP_DIR/system/bin" ] && find "${'$'}SWAP_DIR/system/bin" -type f -exec chmod 755 {} + 2>/dev/null || true
+                    [ -d "${'$'}SWAP_DIR/system/vendor/bin" ] && find "${'$'}SWAP_DIR/system/vendor/bin" -type f -exec chmod 755 {} + 2>/dev/null || true
+                    chmod 755 "${'$'}SWAP_DIR/post-fs-data.sh" "${'$'}SWAP_DIR/service.sh" "${'$'}SWAP_DIR/uninstall.sh" "${'$'}SWAP_DIR/action.sh" "${'$'}SWAP_DIR/core/audio_policy_guard.sh" "${'$'}SWAP_DIR/core/freezer_profile_guard.sh" 2>/dev/null || true
+                    chcon -R u:object_r:system_file:s0 "${'$'}SWAP_DIR/system" "${'$'}SWAP_DIR/core" "${'$'}SWAP_DIR/zygisk" "${'$'}SWAP_DIR/platforms" 2>/dev/null || true
+                    chcon u:object_r:system_file:s0 "${'$'}SWAP_DIR/game_unlocker.conf" 2>/dev/null || true
+                    chown -R 0:0 "${'$'}SWAP_DIR" 2>/dev/null || true
+
+                    # 9. Gracefully stop running lynxd daemon (SIGTERM + grace wait, SIGKILL only as fallback)
+                    pkill -TERM -f "[l]ynxd daemon run" 2>/dev/null || true
+                    pkill -TERM -x lynxd 2>/dev/null || true
+                    GRACE=0
+                    while [ "${'$'}GRACE" -lt 20 ]; do
+                        if ! pgrep -f "[l]ynxd daemon run" >/dev/null 2>&1 && ! pgrep -x lynxd >/dev/null 2>&1; then
+                            break
+                        fi
+                        sleep 0.1
+                        GRACE=${'$'}((GRACE + 1))
+                    done
+                    if pgrep -f "[l]ynxd daemon run" >/dev/null 2>&1 || pgrep -x lynxd >/dev/null 2>&1; then
+                        pkill -KILL -f "[l]ynxd daemon run" 2>/dev/null || true
+                        pkill -KILL -x lynxd 2>/dev/null || true
+                        sleep 0.1
+                    fi
+                    rm -f /dev/lynxd.pid /dev/lynx_mode.lock 2>/dev/null || true
+
+                    # 10. Atomic directory swap with automatic rollback on failure
+                    if [ -d "${'$'}MODDIR" ]; then
+                        if ! mv "${'$'}MODDIR" "${'$'}OLD_BAK"; then
+                            rm -rf "${'$'}SWAP_DIR" "${'$'}BAK" 2>/dev/null || true
+                            echo "ERR|BACKUP_MOVE_FAILED"
+                            exit 1
+                        fi
+                    fi
+                    if ! mv "${'$'}SWAP_DIR" "${'$'}MODDIR"; then
+                        if [ -d "${'$'}OLD_BAK" ]; then
+                            mv "${'$'}OLD_BAK" "${'$'}MODDIR" 2>/dev/null || true
+                        fi
+                        rm -rf "${'$'}SWAP_DIR" "${'$'}BAK" 2>/dev/null || true
+                        echo "ERR|ATOMIC_SWAP_FAILED"
+                        exit 1
+                    fi
+                    rm -rf "${'$'}OLD_BAK" "${'$'}BAK" 2>/dev/null || true
+
+                    if [ -f "${'$'}MODDIR/config.json" ] && [ -x "${'$'}MODDIR/system/bin/lynxd" ]; then
+                        "${'$'}MODDIR/system/bin/lynxd" state set target_soc "${'$'}TARGET_SOC" >/dev/null 2>&1 || true
+                        "${'$'}MODDIR/system/bin/lynxd" state set hardware.soc_type "${'$'}TARGET_SOC" >/dev/null 2>&1 || true
+                        "${'$'}MODDIR/system/bin/lynxd" state set is_spoofed "${'$'}IS_SPOOFED" >/dev/null 2>&1 || true
+                        if [ "${'$'}HAS_BAK" = "0" ] || grep -qE '"soc_name"[[:space:]]*:[[:space:]]*"(generic|mtk|qcom|unknown)?"' "${'$'}MODDIR/config.json" 2>/dev/null; then
+                            "${'$'}MODDIR/system/bin/lynxd" state set hardware.soc_name "${'$'}TARGET_SOC" >/dev/null 2>&1 || true
+                        fi
+                    fi
+
+                    rm -f "${'$'}DATA_DIR/auto_install" "${'$'}DATA_DIR/staging/Lynx_install.zip" 2>/dev/null || true
 
                     # Keep root-owned standalone /data/adb/lynx/bin/lynxd synced (never write executable to /data/local/tmp)
                     mkdir -p "${'$'}DATA_DIR/bin" 2>/dev/null && chmod 700 "${'$'}DATA_DIR" "${'$'}DATA_DIR/bin" 2>/dev/null || true
@@ -469,16 +523,23 @@ object LynxModuleManager {
 
             var needsSync = hasMissingCore || installedVc < bundledVc
             if (!needsSync && manifest.trackedFiles.isNotEmpty()) {
-                val args = manifest.trackedFiles.keys.joinToString(" ") { "'$LIVE_MOD_DIR/$it'" }
-                val hashOut = Shell.cmd("sha256sum $args 2>/dev/null").exec().out
-                val installedHashes = hashOut.mapNotNull { line ->
-                    val parts = line.trim().split(Regex("\\s+"), limit = 2)
-                    if (parts.size == 2 && parts[0].length == 64) {
-                        parts[1].trim().removePrefix("$LIVE_MOD_DIR/") to parts[0].lowercase()
-                    } else null
-                }.toMap()
-                needsSync = manifest.trackedFiles.any { (rel, expectedHash) ->
-                    installedHashes[rel] != expectedHash
+                val safeEntries = manifest.trackedFiles.filterKeys { isSafeManifestRelPath(it) }
+                if (safeEntries.isNotEmpty()) {
+                    val verifyLoop = safeEntries.keys.joinToString(" ") {
+                        com.noir.lynx.core.shell.ShellEscape.quote("$LIVE_MOD_DIR/$it")
+                    }
+                    val hashOut = Shell.cmd(
+                        "for f in $verifyLoop; do [ -f \"\$f\" ] && [ ! -L \"\$f\" ] && sha256sum \"\$f\"; done 2>/dev/null"
+                    ).exec().out
+                    val installedHashes = hashOut.mapNotNull { line ->
+                        val parts = line.trim().split(Regex("\\s+"), limit = 2)
+                        if (parts.size == 2 && parts[0].length == 64) {
+                            parts[1].trim().removePrefix("$LIVE_MOD_DIR/") to parts[0].lowercase()
+                        } else null
+                    }.toMap()
+                    needsSync = safeEntries.any { (rel, expectedHash) ->
+                        installedHashes[rel] != expectedHash
+                    }
                 }
             }
 

@@ -33,7 +33,7 @@ sealed class ThermalTransactionResult {
  */
 object ThermalTransaction {
     private const val TAG = "ThermalTransaction"
-    private const val BACKUP_DIR = "/data/local/tmp/lynx_backup/thermal"
+    private const val BACKUP_DIR = "/data/adb/lynx/thermal_backup"
 
     private val historyLock = Any()
     private val _history = mutableListOf<ThermalTransactionRecord>()
@@ -76,7 +76,7 @@ object ThermalTransaction {
         val backupNodes = mutableListOf<ThermalNodeSnapshot>()
         try {
             val readSb = StringBuilder()
-            readSb.append("mkdir -p '$BACKUP_DIR' 2>/dev/null\n")
+            readSb.append("mkdir -p '$BACKUP_DIR' 2>/dev/null; chmod 700 '$BACKUP_DIR' 2>/dev/null\n")
             for ((path, _) in targetWrites) {
                 if (!com.noir.lynx.core.shell.ShellEscape.isSafeKernelPath(path)) continue
                 val qPath = com.noir.lynx.core.shell.ShellEscape.quote(path)
@@ -181,7 +181,10 @@ LYNX_TX_EOF
         if (backupNodes.isEmpty()) return
         val sb = StringBuilder()
         for (n in backupNodes) {
-            sb.append("if [ -e '${n.path}' ]; then chmod 644 '${n.path}' 2>/dev/null; echo '${n.value}' > '${n.path}' 2>/dev/null; fi\n")
+            if (!com.noir.lynx.core.shell.ShellEscape.isSafeKernelPath(n.path)) continue
+            val qPath = com.noir.lynx.core.shell.ShellEscape.quote(n.path)
+            val qVal = com.noir.lynx.core.shell.ShellEscape.quote(com.noir.lynx.core.shell.ShellEscape.sanitizeSingleLineValue(n.value))
+            sb.append("if [ -e $qPath ] && [ ! -L $qPath ]; then chmod 644 $qPath 2>/dev/null; printf '%s\\n' $qVal > $qPath 2>/dev/null; fi\n")
         }
         Shell.cmd(sb.toString()).exec()
         Log.i(TAG, "Rollback executed for ${backupNodes.size} nodes.")

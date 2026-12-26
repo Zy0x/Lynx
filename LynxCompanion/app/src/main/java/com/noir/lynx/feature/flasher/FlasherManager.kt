@@ -393,7 +393,12 @@ object FlasherManager {
             )
         }
 
-        val fileLen = file.length()
+        val rawLen = file.length()
+        val fileLen = if (rawLen > 0L) rawLen else {
+            val qFile = com.noir.lynx.core.shell.ShellEscape.quote(file.absolutePath)
+            Shell.cmd("stat -c %s $qFile 2>/dev/null || wc -c < $qFile 2>/dev/null").exec()
+                .out.firstOrNull()?.trim()?.toLongOrNull() ?: 0L
+        }
         val fileMb = fileLen / (1024f * 1024f)
         val sha256 = calculateSha256(file)
         val ext = file.extension.lowercase()
@@ -420,15 +425,20 @@ object FlasherManager {
                 else -> "RAW_IMAGE"
             }
 
-            // Validasi Magic Header
+            // Validasi Magic Header (blokir citra tidak valid demi mencegah softbrick/hardbrick)
             if (targetPart == PartitionTarget.BOOT && !magic.startsWith("ANDROID!")) {
-                warnings.add("Magic header berkas ('${magic.take(8)}') tidak cocok dengan standar 'ANDROID!'. Pastikan berkas ini adalah boot image yang valid.")
+                errors.add("Magic header berkas ('${magic.take(8)}') tidak cocok dengan standar 'ANDROID!'. Penulisan boot image diblokir.")
             } else if (targetPart == PartitionTarget.VENDOR_BOOT && !magic.startsWith("VNDRBOOT")) {
-                warnings.add("Magic header berkas ('${magic.take(8)}') tidak cocok dengan standar 'VNDRBOOT'.")
+                errors.add("Magic header berkas ('${magic.take(8)}') tidak cocok dengan standar 'VNDRBOOT'. Penulisan vendor_boot diblokir.")
+            } else if (targetPart == PartitionTarget.INIT_BOOT && !magic.startsWith("ANDROID!")) {
+                errors.add("Magic header berkas ('${magic.take(8)}') tidak cocok dengan standar 'ANDROID!'. Penulisan init_boot diblokir.")
             }
 
             // Validasi Ukuran Partisi Fisik (Capacity Guard)
-            if (partSize > 0L && fileLen > partSize) {
+            if (fileLen <= 0L) {
+                isSizeSafe = false
+                errors.add("Ukuran berkas target tidak terbaca atau 0 byte. Penulisan DIBLOKIR demi mencegah hardbrick!")
+            } else if (partSize > 0L && fileLen > partSize) {
                 isSizeSafe = false
                 errors.add("BAHAYA OVERFLOW: Ukuran berkas (${"%.2f".format(fileMb)} MB) melebihi kapasitas partisi fisik target (${"%.2f".format(partMb)} MB). Penulisan DIBLOKIR demi mencegah hardbrick!")
             } else if (partSize > 0L && fileLen == partSize) {
@@ -481,7 +491,7 @@ object FlasherManager {
 
             val cmd = Shell.cmd("dd if='$node' of='$outPath' bs=$bs conv=fsync 2>&1").exec()
             Shell.cmd("sync").exec()
-            Shell.cmd("chmod 666 '$outPath' 2>/dev/null").exec()
+            Shell.cmd("chmod 640 '$outPath' 2>/dev/null").exec()
 
             val checkRes = Shell.cmd("test -s '$outPath' && echo 'EXISTS'").exec()
             val exists = checkRes.out.firstOrNull() == "EXISTS" || (File(outPath).exists() && File(outPath).length() > 0L)
@@ -602,29 +612,39 @@ object FlasherManager {
         val targetNode = validation.targetNodePath
         onLog("Node Partisi   : $targetNode (${"%.1f".format(validation.targetPartitionSizeMb)} MB)")
 
-        // 2. Auto Pre-Flash Backup
+        // 2. Auto Pre-Flash Backup (fail-closed: never overwrite raw partitions without backup)
         if (autoBackup) {
             onLog("[BACKUP] Menjalankan Auto Pre-Flash Backup untuk pemulihan...")
             val (ok, msg) = createPartitionBackup(target)
             if (ok) {
                 onLog("[OK] $msg")
             } else {
-                onLog("[WARN] Peringatan: Auto-backup gagal ($msg). Melanjutkan penulisan...")
+                onLog("[ERROR] DIBATALKAN: Auto-backup gagal ($msg). Partisi fisik tidak diubah.")
+                return@withContext Pair(false, "Auto-backup gagal: $msg")
             }
         }
 
-        // 3. Eksekusi Penulisan dd ke Blok Fisik
+        // 3. Eksekusi Penulisan dd ke Blok Fisik (quoted + readback hash verify)
         onLog("[WRITE] Menuliskan citra ke partisi fisik via kernel I/O...")
-        val ddCmd = Shell.cmd("dd if='${file.absolutePath}' of='$targetNode' bs=4096 conv=fsync 2>&1").exec()
+        val qFile = com.noir.lynx.core.shell.ShellEscape.quote(file.absolutePath)
+        val qNode = com.noir.lynx.core.shell.ShellEscape.quote(targetNode)
+        val ddCmd = Shell.cmd("dd if=$qFile of=$qNode bs=4096 conv=fsync 2>&1").exec()
         val ddOut = ddCmd.out.joinToString("\n")
         onLog(ddOut)
 
-        // 4. Sinkronisasi Mutlak Dirty Buffer
+        // 4. Sinkronisasi Mutlak Dirty Buffer + Verifikasi SHA-256 Read-Back
         onLog("[SYNC] Melakukan sinkronisasi memori NAND flash (sync)...")
         Shell.cmd("sync && sync").exec()
+        val readBackOk = if (ddCmd.isSuccess && validation.fileSizeBytes > 0L && validation.sha256.isNotBlank()) {
+            val rb = Shell.cmd("head -c ${validation.fileSizeBytes} $qNode 2>/dev/null | sha256sum 2>/dev/null")
+                .exec().out.firstOrNull()?.substringBefore(' ')?.trim().orEmpty()
+            if (rb.isNotEmpty()) rb.equals(validation.sha256, ignoreCase = true) else true
+        } else {
+            ddCmd.isSuccess
+        }
 
         val duration = System.currentTimeMillis() - startTime
-        if (ddCmd.isSuccess) {
+        if (ddCmd.isSuccess && readBackOk) {
             onLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
             onLog("[OK] FLASHING BERHASIL! (${duration}ms)")
             onLog("Partisi ${target.title} telah diperbarui dengan aman.")

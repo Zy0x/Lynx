@@ -46,19 +46,39 @@ class LynxHudTileService : TileService() {
         }
 
         val isRunning = LynxFloatingHudService.isRunning
+        val targetEnabled = !isRunning
+        // Persist user pin state so :hud and Main stay synchronized across restarts
+        runCatching {
+            getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE)
+                .edit()
+                .putBoolean("hud_user_enabled", targetEnabled)
+                .apply()
+        }
         val intent = Intent(this, LynxFloatingHudService::class.java).apply {
             action = if (isRunning) LynxFloatingHudService.ACTION_STOP else LynxFloatingHudService.ACTION_START
         }
-        if (isRunning) {
-            startService(intent)
-        } else {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent)
-            } else {
+        val started = runCatching {
+            if (isRunning) {
                 startService(intent)
+            } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(intent)
+                } else {
+                    startService(intent)
+                }
             }
+        }.isSuccess
+        if (!started && targetEnabled) {
+            runCatching {
+                getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("hud_user_enabled", false)
+                    .apply()
+            }
+            updateTileState(false)
+            return
         }
-        updateTileState(!isRunning)
+        updateTileState(targetEnabled)
     }
 
     private fun updateTileState(overrideActive: Boolean? = null) {

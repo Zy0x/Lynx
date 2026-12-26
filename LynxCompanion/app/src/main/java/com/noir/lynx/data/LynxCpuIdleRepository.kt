@@ -43,7 +43,7 @@ internal object LynxCpuIdleRepository {
         }
         val driver = runCatching { java.io.File("/sys/devices/system/cpu/cpuidle/current_driver").readText().trim() }.getOrDefault("generic_idle")
         val gov = runCatching { java.io.File("/sys/devices/system/cpu/cpuidle/current_governor").readText().trim() }.getOrDefault("menu")
-        val totalCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(8)
+        val totalCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
         val ctx = context ?: LynxRepository.appContext
         val prefs = ctx?.getSharedPreferences("lynx_cpuidle_prefs", Context.MODE_PRIVATE)
         val savedPreset = prefs?.getString("active_preset", null)
@@ -120,7 +120,7 @@ internal object LynxCpuIdleRepository {
                             val armpllStr = json.optString("armpll_mode", "-1")
                             val armpll = armpllStr.toIntOrNull() ?: -1
                             val cstateAware = json.optString("sched_cstate_aware", "1") != "0"
-                            val totalCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(8)
+                            val totalCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
                             val ctx = context ?: LynxRepository.appContext
                             val prefs = ctx?.getSharedPreferences("lynx_cpuidle_prefs", Context.MODE_PRIVATE)
                             val savedPreset = prefs?.getString("active_preset", null)

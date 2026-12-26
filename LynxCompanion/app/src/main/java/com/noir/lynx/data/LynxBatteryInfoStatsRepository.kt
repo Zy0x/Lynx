@@ -472,17 +472,19 @@ internal object LynxBatteryInfoStatsRepository {
                     (currentDetails?.voltageMv ?: 0) > 0 -> currentDetails!!.voltageMv
                     else -> 0
                 }
+                val isQcomBatt = currentDetails?.hardwarePlatform == "Qualcomm"
                 val currentNowMa = when {
-                    abs(rawINow) > 50000L -> (rawINow / 1000L).toInt()
+                    abs(rawINow) >= 10_000L || (isQcomBatt && rawVNow > 100_000L) -> (rawINow / 1000L).toInt()
                     rawINow != 0L -> rawINow.toInt()
                     else -> currentDetails?.currentMa ?: 0
                 }
                 val currentAvgMa = when {
-                    abs(rawIAvg) > 50000L -> (rawIAvg / 1000L).toInt()
+                    abs(rawIAvg) >= 10_000L || (isQcomBatt && rawVNow > 100_000L) -> (rawIAvg / 1000L).toInt()
                     rawIAvg != 0L -> rawIAvg.toInt()
                     else -> 0
                 }
                 val bmsTemp = when {
+                    rawTNow > 1000 -> rawTNow / 1000f
                     rawTNow in 100..850 -> rawTNow / 10f
                     (currentDetails?.tempC ?: 0f) > 5f -> currentDetails!!.tempC
                     else -> 0f
@@ -721,7 +723,7 @@ internal object LynxBatteryInfoStatsRepository {
                     remainingChargeMah = remainingChargeMah,
                     stateOfHealthPercent = soh,
                     wearLevelPercent = wear,
-                    nominalVoltageMv = 3850,
+                    nominalVoltageMv = if (voltageMv in 7000..9500) 7700 else 3850,
                     voltageNowMv = voltageMv,
                     realTimeCurrentMa = currentNowMa,
                     averageCurrentMa = currentAvgMa,

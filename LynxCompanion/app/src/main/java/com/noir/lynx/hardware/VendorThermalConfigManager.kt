@@ -1,5 +1,7 @@
 package com.noir.lynx.hardware
 
+import android.util.Base64
+import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.data.MODULE_DIR
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
@@ -203,13 +205,27 @@ data class VendorThermalStudioState(
  */
 object VendorThermalConfigManager {
 
+    private const val STAGE_DIR = "/data/adb/lynx/thermal_stage"
     private const val QCOM_STOCK_CONF = "/vendor/etc/thermal-engine.conf"
     private const val QCOM_OVERLAY_CONF = "$MODULE_DIR/system/vendor/etc/thermal-engine.conf"
-    private const val QCOM_LIVE_TMP_CONF = "/data/local/tmp/lynx_thermal_engine_live.conf"
+    private const val QCOM_LIVE_TMP_CONF = "$STAGE_DIR/lynx_thermal_engine_live.conf"
 
     private const val MTK_STOCK_CONF = "/vendor/etc/.tp/thermal.conf"
     private const val MTK_OVERLAY_CONF = "$MODULE_DIR/system/vendor/etc/.tp/thermal.conf"
-    private const val MTK_LIVE_TMP_CONF = "/data/local/tmp/lynx_thermal_tp_live.conf"
+    private const val MTK_LIVE_TMP_CONF = "$STAGE_DIR/lynx_thermal_tp_live.conf"
+
+    private const val LEGACY_QCOM_TMP = "/data/local/tmp/lynx_thermal_engine_live.conf"
+    private const val LEGACY_MTK_TMP = "/data/local/tmp/lynx_thermal_tp_live.conf"
+    private const val LEGACY_STAGE_TMP = "/data/local/tmp/lynx_thermal_engine.tmp"
+
+    private fun isSafeThermalConfigPath(path: String): Boolean {
+        return path == QCOM_STOCK_CONF ||
+            path == QCOM_OVERLAY_CONF ||
+            path == QCOM_LIVE_TMP_CONF ||
+            path == MTK_STOCK_CONF ||
+            path == MTK_OVERLAY_CONF ||
+            path == MTK_LIVE_TMP_CONF
+    }
 
     /**
      * Detects thermal architecture, reads stock baseline, overlay file, and active live bind mounts.
@@ -243,10 +259,12 @@ object VendorThermalConfigManager {
             }
 
             // Probe existence and bind mount status
+            val qStock = ShellEscape.quote(stockPath)
+            val qOverlay = ShellEscape.quote(overlayPath)
             val probeCmd = """
-                if [ -f "$stockPath" ]; then echo "STOCK_OK"; else echo "STOCK_MISSING"; fi
-                if [ -f "$overlayPath" ]; then echo "OVERLAY_OK"; else echo "OVERLAY_MISSING"; fi
-                if grep -q "$stockPath" /proc/mounts 2>/dev/null; then echo "BIND_ACTIVE"; fi
+                if [ -f $qStock ]; then echo "STOCK_OK"; else echo "STOCK_MISSING"; fi
+                if [ -f $qOverlay ]; then echo "OVERLAY_OK"; else echo "OVERLAY_MISSING"; fi
+                if grep -Fq $qStock /proc/mounts 2>/dev/null; then echo "BIND_ACTIVE"; fi
             """.trimIndent()
             val probeRes = Shell.cmd(probeCmd).exec()
             val hasStock = probeRes.out.contains("STOCK_OK")
@@ -342,13 +360,14 @@ object VendorThermalConfigManager {
                 .mapNotNull { it.toIntOrNull() }
                 .map { it / 1000 } // convert milli-C to C
 
+            val qTargetSensor = ShellEscape.quote(ShellEscape.sanitizeSingleLineValue(targetSensor))
             val cmd = """
                 temp=0
                 # 1. Probe matching sensor or battery thermistor
                 for tz in /sys/class/thermal/thermal_zone*; do
                     [ -d "${'$'}tz" ] || continue
                     type=${'$'}(cat "${'$'}tz/type" 2>/dev/null)
-                    if [ "${'$'}type" = "$targetSensor" ]; then
+                    if [ "${'$'}type" = $qTargetSensor ]; then
                         raw=${'$'}(cat "${'$'}tz/temp" 2>/dev/null)
                         if [ "${'$'}raw" -gt 1000 ]; then temp=${'$'}((raw / 1000)); else temp=${'$'}raw; fi
                         break
@@ -434,22 +453,34 @@ object VendorThermalConfigManager {
             }
 
             val content = doc.toIniString()
-            val tmpPath = "/data/local/tmp/lynx_thermal_engine.tmp"
+            val b64 = Base64.encodeToString(content.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            val tmpPath = "$STAGE_DIR/lynx_thermal_engine.tmp"
             val targetPath = state.overlayConfigPath
             val targetDir = targetPath.substringBeforeLast('/')
+            if (!isSafeThermalConfigPath(targetPath)) {
+                return@withContext Result.failure(IllegalArgumentException("Target path tidak diizinkan: $targetPath"))
+            }
+            val qStageDir = ShellEscape.quote(STAGE_DIR)
+            val qTmp = ShellEscape.quote(tmpPath)
+            val qTargetDir = ShellEscape.quote(targetDir)
+            val qTarget = ShellEscape.quote(targetPath)
+            val qB64 = ShellEscape.quote(b64)
+            val selinuxLabel = if (targetPath.contains("/vendor/")) "u:object_r:vendor_configs_file:s0" else "u:object_r:system_file:s0"
 
             val writeScript = """
-                mkdir -p "$targetDir" 2>/dev/null
-                cat << 'EOF' > "$tmpPath"
-$content
-EOF
-                if [ -s "$tmpPath" ]; then
-                    cp -af "$tmpPath" "$targetPath"
-                    chmod 644 "$targetPath"
-                    chcon u:object_r:system_file:s0 "$targetPath" 2>/dev/null
-                    rm -f "$tmpPath" 2>/dev/null
+                mkdir -p $qStageDir $qTargetDir 2>/dev/null
+                chmod 700 $qStageDir 2>/dev/null
+                rm -f '$LEGACY_STAGE_TMP' 2>/dev/null
+                printf '%s' $qB64 | base64 -d > $qTmp 2>/dev/null
+                chmod 600 $qTmp 2>/dev/null
+                if [ -s $qTmp ]; then
+                    cp -f $qTmp $qTarget
+                    chmod 644 $qTarget
+                    chcon $selinuxLabel $qTarget 2>/dev/null
+                    rm -f $qTmp 2>/dev/null
                     echo "APPLY_OK"
                 else
+                    rm -f $qTmp 2>/dev/null
                     echo "WRITE_FAILED"
                 fi
             """.trimIndent()
@@ -477,31 +508,45 @@ EOF
             }
 
             val content = doc.toIniString()
+            val b64 = Base64.encodeToString(content.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
             val liveConf = if (state.vendorArchitecture == "qcom") QCOM_LIVE_TMP_CONF else MTK_LIVE_TMP_CONF
             val stockConf = state.stockConfigPath
+            if (!isSafeThermalConfigPath(liveConf) || !isSafeThermalConfigPath(stockConf)) {
+                return@withContext Result.failure(IllegalArgumentException("Path konfigurasi termal tidak valid"))
+            }
+            val qStageDir = ShellEscape.quote(STAGE_DIR)
+            val qLiveTmp = ShellEscape.quote("$liveConf.tmp")
+            val qLive = ShellEscape.quote(liveConf)
+            val qStock = ShellEscape.quote(stockConf)
+            val qB64 = ShellEscape.quote(b64)
 
             val liveScript = """
-                cat << 'EOF' > "$liveConf"
-$content
-EOF
-                if [ ! -s "$liveConf" ]; then
+                mkdir -p $qStageDir 2>/dev/null
+                chmod 700 $qStageDir 2>/dev/null
+                rm -f '$LEGACY_QCOM_TMP' '$LEGACY_MTK_TMP' '$LEGACY_STAGE_TMP' 2>/dev/null
+                printf '%s' $qB64 | base64 -d > $qLiveTmp 2>/dev/null
+                chmod 600 $qLiveTmp 2>/dev/null
+                if [ ! -s $qLiveTmp ]; then
+                    rm -f $qLiveTmp 2>/dev/null
                     echo "WRITE_FAIL"
                     exit 1
                 fi
-                chmod 644 "$liveConf"
-                chcon u:object_r:vendor_configs_file:s0 "$liveConf" 2>/dev/null || chcon u:object_r:system_file:s0 "$liveConf" 2>/dev/null
+                mv -f $qLiveTmp $qLive
+                chmod 644 $qLive
+                chcon u:object_r:vendor_configs_file:s0 $qLive 2>/dev/null
 
-                # Unmount previous live mount if present to avoid nesting
-                umount "$stockConf" 2>/dev/null
-
-                # Bind mount custom config over vendor stock file
-                mount -o bind "$liveConf" "$stockConf"
-                if grep -q "$stockConf" /proc/mounts 2>/dev/null; then
-                    # Restart thermal-engine service cleanly via init
-                    stop vendor.thermal-engine 2>/dev/null || stop thermal-engine 2>/dev/null
-                    sleep 0.3
-                    start vendor.thermal-engine 2>/dev/null || start thermal-engine 2>/dev/null
-                    killall -HUP thermal-engine 2>/dev/null
+                # Unmount previous live mount in global mount namespace to avoid nesting
+                if command -v nsenter >/dev/null 2>&1; then
+                    nsenter -t 1 -m -- umount $qStock 2>/dev/null
+                    nsenter -t 1 -m -- mount -o bind $qLive $qStock
+                else
+                    umount $qStock 2>/dev/null
+                    mount -o bind $qLive $qStock
+                fi
+                if grep -Fq $qStock /proc/mounts 2>/dev/null || grep -Fq $qStock /proc/1/mountinfo 2>/dev/null; then
+                    # NEVER kill/stop critical thermal-engine (init may trigger reboot / IPC deadlock).
+                    # Send SIGHUP only so daemons supporting reload can pick up the bind-mounted config safely.
+                    killall -HUP thermal-engine 2>/dev/null || true
                     echo "LIVE_MOUNT_OK"
                 else
                     echo "BIND_FAIL"
@@ -510,7 +555,7 @@ EOF
 
             val res = Shell.cmd(liveScript).exec()
             if (res.out.contains("LIVE_MOUNT_OK")) {
-                Result.success("Berhasil diuji secara Live! Daemon vendor thermal telah dimuat ulang tanpa reboot.")
+                Result.success("Berhasil di-mount secara Live (SIGHUP terkirim; reboot jika daemon vendor tidak reload otomatis).")
             } else {
                 Result.failure(RuntimeException("Gagal menerapkan live bind mount: ${res.err.joinToString("\n")}"))
             }
@@ -542,12 +587,19 @@ EOF
         try {
             val state = detectState()
             val stockConf = state.stockConfigPath
+            val qStock = ShellEscape.quote(stockConf)
+            val qQcomLive = ShellEscape.quote(QCOM_LIVE_TMP_CONF)
+            val qMtkLive = ShellEscape.quote(MTK_LIVE_TMP_CONF)
             val revertScript = """
-                umount "$stockConf" 2>/dev/null
-                rm -f "$QCOM_LIVE_TMP_CONF" "$MTK_LIVE_TMP_CONF" 2>/dev/null
-                stop vendor.thermal-engine 2>/dev/null || stop thermal-engine 2>/dev/null
-                sleep 0.3
-                start vendor.thermal-engine 2>/dev/null || start thermal-engine 2>/dev/null
+                if [ -n $qStock ]; then
+                    if command -v nsenter >/dev/null 2>&1; then
+                        nsenter -t 1 -m -- umount $qStock 2>/dev/null
+                    else
+                        umount $qStock 2>/dev/null
+                    fi
+                fi
+                rm -f $qQcomLive $qMtkLive '$LEGACY_QCOM_TMP' '$LEGACY_MTK_TMP' '$LEGACY_STAGE_TMP' 2>/dev/null
+                killall -HUP thermal-engine 2>/dev/null || true
                 echo "UNMOUNT_OK"
             """.trimIndent()
 
@@ -574,9 +626,13 @@ EOF
                 return@withContext Result.success("Sistem sudah menggunakan konfigurasi bawaan OEM.")
             }
 
+            if (!isSafeThermalConfigPath(state.overlayConfigPath)) {
+                return@withContext Result.failure(IllegalArgumentException("Overlay path tidak valid"))
+            }
+            val qOverlay = ShellEscape.quote(state.overlayConfigPath)
             val rmCmd = """
-                rm -f "${state.overlayConfigPath}" 2>/dev/null
-                if [ ! -f "${state.overlayConfigPath}" ]; then echo "REMOVE_OK"; else echo "REMOVE_FAILED"; fi
+                rm -f $qOverlay 2>/dev/null
+                if [ ! -f $qOverlay ]; then echo "REMOVE_OK"; else echo "REMOVE_FAILED"; fi
             """.trimIndent()
 
             val res = Shell.cmd(rmCmd).exec()
@@ -594,7 +650,9 @@ EOF
      * Reads file contents via Root Shell to bypass restrictive Android permissions.
      */
     fun readProtectedFile(path: String): String {
-        val res = Shell.cmd("cat \"$path\" 2>/dev/null").exec()
+        if (!isSafeThermalConfigPath(path)) return ""
+        val qPath = ShellEscape.quote(path)
+        val res = Shell.cmd("cat $qPath 2>/dev/null").exec()
         return if (res.isSuccess) res.out.joinToString("\n") else ""
     }
 }

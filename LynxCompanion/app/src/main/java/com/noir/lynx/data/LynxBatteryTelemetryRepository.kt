@@ -141,8 +141,8 @@ internal object LynxBatteryTelemetryRepository {
 
                         chgtyp=${'$'}(cat /sys/devices/platform/charger/Charger_Type 2>/dev/null || cat /sys/class/power_supply/usb/type 2>/dev/null || echo "")
 
-                        # Read live ADC current sensor (input_current / Ibus / usb/current_now)
-                        raw_ibus=${'$'}(cat /sys/devices/platform/charger/input_current 2>/dev/null)
+                        # Read genuine live ADC current sensor (NEVER read input_current limit register as measured Ibus!)
+                        raw_ibus=${'$'}(cat /sys/devices/platform/odm/odm:tran_battery/Pump_Express_ICharger 2>/dev/null)
                         [ -z "${'$'}raw_ibus" ] || [ "${'$'}raw_ibus" -le 0 ] 2>/dev/null && raw_ibus=${'$'}(cat /sys/bus/i2c/drivers/rt9759/*/Ibus 2>/dev/null | head -n 1)
                         [ -z "${'$'}raw_ibus" ] || [ "${'$'}raw_ibus" -le 0 ] 2>/dev/null && raw_ibus=${'$'}(cat /sys/class/power_supply/usb/current_now 2>/dev/null)
                         [ -z "${'$'}raw_ibus" ] || [ "${'$'}raw_ibus" -le 0 ] 2>/dev/null && raw_ibus=${'$'}(cat /sys/class/power_supply/usb/input_current_now 2>/dev/null)
@@ -292,12 +292,14 @@ internal object LynxBatteryTelemetryRepository {
                     val cap = parts[0].toIntOrNull() ?: 0
                     val stat = parts[1].ifBlank { "Unknown" }
                     val hlth = parts[2].ifBlank { "Good" }
+                    val pmicSig = parts.getOrNull(15)?.trim() ?: ""
                     val rawTemp = parts[3].toFloatOrNull() ?: 0f
-                    val tempC = if (rawTemp > 100f) rawTemp / 10f else rawTemp
+                    val tempC = if (kotlin.math.abs(rawTemp) > 1000f) rawTemp / 1000f else if (kotlin.math.abs(rawTemp) > 100f) rawTemp / 10f else rawTemp
                     val rawVolt = parts[4].toIntOrNull() ?: 0
-                    val voltMv = if (rawVolt > 100000) rawVolt / 1000 else rawVolt
+                    val voltMv = if (kotlin.math.abs(rawVolt) > 100000) rawVolt / 1000 else rawVolt
                     val rawCur = parts[5].toIntOrNull() ?: 0
-                    val curMa = if (Math.abs(rawVolt) >= 100000 || Math.abs(rawCur) >= 10000) rawCur / 1000 else rawCur
+                    val isQcomUnit = pmicSig == "smb1390" || pmicSig == "smb1355" || pmicSig == "qcom_pmic" || probeOemChargingHwFlags().hasQcom
+                    val curMa = if (Math.abs(rawCur) >= 10000 || (isQcomUnit && Math.abs(rawVolt) >= 100000)) rawCur / 1000 else rawCur
                     val cyc = parts[6].toIntOrNull() ?: -1
                     val rawCnt = parts[7].toIntOrNull() ?: 0
                     val cntMah = if (rawCnt > 100000) rawCnt / 1000 else rawCnt
@@ -327,9 +329,9 @@ internal object LynxBatteryTelemetryRepository {
                     val ibusMa = if (Math.abs(rawIbus) > 10000) rawIbus / 1000 else rawIbus
                     val rfcAuth = parts.getOrNull(11)?.trim() == "1"
                     val rawRtmp = parts.getOrNull(12)?.toFloatOrNull() ?: 0f
-                    val realTempC = if (rawRtmp > 1000f) rawRtmp / 1000f else if (rawRtmp > 100f) rawRtmp / 10f else rawRtmp
+                    val realTempC = if (kotlin.math.abs(rawRtmp) > 1000f) rawRtmp / 1000f else if (kotlin.math.abs(rawRtmp) > 100f) rawRtmp / 10f else rawRtmp
                     val rawSpf = parts.getOrNull(23)?.toFloatOrNull() ?: 0f
-                    val spoofedTemp = if (rawSpf > 100f) rawSpf / 10f else rawSpf
+                    val spoofedTemp = if (kotlin.math.abs(rawSpf) > 1000f) rawSpf / 1000f else if (kotlin.math.abs(rawSpf) > 100f) rawSpf / 10f else rawSpf
                     val finalTempC = when {
                         tempC > 0f -> tempC
                         realTempC > 0f -> realTempC
@@ -338,8 +340,6 @@ internal object LynxBatteryTelemetryRepository {
                     }
                     val isGuardActive = parts.getOrNull(13)?.trim() == "1"
                     val chgState = parts.getOrNull(14)?.trim() ?: ""
-
-                    val pmicSig = parts.getOrNull(15)?.trim() ?: ""
                     val secSig = parts.getOrNull(16)?.trim() ?: ""
                     val voocSig = parts.getOrNull(17)?.trim() ?: ""
                     val qcSig = parts.getOrNull(18)?.trim() ?: ""
@@ -399,7 +399,7 @@ internal object LynxBatteryTelemetryRepository {
                     val isCharging = isPlugged && (curMa > 50 || stat.equals("Charging", ignoreCase = true))
                     val isOvernightLatched = isPlugged && (cap >= 100 || stat.equals("Full", ignoreCase = true) || chgState.contains("bypass_100"))
                     val isLimitLatched = isPlugged && !isHardwareActivelyCharging && (chgState.contains("bypass_limit") || (isBypassActive && !isOvernightLatched && !chgState.contains("bypass_forced")))
-                    val isTapering = isPlugged && (chgState.contains("tapering") || (cap in 90..99 && isCharging))
+                    val isTapering = isPlugged && (chgState.contains("tapering") || (cap in 80..99 && isCharging))
 
                     val cal = java.util.Calendar.getInstance()
                     val hr = cal.get(java.util.Calendar.HOUR_OF_DAY)
@@ -556,9 +556,7 @@ internal object LynxBatteryTelemetryRepository {
                     }
 
                     val efficiency = if (isPlugged && adapterWatt > 0.5f && watt > 0.5f) {
-                        ((watt / adapterWatt) * 100f).toInt().coerceIn(60, 99)
-                    } else if (isCharging) {
-                        if (rfcAuth) 96 else 88
+                        ((watt / adapterWatt) * 100f).toInt().coerceIn(50, 99)
                     } else 0
 
                     BatteryDetails(

@@ -231,16 +231,16 @@ fn handle_status(json: bool) {
         };
 
         println!(
-            "{{\"daemon\":{{\"running\":{},\"pid\":{}}},\"profile\":{{\"active\":\"{}\",\"status\":\"{}\",\"dirty\":{},\"timestamp\":{}}},\"runtime\":{{\"modifier\":\"{}\",\"modifier_desc\":\"{}\",\"foreground_app\":\"{}\",\"temp_c\":{:.1},\"battery_pct\":{}}},\"health\":{{\"cpu\":{},\"gpu\":{},\"battery\":{},\"memory\":{}}}}}",
+            "{{\"daemon\":{{\"running\":{},\"pid\":{}}},\"profile\":{{\"active\":{},\"status\":{},\"dirty\":{},\"timestamp\":{}}},\"runtime\":{{\"modifier\":{},\"modifier_desc\":{},\"foreground_app\":{},\"temp_c\":{:.1},\"battery_pct\":{}}},\"health\":{{\"cpu\":{},\"gpu\":{},\"battery\":{},\"memory\":{}}}}}",
             is_daemon_running,
             pid_str,
-            active_profile,
-            active_status,
+            crate::utils::json::quote(active_profile),
+            crate::utils::json::quote(active_status),
             is_dirty,
             timestamp,
-            modifier,
-            modifier_desc,
-            fg_app,
+            crate::utils::json::quote(&modifier),
+            crate::utils::json::quote(&modifier_desc),
+            crate::utils::json::quote(&fg_app),
             temp_c,
             bat_pct,
             state.health.cpu_available,
@@ -302,8 +302,41 @@ fn handle_profile_list() {
 fn handle_profile_show(name: &str) {
     match get_profile_by_name(name) {
         Some(p) => {
-            if let Some(custom) = user_catalog::resolve_profile(name) {
-                println!("{}: {} ({})\n{}: {}\n", ui("Profil Kustom", "Custom Profile"), custom.id, custom.name, ui("Basis native", "Native base"), custom.base_profile);
+            if let Some(custom) = user_catalog::resolve_profile_full(name) {
+                println!(
+                    "{}: {} ({})\n{}: {}\n",
+                    ui("Profil Kustom", "Custom Profile"),
+                    custom.id,
+                    custom.name,
+                    ui("Basis native", "Native base"),
+                    custom.base_profile
+                );
+                if !custom.description.is_empty() {
+                    println!("  Description : {}", custom.description);
+                }
+                if !custom.domain_profiles.is_empty() {
+                    let domains: Vec<String> = custom
+                        .domain_profiles
+                        .iter()
+                        .map(|(k, v)| format!("{}={}", k, v))
+                        .collect();
+                    println!("  Domains     : {}", domains.join(", "));
+                }
+                if !custom.settings.is_empty() {
+                    println!("  Settings    : {} entries", custom.settings.len());
+                }
+                if !custom.included_domains.is_empty() {
+                    println!("  Included    : {}", custom.included_domains.join(", "));
+                }
+                if !custom.included_sensitive_settings.is_empty() {
+                    println!("  Sensitive   : {}", custom.included_sensitive_settings.join(", "));
+                }
+                if !custom.extra_fields.is_empty() {
+                    println!("  Extra keys  : {}", custom.extra_fields.len());
+                }
+                if custom.built_in {
+                    println!("  Built-in    : true");
+                }
             }
             println!("{}", p.display());
         }
@@ -1274,7 +1307,11 @@ fn main() {
                 }
                 "limit" | "set-limit" => {
                     let temp = args.get(3).and_then(|s| s.parse::<i32>().ok()).unwrap_or(55);
-                    println!("{}", ThermalController::set_limit(temp));
+                    let msg = ThermalController::set_limit(temp);
+                    println!("{}", msg);
+                    if msg.starts_with("Error:") {
+                        std::process::exit(1);
+                    }
                 }
                 "restore" => println!("{}", ThermalController::set_mode("restore")),
                 _ => println!("{}", ThermalController::status_json()),
@@ -1860,7 +1897,7 @@ fn main() {
         "diagnose" | "diag" => {
             let read_trim = |p: &str| {
                 std::fs::read_to_string(p)
-                    .map(|s| s.trim().replace('"', "'").replace('\n', " "))
+                    .map(|s| s.trim().to_string())
                     .unwrap_or_default()
             };
             let active = read_trim("/data/adb/lynx/active_profile");
@@ -1895,24 +1932,27 @@ fn main() {
             } else {
                 "baseline_profile"
             };
+            let q = crate::utils::json::quote;
+            let vendor_str = vendor.to_string();
+            let locked_joined = locked_policies.join(",");
             println!(
-                "{{\"daemon_version\":\"{}\",\"vendor\":\"{}\",\"active_profile\":\"{}\",\"baseline_profile\":\"{}\",\"owner_reason\":\"{}\",\"automation_enabled\":{},\"active_game\":\"{}\",\"hud_override\":\"{}\",\"hud_session_journal_present\":{},\"hud_bypass_threshold\":\"{}\",\"charging_state\":\"{}\",\"thermal_guard_active\":{},\"thermal_taper_active\":{},\"bypass_active\":{},\"mode_lock_present\":{},\"locked_cpu_policies\":\"{}\"}}",
-                daemon_ver,
-                vendor,
-                active,
-                baseline,
-                reason,
+                "{{\"daemon_version\":{},\"vendor\":{},\"active_profile\":{},\"baseline_profile\":{},\"owner_reason\":{},\"automation_enabled\":{},\"active_game\":{},\"hud_override\":{},\"hud_session_journal_present\":{},\"hud_bypass_threshold\":{},\"charging_state\":{},\"thermal_guard_active\":{},\"thermal_taper_active\":{},\"bypass_active\":{},\"mode_lock_present\":{},\"locked_cpu_policies\":{}}}",
+                q(&daemon_ver),
+                q(&vendor_str),
+                q(&active),
+                q(&baseline),
+                q(reason),
                 automation,
-                active_game,
-                hud_ovr,
+                q(&active_game),
+                q(&hud_ovr),
                 hud_journal,
-                hud_bypass_pct,
-                chg_state,
+                q(&hud_bypass_pct),
+                q(&chg_state),
                 thermal_guard,
                 thermal_taper,
                 bypass_active,
                 mode_lock,
-                locked_policies.join(",")
+                q(&locked_joined)
             );
         }
         "sysfs" => {

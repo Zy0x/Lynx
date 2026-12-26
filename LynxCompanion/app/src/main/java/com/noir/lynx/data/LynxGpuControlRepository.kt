@@ -1,5 +1,6 @@
 package com.noir.lynx.data
 import android.util.Log
+import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.hardware.NodeWriter
 import com.noir.lynx.hardware.WriteResult
 import com.noir.lynx.hardware.gpu.GpuBackendManager
@@ -19,49 +20,47 @@ internal object LynxGpuControlRepository {
 
     suspend fun setGpuBoostLevel(level: Int): Boolean = withContext(Dispatchers.IO) {
         try {
-            val adapterRes = GpuBackendManager.getActiveAdapter().setBoost(level)
+            val safeLevel = level.coerceIn(0, 3)
+            val adapterRes = GpuBackendManager.getActiveAdapter().setBoost(safeLevel)
 
             val script = """
+                wrote=0
                 if [ -d /sys/class/kgsl/kgsl-3d0 ]; then
                     for b in /sys/class/kgsl/kgsl-3d0/devfreq/adrenoboost /sys/class/devfreq/*kgsl*/adrenoboost; do
                         if [ -f "${'$'}b" ]; then
                             chmod 644 "${'$'}b" 2>/dev/null
-                            echo $level > "${'$'}b" 2>/dev/null
+                            if echo $safeLevel > "${'$'}b" 2>/dev/null; then wrote=1; fi
                         fi
                     done
-                    echo ok
                 elif [ -d /sys/module/ged/parameters ] || [ -d /sys/kernel/ged/hal ]; then
-                    if [ "$level" = "0" ]; then
-                        chmod 644 /sys/module/ged/parameters/ged_boost_enable 2>/dev/null
-                        echo 0 > /sys/module/ged/parameters/ged_boost_enable 2>/dev/null
-                        echo 0 > /sys/module/ged/parameters/gx_game_mode 2>/dev/null
-                        echo 0 > /sys/module/ged/parameters/boost_amp 2>/dev/null
-                        echo 0 > /sys/module/ged/parameters/gx_boost_on 2>/dev/null
-                        echo 0 > /sys/module/ged/parameters/ged_smart_boost 2>/dev/null
-                        echo 0 > /sys/kernel/ged/hal/gpu_boost_level 2>/dev/null
-                    elif [ "$level" = "1" ]; then
-                        chmod 644 /sys/module/ged/parameters/ged_boost_enable 2>/dev/null
-                        echo 1 > /sys/module/ged/parameters/ged_boost_enable 2>/dev/null
-                        echo 0 > /sys/module/ged/parameters/gx_game_mode 2>/dev/null
-                        echo 1 > /sys/module/ged/parameters/boost_amp 2>/dev/null
-                        echo 1 > /sys/module/ged/parameters/ged_smart_boost 2>/dev/null
-                        echo 1 > /sys/kernel/ged/hal/gpu_boost_level 2>/dev/null
-                    elif [ "$level" = "2" ]; then
-                        chmod 644 /sys/module/ged/parameters/ged_boost_enable 2>/dev/null
-                        echo 2 > /sys/module/ged/parameters/ged_boost_enable 2>/dev/null
-                        echo 1 > /sys/module/ged/parameters/gx_game_mode 2>/dev/null
-                        echo 2 > /sys/module/ged/parameters/boost_amp 2>/dev/null
-                        echo 1 > /sys/module/ged/parameters/gx_boost_on 2>/dev/null
-                        echo 1 > /sys/module/ged/parameters/enable_gpu_boost 2>/dev/null
-                        echo 1 > /sys/module/ged/parameters/ged_smart_boost 2>/dev/null
-                        echo 2 > /sys/kernel/ged/hal/gpu_boost_level 2>/dev/null
+                    chmod 644 /sys/module/ged/parameters/ged_boost_enable 2>/dev/null
+                    if [ "$safeLevel" = "0" ]; then
+                        echo 0 > /sys/module/ged/parameters/ged_boost_enable 2>/dev/null && wrote=1
+                        echo 0 > /sys/module/ged/parameters/gx_game_mode 2>/dev/null && wrote=1
+                        echo 0 > /sys/module/ged/parameters/boost_amp 2>/dev/null && wrote=1
+                        echo 0 > /sys/module/ged/parameters/gx_boost_on 2>/dev/null && wrote=1
+                        echo 0 > /sys/module/ged/parameters/ged_smart_boost 2>/dev/null && wrote=1
+                        echo 0 > /sys/kernel/ged/hal/gpu_boost_level 2>/dev/null && wrote=1
+                    elif [ "$safeLevel" = "1" ]; then
+                        echo 1 > /sys/module/ged/parameters/ged_boost_enable 2>/dev/null && wrote=1
+                        echo 0 > /sys/module/ged/parameters/gx_game_mode 2>/dev/null && wrote=1
+                        echo 1 > /sys/module/ged/parameters/boost_amp 2>/dev/null && wrote=1
+                        echo 1 > /sys/module/ged/parameters/ged_smart_boost 2>/dev/null && wrote=1
+                        echo 1 > /sys/kernel/ged/hal/gpu_boost_level 2>/dev/null && wrote=1
+                    elif [ "$safeLevel" -ge "2" ]; then
+                        echo 2 > /sys/module/ged/parameters/ged_boost_enable 2>/dev/null && wrote=1
+                        echo 1 > /sys/module/ged/parameters/gx_game_mode 2>/dev/null && wrote=1
+                        echo 2 > /sys/module/ged/parameters/boost_amp 2>/dev/null && wrote=1
+                        echo 1 > /sys/module/ged/parameters/gx_boost_on 2>/dev/null && wrote=1
+                        echo 1 > /sys/module/ged/parameters/enable_gpu_boost 2>/dev/null && wrote=1
+                        echo 1 > /sys/module/ged/parameters/ged_smart_boost 2>/dev/null && wrote=1
+                        echo 2 > /sys/kernel/ged/hal/gpu_boost_level 2>/dev/null && wrote=1
                     fi
-                    echo ok
-                else
-                    echo ok
                 fi
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            val scriptOk = Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val scriptRes = Shell.cmd(script).exec()
+            val scriptOk = scriptRes.isSuccess && scriptRes.out.any { it.trim() == "ok" }
             scriptOk || adapterRes is WriteResult.Applied
         } catch (e: Exception) { false }
     }
@@ -77,9 +76,10 @@ internal object LynxGpuControlRepository {
 
             // Tier 0: Direct Native lynxd invocation (Updates config.json + KGSL pwrlevels + devfreq atomics)
             val lynxdPath = LynxRepository.getLynxdPath()
+            val qLynxd = ShellEscape.quote(lynxdPath)
             val minArg = minMhzVal ?: 0
             val maxArg = maxMhzVal ?: 0
-            val lynxRes = Shell.cmd("[ -x '$lynxdPath' ] && '$lynxdPath' gpu set-freq $minArg $maxArg").exec()
+            val lynxRes = Shell.cmd("[ -x $qLynxd ] && $qLynxd gpu set-freq $minArg $maxArg").exec()
             if (lynxRes.isSuccess && lynxRes.out.any { !it.contains("not exposed") }) {
                 return@withContext true
             }
@@ -89,14 +89,12 @@ internal object LynxGpuControlRepository {
 
             val isLock = minMhzVal != null && maxMhzVal != null && minMhzVal == maxMhzVal
             val script = """
+                wrote=0
                 if [ -d /sys/class/kgsl/kgsl-3d0 ]; then
                     K="/sys/class/kgsl/kgsl-3d0"
                     D="/sys/class/kgsl/kgsl-3d0/devfreq"
                     [ ! -d "${'$'}D" ] && D=${'$'}(ls -d /sys/class/devfreq/*kgsl-3d0* /sys/devices/platform/soc/*.qcom,kgsl-3d0/devfreq/* 2>/dev/null | head -n 1)
                     avail=${'$'}(cat "${'$'}K/gpu_available_frequencies" "${'$'}D/available_frequencies" "${'$'}K/freq_table_mhz" 2>/dev/null)
-                    if [ -d /proc/device-tree/soc/qcom,kgsl-3d0@5000000/qcom,gpu-pwrlevel-binsoc ] || [ -d /proc/device-tree/soc/*kgsl*/qcom,gpu-pwrlevel-binsoc ]; then
-                        avail="750000000 700000000 647000000 ${'$'}avail"
-                    fi
                     unit_mult=1000000
                     for tok in ${'$'}avail; do
                         if [ "${'$'}tok" -gt 10000000 ] 2>/dev/null; then unit_mult=1000000; break; fi
@@ -107,14 +105,14 @@ internal object LynxGpuControlRepository {
                     chmod 644 "${'$'}D/min_freq" 2>/dev/null; echo 0 > "${'$'}D/min_freq" 2>/dev/null
                     ${if (maxMhzVal != null) """
                         maxVal=$(( $maxMhzVal * unit_mult ))
-                        chmod 644 "${'$'}D/max_freq" 2>/dev/null; echo "${'$'}maxVal" > "${'$'}D/max_freq" 2>/dev/null
-                        echo $maxMhzVal > "${'$'}K/max_clock_mhz" 2>/dev/null
-                        echo $(( $maxMhzVal * 1000000 )) > "${'$'}K/max_gpuclk" 2>/dev/null
+                        chmod 644 "${'$'}D/max_freq" 2>/dev/null; echo "${'$'}maxVal" > "${'$'}D/max_freq" 2>/dev/null && wrote=1
+                        echo $maxMhzVal > "${'$'}K/max_clock_mhz" 2>/dev/null && wrote=1
+                        echo $(( $maxMhzVal * 1000000 )) > "${'$'}K/max_gpuclk" 2>/dev/null && wrote=1
                     """ else ""}
                     ${if (minMhzVal != null) """
                         minVal=$(( $minMhzVal * unit_mult ))
-                        chmod 644 "${'$'}D/min_freq" 2>/dev/null; echo "${'$'}minVal" > "${'$'}D/min_freq" 2>/dev/null
-                        echo $minMhzVal > "${'$'}K/min_clock_mhz" 2>/dev/null
+                        chmod 644 "${'$'}D/min_freq" 2>/dev/null; echo "${'$'}minVal" > "${'$'}D/min_freq" 2>/dev/null && wrote=1
+                        echo $minMhzVal > "${'$'}K/min_clock_mhz" 2>/dev/null && wrote=1
                     """ else ""}
                     pwr_idx=0
                     max_pwr_idx=""
@@ -139,94 +137,103 @@ internal object LynxGpuControlRepository {
                     [ "${'$'}lowest_idx" -lt 0 ] && lowest_idx=0
                     chmod 644 "${'$'}K/min_pwrlevel" "${'$'}K/max_pwrlevel" "${'$'}K/default_pwrlevel" 2>/dev/null
                     echo "${'$'}lowest_idx" > "${'$'}K/min_pwrlevel" 2>/dev/null
-                    [ -n "${'$'}max_pwr_idx" ] && echo "${'$'}max_pwr_idx" > "${'$'}K/max_pwrlevel" 2>/dev/null
+                    [ -n "${'$'}max_pwr_idx" ] && echo "${'$'}max_pwr_idx" > "${'$'}K/max_pwrlevel" 2>/dev/null && wrote=1
                     safe_min_pwr=${'$'}{min_pwr_idx:-${'$'}lowest_idx}
                     [ -n "${'$'}max_pwr_idx" ] && [ "${'$'}safe_min_pwr" -lt "${'$'}max_pwr_idx" ] && safe_min_pwr=${'$'}max_pwr_idx
-                    echo "${'$'}safe_min_pwr" > "${'$'}K/min_pwrlevel" 2>/dev/null
+                    echo "${'$'}safe_min_pwr" > "${'$'}K/min_pwrlevel" 2>/dev/null && wrote=1
                     [ -n "${'$'}max_pwr_idx" ] && echo "${'$'}max_pwr_idx" > "${'$'}K/default_pwrlevel" 2>/dev/null
                     echo 1 > "${'$'}K/pwrscale" 2>/dev/null
-                    echo ok
                 elif [ -d /proc/gpufreq ] || [ -d /sys/module/ged ] || [ -d /sys/kernel/ged/hal ]; then
                     ${if (isLock && maxMhzVal != null) """
                         lockKhz=${maxMhzVal * 1000}
-                        [ -e /proc/gpufreq/gpufreq_opp_freq ] && echo ${'$'}lockKhz > /proc/gpufreq/gpufreq_opp_freq 2>/dev/null
-                        [ -e /proc/gpufreqv2/gpufreq_opp_freq ] && echo ${'$'}lockKhz > /proc/gpufreqv2/gpufreq_opp_freq 2>/dev/null
+                        [ -e /proc/gpufreq/gpufreq_opp_freq ] && echo ${'$'}lockKhz > /proc/gpufreq/gpufreq_opp_freq 2>/dev/null && wrote=1
+                        [ -e /proc/gpufreqv2/gpufreq_opp_freq ] && echo ${'$'}lockKhz > /proc/gpufreqv2/gpufreq_opp_freq 2>/dev/null && wrote=1
                     """ else """
-                        [ -e /proc/gpufreq/gpufreq_opp_freq ] && echo 0 > /proc/gpufreq/gpufreq_opp_freq 2>/dev/null
-                        [ -e /proc/gpufreqv2/gpufreq_opp_freq ] && echo 0 > /proc/gpufreqv2/gpufreq_opp_freq 2>/dev/null
+                        [ -e /proc/gpufreq/gpufreq_opp_freq ] && echo 0 > /proc/gpufreq/gpufreq_opp_freq 2>/dev/null && wrote=1
+                        [ -e /proc/gpufreqv2/gpufreq_opp_freq ] && echo 0 > /proc/gpufreqv2/gpufreq_opp_freq 2>/dev/null && wrote=1
                     """}
                     ${if (minHz != null) """
                         minKhz=${if (minHz > 1_000_000L) minHz / 1000L else if (minHz < 10_000L) minHz * 1000L else minHz}
                         minIdx=${'$'}(awk -F'[][]' -v f="freq = ${'$'}minKhz," '${'$'}0 ~ f {print int(${'$'}2); exit}' /proc/gpufreq/gpufreq_opp_dump /proc/gpufreqv2/gpu_working_opp_table /proc/gpufreqv2/gpufreq_opp_dump 2>/dev/null)
-                        [ -n "${'$'}minIdx" ] && echo ${'$'}minIdx > /sys/kernel/ged/hal/custom_boost_gpu_freq 2>/dev/null
+                        [ -n "${'$'}minIdx" ] && echo ${'$'}minIdx > /sys/kernel/ged/hal/custom_boost_gpu_freq 2>/dev/null && wrote=1
                         chmod 644 /sys/module/ged/parameters/gpu_bottom_freq 2>/dev/null
-                        echo ${'$'}minKhz > /sys/module/ged/parameters/gpu_bottom_freq 2>/dev/null
+                        echo ${'$'}minKhz > /sys/module/ged/parameters/gpu_bottom_freq 2>/dev/null && wrote=1
                         chmod 644 /sys/module/ged/parameters/gpu_cust_boost_freq 2>/dev/null
-                        echo ${'$'}minKhz > /sys/module/ged/parameters/gpu_cust_boost_freq 2>/dev/null
+                        echo ${'$'}minKhz > /sys/module/ged/parameters/gpu_cust_boost_freq 2>/dev/null && wrote=1
                     """ else ""}
                     ${if (maxHz != null) """
                         maxKhz=${if (maxHz > 1_000_000L) maxHz / 1000L else if (maxHz < 10_000L) maxHz * 1000L else maxHz}
                         maxIdx=${'$'}(awk -F'[][]' -v f="freq = ${'$'}maxKhz," '${'$'}0 ~ f {print int(${'$'}2); exit}' /proc/gpufreq/gpufreq_opp_dump /proc/gpufreqv2/gpu_working_opp_table /proc/gpufreqv2/gpufreq_opp_dump 2>/dev/null)
-                        [ -n "${'$'}maxIdx" ] && echo ${'$'}maxIdx > /sys/kernel/ged/hal/custom_upbound_gpu_freq 2>/dev/null
+                        [ -n "${'$'}maxIdx" ] && echo ${'$'}maxIdx > /sys/kernel/ged/hal/custom_upbound_gpu_freq 2>/dev/null && wrote=1
                         chmod 644 /sys/module/ged/parameters/gpu_cust_upbound_freq 2>/dev/null
-                        echo ${'$'}maxKhz > /sys/module/ged/parameters/gpu_cust_upbound_freq 2>/dev/null
+                        echo ${'$'}maxKhz > /sys/module/ged/parameters/gpu_cust_upbound_freq 2>/dev/null && wrote=1
                     """ else ""}
-                    echo ok
                 else
                     devpath=""
                     for d in /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali* /sys/class/devfreq/*sgpu*; do
                         if [ -d "${'$'}d" ]; then devpath="${'$'}d"; break; fi
                     done
                     if [ -n "${'$'}devpath" ]; then
-                        ${if (minHz != null) "chmod 644 \$devpath/min_freq 2>/dev/null; echo $minHz > \$devpath/min_freq 2>/dev/null;" else ""}
-                        ${if (maxHz != null) "chmod 644 \$devpath/max_freq 2>/dev/null; echo $maxHz > \$devpath/max_freq 2>/dev/null;" else ""}
-                        echo ok
-                    else
-                        echo unsupported
+                        ${if (minHz != null) "chmod 644 \"\$devpath/min_freq\" 2>/dev/null; echo $minHz > \"\$devpath/min_freq\" 2>/dev/null && wrote=1;" else ""}
+                        ${if (maxHz != null) "chmod 644 \"\$devpath/max_freq\" 2>/dev/null; echo $maxHz > \"\$devpath/max_freq\" 2>/dev/null && wrote=1;" else ""}
                     fi
                 fi
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
     suspend fun setGpuGovernor(governor: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val raw = governor.trim()
-            val cleanGov = if (raw.startsWith("ged_mode_")) raw.removePrefix("ged_mode_")
-                           else raw.split(Regex("[\\s•]+")).firstOrNull()?.trim() ?: raw
+            val cleanGov = (if (raw.startsWith("ged_mode_")) raw.removePrefix("ged_mode_")
+                           else raw.split(Regex("[\\s•]+")).firstOrNull()?.trim() ?: raw)
+                .replace(Regex("[^a-zA-Z0-9_-]"), "")
+            if (cleanGov.isBlank()) return@withContext false
+            val qGov = ShellEscape.quote(cleanGov)
             val adapterRes = GpuBackendManager.getActiveAdapter().setGovernor(cleanGov)
             if (adapterRes !is WriteResult.Rejected) return@withContext true
 
             val script = """
+                wrote=0
                 if [ -d /sys/class/kgsl/kgsl-3d0/devfreq ]; then
                     chmod 644 /sys/class/kgsl/kgsl-3d0/devfreq/governor 2>/dev/null
-                    echo '$cleanGov' > /sys/class/kgsl/kgsl-3d0/devfreq/governor 2>/dev/null
-                    echo ok
+                    if printf '%s\n' $qGov > /sys/class/kgsl/kgsl-3d0/devfreq/governor 2>/dev/null && \
+                       [ "${'$'}(cat /sys/class/kgsl/kgsl-3d0/devfreq/governor 2>/dev/null)" = $qGov ]; then
+                        wrote=1
+                    fi
                 elif [ -d /sys/kernel/ged/hal ]; then
                     dfPath=${'$'}(ls -d /sys/class/devfreq/*mali* /sys/class/devfreq/*gpu* 2>/dev/null | head -n 1)
                     if [ -n "${'$'}dfPath" ] && [ -f "${'$'}dfPath/governor" ]; then
                         chmod 644 "${'$'}dfPath/governor" 2>/dev/null
-                        echo '$cleanGov' > "${'$'}dfPath/governor" 2>/dev/null
-                    else
-                        echo '$cleanGov' > /sys/kernel/ged/hal/dvfs_loading_mode 2>/dev/null
+                        if printf '%s\n' $qGov > "${'$'}dfPath/governor" 2>/dev/null && \
+                           [ "${'$'}(cat "${'$'}dfPath/governor" 2>/dev/null)" = $qGov ]; then
+                            wrote=1
+                        fi
+                    elif [ -f /sys/kernel/ged/hal/dvfs_loading_mode ]; then
+                        if printf '%s\n' $qGov > /sys/kernel/ged/hal/dvfs_loading_mode 2>/dev/null; then
+                            wrote=1
+                        fi
                     fi
-                    echo ok
                 else
                     devpath=""
                     for d in /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali* /sys/class/devfreq/*sgpu*; do
                         if [ -d "${'$'}d" ]; then devpath="${'$'}d"; break; fi
                     done
-                    if [ -n "${'$'}devpath" ]; then
+                    if [ -n "${'$'}devpath" ] && [ -f "${'$'}devpath/governor" ]; then
                         chmod 644 "${'$'}devpath/governor" 2>/dev/null
-                        echo '$cleanGov' > "${'$'}devpath/governor" 2>/dev/null
-                        echo ok
-                    else
-                        echo unsupported
+                        if printf '%s\n' $qGov > "${'$'}devpath/governor" 2>/dev/null && \
+                           [ "${'$'}(cat "${'$'}devpath/governor" 2>/dev/null)" = $qGov ]; then
+                            wrote=1
+                        fi
                     fi
                 fi
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
@@ -236,31 +243,30 @@ internal object LynxGpuControlRepository {
 
             val limitEnable = if (enabled) 0 else 1
             val script = """
+                wrote=0
                 if [ -d /sys/class/kgsl/kgsl-3d0 ]; then
                     chmod 644 /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel 2>/dev/null
                     chmod 644 /sys/class/kgsl/kgsl-3d0/throttling 2>/dev/null
-                    echo $limitEnable > /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel 2>/dev/null
-                    echo $limitEnable > /sys/class/kgsl/kgsl-3d0/throttling 2>/dev/null
-                    echo ok
+                    echo $limitEnable > /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel 2>/dev/null && wrote=1
+                    echo $limitEnable > /sys/class/kgsl/kgsl-3d0/throttling 2>/dev/null && wrote=1
                 elif [ -f /proc/gpufreq/gpufreq_limit_table ] || [ -f /proc/gpufreqv2/gpufreq_power_limited ] || [ -d /sys/kernel/fpsgo ]; then
                     if [ -f /proc/gpufreq/gpufreq_limit_table ]; then
                         for id in 3 4 5 6 7; do
-                            echo "${'$'}id $limitEnable $limitEnable" > /proc/gpufreq/gpufreq_limit_table 2>/dev/null
+                            echo "${'$'}id $limitEnable $limitEnable" > /proc/gpufreq/gpufreq_limit_table 2>/dev/null && wrote=1
                         done
                     fi
                     if [ -f /proc/gpufreqv2/gpufreq_power_limited ]; then
-                        echo "ignore_thermal_protect ${if (enabled) 1 else 0}" > /proc/gpufreqv2/gpufreq_power_limited 2>/dev/null
-                        echo "ignore_pbm_limited ${if (enabled) 1 else 0}" > /proc/gpufreqv2/gpufreq_power_limited 2>/dev/null
+                        echo "ignore_thermal_protect ${if (enabled) 1 else 0}" > /proc/gpufreqv2/gpufreq_power_limited 2>/dev/null && wrote=1
+                        echo "ignore_pbm_limited ${if (enabled) 1 else 0}" > /proc/gpufreqv2/gpufreq_power_limited 2>/dev/null && wrote=1
                     fi
-                    echo $limitEnable > /sys/module/fbt_cpu/parameters/thrm_limit_cpu 2>/dev/null
-                    echo $limitEnable > /sys/kernel/fpsgo/fbt/thrm_limit_cpu 2>/dev/null
-                    echo $limitEnable > /sys/kernel/eara_thermal/enable 2>/dev/null
-                    echo ok
-                else
-                    echo unsupported
+                    echo $limitEnable > /sys/module/fbt_cpu/parameters/thrm_limit_cpu 2>/dev/null && wrote=1
+                    echo $limitEnable > /sys/kernel/fpsgo/fbt/thrm_limit_cpu 2>/dev/null && wrote=1
+                    echo $limitEnable > /sys/kernel/eara_thermal/enable 2>/dev/null && wrote=1
                 fi
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            val scriptOk = Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val scriptRes = Shell.cmd(script).exec()
+            val scriptOk = scriptRes.isSuccess && scriptRes.out.any { it.trim() == "ok" }
             scriptOk || adapterRes is WriteResult.Applied
         } catch (e: Exception) { false }
     }
@@ -269,103 +275,126 @@ internal object LynxGpuControlRepository {
         try {
             val valStr = if (enabled) "1" else "0"
             val script = """
+                wrote=0
                 if [ -d /sys/class/kgsl/kgsl-3d0 ]; then
-                    chmod 644 /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null
-                    chmod 644 /sys/class/kgsl/kgsl-3d0/force_clk_on 2>/dev/null
-                    chmod 644 /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null
-                    chmod 644 /sys/class/kgsl/kgsl-3d0/force_no_nap 2>/dev/null
-                    echo $valStr > /sys/class/kgsl/kgsl-3d0/force_bus_on 2>/dev/null
-                    echo $valStr > /sys/class/kgsl/kgsl-3d0/force_clk_on 2>/dev/null
-                    echo $valStr > /sys/class/kgsl/kgsl-3d0/force_rail_on 2>/dev/null
-                    echo $valStr > /sys/class/kgsl/kgsl-3d0/force_no_nap 2>/dev/null
-                    echo ok
-                else
-                    echo unsupported
+                    for f in force_bus_on force_clk_on force_rail_on force_no_nap; do
+                        node="/sys/class/kgsl/kgsl-3d0/${'$'}f"
+                        if [ -f "${'$'}node" ]; then
+                            chmod 644 "${'$'}node" 2>/dev/null
+                            echo $valStr > "${'$'}node" 2>/dev/null && wrote=1
+                        fi
+                    done
                 fi
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
     suspend fun setGpuFramePacing(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
         try {
             val valStr = if (enabled) "1" else "0"
+            // Match lynxd (translator.rs/game.rs) 3-token gpu_block_boost format, falling back to 1-token only if kernel rejects
+            val blockBoostVal = if (enabled) "1 1 -1" else "0 0 -1"
             val script = """
+                wrote=0
                 if [ -d /sys/kernel/fpsgo/common ] || [ -d /sys/kernel/fpsgo/fbt ]; then
-                    echo $valStr > /sys/kernel/fpsgo/common/gpu_block_boost 2>/dev/null
-                    echo $valStr > /sys/kernel/fpsgo/common/fpsgo_enable 2>/dev/null
-                    echo $valStr > /sys/kernel/fpsgo/fbt/boost_ta 2>/dev/null
-                    echo ok
-                else
-                    echo unsupported
+                    if [ -e /sys/kernel/fpsgo/common/gpu_block_boost ]; then
+                        (printf '%s\n' '$blockBoostVal' > /sys/kernel/fpsgo/common/gpu_block_boost 2>/dev/null || \
+                         printf '%s\n' '$valStr' > /sys/kernel/fpsgo/common/gpu_block_boost 2>/dev/null) && wrote=1
+                    fi
+                    if [ -e /sys/kernel/fpsgo/common/fpsgo_enable ]; then
+                        echo $valStr > /sys/kernel/fpsgo/common/fpsgo_enable 2>/dev/null && wrote=1
+                    fi
+                    if [ -e /sys/kernel/fpsgo/fbt/boost_ta ]; then
+                        echo $valStr > /sys/kernel/fpsgo/fbt/boost_ta 2>/dev/null && wrote=1
+                    fi
                 fi
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
     suspend fun setGpuIdleTimer(ms: Int): Boolean = withContext(Dispatchers.IO) {
         try {
+            val safeMs = ms.coerceIn(0, 10000)
             val script = """
                 if [ -f /sys/class/kgsl/kgsl-3d0/idle_timer ]; then
                     chmod 644 /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null
-                    echo $ms > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null
-                    echo ok
-                else
-                    echo unsupported
+                    if echo $safeMs > /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null && \
+                       [ "${'$'}(cat /sys/class/kgsl/kgsl-3d0/idle_timer 2>/dev/null)" = "$safeMs" ]; then
+                        echo ok
+                    fi
                 fi
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
     suspend fun setMaliDvfsMargin(margin: Int): Boolean = withContext(Dispatchers.IO) {
         try {
+            val safeMargin = margin.coerceIn(0, 100)
             val script = """
                 if [ -f /sys/kernel/ged/hal/dvfs_margin_value ]; then
                     chmod 644 /sys/kernel/ged/hal/dvfs_margin_value 2>/dev/null
-                    echo $margin > /sys/kernel/ged/hal/dvfs_margin_value 2>/dev/null
-                    echo ok
-                else
-                    echo unsupported
+                    if echo $safeMargin > /sys/kernel/ged/hal/dvfs_margin_value 2>/dev/null; then
+                        echo ok
+                    fi
                 fi
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
     suspend fun setAdrenoPwrLevel(pwrLevel: Int): Boolean = withContext(Dispatchers.IO) {
         try {
+            val safeLvl = pwrLevel.coerceIn(0, 16)
             val script = """
-                if [ -d /sys/class/kgsl/kgsl-3d0 ]; then
-                    chmod 644 /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null
-                    chmod 644 /sys/class/kgsl/kgsl-3d0/max_pwrlevel 2>/dev/null
-                    chmod 644 /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null
-                    echo $pwrLevel > /sys/class/kgsl/kgsl-3d0/min_pwrlevel 2>/dev/null
-                    echo $pwrLevel > /sys/class/kgsl/kgsl-3d0/max_pwrlevel 2>/dev/null
-                    echo $pwrLevel > /sys/class/kgsl/kgsl-3d0/default_pwrlevel 2>/dev/null
-                    echo ok
-                else
-                    echo unsupported
+                K="/sys/class/kgsl/kgsl-3d0"
+                wrote=0
+                if [ -d "${'$'}K" ]; then
+                    chmod 644 "${'$'}K/min_pwrlevel" "${'$'}K/max_pwrlevel" "${'$'}K/default_pwrlevel" 2>/dev/null
+                    num_p=${'$'}(cat "${'$'}K/num_pwrlevels" 2>/dev/null | tr -dc '0-9')
+                    lvl=$safeLvl
+                    if [ -n "${'$'}num_p" ] && [ "${'$'}num_p" -gt 0 ] 2>/dev/null; then
+                        lowest=$((num_p - 1))
+                        [ "${'$'}lvl" -gt "${'$'}lowest" ] && lvl=${'$'}lowest
+                    else
+                        lowest=${'$'}lvl
+                    fi
+                    # Relax bounds first (KGSL invariant: max_pwrlevel <= min_pwrlevel, 0 = highest clock)
+                    echo 0 > "${'$'}K/max_pwrlevel" 2>/dev/null
+                    echo "${'$'}lowest" > "${'$'}K/min_pwrlevel" 2>/dev/null
+                    echo "${'$'}lvl" > "${'$'}K/max_pwrlevel" 2>/dev/null && wrote=1
+                    echo "${'$'}lvl" > "${'$'}K/min_pwrlevel" 2>/dev/null && wrote=1
+                    echo "${'$'}lvl" > "${'$'}K/default_pwrlevel" 2>/dev/null && wrote=1
                 fi
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
     suspend fun setAdrenoTzTargetLoad(targetLoad: Int): Boolean = withContext(Dispatchers.IO) {
         try {
+            val safeLoad = targetLoad.coerceIn(1, 100)
             val script = """
                 node="/sys/class/kgsl/kgsl-3d0/pwrscale/trustzone/target_load"
                 if [ -f "${'$'}node" ]; then
                     chmod 644 "${'$'}node" 2>/dev/null
-                    echo $targetLoad > "${'$'}node" 2>/dev/null
-                    echo ok
-                else
-                    echo unsupported
+                    if echo $safeLoad > "${'$'}node" 2>/dev/null; then
+                        echo ok
+                    fi
                 fi
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
@@ -373,20 +402,20 @@ internal object LynxGpuControlRepository {
         try {
             val v = if (enabled) "1" else "0"
             val script = """
+                wrote=0
                 if [ -d /sys/class/kgsl/kgsl-3d0 ]; then
                     for f in force_rail_on force_bus_on force_clk_on; do
                         node="/sys/class/kgsl/kgsl-3d0/${'$'}f"
                         if [ -f "${'$'}node" ]; then
                             chmod 644 "${'$'}node" 2>/dev/null
-                            echo $v > "${'$'}node" 2>/dev/null
+                            echo $v > "${'$'}node" 2>/dev/null && wrote=1
                         fi
                     done
-                    echo ok
-                else
-                    echo unsupported
                 fi
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
@@ -394,65 +423,104 @@ internal object LynxGpuControlRepository {
         try {
             val v = if (enabled) "1" else "0"
             val script = """
+                wrote=0
                 for n in /sys/kernel/fpsgo/fbt/ultra_rescue /sys/kernel/fpsgo/common/ultra_rescue; do
                     if [ -e "${'$'}n" ]; then
-                        echo $v > "${'$'}n" 2>/dev/null
+                        echo $v > "${'$'}n" 2>/dev/null && wrote=1
                     fi
                 done
-                echo ok
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
     suspend fun setMaliCoreMask(unmaskAll: Boolean): Boolean = withContext(Dispatchers.IO) {
         try {
+            val cpuCount = Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
+            val fullCpuMask = (1 shl cpuCount) - 1
+            val halfCpuMask = (1 shl (cpuCount / 2).coerceAtLeast(1)) - 1
+            val fallbackHex = if (unmaskAll) "0x${fullCpuMask.toString(16).uppercase()}" else "0x${halfCpuMask.toString(16).uppercase()}"
             val script = """
+                wrote=0
                 for mask in /sys/devices/platform/*mali*/core_mask /sys/devices/platform/soc/*mali*/core_mask /sys/class/misc/mali0/device/core_mask; do
                     if [ -f "${'$'}mask" ]; then
+                        dir=${'$'}(dirname "${'$'}mask")
+                        target='$fallbackHex'
+                        if [ -r "${'$'}dir/shader_present" ]; then
+                            sp=${'$'}(cat "${'$'}dir/shader_present" 2>/dev/null | awk '{print ${'$'}1}')
+                            case "${'$'}sp" in
+                                0x*|0X*)
+                                    if [ "$unmaskAll" = "true" ]; then
+                                        target="${'$'}sp"
+                                    else
+                                        sp_dec=${'$'}((sp))
+                                        if [ "${'$'}sp_dec" -gt 1 ] 2>/dev/null; then
+                                            half_dec=${'$'}((sp_dec & (sp_dec >> 1)))
+                                            [ "${'$'}half_dec" -le 0 ] && half_dec=1
+                                            target=${'$'}(printf '0x%X' "${'$'}half_dec")
+                                        else
+                                            target="${'$'}sp"
+                                        fi
+                                    fi
+                                    ;;
+                            esac
+                        fi
                         chmod 644 "${'$'}mask" 2>/dev/null
-                        echo ${if (unmaskAll) "0xFF" else "0x0F"} > "${'$'}mask" 2>/dev/null
+                        if printf '%s\n' "${'$'}target" > "${'$'}mask" 2>/dev/null; then
+                            wrote=1
+                        fi
                     fi
                 done
-                echo ok
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
     suspend fun setMaliPowerPolicy(policy: String): Boolean = withContext(Dispatchers.IO) {
         try {
+            val cleanPolicy = policy.trim().replace(Regex("[^a-zA-Z0-9_-]"), "")
+            if (cleanPolicy.isBlank()) return@withContext false
+            val qPolicy = ShellEscape.quote(cleanPolicy)
+            val alwaysOnVal = if (cleanPolicy == "always_on") "1" else "0"
             val script = """
+                wrote=0
                 for pol in /sys/devices/platform/*mali*/power_policy /sys/devices/platform/soc/*mali*/power_policy /sys/class/misc/mali0/device/power_policy; do
                     if [ -f "${'$'}pol" ]; then
                         chmod 644 "${'$'}pol" 2>/dev/null
-                        echo "$policy" > "${'$'}pol" 2>/dev/null
+                        if printf '%s\n' $qPolicy > "${'$'}pol" 2>/dev/null; then
+                            cur=${'$'}(cat "${'$'}pol" 2>/dev/null)
+                            case "${'$'}cur" in
+                                *\[$cleanPolicy\]*|$cleanPolicy) wrote=1 ;;
+                            esac
+                        fi
                     fi
                 done
                 if [ -e /proc/mali/always_on ]; then
-                    echo ${if (policy == "always_on") "1" else "0"} > /proc/mali/always_on 2>/dev/null
+                    echo $alwaysOnVal > /proc/mali/always_on 2>/dev/null && wrote=1
                 fi
-                echo ok
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
     suspend fun setGpuPowerPolicy(policy: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            val adapterRes = GpuBackendManager.getActiveAdapter().applyPowerPolicy(policy)
+            val cleanPolicy = policy.trim().replace(Regex("[^a-zA-Z0-9_-]"), "")
+            if (cleanPolicy.isBlank()) return@withContext false
+            val adapterRes = GpuBackendManager.getActiveAdapter().applyPowerPolicy(cleanPolicy)
             if (adapterRes !is WriteResult.Rejected) return@withContext true
 
-            val isPerf = policy == "always_on"
-            setMaliPowerPolicy(policy)
-            if (isPerf) {
-                setGpuGovernor("1")
-                setGpuIdleTimer(80)
-            } else {
-                setGpuGovernor("0")
-                setGpuIdleTimer(20)
-            }
-            true
+            val isPerf = cleanPolicy == "always_on"
+            val maliOk = setMaliPowerPolicy(cleanPolicy)
+            val boostOk = setGpuBoostLevel(if (isPerf) 2 else 0)
+            val idleOk = setGpuIdleTimer(if (isPerf) 80 else 20)
+            maliOk || boostOk || idleOk
         } catch (e: Exception) { false }
     }
 

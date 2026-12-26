@@ -55,7 +55,12 @@ impl MtkHardware {
     // ── MediaTek GPUFreq v1 & v2 ────────────────────────────────────────────
     pub const GPUFREQ_VAR_DUMP: &'static str = "/proc/gpufreq/gpufreq_var_dump";
     pub const GPUFREQ_OPP_FREQ: &'static str = "/proc/gpufreq/gpufreq_opp_freq";
+    pub const GPUFREQ_LIMIT_TABLE: &'static str = "/proc/gpufreq/gpufreq_limit_table";
+    pub const GPUFREQV2_VAR_DUMP: &'static str = "/proc/gpufreqv2/gpufreq_var_dump";
     pub const GPUFREQV2_OPP_FREQ: &'static str = "/proc/gpufreqv2/gpufreq_opp_freq";
+    pub const GPUFREQV2_WORKING_OPP_TABLE: &'static str = "/proc/gpufreqv2/gpu_working_opp_table";
+    pub const GPUFREQV2_OPP_DUMP: &'static str = "/proc/gpufreqv2/gpufreq_opp_dump";
+    pub const GPUFREQV2_POWER_LIMITED: &'static str = "/proc/gpufreqv2/gpufreq_power_limited";
 
     // ── MediaTek FPSGO Frame Pacer ──────────────────────────────────────────
     pub const FPSGO_ENABLE: &'static str = "/sys/kernel/fpsgo/common/fpsgo_enable";
@@ -80,7 +85,83 @@ impl MtkHardware {
     }
 
     pub fn is_gpufreq_available() -> bool {
-        Path::new(Self::GPUFREQ_VAR_DUMP).exists() || Path::new(Self::GPUFREQ_OPP_FREQ).exists()
+        Path::new(Self::GPUFREQ_VAR_DUMP).exists()
+            || Path::new(Self::GPUFREQ_OPP_FREQ).exists()
+            || Path::new(Self::GPUFREQV2_OPP_FREQ).exists()
+            || Path::new(Self::GPUFREQV2_WORKING_OPP_TABLE).exists()
+            || Path::new(Self::GPUFREQV2_OPP_DUMP).exists()
+    }
+
+    /// Returns existing GPUFreq fixed-OPP control nodes across legacy v1 and modern v2.
+    pub fn gpufreq_opp_freq_nodes() -> Vec<&'static str> {
+        let mut nodes = Vec::new();
+        for p in [Self::GPUFREQ_OPP_FREQ, Self::GPUFREQV2_OPP_FREQ] {
+            if Path::new(p).exists() {
+                nodes.push(p);
+            }
+        }
+        nodes
+    }
+
+    /// Writes fixed OPP freq (or `"0"` to unlock dynamic DVFS) to all available gpufreq v1/v2 nodes.
+    pub fn set_gpufreq_opp_freq(val: &str) -> bool {
+        let mut ok = false;
+        for node in Self::gpufreq_opp_freq_nodes() {
+            if Self::write_raw_node(node, val) {
+                ok = true;
+            }
+        }
+        ok
+    }
+
+    /// Applies or restores GPU thermal/PBM limiter bypass on both gpufreq v1 and gpufreqv2.
+    pub fn set_gpufreq_thermal_limit_bypass(bypass: bool) {
+        if Path::new(Self::GPUFREQ_LIMIT_TABLE).exists() {
+            if bypass {
+                let _ = Self::write_raw_node(Self::GPUFREQ_LIMIT_TABLE, "3 0 0");
+                let _ = Self::write_raw_node(Self::GPUFREQ_LIMIT_TABLE, "7 0 0");
+            } else {
+                let _ = Self::write_raw_node(Self::GPUFREQ_LIMIT_TABLE, "3 1 1");
+                let _ = Self::write_raw_node(Self::GPUFREQ_LIMIT_TABLE, "7 1 1");
+            }
+        }
+        if Path::new(Self::GPUFREQV2_POWER_LIMITED).exists() {
+            let flag = if bypass { "1" } else { "0" };
+            let _ = Self::write_raw_node(
+                Self::GPUFREQV2_POWER_LIMITED,
+                &format!("ignore_thermal_protect {}", flag),
+            );
+            let _ = Self::write_raw_node(
+                Self::GPUFREQV2_POWER_LIMITED,
+                &format!("ignore_pbm_limited {}", flag),
+            );
+        }
+    }
+
+    /// Parses a MediaTek PPM policy index dynamically from `/proc/ppm/policy_status` text
+    /// (e.g. `"[9] PPM_POLICY_SYS_BOOST: enabled"` -> `Some(9)`).
+    pub fn parse_ppm_policy_id(policy_status: &str, name_fragment: &str) -> Option<u32> {
+        let needle = name_fragment.to_ascii_uppercase();
+        for line in policy_status.lines() {
+            let upper = line.to_ascii_uppercase();
+            if !upper.contains(&needle) {
+                continue;
+            }
+            if let Some(start) = line.find('[') {
+                if let Some(end) = line[start + 1..].find(']') {
+                    if let Ok(idx) = line[start + 1..start + 1 + end].trim().parse::<u32>() {
+                        return Some(idx);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Resolves a MediaTek PPM policy ID dynamically from live `/proc/ppm/policy_status`.
+    pub fn resolve_ppm_policy_id(name_fragment: &str) -> Option<u32> {
+        let content = fs::read_to_string(Self::PPM_POLICY_STATUS).ok()?;
+        Self::parse_ppm_policy_id(&content, name_fragment)
     }
 
     pub fn is_perfmgr_available() -> bool {
@@ -165,28 +246,50 @@ impl MtkHardware {
     }
 
     fn read_gpufreq_var_dump_freq_khz() -> Option<u64> {
-        let content = fs::read_to_string(Self::GPUFREQ_VAR_DUMP).ok()?;
-        let mut sw_khz: Option<u64> = None;
-        for line in content.lines() {
-            if let Some(pos) = line.find("freq:") {
-                let prefix = &line[..pos];
-                let digits: String = line[pos + 5..]
+        for dump_path in [Self::GPUFREQ_VAR_DUMP, Self::GPUFREQV2_VAR_DUMP] {
+            let Ok(content) = fs::read_to_string(dump_path) else {
+                continue;
+            };
+            let mut sw_khz: Option<u64> = None;
+            for line in content.lines() {
+                if let Some(pos) = line.find("freq:") {
+                    let prefix = &line[..pos];
+                    let digits: String = line[pos + 5..]
+                        .trim_start()
+                        .chars()
+                        .take_while(|c| c.is_ascii_digit())
+                        .collect();
+                    if let Ok(khz) = digits.parse::<u64>() {
+                        if prefix.contains("(real)") {
+                            if khz > 0 {
+                                return Some(khz);
+                            }
+                        } else if khz > 0 && sw_khz.is_none() {
+                            sw_khz = Some(khz);
+                        }
+                    }
+                }
+            }
+            if sw_khz.is_some() {
+                return sw_khz;
+            }
+        }
+        // Fallback for gpufreqv2 kernels that expose frequency only in gpufreq_opp_freq ("freq = <khz>")
+        if let Ok(content) = fs::read_to_string(Self::GPUFREQV2_OPP_FREQ) {
+            if let Some(pos) = content.find("freq =") {
+                let digits: String = content[pos + 6..]
                     .trim_start()
                     .chars()
                     .take_while(|c| c.is_ascii_digit())
                     .collect();
                 if let Ok(khz) = digits.parse::<u64>() {
-                    if prefix.contains("(real)") {
-                        if khz > 0 {
-                            return Some(khz);
-                        }
-                    } else if khz > 0 && sw_khz.is_none() {
-                        sw_khz = Some(khz);
+                    if khz > 0 {
+                        return Some(khz);
                     }
                 }
             }
         }
-        sw_khz
+        None
     }
 
     /// Dynamically probes and caches the highest silicon-verified GPU OPP entry without hardcoding.
@@ -215,7 +318,8 @@ impl MtkHardware {
         let mut sorted = gpu.opp_table.clone();
         sorted.sort_by(|a, b| b.freq_khz.cmp(&a.freq_khz));
 
-        if Path::new(Self::LYNX_GPU_MAX_KHZ).exists() && Path::new(Self::GPUFREQ_OPP_FREQ).exists() {
+        let opp_nodes = Self::gpufreq_opp_freq_nodes();
+        if Path::new(Self::LYNX_GPU_MAX_KHZ).exists() && !opp_nodes.is_empty() {
             let mut verified: Option<GpuOppEntry> = None;
             for opp in &sorted {
                 // Avoid testing lower than boot baseline when boot baseline itself is valid.
@@ -227,7 +331,7 @@ impl MtkHardware {
                 }
                 let khz_s = opp.freq_khz.to_string();
                 let _ = Self::write_raw_node(Self::LYNX_GPU_MAX_KHZ, &khz_s);
-                let _ = Self::write_raw_node(Self::GPUFREQ_OPP_FREQ, &khz_s);
+                let _ = Self::set_gpufreq_opp_freq(&khz_s);
                 sleep(Duration::from_millis(2));
                 if let Some(actual_khz) = Self::read_gpufreq_var_dump_freq_khz() {
                     let delta = (actual_khz as i64 - opp.freq_khz as i64).abs();
@@ -237,7 +341,7 @@ impl MtkHardware {
                     }
                 }
             }
-            let _ = Self::write_raw_node(Self::GPUFREQ_OPP_FREQ, "0");
+            let _ = Self::set_gpufreq_opp_freq("0");
             Self::restore_orig_gpu_max_khz();
 
             if let Some(ref best) = verified {
@@ -355,5 +459,19 @@ impl MtkHardware {
             let val = if enable { "0" } else { "-1" };
             let _ = Self::write_raw_node(Self::DRAM_CTRL_DDR, val);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MtkHardware;
+
+    #[test]
+    fn parses_dynamic_ppm_policy_indices() {
+        let dump = "[0] PPM_POLICY_PTPOD: enabled\n[2] PPM_POLICY_FORCE_LIMIT: enabled\n[4] PPM_POLICY_PWR_THRO: enabled\n[10] PPM_POLICY_SYS_BOOST: disabled\n";
+        assert_eq!(MtkHardware::parse_ppm_policy_id(dump, "PPM_POLICY_FORCE_LIMIT"), Some(2));
+        assert_eq!(MtkHardware::parse_ppm_policy_id(dump, "PPM_POLICY_PWR_THRO"), Some(4));
+        assert_eq!(MtkHardware::parse_ppm_policy_id(dump, "PPM_POLICY_SYS_BOOST"), Some(10));
+        assert_eq!(MtkHardware::parse_ppm_policy_id(dump, "NONEXISTENT"), None);
     }
 }

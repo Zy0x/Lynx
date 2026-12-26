@@ -166,12 +166,15 @@ internal object LynxThermalControlRepository {
             collectSafeTripWrites(caps.zones, requestedMilliC, enableModes = true, outWrites = targetWrites)
 
             // 3. Vendor Optimizations for Thermal Stable
-            if (caps.socVendor == "qcom") {
+            val vLower = caps.socVendor.lowercase()
+            val isQcom = Regex("""\b(qcom|qualcomm|snapdragon)\b|\b(sm|sdm|msm)\d""").containsMatchIn(vLower)
+            val isMtk = Regex("""\b(mtk|mediatek|dimensity|helio)\b|\bmt\d""").containsMatchIn(vLower)
+            if (isQcom) {
                 if (caps.hasSconfig) {
                     targetWrites.add("/sys/class/thermal/thermal_message/sconfig" to "9")
                 }
                 targetWrites.add("/sys/class/kgsl/kgsl-3d0/thermal_pwrlevel" to "1")
-            } else if (caps.socVendor == "mediatek") {
+            } else if (isMtk) {
                 targetWrites.add("/proc/perfmgr/syslimiter/syslimiter_force_disable" to "1")
                 if (caps.hasClatm) {
                     targetWrites.add("/proc/driver/thermal/clatm_gpu_threshold" to "85 80")
@@ -207,7 +210,10 @@ internal object LynxThermalControlRepository {
             collectSafeTripWrites(caps.zones, 80_000L, enableModes = false, outWrites = targetWrites)
 
             // 2. Vendor Specific Hardware Safety Dominant
-            if (caps.socVendor == "qcom") {
+            val vLower = caps.socVendor.lowercase()
+            val isQcomVendor = Regex("""\b(qcom|qualcomm|snapdragon)\b|\b(sm|sdm|msm)\d""").containsMatchIn(vLower)
+            val isMtkVendor = Regex("""\b(mtk|mediatek|dimensity|helio)\b|\bmt\d""").containsMatchIn(vLower)
+            if (isQcomVendor) {
                 targetWrites.add("/sys/class/kgsl/kgsl-3d0/throttling" to "0")
                 targetWrites.add("/sys/class/kgsl/kgsl-3d0/thermal_pwrlevel" to "0")
                 if (caps.hasMsmThermal) {
@@ -217,7 +223,7 @@ internal object LynxThermalControlRepository {
                 if (caps.hasSconfig) {
                     targetWrites.add("/sys/class/thermal/thermal_message/sconfig" to "10")
                 }
-            } else if (caps.socVendor == "mediatek") {
+            } else if (isMtkVendor) {
                 targetWrites.add("/proc/cpufreq/cpufreq_imax_thermal_protect" to "0")
                 if (caps.hasPpm) {
                     targetWrites.add("/proc/ppm/policy_status" to "3 0")

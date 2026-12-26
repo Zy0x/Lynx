@@ -149,26 +149,26 @@ internal object LynxCpuCoreRepository {
             val script = """
                 if [ -f "$node" ]; then
                     chmod 644 "$node" 2>/dev/null
-                    echo $valStr > "$node" 2>/dev/null
+                    echo $valStr > "$node" 2>/dev/null && echo ok
                 fi
-                echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            Shell.cmd(script).exec().out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
     suspend fun setAllCpuCoresOnline(): Boolean = withContext(Dispatchers.IO) {
         try {
             val script = """
+                wrote=0
                 for node in /sys/devices/system/cpu/cpu[0-9]*/online; do
                     if [ -f "${'$'}node" ]; then
                         chmod 644 "${'$'}node" 2>/dev/null
-                        echo 1 > "${'$'}node" 2>/dev/null
+                        echo 1 > "${'$'}node" 2>/dev/null && wrote=1
                     fi
                 done
-                echo ok
+                [ "${'$'}wrote" = "1" ] && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            Shell.cmd(script).exec().out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 

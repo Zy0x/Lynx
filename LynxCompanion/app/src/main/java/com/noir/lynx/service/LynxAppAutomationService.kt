@@ -86,6 +86,8 @@ class LynxAppAutomationService : Service() {
                     action = LynxFloatingHudService.ACTION_RESTORE_DISPLAY
                 }
                 startService(restoreIntent)
+            }.onFailure {
+                Log.w(TAG, "Safe startService(RESTORE_DISPLAY) skipped: ${it.message}")
             }
         }
 
@@ -768,11 +770,83 @@ class LynxAppAutomationService : Service() {
         return alive
     }
 
+    private fun isTransientSystemOverlay(pkg: String): Boolean {
+        val base = pkg.substringBefore(':').trim().lowercase()
+        return base == "com.android.systemui" ||
+            base.startsWith("com.android.systemui.") ||
+            base == "com.android.permissioncontroller" ||
+            base == "com.google.android.permissioncontroller" ||
+            base == "com.android.packageinstaller" ||
+            base == "com.google.android.packageinstaller" ||
+            base == "com.android.intentresolver" ||
+            base == "com.android.vpndialogs" ||
+            base == "com.android.captiveportallogin" ||
+            base == "com.google.android.captiveportallogin"
+    }
+
+    private fun safeStartService(intent: Intent, foreground: Boolean = false) {
+        try {
+            if (foreground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "Background service start blocked (${intent.action}): ${e.message}")
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Service start denied (${intent.action}): ${e.message}")
+        } catch (e: Exception) {
+            Log.w(TAG, "Service start failed (${intent.action}): ${e.message}")
+        }
+    }
+
+    private suspend fun restoreOverridesBeforeSwitch(
+        keepAutoHud: Boolean,
+        keepHz: Boolean,
+        keepGpuFreq: Boolean,
+        keepGpuBoost: Boolean
+    ) {
+        if (!keepAutoHud) {
+            restoreOrStopAutoHud()
+        } else {
+            autoHudAttemptedPkg = null
+        }
+        if (!keepHz && appliedGameHzOverride) {
+            appliedGameHzOverride = false
+            if (LynxFloatingHudService.isHudProcessAlive(this@LynxAppAutomationService)) {
+                safeStartService(
+                    Intent(this@LynxAppAutomationService, LynxFloatingHudService::class.java).apply {
+                        action = LynxFloatingHudService.ACTION_RESTORE_DISPLAY
+                    }
+                )
+            }
+            val restoreHz = baselineRefreshRate ?: 120
+            LynxRepository.setDisplayRefreshRate(restoreHz, isAuto = baselineIsAutoRefreshRate, persistConfig = false)
+        }
+        if (!keepGpuFreq && appliedGameGpuOverride) {
+            appliedGameGpuOverride = false
+            LynxRepository.setGpuFreq(null, null)
+        }
+        if (!keepGpuBoost && appliedGameGpuBoostOverride) {
+            appliedGameGpuBoostOverride = false
+            val baseBoost = when (baselineProfile.lowercase()) {
+                "extreme", "performance" -> 2
+                "powersave" -> 0
+                else -> 1
+            }
+            LynxRepository.setGpuBoostLevel(baseBoost)
+        }
+    }
+
     private suspend fun handleForegroundPackage(pkg: String, pid: Int?) {
+        // Ignore transient SystemUI / permission / resolver overlays so game session never tears down
+        if (isTransientSystemOverlay(pkg)) {
+            return
+        }
         if (pkg == packageName || pkg.startsWith("$packageName:") || com.noir.lynx.LynxApp.isAppForeground) {
-            // Lynx Companion itself is currently active in foreground:
-            // Stand down watcher automation, restore baseline cleanly, and NEVER show visual toast over the app
-            if (activeCustomPkg != null) {
+            // Opening Lynx Companion stands down automation WITHOUT killing an active living game session
+            val livingGame = activeCustomPkg?.let { foregroundDetector.isTargetAppAlive(it, activeCustomPid) } == true
+            if (activeCustomPkg != null && !livingGame) {
                 cooldownJob?.cancel()
                 cooldownJob = null
                 val restoreTarget = baselineProfile.ifBlank { "balance" }
@@ -860,12 +934,33 @@ class LynxAppAutomationService : Service() {
             cooldownJob = null
 
             if (activeCustomPkg != pkg) {
-                if (activeCustomPkg == null) {
+                val prevPkg = activeCustomPkg
+                val ruleMinGpu = matchingRule.gpuMinFreqKhz?.takeIf { it > 0 }?.toLong()
+                val ruleMaxGpu = matchingRule.gpuMaxFreqKhz?.takeIf { it > 0 }?.toLong()
+                val ruleGpuBoost = matchingRule.gpuBoostLevel?.takeIf { it in 0..3 }
+                val nextHasHz = (matchingRule.targetRefreshRate ?: 0) > 0
+                val nextHasGpuFreq = matchingRule.adaptiveAuthority > 0 && (ruleMinGpu != null || ruleMaxGpu != null)
+                val nextHasGpuBoost = matchingRule.adaptiveAuthority > 0 && ruleGpuBoost != null
+
+                if (prevPkg == null) {
                     val current = LynxRepository.readBaselineProfile().ifBlank {
                         LynxRepository.readState().activeProfile
                     }
                     baselineProfile = if (current.isBlank() || current == "dormant") "balance" else current
                     captureDisplayBaseline()
+                } else {
+                    // Cleanly tear down Game A overrides BEFORE applying Game B (prevents Game A -> B leak!)
+                    if (!sessionOverridePkg.equals(pkg, ignoreCase = true)) {
+                        sessionOverridePkg = null
+                        sessionOverrideProfile = null
+                        Shell.cmd("rm -f /dev/lynx_hud_override /data/adb/lynx/hud_override 2>/dev/null").exec()
+                    }
+                    restoreOverridesBeforeSwitch(
+                        keepAutoHud = matchingRule.autoFloatingHud,
+                        keepHz = nextHasHz,
+                        keepGpuFreq = nextHasGpuFreq,
+                        keepGpuBoost = nextHasGpuBoost
+                    )
                 }
                 activeCustomPkg = pkg
                 activeCustomPid = pid
@@ -874,26 +969,18 @@ class LynxAppAutomationService : Service() {
 
                 if (matchingRule.autoFloatingHud) {
                     autoHudAttemptedPkg = pkg
-                    try {
-                        if (!android.provider.Settings.canDrawOverlays(this@LynxAppAutomationService)) {
-                            LynxRepository.grantOverlayPermission()
+                    if (!android.provider.Settings.canDrawOverlays(this@LynxAppAutomationService)) {
+                        runCatching { LynxRepository.grantOverlayPermission() }
+                    }
+                    val isHudAlreadyRunning = LynxFloatingHudService.isHudProcessAlive(this@LynxAppAutomationService)
+                    if (!isHudAlreadyRunning) {
+                        autoStartedHud = true
+                        previousHudMode = null
+                        // Respect the user's base default configured mode (Sidebar vs Floating)
+                        val hudIntent = Intent(this@LynxAppAutomationService, LynxFloatingHudService::class.java).apply {
+                            action = LynxFloatingHudService.ACTION_START
                         }
-                        val isHudAlreadyRunning = LynxFloatingHudService.isHudProcessAlive(this@LynxAppAutomationService)
-                        if (!isHudAlreadyRunning) {
-                            autoStartedHud = true
-                            previousHudMode = null
-                            // Respect the user's base default configured mode (Sidebar vs Floating)
-                            val hudIntent = Intent(this@LynxAppAutomationService, LynxFloatingHudService::class.java).apply {
-                                action = LynxFloatingHudService.ACTION_START
-                            }
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                startForegroundService(hudIntent)
-                            } else {
-                                startService(hudIntent)
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Failed to auto-activate HUD: ${e.message}")
+                        safeStartService(hudIntent, foreground = true)
                     }
                 }
 
@@ -906,10 +993,7 @@ class LynxAppAutomationService : Service() {
                     }
                 }
 
-                // Honor optional per-app GPU clock & boost rules (restored cleanly on exit).
-                val ruleMinGpu = matchingRule.gpuMinFreqKhz?.takeIf { it > 0 }?.toLong()
-                val ruleMaxGpu = matchingRule.gpuMaxFreqKhz?.takeIf { it > 0 }?.toLong()
-                val ruleGpuBoost = matchingRule.gpuBoostLevel?.takeIf { it in 0..3 }
+                // Honor optional per-app GPU clock & boost rules (restored cleanly on exit or Game A -> B switch).
                 if (matchingRule.adaptiveAuthority > 0 && (ruleMinGpu != null || ruleMaxGpu != null || ruleGpuBoost != null)) {
                     if (ruleMinGpu != null || ruleMaxGpu != null) {
                         appliedGameGpuOverride = true
@@ -956,11 +1040,7 @@ class LynxAppAutomationService : Service() {
                         val hudIntent = Intent(this@LynxAppAutomationService, LynxFloatingHudService::class.java).apply {
                             action = LynxFloatingHudService.ACTION_START
                         }
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            startForegroundService(hudIntent)
-                        } else {
-                            startService(hudIntent)
-                        }
+                        safeStartService(hudIntent, foreground = true)
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed to late-activate HUD after rule reload: ${e.message}")

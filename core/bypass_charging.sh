@@ -58,7 +58,7 @@ enable_bypass() {
     # 1. Direct Kernel Hardware Bypass Fast-Path (/proc/lynx/bypass_charging)
     # Jika kernel mengekspos node direct hardware bypass, hindari workaround legacy MTK/sysfs.
     if [ -e "/proc/lynx/bypass_charging" ]; then
-        chmod 666 /proc/lynx/bypass_charging 2>/dev/null
+        chmod 644 /proc/lynx/bypass_charging 2>/dev/null
         local err_msg
         if ! err_msg=$(printf '1' > /proc/lynx/bypass_charging 2>&1) || [ "$(cat /proc/lynx/bypass_charging 2>/dev/null | tr -d '\r\n')" != "1" ]; then
             rm -f /dev/lynx_bypass_active 2>/dev/null
@@ -133,35 +133,67 @@ enable_bypass() {
         echo 1 > /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
     fi
     if [ -f "/proc/driver/thermal/clabcct" ]; then
-        echo "0 1 42000 1000 200000 0 0" > /proc/driver/thermal/clabcct 2>/dev/null
+        cur_n=$(awk '{print NF}' /proc/driver/thermal/clabcct 2>/dev/null | head -n 1)
+        if [ "$cur_n" = "12" ]; then
+            echo "42000 1000 200000 0 0 0 1 1 0 0 0 0" > /proc/driver/thermal/clabcct 2>/dev/null
+        elif [ "$cur_n" = "9" ]; then
+            echo "42000 1000 200000 0 0 0 1 1 0" > /proc/driver/thermal/clabcct 2>/dev/null
+        else
+            echo "0 1 42000 1000 200000 0 0" > /proc/driver/thermal/clabcct 2>/dev/null
+        fi
     fi
     if [ -f "/proc/driver/thermal/clbcct" ]; then
         echo 3 > /proc/driver/thermal/clbcct 2>/dev/null
     fi
 
+    # Check whether device exposes a real hardware bypass node (vs single-path QCOM PMIC)
+    has_hw_bypass=0
+    for _bp in /sys/devices/platform/charger/bypass_charger \
+               /sys/class/power_supply/battery/device/smart_charging \
+               /sys/class/power_supply/battery/charging_limit_mode \
+               /sys/class/power_supply/battery/smart_charging_activation \
+               /sys/class/power_supply/battery/store_mode \
+               /sys/class/power_supply/battery/batt_slate_mode \
+               /sys/class/power_supply/battery/charge_stop_level; do
+        if [ -e "$_bp" ]; then has_hw_bypass=1; break; fi
+    done
+
     # Qualcomm Snapdragon Direct Power Path (NEVER set restricted_charging=1: drops FV to 4.20V Store Demo Mode!)
     if [ -d "/sys/class/qcom-battery" ]; then
         echo 0 > /sys/class/qcom-battery/restricted_charging 2>/dev/null
-        echo 0 > /sys/class/qcom-battery/restrict_cur 2>/dev/null
+        if [ "$has_hw_bypass" -eq 1 ]; then
+            echo 0 > /sys/class/qcom-battery/restrict_cur 2>/dev/null
+        else
+            echo 100 > /sys/class/qcom-battery/restrict_cur 2>/dev/null
+        fi
         echo 0 > /sys/class/qcom-battery/direct_charging 2>/dev/null
     fi
     if [ -f "/sys/class/power_supply/battery/constant_charge_current_max" ]; then
-        echo 0 > /sys/class/power_supply/battery/constant_charge_current_max 2>/dev/null
-        echo 0 > /sys/class/power_supply/battery/constant_charge_current 2>/dev/null
+        if [ "$has_hw_bypass" -eq 1 ]; then
+            echo 0 > /sys/class/power_supply/battery/constant_charge_current_max 2>/dev/null
+            echo 0 > /sys/class/power_supply/battery/constant_charge_current 2>/dev/null
+        else
+            # Safe float trickle on single-path PMICs to prevent power-path flapping/brownout
+            echo 100000 > /sys/class/power_supply/battery/constant_charge_current_max 2>/dev/null
+            echo 100000 > /sys/class/power_supply/battery/constant_charge_current 2>/dev/null
+        fi
     fi
     if [ -f "/sys/class/power_supply/battery/input_current_limit" ]; then
         echo 2500000 > /sys/class/power_supply/battery/input_current_limit 2>/dev/null
     fi
 
-    # Universal Linux Power Supply Fallback nodes
-    for node in /sys/class/power_supply/battery/charging_enabled \
-                 /sys/class/power_supply/charger/charging_enabled \
-                 /sys/devices/platform/charger/charging_enabled \
-                 /sys/class/power_supply/battery/battery_charging_enabled; do
-        if [ -w "$node" ]; then
-            echo 0 > "$node" 2>/dev/null
-        fi
-    done
+    # Universal Linux Power Supply Fallback: ONLY cut charging_enabled on genuine dual-path hardware!
+    # On single-path QCOM PMICs, charging_enabled=0 can drop VSYS power path and force battery drain.
+    if [ "$has_hw_bypass" -eq 1 ] && [ ! -d "/sys/class/qcom-battery" ]; then
+        for node in /sys/class/power_supply/battery/charging_enabled \
+                     /sys/class/power_supply/charger/charging_enabled \
+                     /sys/devices/platform/charger/charging_enabled \
+                     /sys/class/power_supply/battery/battery_charging_enabled; do
+            if [ -w "$node" ]; then
+                echo 0 > "$node" 2>/dev/null
+            fi
+        done
+    fi
 
     # 4. State Marker untuk Lynx Daemon & Companion App
     echo 1 > /dev/lynx_bypass_active 2>/dev/null
@@ -180,7 +212,7 @@ disable_bypass() {
     # 1. Direct Kernel Hardware Bypass Fast-Path: cukup kembalikan node ke 0
     # tanpa mengotori limit arus legacy (mis. 3000mA) saat pengisian normal/hyper aktif.
     if [ -e "/proc/lynx/bypass_charging" ]; then
-        chmod 666 /proc/lynx/bypass_charging 2>/dev/null
+        chmod 644 /proc/lynx/bypass_charging 2>/dev/null
         [ "$(cat /proc/lynx/bypass_charging 2>/dev/null | tr -d '\r\n')" = "1" ] && echo 0 > /proc/lynx/bypass_charging 2>/dev/null
         rm -f /dev/lynx_bypass_active /dev/lynx_bypass_telemetry 2>/dev/null
         dumpsys battery reset 2>/dev/null
@@ -252,7 +284,7 @@ disable_bypass() {
     if [ -f "/sys/devices/platform/charger/BatteryNotify" ]; then
         echo 0 > /sys/devices/platform/charger/BatteryNotify 2>/dev/null
     fi
-    chmod 666 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
+    chmod 644 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
     echo 0 > /sys/devices/platform/odm/odm:tran_battery/Charging_CallState 2>/dev/null
     echo 0 > /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
     if [ -f "/sys/devices/platform/charger/pe20" ]; then
@@ -276,16 +308,13 @@ disable_bypass() {
         echo 4500000 > /sys/class/power_supply/battery/input_current_limit 2>/dev/null
     fi
     if [ -f "/sys/class/power_supply/usb/current_max" ]; then
-        echo 4500000 > /sys/class/power_supply/usb/current_max 2>/dev/null
+        echo 3000000 > /sys/class/power_supply/usb/current_max 2>/dev/null
     fi
     [ -e /sys/class/power_supply/usb/rerun_aicl ] && echo 1 > /sys/class/power_supply/usb/rerun_aicl 2>/dev/null
 
-    # 4. Hapus State Marker
+    # 4. Hapus State Marker & Reset Android Battery HAL (single reset)
     rm -f /dev/lynx_bypass_active 2>/dev/null
     rm -f /dev/lynx_bypass_telemetry 2>/dev/null
-    dumpsys battery reset 2>/dev/null
-
-    # 5. Reset Android Battery HAL
     dumpsys battery reset 2>/dev/null
 
     log_success "Pengisian Daya Standar Telah Dipulihkan."

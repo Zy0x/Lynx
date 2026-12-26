@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.noir.lynx.LynxApp
+import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -26,8 +27,9 @@ object LynxSystemControlRepository {
     suspend fun setSelinuxMode(enforcing: Boolean): Boolean = withContext(Dispatchers.IO) {
         try {
             val code = if (enforcing) "1" else "0"
-            Shell.cmd("setenforce $code 2>/dev/null; echo ok")
-                .exec().out.firstOrNull()?.trim() == "ok"
+            val expected = if (enforcing) "Enforcing" else "Permissive"
+            val res = Shell.cmd("setenforce $code 2>/dev/null && [ \"$(getenforce 2>/dev/null)\" = \"$expected\" ] && echo ok").exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
@@ -52,7 +54,7 @@ object LynxSystemControlRepository {
 
     internal fun resolveNetworkBinary(): String? {
         val primary = LynxRepository.getLynxdPath()
-        val res = Shell.cmd("[ -x '$primary' ] && echo ok").exec()
+        val res = Shell.cmd("[ -x ${ShellEscape.quote(primary)} ] && echo ok").exec()
         if (res.out.firstOrNull()?.trim() == "ok") return primary
         return try {
             val bundled = File(LynxApp.instance.applicationInfo.nativeLibraryDir, "liblynxhud.so")
@@ -207,7 +209,7 @@ object LynxSystemControlRepository {
                     message = "Biner engine lynxd belum tersedia pada sistem ini."
                 )
             val arg = if (enabled) "on" else "off"
-            val out = Shell.cmd("'$bin' network feature '$safeKey' $arg 2>/dev/null").exec().out.joinToString("\n")
+            val out = Shell.cmd("${ShellEscape.quote(bin)} network feature ${ShellEscape.quote(safeKey)} $arg 2>/dev/null").exec().out.joinToString("\n")
             parseFeatureResult(out, "Parameter $safeKey gagal diterapkan.")
         } catch (e: Exception) {
             NetworkFeatureResult(ok = false, status = "ERROR", message = e.message ?: "Error")
@@ -223,7 +225,7 @@ object LynxSystemControlRepository {
                     status = "UNSUPPORTED",
                     message = "Biner engine lynxd belum tersedia pada sistem ini."
                 )
-            val out = Shell.cmd("'$bin' network preset '$safe' 2>/dev/null").exec().out.joinToString("\n")
+            val out = Shell.cmd("${ShellEscape.quote(bin)} network preset ${ShellEscape.quote(safe)} 2>/dev/null").exec().out.joinToString("\n")
             parseFeatureResult(out, "Preset $safe gagal diterapkan.")
         } catch (e: Exception) {
             NetworkFeatureResult(ok = false, status = "ERROR", message = e.message ?: "Error")
@@ -235,7 +237,7 @@ object LynxSystemControlRepository {
             val safe = qdisc.replace(Regex("[^a-zA-Z0-9_-]"), "")
             val bin = resolveNetworkBinary()
             if (bin != null) {
-                val res = Shell.cmd("'$bin' network set-qdisc '$safe' 2>&1").exec()
+                val res = Shell.cmd("${ShellEscape.quote(bin)} network set-qdisc ${ShellEscape.quote(safe)} 2>&1").exec()
                 val raw = res.out.joinToString("\n")
                 if (res.isSuccess) return@withContext parseFeatureResult(raw, "Qdisc $safe diterapkan.")
                 return@withContext NetworkFeatureResult(ok = false, status = "UNSUPPORTED", message = raw.ifBlank { "Kernel menolak qdisc $safe" })
@@ -469,9 +471,9 @@ object LynxSystemControlRepository {
             }
             val safeSpec = specifier.trim().replace(Regex("[^a-zA-Z0-9.-]"), "")
             val cmd = if (safeMode == "hostname" && safeSpec.isNotBlank()) {
-                "settings put global private_dns_mode hostname && settings put global private_dns_specifier '$safeSpec'"
+                "settings put global private_dns_mode hostname && settings put global private_dns_specifier ${ShellEscape.quote(safeSpec)}"
             } else {
-                "settings put global private_dns_mode '$safeMode' && settings delete global private_dns_specifier 2>/dev/null || true"
+                "settings put global private_dns_mode ${ShellEscape.quote(safeMode)} && settings delete global private_dns_specifier 2>/dev/null || true"
             }
             Shell.cmd(cmd).exec()
             val verifiedMode = Shell.cmd("settings get global private_dns_mode 2>/dev/null").exec().out.firstOrNull()?.trim()?.lowercase()
@@ -1318,9 +1320,10 @@ object LynxSystemControlRepository {
                 setprop ctl.restart vendor.audio-hal-2-0 2>/dev/null || true
                 setprop ctl.restart audio-hal-2-0 2>/dev/null || true
                 sleep 1
-                [ "$(getprop init.svc.audioserver 2>/dev/null)" = "running" ] && echo ok || echo ok
+                [ "$(getprop init.svc.audioserver 2>/dev/null)" = "running" ] && echo ok
             """.trimIndent()
-            Shell.cmd(cmd).exec().out.any { it.trim() == "ok" }
+            val res = Shell.cmd(cmd).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (_: Exception) { false }
     }
 
@@ -1349,9 +1352,13 @@ object LynxSystemControlRepository {
                 [ -n "${'$'}ORIG_BESLOUD" ] && apply_prop persist.vendor.audiohal.besloudness_state "${'$'}ORIG_BESLOUD"
                 settings put global bluetooth_disable_absolute_volume 0 2>/dev/null || true
                 settings put secure usb_audio_automatic_routing_disabled 0 2>/dev/null || true
-                echo ok
+                if [ -s "$AUDIO_BASELINE_FILE" ] && \
+                   [ "$(getprop aaudio.mmap_policy 2>/dev/null)" = "${'$'}{ORIG_MMAP:-2}" ]; then
+                    echo ok
+                fi
             """.trimIndent()
-            Shell.cmd(cmd).exec().out.any { it.trim() == "ok" }
+            val res = Shell.cmd(cmd).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (_: Exception) { false }
     }
 
@@ -1361,8 +1368,9 @@ object LynxSystemControlRepository {
 
     suspend fun readAdbKeepAliveConfig(): Pair<Boolean, Int> = withContext(Dispatchers.IO) {
         try {
-            val enabledStr = Shell.cmd("$LYNXD_PATH state get adb_keepalive.enabled").exec().out.firstOrNull()?.trim() ?: "false"
-            val portStr = Shell.cmd("$LYNXD_PATH state get adb_keepalive.port 5555").exec().out.firstOrNull()?.trim() ?: "5555"
+            val qBin = ShellEscape.quote(LYNXD_PATH)
+            val enabledStr = Shell.cmd("$qBin state get adb_keepalive.enabled").exec().out.firstOrNull()?.trim() ?: "false"
+            val portStr = Shell.cmd("$qBin state get adb_keepalive.port 5555").exec().out.firstOrNull()?.trim() ?: "5555"
             val enabled = enabledStr == "true" || enabledStr == "1"
             val port = portStr.toIntOrNull()?.coerceIn(1024, 65535) ?: 5555
             Pair(enabled, port)
@@ -1373,24 +1381,27 @@ object LynxSystemControlRepository {
 
     suspend fun setAdbKeepAlive(enabled: Boolean, port: Int): Boolean = withContext(Dispatchers.IO) {
         try {
+            val qBin = ShellEscape.quote(LYNXD_PATH)
             val clampedPort = port.coerceIn(1024, 65535)
             val sub = if (enabled) "enable $clampedPort" else "disable"
-            val result = Shell.cmd("$LYNXD_PATH adb $sub").exec()
+            val result = Shell.cmd("$qBin adb $sub").exec()
             result.isSuccess
         } catch (_: Exception) { false }
     }
 
     suspend fun setAdbPort(port: Int): Boolean = withContext(Dispatchers.IO) {
         try {
+            val qBin = ShellEscape.quote(LYNXD_PATH)
             val clampedPort = port.coerceIn(1024, 65535)
-            val result = Shell.cmd("$LYNXD_PATH adb set-port $clampedPort").exec()
+            val result = Shell.cmd("$qBin adb set-port $clampedPort").exec()
             result.isSuccess
         } catch (_: Exception) { false }
     }
 
     suspend fun getAdbStatus(): String = withContext(Dispatchers.IO) {
         try {
-            val result = Shell.cmd("$LYNXD_PATH adb status").exec()
+            val qBin = ShellEscape.quote(LYNXD_PATH)
+            val result = Shell.cmd("$qBin adb status").exec()
             result.out.joinToString("\n").trim()
         } catch (_: Exception) { "{}" }
     }
@@ -1399,21 +1410,34 @@ object LynxSystemControlRepository {
         try {
             val script = if (enabled) {
                 """
-                killall -STOP com.xiaomi.joyose 2>/dev/null
-                am force-stop com.xiaomi.joyose 2>/dev/null
-                pm disable-user --user 0 com.xiaomi.joyose 2>/dev/null
-                pm disable-user --user 0 com.samsung.android.game.gos 2>/dev/null
-                echo ok
+                applied=0
+                for pkg in com.xiaomi.joyose com.samsung.android.game.gos; do
+                    if pm path "${'$'}pkg" >/dev/null 2>&1; then
+                        killall -STOP "${'$'}pkg" 2>/dev/null || true
+                        am force-stop "${'$'}pkg" 2>/dev/null || true
+                        if pm disable-user --user 0 "${'$'}pkg" >/dev/null 2>&1; then
+                            applied=1
+                        fi
+                    fi
+                done
+                [ "${'$'}applied" = "1" ] && echo ok
                 """.trimIndent()
             } else {
                 """
-                pm enable com.xiaomi.joyose 2>/dev/null
-                pm enable com.samsung.android.game.gos 2>/dev/null
-                killall -CONT com.xiaomi.joyose 2>/dev/null
-                echo ok
+                applied=0
+                for pkg in com.xiaomi.joyose com.samsung.android.game.gos; do
+                    if pm path "${'$'}pkg" >/dev/null 2>&1; then
+                        if pm enable "${'$'}pkg" >/dev/null 2>&1; then
+                            applied=1
+                        fi
+                        killall -CONT "${'$'}pkg" 2>/dev/null || true
+                    fi
+                done
+                [ "${'$'}applied" = "1" ] && echo ok
                 """.trimIndent()
             }
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            val res = Shell.cmd(script).exec()
+            res.isSuccess && res.out.any { it.trim() == "ok" }
         } catch (_: Exception) { false }
     }
 

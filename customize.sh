@@ -105,7 +105,7 @@ detect_soc() {
     fi
 
     # Level 4: Volume Key Confirmation Protocol (with 10s auto-confirm timeout)
-    if [ "$AUTO_INSTALL" = "1" ] || [ "$AUTO_INSTALL" = "true" ] || [ -f "/data/local/tmp/lynx_auto_install" ]; then
+    if [ "$AUTO_INSTALL" = "1" ] || [ "$AUTO_INSTALL" = "true" ] || [ -f "/data/adb/lynx/auto_install" ]; then
         ui_print "$(lynx_t architecture_auto "$TARGET_SOC")"
     elif [ -f "$MODPATH/addon/Volume-Key-Selector/install.sh" ]; then
         . "$MODPATH/addon/Volume-Key-Selector/install.sh"
@@ -192,11 +192,9 @@ elif [ "$TARGET_SOC" = "mtk" ]; then
     dt_compat_lc=""
     [ -f "/sys/firmware/devicetree/base/compatible" ] && dt_compat_lc=$(tr '\0' ' ' < /sys/firmware/devicetree/base/compatible 2>/dev/null | tr '[:upper:]' '[:lower:]')
     [ -z "$dt_compat_lc" ] && [ -f "/proc/device-tree/compatible" ] && dt_compat_lc=$(tr '\0' ' ' < /proc/device-tree/compatible 2>/dev/null | tr '[:upper:]' '[:lower:]')
-    prop_plat_lc=$(getprop ro.board.platform 2>/dev/null | tr '[:upper:]' '[:lower:]')
+    # Guard encrypted MT6785-specific .tp thermal tables strictly to Device Tree ground truth (immune to prop spoofing)
     is_mt6785=0
-    case "$dt_compat_lc:$prop_plat_lc" in
-        *mt6785*) is_mt6785=1 ;;
-    esac
+    case "$dt_compat_lc" in *mt6785*) is_mt6785=1 ;; esac
     if [ -d "$MODPATH/platforms/mtk/system" ]; then
         cp -af "$MODPATH/platforms/mtk/system/"* "$MODPATH/system/" 2>/dev/null
     fi
@@ -379,20 +377,25 @@ fi
 if [ -f "$MODPATH/LynxKernelManager.apk" ]; then
     if [ -n "$CUR_APP_VC" ] && [ -n "$BUNDLED_APP_VC" ] && [ "$CUR_APP_VC" -ge "$BUNDLED_APP_VC" ] 2>/dev/null; then
         APK_INSTALL_DONE=1
-        rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null
+        rm -f "$MODPATH/LynxKernelManager.apk" "$MODPATH/.companion_vc" 2>/dev/null
         ui_print "$(lynx_t companion_up_to_date "$CUR_APP_VC")"
     else
         ui_print "$(lynx_t install_companion)"
-        cp -af "$MODPATH/LynxKernelManager.apk" /data/local/tmp/LynxKernelManager.apk 2>/dev/null
-        chmod 644 /data/local/tmp/LynxKernelManager.apk 2>/dev/null
+        # Record bundled versionCode so service.sh can enforce anti-downgrade before installing
+        [ -n "$BUNDLED_APP_VC" ] && printf '%s\n' "$BUNDLED_APP_VC" > "$MODPATH/.companion_vc" 2>/dev/null
         if [ -n "$BOOTMODE" ] && command -v pm >/dev/null 2>&1; then
-            # Wait up to 20s for pm install -r so BOOTMODE upgrades finish & report accurately without hanging
-            pm_rc_file="/data/local/tmp/.lynx_pm_rc.$$"
+            # Stream APK via stdin into pm install -r -S (never stage untrusted copies in /data/local/tmp)
+            mkdir -p /data/adb/lynx/staging 2>/dev/null && chmod 700 /data/adb/lynx/staging 2>/dev/null
+            pm_rc_file="/data/adb/lynx/staging/.lynx_pm_rc.$$"
             rm -f "$pm_rc_file"
+            apk_size=$(wc -c < "$MODPATH/LynxKernelManager.apk" 2>/dev/null | tr -dc '0-9')
             (
-                pm install -r /data/local/tmp/LynxKernelManager.apk >/dev/null 2>&1
+                if [ -n "$apk_size" ] && [ "$apk_size" -gt 0 ] 2>/dev/null; then
+                    pm install -r -S "$apk_size" < "$MODPATH/LynxKernelManager.apk" >/dev/null 2>&1
+                else
+                    pm install -r "$MODPATH/LynxKernelManager.apk" >/dev/null 2>&1
+                fi
                 echo $? > "$pm_rc_file"
-                rm -f /data/local/tmp/LynxKernelManager.apk 2>/dev/null
             ) &
             waited=0
             while [ ! -f "$pm_rc_file" ] && [ "$waited" -lt 20 ]; do
@@ -401,7 +404,7 @@ if [ -f "$MODPATH/LynxKernelManager.apk" ]; then
             done
             if [ -f "$pm_rc_file" ] && [ "$(cat "$pm_rc_file" 2>/dev/null)" = "0" ]; then
                 APK_INSTALL_DONE=1
-                rm -f "$MODPATH/LynxKernelManager.apk" 2>/dev/null
+                rm -f "$MODPATH/LynxKernelManager.apk" "$MODPATH/.companion_vc" 2>/dev/null
                 ui_print "$(lynx_t companion_installed)"
             else
                 ui_print "$(lynx_t companion_staged)"
@@ -511,9 +514,8 @@ rm -rf "$MODPATH/archive" "$MODPATH/docs" "$MODPATH/references" "$MODPATH/tests"
 # Purge install-only payloads that no runtime component (lynxd, APK, WebUI) reads.
 # - addon/ (volume-key selector) and core/locale.sh are only sourced by this installer.
 # - changelog.md / UserGuide-*.html / README.md are documentation (README is copied to /sdcard/Lynx).
-# - core/Charging-Controller.sh is a legacy shell fallback fully superseded by native lynxd charging.
 rm -rf "$MODPATH/addon" 2>/dev/null
-rm -f "$MODPATH/core/locale.sh" "$MODPATH/core/Charging-Controller.sh" 2>/dev/null
+rm -f "$MODPATH/core/locale.sh" 2>/dev/null
 rm -f "$MODPATH/changelog.md" "$MODPATH/UserGuide-EN.html" "$MODPATH/UserGuide-ID.html" "$MODPATH/README.md" "$MODPATH/module_manifest.json" 2>/dev/null
 # Keep the bundled APK unless pm install -r strictly succeeded or installed app is already >= bundled version
 # (service.sh will finish installing & pruning any leftover APK cleanly on first boot).

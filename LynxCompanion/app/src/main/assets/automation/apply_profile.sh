@@ -13,8 +13,49 @@ fi
 write_node() {
     [ -e "$2" ] || return 0
     echo "$1" > "$2" 2>/dev/null && return 0
-    chmod 666 "$2" 2>/dev/null
+    chmod 644 "$2" 2>/dev/null
     echo "$1" > "$2" 2>/dev/null
+}
+
+# Write charger current respecting kernel unit (uA vs mA).
+# Fail-safe direction: if node reads empty/0/negative/<=15000 (e.g. previously corrupted),
+# default to uA (ma * 1000) unless sibling charger rails explicitly confirm mA scale.
+write_chg_ma() {
+    local ma="$1"
+    local node="$2"
+    [ -e "$node" ] || return 0
+    local raw
+    raw=$(cat "$node" 2>/dev/null | tr -d ' \t\r\n')
+    case "$raw" in
+        ''|*[!0-9-]*) raw="" ;;
+    esac
+    if [ -n "$raw" ] && [ "$raw" -ge 100000 ] 2>/dev/null; then
+        write_node "$((ma * 1000))" "$node"
+        return 0
+    fi
+    # Check sibling MTK charger nodes to confirm whether kernel expects uA
+    local sib
+    for sib in /sys/devices/platform/charger/input_current \
+               /sys/devices/platform/charger/chg1_current \
+               /sys/devices/platform/charger/chg2_current \
+               /sys/class/power_supply/battery/constant_charge_current_max; do
+        [ -e "$sib" ] || continue
+        local sraw
+        sraw=$(cat "$sib" 2>/dev/null | tr -d ' \t\r\n')
+        case "$sraw" in
+            ''|*[!0-9-]*) continue ;;
+        esac
+        if [ "$sraw" -ge 100000 ] 2>/dev/null; then
+            write_node "$((ma * 1000))" "$node"
+            return 0
+        fi
+    done
+    # Only write raw mA when node is verified positive mA (> 15000 isn't mA; treat unknown <=0 as uA)
+    if [ -n "$raw" ] && [ "$raw" -gt 15000 ] 2>/dev/null; then
+        write_node "$ma" "$node"
+    else
+        write_node "$((ma * 1000))" "$node"
+    fi
 }
 
 enable_mglru() {
@@ -850,7 +891,7 @@ case "$PROFILE" in
             local tz_t
             tz_t=$(cat "$1/type" 2>/dev/null | tr '[:upper:]' '[:lower:]')
             case "$tz_t" in
-                *battery*|*bms*|*bcct*|*chg*|mtkts*|*quiet-therm*|*skin-therm*) return 1 ;;
+                *battery*|*bms*|*bcct*|*chg*|mtkts*|*quiet-therm*|*skin-therm*|*xo-therm*|*msm-therm*|*panel*|*backlight*|*modem*|*pm*|*sysrst*|*shutdown*|*rst*) return 1 ;;
             esac
             return 0
         }
@@ -859,15 +900,8 @@ case "$PROFILE" in
             for tz in /sys/class/thermal/thermal_zone*; do
                 [ -d "$tz" ] || continue
                 is_safe_tz_override "$tz" || continue
-                write_node "disabled" "$tz/mode"
+                # Never disable thermal zone modes — keep hardware critical shutdown armed!
                 write_node "85000" "$tz/trip_point_0_temp"
-            done
-
-            for path in /sys/devices/system/cpu/cpu[0-9]*; do
-                [ -d "$path" ] || continue
-                [ -e "$path/cpufreq/cpuinfo_max_freq" ] && chmod 444 "$path/cpufreq/cpuinfo_max_freq" 2>/dev/null
-                [ -e "$path/cpu_capacity" ] && chmod 444 "$path/cpu_capacity" 2>/dev/null
-                [ -e "$path/topology/physical_package_id" ] && chmod 444 "$path/topology/physical_package_id" 2>/dev/null
             done
         else
             write_node "1" "/proc/cpufreq/cpufreq_imax_thermal_protect"
@@ -876,12 +910,6 @@ case "$PROFILE" in
                 is_safe_tz_override "$tz" || continue
                 write_node "enabled" "$tz/mode"
                 write_node "75000" "$tz/trip_point_0_temp"
-            done
-            for path in /sys/devices/system/cpu/cpu[0-9]*; do
-                [ -d "$path" ] || continue
-                [ -e "$path/cpufreq/cpuinfo_max_freq" ] && chmod 444 "$path/cpufreq/cpuinfo_max_freq" 2>/dev/null
-                [ -e "$path/cpu_capacity" ] && chmod 444 "$path/cpu_capacity" 2>/dev/null
-                [ -e "$path/topology/physical_package_id" ] && chmod 444 "$path/topology/physical_package_id" 2>/dev/null
             done
         fi
 
@@ -966,19 +994,6 @@ case "$PROFILE" in
                     has_cp=1
                 fi
 
-                # Helper: write MTK charger current matching kernel unit (mA vs uA)
-                write_chg_ma() {
-                    local ma="$1"
-                    local node="$2"
-                    [ -e "$node" ] || return 0
-                    local cur
-                    cur=$(cat "$node" 2>/dev/null | tr -dc '0-9')
-                    if [ -n "$cur" ] && [ "$cur" -ge 100000 ] 2>/dev/null; then
-                        write_node "$((ma * 1000))" "$node"
-                    else
-                        write_node "$ma" "$node"
-                    fi
-                }
                 write_node "0" "/sys/class/power_supply/battery/input_suspend"
                 write_chg_ma "6000" "/sys/devices/platform/charger/input_current"
                 write_node "4500000" "/sys/class/power_supply/usb/current_max"

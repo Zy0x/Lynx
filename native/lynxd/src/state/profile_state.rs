@@ -37,10 +37,10 @@ impl ActiveProfileState {
     pub fn to_json(&self) -> String {
         format!(
             "{{\n  \"active_profile\": \"{}\",\n  \"timestamp\": {},\n  \"device\": \"{}\",\n  \"status\": \"{}\",\n  \"dirty\": {}\n}}\n",
-            self.active_profile,
+            escape_json(&self.active_profile),
             self.timestamp,
-            self.device,
-            self.status,
+            escape_json(&self.device),
+            escape_json(&self.status),
             if self.dirty { "true" } else { "false" }
         )
     }
@@ -153,21 +153,24 @@ impl ProfileStateManager {
         Ok(())
     }
 
-    /// Phase 3C Pre-Commit: Persists snapshots and marks dirty=true BEFORE touching kernel sysfs.
+    /// Phase 3C Pre-Commit: Persists deduplicated snapshots (retaining earliest original_value
+    /// per path) and marks dirty=true BEFORE touching kernel sysfs.
     pub fn record_pre_commit(
         profile_name: &str,
         device_name: &str,
         snapshots: &[NodeSnapshot],
     ) -> Result<()> {
+        let unique_snaps = dedup_snapshots(snapshots);
         // 1. Serialize and persist last_snapshot.json
         let mut snap_json = String::from("{\n");
-        for (idx, snap) in snapshots.iter().enumerate() {
+        for (idx, (path, orig_val)) in unique_snaps.iter().enumerate() {
+            let path_s = path.display().to_string();
             snap_json.push_str(&format!(
                 "  \"{}\": \"{}\"",
-                snap.path.display(),
-                escape_json(&snap.original_value)
+                escape_json(&path_s),
+                escape_json(orig_val)
             ));
-            if idx + 1 < snapshots.len() {
+            if idx + 1 < unique_snaps.len() {
                 snap_json.push_str(",\n");
             } else {
                 snap_json.push_str("\n");
@@ -311,9 +314,13 @@ impl ProfileStateManager {
         let mut skipped = Vec::new();
 
         for (path, orig_val) in snapshots {
+            let Some(clean_val) = normalize_rollback_value(&path, &orig_val) else {
+                skipped.push((path, orig_val));
+                continue;
+            };
             if SysfsReader::exists(&path) {
-                match SysfsWriter::write(&path, &orig_val, WriteMode::Direct) {
-                    Ok(_) => restored.push((path, orig_val)),
+                match SysfsWriter::write(&path, &clean_val, WriteMode::Direct) {
+                    Ok(_) => restored.push((path, clean_val)),
                     Err(e) => {
                         Logger::warn(if is_english() { format!("Failed to restore node '{}': {}", path.display(), e) } else { format!("Gagal memulihkan node '{}': {}", path.display(), e) });
                         skipped.push((path, orig_val));
@@ -432,7 +439,83 @@ impl ProfileStateManager {
 // ── Minimalist Zero-Dependency JSON Helpers ─────────────────────────────────
 
 fn escape_json(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('"', "\\\"")
+    s.replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r")
+        .replace('\t', "\\t")
+}
+
+fn unescape_json(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('"') => out.push('"'),
+                Some('\\') => out.push('\\'),
+                Some('n') => out.push('\n'),
+                Some('r') => out.push('\r'),
+                Some('t') => out.push('\t'),
+                Some(other) => {
+                    out.push('\\');
+                    out.push(other);
+                }
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Deduplicates snapshot entries by path while retaining the earliest `original_value`.
+pub(crate) fn dedup_snapshots(snapshots: &[NodeSnapshot]) -> Vec<(PathBuf, String)> {
+    let mut seen = std::collections::HashSet::with_capacity(snapshots.len());
+    let mut out = Vec::with_capacity(snapshots.len());
+    for snap in snapshots {
+        if seen.insert(snap.path.as_path()) {
+            out.push((snap.path.clone(), snap.original_value.clone()));
+        }
+    }
+    out
+}
+
+/// Normalizes a captured sysfs value for safe rollback writes.
+/// - Skips placeholders (`""`, `"dynamic"`) and unparseable bracketed choice lists.
+/// - Extracts the active `[token]` from bracketed kernel choice nodes (e.g. `"[lz4] zstd"` -> `"lz4"`).
+/// - Maps MediaTek `gpufreq_opp_freq` disabled status text back to `"0"`.
+pub(crate) fn normalize_rollback_value(path: &Path, raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed == "dynamic" {
+        return None;
+    }
+    if path.ends_with("gpufreq_opp_freq") && trimmed.to_ascii_lowercase().contains("disabled") {
+        return Some("0".to_string());
+    }
+    let is_choice_node = path.ends_with("scheduler")
+        || path.ends_with("comp_algorithm")
+        || path.ends_with("recomp_algorithm")
+        || path.ends_with("scaling_governor")
+        || path.ends_with("current_governor");
+    if let Some(tok) = trimmed
+        .split_whitespace()
+        .find(|w| w.starts_with('[') && w.ends_with(']') && w.len() > 2)
+    {
+        let active = &tok[1..tok.len() - 1];
+        if !active.is_empty() && !active.contains('[') && !active.contains(']') {
+            return Some(active.to_string());
+        }
+        return None;
+    }
+    if trimmed.contains('[') || trimmed.contains(']') {
+        return None;
+    }
+    if is_choice_node && trimmed.split_whitespace().count() > 1 {
+        return None;
+    }
+    Some(trimmed.to_string())
 }
 
 pub fn extract_json_string(json: &str, key: &str) -> Option<String> {
@@ -487,27 +570,37 @@ fn extract_json_bool(json: &str, key: &str) -> Option<bool> {
 
 pub fn parse_snapshot_json(content: &str) -> Vec<(PathBuf, String)> {
     let mut results = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     for line in content.lines() {
         let line = line.trim();
         if !line.starts_with('"') {
             continue;
         }
 
-        // Parse: "key": "value" or "key": "value",
-        if let Some(first_quote) = line.find('"') {
-            let after_first = &line[first_quote + 1..];
-            if let Some(second_quote) = after_first.find('"') {
-                let key = &after_first[..second_quote];
-                let after_second = &after_first[second_quote + 1..];
+        fn parse_quoted(s: &str) -> Option<(String, &str)> {
+            let s = s.strip_prefix('"')?;
+            let mut escaped = false;
+            for (idx, ch) in s.char_indices() {
+                if escaped {
+                    escaped = false;
+                    continue;
+                }
+                if ch == '\\' {
+                    escaped = true;
+                } else if ch == '"' {
+                    let val = unescape_json(&s[..idx]);
+                    return Some((val, &s[idx + 1..]));
+                }
+            }
+            None
+        }
 
-                if let Some(colon_pos) = after_second.find(':') {
-                    let after_colon = &after_second[colon_pos + 1..].trim_start();
-                    if after_colon.starts_with('"') {
-                        let after_third = &after_colon[1..];
-                        if let Some(fourth_quote) = after_third.find('"') {
-                            let val = &after_third[..fourth_quote];
-                            results.push((PathBuf::from(key), val.to_string()));
-                        }
+        if let Some((key, after_key)) = parse_quoted(line) {
+            if let Some(after_colon) = after_key.trim_start().strip_prefix(':') {
+                if let Some((val, _)) = parse_quoted(after_colon.trim_start()) {
+                    let path = PathBuf::from(key);
+                    if seen.insert(path.clone()) {
+                        results.push((path, val));
                     }
                 }
             }
@@ -566,6 +659,43 @@ mod tests {
             PathBuf::from("/proc/cpufreq/cpufreq_power_mode")
         );
         assert_eq!(parsed[1].1, "1");
+    }
+
+    #[test]
+    fn dedup_snapshots_retains_earliest_value_and_normalizes_choices() {
+        let p_sched = PathBuf::from("/sys/block/sda/queue/scheduler");
+        let p_freq = PathBuf::from("/sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq");
+        let snaps = vec![
+            NodeSnapshot { path: p_sched.clone(), original_value: "mq-deadline [kyber] none".to_string() },
+            NodeSnapshot { path: p_freq.clone(), original_value: "500000".to_string() },
+            NodeSnapshot { path: p_freq.clone(), original_value: "1200000".to_string() },
+            NodeSnapshot { path: p_sched.clone(), original_value: "[ssg] mq-deadline".to_string() },
+        ];
+        let deduped = dedup_snapshots(&snaps);
+        assert_eq!(deduped.len(), 2);
+        assert_eq!(deduped[0], (p_sched.clone(), "mq-deadline [kyber] none".to_string()));
+        assert_eq!(deduped[1], (p_freq.clone(), "500000".to_string()));
+
+        assert_eq!(
+            normalize_rollback_value(Path::new("/sys/block/zram0/comp_algorithm"), "[lz4] zstd").as_deref(),
+            Some("lz4")
+        );
+        assert_eq!(
+            normalize_rollback_value(&p_sched, "mq-deadline [kyber] none").as_deref(),
+            Some("kyber")
+        );
+        assert_eq!(
+            normalize_rollback_value(Path::new("/sys/block/zram0/comp_algorithm"), "lz4 zstd"),
+            None
+        );
+        assert_eq!(
+            normalize_rollback_value(Path::new("/sys/block/zram0/comp_algorithm"), "[broken"),
+            None
+        );
+        assert_eq!(
+            normalize_rollback_value(Path::new("/proc/gpufreq/gpufreq_opp_freq"), "fixed OPP is disabled").as_deref(),
+            Some("0")
+        );
     }
 
     #[test]

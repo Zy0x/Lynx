@@ -19,10 +19,10 @@ object LynxDeepTunableRepository {
     suspend fun loadCachedDeepTunables(): List<DeepTunable> = withContext(Dispatchers.IO) {
         try {
             val cachePath = getDeepTunablesCachePath()
-            var jsonResult = Shell.cmd("cat '$cachePath' 2>/dev/null").exec()
+            var jsonResult = Shell.cmd("cat ${com.noir.lynx.core.shell.ShellEscape.quote(cachePath)} 2>/dev/null").exec()
             if (!jsonResult.isSuccess || jsonResult.out.isEmpty()) {
                 val legacyPath = LynxRepository.getActiveConfigPathForFeature()
-                jsonResult = Shell.cmd("cat '$legacyPath' 2>/dev/null").exec()
+                jsonResult = Shell.cmd("cat ${com.noir.lynx.core.shell.ShellEscape.quote(legacyPath)} 2>/dev/null").exec()
             }
             if (!jsonResult.isSuccess || jsonResult.out.isEmpty()) return@withContext emptyList()
             val raw = jsonResult.out.joinToString("\n")
@@ -213,10 +213,12 @@ object LynxDeepTunableRepository {
             return false
         }
 
-        // Never touch stats, tables, or diagnostic nodes
+        // Never touch raw stats/tables/diagnostic nodes (use exact leaf/segment check so iostats/schedstats remain allowed)
+        val leaf = lowerPath.substringAfterLast('/')
         if (lowerPath.contains("trans_table") || lowerPath.contains("scaling_setspeed") || lowerPath.contains("time_in_state") ||
             lowerPath.contains("cpuinfo") || lowerPath.contains("affected_cpus") || lowerPath.contains("available_") ||
-            lowerPath.contains("stats") || lowerPath.contains("debug_stat") || lowerPath.contains("io_stat")) {
+            leaf == "stat" || leaf == "stats" || lowerPath.contains("/stats/") ||
+            lowerPath.contains("debug_stat") || lowerPath.contains("io_stat")) {
             return false
         }
 
@@ -304,7 +306,7 @@ object LynxDeepTunableRepository {
         try {
             val bin = LynxSystemControlRepository.resolveNetworkBinary()
             val cmd = if (bin != null) {
-                "'$bin' inspect scan 2>/dev/null"
+                "${com.noir.lynx.core.shell.ShellEscape.quote(bin)} inspect scan 2>/dev/null"
             } else {
                 buildStandaloneDeepScanScript()
             }
@@ -373,14 +375,12 @@ object LynxDeepTunableRepository {
             val qPath = com.noir.lynx.core.shell.ShellEscape.quote(safePath)
             val qVal = com.noir.lynx.core.shell.ShellEscape.quote(safeVal)
 
-            // Native Rust Declarative Tunable Store Fast-Path (lynxd v0.5.0+)
+            // Native Rust Declarative Tunable Store Fast-Path (fail-closed: never fall back to raw shell if lynxd rejects)
             val bin = LynxSystemControlRepository.resolveNetworkBinary()
             if (bin != null) {
                 val qBin = com.noir.lynx.core.shell.ShellEscape.quote(bin)
                 val res = Shell.cmd("if [ -x $qBin ]; then $qBin tunable set $qPath $qVal && echo ok; fi").exec()
-                if (res.isSuccess && res.out.any { it.contains("ok") || it.contains("Successfully") }) {
-                    return@withContext true
-                }
+                return@withContext res.isSuccess && res.out.any { it.contains("ok") || it.contains("Successfully") }
             }
 
             val cmd = if (safePath.startsWith("/proc/ppm/policy_status:")) {
@@ -518,6 +518,9 @@ object LynxDeepTunableRepository {
 
     private fun buildStandaloneDeepScanScript(): String {
         return """
+            json_esc() {
+                printf '%s' "${'$'}1" | tr '\r\n\t' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g'
+            }
             echo "["
             first=1
 
@@ -681,7 +684,7 @@ object LynxDeepTunableRepository {
                         c="${'$'}{val#*\[}"
                         c="${'$'}{c%%\]*}"
                         raw_opts=${'$'}(echo "${'$'}val" | tr -d '[]')
-                        opts=${'$'}(echo "${'$'}raw_opts" | awk '{printf "["; for(i=1;i<=NF;i++) printf "\"%s\"%s", ${'$'}i, (i==NF?"":","); printf "]"}')
+                        opts=${'$'}(echo "${'$'}raw_opts" | awk '{printf "["; for(i=1;i<=NF;i++){s=${'$'}i; gsub(/\\/,"\\\\",s); gsub(/"/,"\\\"",s); printf "\"%s\"%s", s, (i==NF?"":",");} printf "]"}')
                         val="${'$'}c"
                         ;;
                     0|1|Y|N|enabled|disabled)
@@ -707,7 +710,7 @@ object LynxDeepTunableRepository {
                         esac
                         if [ -f "${'$'}avail_node" ]; then
                             typ="choice"
-                            opts=${'$'}(cat "${'$'}avail_node" 2>/dev/null | awk '{printf "["; for(i=1;i<=NF;i++) printf "\"%s\"%s", ${'$'}i, (i==NF?"":","); printf "]"}')
+                            opts=${'$'}(cat "${'$'}avail_node" 2>/dev/null | awk '{printf "["; for(i=1;i<=NF;i++){s=${'$'}i; gsub(/\\/,"\\\\",s); gsub(/"/,"\\\"",s); printf "\"%s\"%s", s, (i==NF?"":",");} printf "]"}')
                         fi
                         ;;
                     *)
@@ -737,36 +740,46 @@ object LynxDeepTunableRepository {
 
                 [ ${'$'}first -eq 0 ] && echo ","
                 first=0
-                echo "{\"path\":\"${'$'}n\",\"name\":\"${'$'}name\",\"category\":\"${'$'}cat\",\"value\":\"${'$'}val\",\"writable\":true,\"type\":\"${'$'}typ\",\"options\":${'$'}opts,\"help\":\"${'$'}help\"}"
+                en=${'$'}(json_esc "${'$'}n")
+                ename=${'$'}(json_esc "${'$'}name")
+                ecat=${'$'}(json_esc "${'$'}cat")
+                eval_v=${'$'}(json_esc "${'$'}val")
+                ehelp=${'$'}(json_esc "${'$'}help")
+                echo "{\"path\":\"${'$'}en\",\"name\":\"${'$'}ename\",\"category\":\"${'$'}ecat\",\"value\":\"${'$'}eval_v\",\"writable\":true,\"type\":\"${'$'}typ\",\"options\":${'$'}opts,\"help\":\"${'$'}ehelp\"}"
             done
             echo "]"
         """.trimIndent()
     }
 
     private fun buildStandaloneInspectScript(safePath: String): String {
+        val qPath = com.noir.lynx.core.shell.ShellEscape.quote(safePath)
         return """
-            n="$safePath"
+            json_esc() {
+                printf '%s' "${'$'}1" | tr '\r\n\t' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g'
+            }
+            n=$qPath
             if [ -f "${'$'}n" ]; then
                 raw=${'$'}(head -n 25 "${'$'}n" 2>/dev/null)
-                help=${'$'}(echo "${'$'}raw" | grep '^[[:space:]]*#' | sed 's/^[[:space:]]*#[[:space:]]*//' | tr '
-' ' ' | sed 's/"/\\"/g' | sed 's/[[:space:]]*${'$'}//')
-                val=${'$'}(echo "${'$'}raw" | grep -v '^[[:space:]]*#' | head -n 1 | tr -d '\r
-' | sed 's/^[[:space:]]*//;s/[[:space:]]*${'$'}//' | sed 's/"/\\"/g')
-                [ -z "${'$'}val" ] && val=${'$'}(echo "${'$'}raw" | head -n 1 | tr -d '\r
-' | sed 's/^[[:space:]]*//;s/[[:space:]]*${'$'}//' | sed 's/"/\\"/g')
+                help=${'$'}(echo "${'$'}raw" | grep '^[[:space:]]*#' | sed 's/^[[:space:]]*#[[:space:]]*//' | tr '\r\n\t' '   ' | sed 's/[[:space:]]*${'$'}//')
+                val=${'$'}(echo "${'$'}raw" | grep -v '^[[:space:]]*#' | head -n 1 | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*${'$'}//')
+                [ -z "${'$'}val" ] && val=${'$'}(echo "${'$'}raw" | head -n 1 | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*${'$'}//')
                 w=false; [ -w "${'$'}n" ] && w=true
                 typ="text"; opts="[]"
                 if echo "${'$'}val" | grep -q '\[.*\]'; then
                     typ="choice"
                     c=${'$'}(echo "${'$'}val" | grep -o '\[[^]]*\]' | tr -d '[]')
                     all=${'$'}(echo "${'$'}val" | tr -d '[]')
-                    opts=${'$'}(echo "${'$'}all" | awk '{printf "["; for(i=1;i<=NF;i++) printf "\"%s\"%s", ${'$'}i, (i==NF?"":","); printf "]"}')
+                    opts=${'$'}(echo "${'$'}all" | awk '{printf "["; for(i=1;i<=NF;i++){s=${'$'}i; gsub(/\\/,"\\\\",s); gsub(/"/,"\\\"",s); printf "\"%s\"%s", s, (i==NF?"":",");} printf "]"}')
                     val="${'$'}c"
                 elif [ "${'$'}val" = "0" ] || [ "${'$'}val" = "1" ]; then typ="bool"
                 elif echo "${'$'}val" | grep -qE '^-?[0-9]+${'$'}'; then typ="int"
                 fi
                 base=${'$'}(basename "${'$'}n")
-                echo "{\"path\":\"${'$'}n\",\"name\":\"${'$'}base\",\"category\":\"Custom\",\"value\":\"${'$'}val\",\"writable\":${'$'}w,\"type\":\"${'$'}typ\",\"options\":${'$'}opts,\"help\":\"${'$'}help\"}"
+                en=${'$'}(json_esc "${'$'}n")
+                ebase=${'$'}(json_esc "${'$'}base")
+                eval_v=${'$'}(json_esc "${'$'}val")
+                ehelp=${'$'}(json_esc "${'$'}help")
+                echo "{\"path\":\"${'$'}en\",\"name\":\"${'$'}ebase\",\"category\":\"Custom\",\"value\":\"${'$'}eval_v\",\"writable\":${'$'}w,\"type\":\"${'$'}typ\",\"options\":${'$'}opts,\"help\":\"${'$'}ehelp\"}"
             else
                 echo "{}"
             fi

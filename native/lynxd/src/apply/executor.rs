@@ -229,11 +229,18 @@ impl ProfileExecutor {
             Logger::warn(ui("Commit kritis gagal! Memulai rollback status hardware otomatis...", "Critical commit failed! Triggering automatic hardware state rollback..."));
             let mut rollback_success = true;
 
+            let mut seen_rollback: HashSet<&Path> = HashSet::new();
             for snapshot in snapshots.iter().take(failed_idx) {
-                if snapshot.original_value == "dynamic" || snapshot.original_value.is_empty() {
+                if !seen_rollback.insert(snapshot.path.as_path()) {
                     continue;
                 }
-                if let Err(rb_err) = SysfsWriter::write(&snapshot.path, &snapshot.original_value, WriteMode::ForcePermission) {
+                let Some(clean_val) = crate::state::profile_state::normalize_rollback_value(
+                    &snapshot.path,
+                    &snapshot.original_value,
+                ) else {
+                    continue;
+                };
+                if let Err(rb_err) = SysfsWriter::write(&snapshot.path, &clean_val, WriteMode::ForcePermission) {
                     Logger::error(if is_english() { format!("Rollback failed on node '{}': {}", snapshot.path.display(), rb_err) } else { format!("Rollback gagal pada node '{}': {}", snapshot.path.display(), rb_err) });
                     rollback_success = false;
                 }
@@ -308,8 +315,10 @@ impl ProfileExecutor {
         crate::subsystems::SchedulerGuardian::enforce_permission_shield(is_perf_or_ext);
 
         // Disengage Wi-Fi CAM / high-perf radio locks immediately when entering Balance / Powersave
+        // while truthfully reporting the live screen state instead of hardcoding `false`.
         if !is_perf_or_ext {
-            crate::subsystems::NetworkController::on_screen_state_changed(false, plan.base_profile);
+            let screen_on = crate::daemon::screen::ScreenDetector::is_fast_node_awake();
+            crate::subsystems::NetworkController::on_screen_state_changed(screen_on, plan.base_profile);
         }
 
         let _ = fs::create_dir_all("/data/adb/lynx");
@@ -322,6 +331,15 @@ impl ProfileExecutor {
         let plan_base_profile = plan.base_profile;
         let plan_ops = plan.operations.clone();
         let elapsed = start.elapsed().as_micros();
+
+        if committed_count == 0 && !plan.operations.is_empty() {
+            Logger::warn(if is_english() {
+                format!("Profile '{}' committed 0/{} operations (kernel denied or locked all writes).", plan.profile_name, plan.operations.len())
+            } else {
+                format!("Profil '{}' hanya meng-commit 0/{} operasi (kernel menolak/mengunci seluruh node).", plan.profile_name, plan.operations.len())
+            });
+            return Err(SysfsError::PermissionDenied(PathBuf::from(format!("<profile:{}>", plan.profile_name))));
+        }
 
         if let Err(e) = ProfileStateManager::record_post_commit(&prof_name_p8, &vendor_str_p8) {
             Logger::warn(if is_english() { format!("Failed to record post-commit state: {}", e) } else { format!("Gagal merekam status setelah commit: {}", e) });

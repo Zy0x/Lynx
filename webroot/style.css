@@ -277,9 +277,12 @@ select:focus, input[type="text"]:focus {
 
 .switch {
     position: relative;
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    min-width: 48px;
+    min-height: 44px;
     width: 48px;
-    height: 28px;
+    height: 44px;
 }
 
 .switch input {
@@ -291,7 +294,7 @@ select:focus, input[type="text"]:focus {
 .slider {
     position: absolute;
     cursor: pointer;
-    top: 0; left: 0; right: 0; bottom: 0;
+    top: 8px; left: 0; right: 0; bottom: 8px;
     background-color: #2a2a2a;
     transition: .3s;
     border-radius: 28px;
@@ -591,15 +594,15 @@ body {
 }
 
 .btn-small {
-    padding: 6px 12px;
-    font-size: 11px;
+    padding: 8px 14px;
+    font-size: 12px;
     font-weight: 700;
     border-radius: var(--radius-sm);
     border: 1px solid var(--accent-cyan);
     background: rgba(0, 255, 170, 0.1);
     color: var(--accent-cyan);
     cursor: pointer;
-    min-height: 36px;
+    min-height: 44px;
     min-width: 44px;
 }
 
@@ -684,12 +687,13 @@ body {
 }
 
 .io-chip {
-    padding: 4px 10px;
+    min-height: 44px;
+    padding: 8px 12px;
     border-radius: 6px;
     border: 1px solid var(--card-border);
     background: #181818;
     color: var(--text-secondary);
-    font-size: 11px;
+    font-size: 11.5px;
     font-family: var(--font-mono);
     cursor: pointer;
     transition: all 0.2s ease;
@@ -704,7 +708,8 @@ body {
 
 /* Deep Tunables & Smart Comment Cards */
 .filter-chip {
-    padding: 6px 14px;
+    min-height: 44px;
+    padding: 8px 14px;
     border-radius: 20px;
     border: 1px solid var(--card-border);
     background: #161616;
@@ -799,8 +804,9 @@ body {
 }
 
 .btn-tunable-apply {
-    padding: 6px 12px;
-    font-size: 11px;
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 12px;
     font-weight: 700;
     border-radius: var(--radius-sm);
     border: 1px solid var(--accent-cyan);

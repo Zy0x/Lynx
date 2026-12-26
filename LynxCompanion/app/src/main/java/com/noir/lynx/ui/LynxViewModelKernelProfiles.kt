@@ -1,6 +1,7 @@
 package com.noir.lynx.ui
 
 import androidx.lifecycle.viewModelScope
+import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.data.LynxRepository
 import com.noir.lynx.profiles.KernelProfileSelection
 import com.noir.lynx.profiles.ProfileDomain
@@ -8,10 +9,19 @@ import com.noir.lynx.profiles.ProfileOverridesCodec
 import com.noir.lynx.profiles.KernelPerformanceProfile
 import com.noir.lynx.profiles.KernelProfileCatalog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.WeakHashMap
+
+private val kernelProfileApplyMutex = Mutex()
+private val activeKernelProfileJobs = WeakHashMap<LynxViewModel, Job>()
 
 /** Records a scoped override without changing the dashboard's master profile. */
 internal fun LynxViewModel.recordProfileOverride(domain: ProfileDomain, profile: String) {
@@ -185,11 +195,15 @@ internal fun LynxViewModel.selectKernelPerformanceProfile(
     context: android.content.Context,
     clearOverrides: Boolean,
 ) {
-    viewModelScope.launch(Dispatchers.IO) {
+    val previousJob = synchronized(activeKernelProfileJobs) { activeKernelProfileJobs[this] }
+    previousJob?.cancel()
+    val newJob = viewModelScope.launch(Dispatchers.IO) {
+      kernelProfileApplyMutex.withLock {
+        currentCoroutineContext().ensureActive()
         val catalog = LynxRepository.readKernelProfileCatalog()
         val profile = catalog.find(id) ?: run {
             _uiState.update { it.copy(errorMessage = "Profil tidak ditemukan") }
-            return@launch
+            return@withLock
         }
         val previousOverrides = _uiState.value.state.profileOverrides
         val previousState = _uiState.value.state
@@ -223,7 +237,7 @@ internal fun LynxViewModel.selectKernelPerformanceProfile(
                     errorMessage = "Override CPU kustom tidak dapat dibaca; pilih hapus override untuk mengganti profil dengan aman"
                 )
             }
-            return@launch
+            return@withLock
         }
         if (!clearOverrides && previousOverrides[ProfileDomain.GPU] == KernelProfileSelection.CUSTOM_OVERRIDE &&
             (savedCustomGpu == null || savedCustomGpu.platform == "generic" || savedCustomGpu.maxFreqMhz <= 0)) {
@@ -234,14 +248,17 @@ internal fun LynxViewModel.selectKernelPerformanceProfile(
                     errorMessage = "Override GPU kustom tidak dapat dibaca; pilih hapus override untuk mengganti profil dengan aman"
                 )
             }
-            return@launch
+            return@withLock
         }
+        currentCoroutineContext().ensureActive()
         val base = profile.baseProfile
         if (_uiState.value.isModuleInstalled) {
             LynxRepository.setProfile(id, "user")
         } else {
             val targetBaseline = if (id == "auto") "balance" else id
-            com.topjohnwu.superuser.Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; echo '$targetBaseline' > /data/adb/lynx/baseline_profile 2>/dev/null; echo '$id' > /data/adb/lynx/active_profile 2>/dev/null; setprop lynx.mode '$id' 2>/dev/null").exec()
+            val qBase = ShellEscape.quote(targetBaseline)
+            val qId = ShellEscape.quote(id)
+            com.topjohnwu.superuser.Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; printf '%s\\n' $qBase > /data/adb/lynx/baseline_profile 2>/dev/null; printf '%s\\n' $qId > /data/adb/lynx/active_profile 2>/dev/null; setprop lynx.mode $qId 2>/dev/null").exec()
             LynxRepository.writeStateKey("active_profile", base, "str")
             LynxRepository.writeStateKey("kernel_profile_id", id, "str")
             if (clearOverrides) LynxRepository.writeStateKey("profile_overrides", "", "str")
@@ -249,6 +266,7 @@ internal fun LynxViewModel.selectKernelPerformanceProfile(
         LynxRepository.lastActiveProfile = id
         com.noir.lynx.core.sync.LynxProfileSyncBus.broadcastProfileChange(context, id, "companion_app")
 
+        currentCoroutineContext().ensureActive()
         val cpuOverride = if (clearOverrides) null else previousOverrides[ProfileDomain.CPU]
         if (cpuOverride == KernelProfileSelection.CUSTOM_OVERRIDE) {
             restoreCustomCpuPolicy(savedCustomClusters)
@@ -407,6 +425,17 @@ internal fun LynxViewModel.selectKernelPerformanceProfile(
             com.noir.lynx.service.LynxAppAutomationService.updateBaselineProfile(context, "balance")
         } else {
             com.noir.lynx.service.LynxAppAutomationService.updateBaselineProfile(context, id)
+        }
+      }
+    }
+    synchronized(activeKernelProfileJobs) {
+        activeKernelProfileJobs[this] = newJob
+    }
+    newJob.invokeOnCompletion {
+        synchronized(activeKernelProfileJobs) {
+            if (activeKernelProfileJobs[this] === newJob) {
+                activeKernelProfileJobs.remove(this)
+            }
         }
     }
 }

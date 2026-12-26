@@ -239,7 +239,7 @@ impl StoragePolicy {
                 //   10ms read_expire + 5000ms write_expire + writes_starved=16 + fifo_batch=16 on mq-deadline.
                 let (ra, nr, exp, wexp, starv, batch, sched) = match profile_name {
                     "extreme" | "performance" => (64, 64, 10, 5000, 16, 16, "mq-deadline"),
-                    "powersave" => (128, 64, 100, 500, 2, 16, "noop"),
+                    "powersave" => (128, 64, 100, 500, 2, 16, "none"),
                     _ => (256, 128, 20, 350, 4, 16, "mq-deadline"),
                 };
                 let max_sectors_kb = if matches!(profile_name, "extreme" | "performance") {

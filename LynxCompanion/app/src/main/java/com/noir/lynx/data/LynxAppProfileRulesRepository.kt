@@ -343,10 +343,9 @@ internal object LynxAppProfileRulesRepository {
             val path = LynxRepository.getApplistPerfPathForFeature()
             val script = """
                 mkdir -p /data/adb/lynx 2>/dev/null
-                grep -qx '$safe' '$path' 2>/dev/null || echo '$safe' >> '$path'
-                echo ok
+                (grep -qx '$safe' '$path' 2>/dev/null || echo '$safe' >> '$path') && echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            Shell.cmd(script).exec().out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 
@@ -362,11 +361,12 @@ internal object LynxAppProfileRulesRepository {
             val path = LynxRepository.getApplistPerfPathForFeature()
             val script = """
                 if [ -f '$path' ]; then
-                    grep -vFx '$safe' '$path' > '${path}.tmp' && mv '${path}.tmp' '$path'
+                    grep -vFx '$safe' '$path' > '${path}.tmp' && mv '${path}.tmp' '$path' && echo ok
+                else
+                    echo ok
                 fi
-                echo ok
             """.trimIndent()
-            Shell.cmd(script).exec().out.firstOrNull()?.trim() == "ok"
+            Shell.cmd(script).exec().out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
     }
 

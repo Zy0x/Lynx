@@ -57,7 +57,7 @@ class ChargingRepository(
     suspend fun setAutoCutEnabled(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
         try {
             val fullVal = if (enabled) "1" else "0"
-            val syncFullBypassCmd = "if [ -e /proc/lynx/full_bypass ]; then chmod 666 /proc/lynx/full_bypass 2>/dev/null; echo $fullVal > /proc/lynx/full_bypass 2>/dev/null; fi"
+            val syncFullBypassCmd = "if [ -e /proc/lynx/full_bypass ]; then chmod 644 /proc/lynx/full_bypass 2>/dev/null; echo $fullVal > /proc/lynx/full_bypass 2>/dev/null; fi"
             val nativeResult = Shell.cmd("$syncFullBypassCmd; if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' charging apply && echo lynx_applied; fi").exec()
             if (nativeResult.isSuccess && nativeResult.out.any { it.trim() == "lynx_applied" }) {
                 return@withContext true
@@ -103,14 +103,18 @@ class ChargingRepository(
     ): Boolean = withContext(Dispatchers.IO) {
         try {
             if (bypass) {
-                val isPlugged = Shell.cmd("cat /sys/class/power_supply/ac/online /sys/class/power_supply/usb/online 2>/dev/null | grep -q 1 || [ \$(cat /sys/devices/platform/charger/Charger_Type 2>/dev/null || echo 0) -gt 0 ] || [ \$(cat /sys/devices/platform/charger/ADC_Charger_Voltage 2>/dev/null || echo 0) -gt 3500 ] && echo 1").exec().out.any { it.trim() == "1" }
+                val isPlugged = Shell.cmd(
+                    "if cat /sys/class/power_supply/ac/online /sys/class/power_supply/usb/online /sys/class/power_supply/charger/online 2>/dev/null | grep -q '^1$' || " +
+                    "[ \$(cat /sys/devices/platform/charger/Charger_Type 2>/dev/null || echo 0) -gt 0 ] || " +
+                    "[ \$(cat /sys/devices/platform/charger/ADC_Charger_Voltage 2>/dev/null || echo 0) -gt 3500 ]; then echo 1; else echo 0; fi"
+                ).exec().out.any { it.trim() == "1" }
                 if (!isPlugged) {
                     android.util.Log.w("ChargingRepo", "Refusing bypass charging: Charger not connected (Brownout Guard).")
                     return@withContext false
                 }
             }
 
-            val effectiveMa = if (isLaptopPort) 1500 else if (isUnconstrainedMaxHw) 12000 else limitMa.coerceIn(500, 25000)
+            val effectiveMa = if (isLaptopPort) 1500 else if (isUnconstrainedMaxHw && extremeCharging) 12000 else limitMa.coerceIn(500, 25000)
             val allowUnconstrained = isUnconstrainedMaxHw && extremeCharging
             val nativeCmd = """
                 if [ -x '$LYNXD_PATH' ]; then
@@ -127,7 +131,7 @@ class ChargingRepository(
                 """
                 cur_cap=${'$'}(cat /sys/class/power_supply/battery/capacity 2>/dev/null || echo 50)
                 if [ "${'$'}cur_cap" -ge $maxBatteryPercent ] || [ "${'$'}cur_cap" -ge 100 ]; then
-                    chmod 666 /sys/class/power_supply/battery/input_suspend 2>/dev/null
+                    chmod 644 /sys/class/power_supply/battery/input_suspend 2>/dev/null
                     echo 0 > /sys/class/power_supply/battery/input_suspend 2>/dev/null
 
                     # Check for genuine hardware bypass switches
@@ -137,7 +141,7 @@ class ChargingRepository(
                     done
 
                     if [ -e /proc/lynx/bypass_charging ]; then
-                        chmod 666 /proc/lynx/bypass_charging 2>/dev/null
+                        chmod 644 /proc/lynx/bypass_charging 2>/dev/null
                         if printf '1' > /proc/lynx/bypass_charging 2>/dev/null; then
                             echo 1 > /dev/lynx_bypass_active 2>/dev/null
                         fi
@@ -205,15 +209,16 @@ class ChargingRepository(
                     echo 1 > /sys/devices/platform/charger/pe20 2>/dev/null
                     echo 1 > /sys/devices/platform/charger/pe40 2>/dev/null
                     echo 68 > /sys/devices/platform/charger/pdc_max_watt 2>/dev/null
-                    echo 6000 > /sys/devices/platform/charger/input_current 2>/dev/null
-                    echo 6000 > /sys/devices/platform/charger/chg1_current 2>/dev/null
-                    echo 6000 > /sys/devices/platform/charger/chg2_current 2>/dev/null
+                    for _n in /sys/devices/platform/charger/input_current \
+                              /sys/devices/platform/charger/chg1_current \
+                              /sys/devices/platform/charger/chg2_current; do
+                        [ -e "${'$'}_n" ] && echo 6000000 > "${'$'}_n" 2>/dev/null
+                    done
                     echo 6000 > /sys/devices/platform/charger/sc_ibat_limit 2>/dev/null
                     echo 0 > /sys/class/qcom-battery/direct_charging 2>/dev/null
                     echo 0 > /sys/class/qcom-battery/restricted_charging 2>/dev/null
                     echo 0 > /sys/class/power_supply/battery/input_suspend 2>/dev/null
                     echo 1 > /sys/class/power_supply/battery/charging_enabled 2>/dev/null
-                    ${if (lockoutBypass) "echo 28 > /sys/devices/platform/battery/Battery_Temperature 2>/dev/null" else "echo 33 > /sys/devices/platform/battery/Battery_Temperature 2>/dev/null"}
                     dumpsys battery reset 2>/dev/null
                 fi
                 echo ok
@@ -367,14 +372,14 @@ class ChargingRepository(
             Shell.cmd(
                 "rm -f /dev/lynx_bypass_active /dev/lynx_charging_state /dev/lynx_standard_charging; " +
                 "if [ -e /proc/lynx/bypass_charging ]; then " +
-                "chmod 666 /proc/lynx/bypass_charging /proc/lynx/full_bypass /proc/lynx/hyper_charge 2>/dev/null; " +
+                "chmod 644 /proc/lynx/bypass_charging /proc/lynx/full_bypass /proc/lynx/hyper_charge 2>/dev/null; " +
                 "[ \"$(cat /proc/lynx/bypass_charging 2>/dev/null)\" != '0' ] && echo 0 > /proc/lynx/bypass_charging 2>/dev/null; " +
                 "[ \"$(cat /proc/lynx/full_bypass 2>/dev/null)\" != '1' ] && echo 1 > /proc/lynx/full_bypass 2>/dev/null; " +
                 (if (normalizedMode == "hyper") "echo 1 > /proc/lynx/hyper_charge 2>/dev/null; " else "") +
                 "else " +
                 "[ \"$(cat /proc/mtk_battery_cmd/current_cmd 2>/dev/null)\" != '1 0' ] && echo '1 0' > /proc/mtk_battery_cmd/current_cmd 2>/dev/null; " +
                 "[ \"$(cat /proc/mtk_battery_cmd/en_power_path 2>/dev/null)\" != '1' ] && echo 1 > /proc/mtk_battery_cmd/en_power_path 2>/dev/null; " +
-                "chmod 666 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null; " +
+                "chmod 644 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null; " +
                 "echo 0 > /sys/devices/platform/odm/odm:tran_battery/Charging_CallState 2>/dev/null; " +
                 "echo 0 > /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null; " +
                 "echo 0 > /sys/class/qcom-battery/restricted_charging 2>/dev/null; " +
@@ -438,6 +443,8 @@ class ChargingRepository(
                     maxBatteryPercent = chg.maxBatteryPercent,
                     isUnconstrainedMaxHw = chg.isUnconstrainedMaxHw
                 )
+            } else if (chg.chargingMode.equals("custom", ignoreCase = true)) {
+                setChargingMode("custom", chg.customLimitCurrentMa)
             } else if (chg.chargingMode.isNotBlank()) {
                 setChargingMode(chg.chargingMode, chg.limitCurrentMa)
             } else {

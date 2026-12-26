@@ -73,9 +73,12 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         if (pkg.isBlank()) return true
         val lower = pkg.lowercase()
         return lower == "com.android.systemui" ||
+            lower.startsWith("com.android.systemui.") ||
             lower.contains("launcher") ||
             lower.contains("home") ||
-            lower == "com.noir.lynx"
+            lower == "com.noir.lynx" ||
+            lower.startsWith("com.noir.lynx.") ||
+            lower.startsWith("com.noir.lynx:")
     }
 
     private fun resolveActivePackage(samplePkg: String): String {
@@ -648,12 +651,16 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     }
 
     private fun createAutoSkipOverlay() {
+        val perGameStore = HudPerGameConfigStore(this)
         val visible = combine(foregroundPkg, preferences.changes, interactive) { pkg, prefs, isInteractive ->
             if (pkg.isNotBlank() && controller.currentPackage != pkg) controller.currentPackage = pkg
             if (pkg.isNotBlank() && controller.skipRunner.currentForegroundPackage != pkg) {
                 controller.skipRunner.currentForegroundPackage = pkg
             }
-            prefs.autoSkipEnabled && GenshinSkipEngine.isGameSupported(pkg) && isInteractive
+            val perGameEnabled = if (pkg.isNotBlank()) perGameStore.load(pkg).autoSkipEnabled else null
+            val supported = GenshinSkipEngine.isGameSupported(pkg, prefs.autoSkipCustomPackages)
+            val enabledForPkg = perGameEnabled ?: (prefs.autoSkipEnabled && supported)
+            enabledForPkg && isInteractive && pkg.isNotBlank() && !isLauncherOrSystemPackage(pkg)
         }.distinctUntilChanged()
         autoSkipWindow = HudAutoSkipWindow(
             this, scope, this, this, controller.isSkipping,

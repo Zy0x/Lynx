@@ -60,7 +60,7 @@ impl LifecycleHooks {
     pub fn run_boot() -> i32 {
         // 0. Critical Safe Mode & Bootloop Protection Guard
         for flag in &[
-            "/data/adb/modules/.disable_magisk",
+            "/cache/.disable_magisk",
             "/data/adb/apatch/.disable",
             "/data/adb/modules/Lynx/disable",
             "/sdcard/Debug/SAFE_MODE",
@@ -406,7 +406,7 @@ impl LifecycleHooks {
         let _ = fs::remove_file(format!("{}/thermal_boot_mode.json", MODPATH));
         let _ = fs::remove_file(format!("{}/thermal_baseline.json", MODPATH));
 
-        // 6b. Cleanly unmount tmpfs bind-mounts created by core/* guards
+        // 6b. Cleanly unmount tmpfs bind-mounts created by core/* guards & UFS hotcache
         for target in &[
             "/vendor/etc/audio_policy_configuration.xml",
             "/vendor/etc/task_profiles.json",
@@ -418,8 +418,36 @@ impl LifecycleHooks {
                 .stderr(Stdio::null())
                 .status();
         }
+        if let Ok(mountinfo) = fs::read_to_string("/proc/1/mountinfo") {
+            for line in mountinfo.lines() {
+                if line.contains(".lynx_ufs_hot") {
+                    let fields: Vec<&str> = line.split_whitespace().collect();
+                    if let Some(mount_point) = fields.get(4) {
+                        if mount_point.starts_with('/') && !mount_point.contains("..") {
+                            let _ = Command::new("umount")
+                                .args(["-l", mount_point])
+                                .stdin(Stdio::null())
+                                .stdout(Stdio::null())
+                                .stderr(Stdio::null())
+                                .status();
+                        }
+                    }
+                }
+            }
+        }
         let _ = fs::remove_file("/dev/.lynx_vendor_audio_policy.xml");
         let _ = fs::remove_file("/dev/.lynx_vendor_task_profiles.json");
+
+        // 6c. Reset DNS cache props & remove module haptic_boot.conf
+        for prop in &["net.dns_cache_size", "net.dns_cache_ttl"] {
+            let _ = Command::new("resetprop")
+                .args(["-d", prop])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+        let _ = fs::remove_file(format!("{}/haptic_boot.conf", MODPATH));
 
         crate::subsystems::DevOptsController::restore_baseline_on_uninstall();
 
@@ -433,6 +461,7 @@ impl LifecycleHooks {
             ("dirty_background_ratio", "/proc/sys/vm/dirty_background_ratio", "10"),
             ("vfs_cache_pressure", "/proc/sys/vm/vfs_cache_pressure", "100"),
             ("swappiness", "/proc/sys/vm/swappiness", "60"),
+            ("max_map_count", "/proc/sys/vm/max_map_count", "65530"),
             ("sched_util_clamp_min", "/proc/sys/kernel/sched_util_clamp_min", "0"),
             ("sched_util_clamp_max", "/proc/sys/kernel/sched_util_clamp_max", "1024"),
         ] {
@@ -464,7 +493,14 @@ impl LifecycleHooks {
                 }
             }
         }
-        let _ = fs::remove_dir_all("/storage/emulated/0/Lynx");
+        // Remove only module-owned runtime logs/cache files; preserve user backups & exported reports in /storage/emulated/0/Lynx
+        for entry in &[
+            "/storage/emulated/0/Lynx/Lynx.log",
+            "/storage/emulated/0/Lynx/applist_perf.txt",
+            "/storage/emulated/0/Lynx/README.md",
+        ] {
+            let _ = fs::remove_file(entry);
+        }
 
         // 9. Uninstall Companion App & Notification Utilities
         for pkg in &["com.noir.lynx", "com.noir.lynx.debug", "bellavita.toast"] {

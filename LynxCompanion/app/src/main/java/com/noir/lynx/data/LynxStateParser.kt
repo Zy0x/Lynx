@@ -23,8 +23,8 @@ internal object LynxStateParser {
                 }
 
                 LynxState(
-                    moduleVersion = root.optString("module_version", "3.0.0"),
-                    releaseType = root.optString("release_type", "beta"),
+                    moduleVersion = root.optString("module_version", "7.0.0"),
+                    releaseType = root.optString("release_type", "rc"),
                     activeProfile = resolvedActiveProfile,
                     profileOverrides = ProfileOverridesCodec.decode(root.optString("profile_overrides", "")),
                     targetSoc = soc,
@@ -41,7 +41,7 @@ internal object LynxStateParser {
                 )
             } catch (e: Exception) {
                 Log.e("LynxStateParser", "parseStateJson failed: ${e.message}")
-                LynxState()
+                LynxState(activeProfile = currentActiveProf.ifBlank { "balance" }, targetSoc = soc)
             }
         }
 

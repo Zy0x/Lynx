@@ -14,7 +14,7 @@ object StandardChargingScript {
         [ "${'$'}(cat /proc/mtk_battery_cmd/current_cmd 2>/dev/null)" != "1 0" ] && echo "1 0" > /proc/mtk_battery_cmd/current_cmd 2>/dev/null
         [ "${'$'}(cat /proc/mtk_battery_cmd/en_power_path 2>/dev/null)" != "1" ] && echo 1 > /proc/mtk_battery_cmd/en_power_path 2>/dev/null
         echo 0 > /proc/lynx/bypass_charging 2>/dev/null
-        chmod 666 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
+        chmod 644 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
         echo 0 > /sys/devices/platform/odm/odm:tran_battery/Charging_CallState 2>/dev/null
         echo 0 > /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
         # Resume legacy OEM services using exact process names.
@@ -53,7 +53,7 @@ object StandardChargingScript {
                     /sys/class/power_supply/battery/input_current_limit \
                     /sys/class/power_supply/usb/current_max \
                     /sys/class/power_supply/main/current_max; do
-            [ -e "${'$'}node" ] && chmod 666 "${'$'}node" 2>/dev/null && echo 3000000 > "${'$'}node" 2>/dev/null
+            [ -e "${'$'}node" ] && chmod 644 "${'$'}node" 2>/dev/null && echo 3000000 > "${'$'}node" 2>/dev/null
         done
         if [ -d /sys/class/qcom-battery ]; then
             echo 0 > /sys/class/qcom-battery/restricted_charging 2>/dev/null
@@ -76,7 +76,7 @@ object StandardChargingScript {
                 case "${'$'}t" in
                     *sysrst*|*shutdown*|*rst*) ;; # CRITICAL: NEVER write to kernel reset devices!
                     *isolate*|*thermal-cpufreq*|battery|*charger*|*bcct*|*abcct*)
-                        chmod 666 "${'$'}cd/cur_state" 2>/dev/null
+                        chmod 644 "${'$'}cd/cur_state" 2>/dev/null
                         echo 0 > "${'$'}cd/cur_state" 2>/dev/null
                         ;;
                 esac
@@ -131,41 +131,43 @@ object StandardChargingScript {
                 read -r t < "${'$'}tz/type" 2>/dev/null
                 case "${'$'}t" in
                     *quiet-therm*)
-                        [ -f "${'$'}tz/trip_point_0_temp" ] && chmod 666 "${'$'}tz/trip_point_0_temp" 2>/dev/null && echo 37000 > "${'$'}tz/trip_point_0_temp" 2>/dev/null
-                        [ -f "${'$'}tz/trip_point_1_temp" ] && chmod 666 "${'$'}tz/trip_point_1_temp" 2>/dev/null && echo 41000 > "${'$'}tz/trip_point_1_temp" 2>/dev/null
-                        [ -f "${'$'}tz/mode" ] && chmod 666 "${'$'}tz/mode" 2>/dev/null
-                        [ -f "${'$'}tz/policy" ] && chmod 666 "${'$'}tz/policy" 2>/dev/null
+                        [ -f "${'$'}tz/trip_point_0_temp" ] && chmod 644 "${'$'}tz/trip_point_0_temp" 2>/dev/null && echo 37000 > "${'$'}tz/trip_point_0_temp" 2>/dev/null
+                        [ -f "${'$'}tz/trip_point_1_temp" ] && chmod 644 "${'$'}tz/trip_point_1_temp" 2>/dev/null && echo 41000 > "${'$'}tz/trip_point_1_temp" 2>/dev/null
+                        [ -f "${'$'}tz/mode" ] && chmod 644 "${'$'}tz/mode" 2>/dev/null
+                        [ -f "${'$'}tz/policy" ] && chmod 644 "${'$'}tz/policy" 2>/dev/null
                         ;;
                 esac
             done
 
-            # Restore thermal policy nodes
+            # Restore thermal policy nodes (dynamic arg count for clabcct)
             if [ -e /proc/driver/thermal/clabcct ]; then
-                chmod 666 /proc/driver/thermal/clabcct 2>/dev/null
-                echo "42000 1000 200000 5 2000 0 1 1 0" > /proc/driver/thermal/clabcct 2>/dev/null
                 chmod 644 /proc/driver/thermal/clabcct 2>/dev/null
+                cur_n=${'$'}(awk '{print NF}' /proc/driver/thermal/clabcct 2>/dev/null | head -n 1)
+                if [ "${'$'}cur_n" = "12" ]; then
+                    echo "42000 1000 200000 5 2000 0 1 1 0 2000 2000 0" > /proc/driver/thermal/clabcct 2>/dev/null
+                elif [ "${'$'}cur_n" = "7" ]; then
+                    echo "1 42000 1000 200000 5 2000 0" > /proc/driver/thermal/clabcct 2>/dev/null
+                else
+                    echo "42000 1000 200000 5 2000 0 1 1 0" > /proc/driver/thermal/clabcct 2>/dev/null
+                fi
             fi
             if [ -e /proc/driver/thermal/clabcct_lcmoff ]; then
-                chmod 666 /proc/driver/thermal/clabcct_lcmoff 2>/dev/null
-                echo "1 42000 1000 200000 5 2000 0 2000 0" > /proc/driver/thermal/clabcct_lcmoff 2>/dev/null
                 chmod 644 /proc/driver/thermal/clabcct_lcmoff 2>/dev/null
+                echo "1 42000 1000 200000 5 2000 0 2000 0" > /proc/driver/thermal/clabcct_lcmoff 2>/dev/null
             fi
             if [ -e /proc/driver/thermal/tzbts_param ]; then
-                chmod 666 /proc/driver/thermal/tzbts_param 2>/dev/null
-                echo "PUP_R 100000 PUP_VOLT 1800 OVER_CRITICAL_L 4397119 NTC_TABLE 7 0" > /proc/driver/thermal/tzbts_param 2>/dev/null
                 chmod 644 /proc/driver/thermal/tzbts_param 2>/dev/null
+                echo "PUP_R 100000 PUP_VOLT 1800 OVER_CRITICAL_L 4397119 NTC_TABLE 7 0" > /proc/driver/thermal/tzbts_param 2>/dev/null
             fi
 
-            # Restrict MTK fast charge & charge pump
+            # Restrict MTK fast charge & charge pump (keep 644 so kernel/subsequent switches work)
             if [ -e /sys/devices/platform/charger/pdc_max_watt ]; then
-                chmod 666 /sys/devices/platform/charger/pdc_max_watt 2>/dev/null
+                chmod 644 /sys/devices/platform/charger/pdc_max_watt 2>/dev/null
                 echo 5 > /sys/devices/platform/charger/pdc_max_watt 2>/dev/null
-                chmod 444 /sys/devices/platform/charger/pdc_max_watt 2>/dev/null
             fi
             if [ -e /sys/devices/platform/odm/odm:tran_battery/Charging_CallState ]; then
-                chmod 666 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState 2>/dev/null
+                chmod 644 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState 2>/dev/null
                 echo 2 > /sys/devices/platform/odm/odm:tran_battery/Charging_CallState 2>/dev/null
-                chmod 444 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState 2>/dev/null
             fi
             for c in /sys/class/thermal/cooling_device*; do
                 if [ -f "${'$'}c/type" ] && grep -qi "bcct" "${'$'}c/type" 2>/dev/null; then
@@ -180,7 +182,7 @@ object StandardChargingScript {
                         /sys/devices/platform/charger/BatteryNotify \
                         /sys/devices/platform/charger/bypass_charger; do
                 if [ -e "${'$'}node" ]; then
-                    chmod 666 "${'$'}node" 2>/dev/null
+                    chmod 644 "${'$'}node" 2>/dev/null
                     echo 0 > "${'$'}node" 2>/dev/null
                 fi
             done
@@ -190,7 +192,7 @@ object StandardChargingScript {
                         /sys/class/power_supply/battery/input_suspend \
                         /sys/class/power_supply/battery/charging_enabled; do
                 if [ -e "${'$'}node" ]; then
-                    chmod 666 "${'$'}node" 2>/dev/null
+                    chmod 644 "${'$'}node" 2>/dev/null
                     case "${'$'}node" in
                         */input_suspend) echo 0 > "${'$'}node" 2>/dev/null ;;
                         *) echo 1 > "${'$'}node" 2>/dev/null ;;
@@ -198,25 +200,26 @@ object StandardChargingScript {
                 fi
             done
 
-            # Active current lock to cool limit
+            # Active current lock to cool limit (uA for MTK charger rails, mA for sc_ibat_limit)
             for node in /sys/devices/platform/charger/input_current \
-                        /sys/devices/platform/charger/sc_ibat_limit \
                         /sys/devices/platform/charger/chg1_current; do
                 if [ -e "${'$'}node" ]; then
-                    chmod 666 "${'$'}node" 2>/dev/null
-                    echo $effectiveMa > "${'$'}node" 2>/dev/null
-                    chmod 444 "${'$'}node" 2>/dev/null
+                    chmod 644 "${'$'}node" 2>/dev/null
+                    echo $effectiveUa > "${'$'}node" 2>/dev/null
                 fi
             done
+            if [ -e /sys/devices/platform/charger/sc_ibat_limit ]; then
+                chmod 644 /sys/devices/platform/charger/sc_ibat_limit 2>/dev/null
+                echo $effectiveMa > /sys/devices/platform/charger/sc_ibat_limit 2>/dev/null
+            fi
 
             for node in /sys/class/power_supply/battery/constant_charge_current_max \
                         /sys/class/power_supply/battery/constant_charge_current \
                         /sys/class/power_supply/main/current_max \
                         /sys/class/power_supply/usb/current_max; do
                 if [ -e "${'$'}node" ]; then
-                    chmod 666 "${'$'}node" 2>/dev/null
+                    chmod 644 "${'$'}node" 2>/dev/null
                     echo $effectiveUa > "${'$'}node" 2>/dev/null
-                    chmod 444 "${'$'}node" 2>/dev/null
                 fi
             done
 
@@ -234,7 +237,7 @@ object StandardChargingScript {
             [ "${'$'}(cat /proc/mtk_battery_cmd/current_cmd 2>/dev/null)" != "1 0" ] && echo "1 0" > /proc/mtk_battery_cmd/current_cmd 2>/dev/null
             [ "${'$'}(cat /proc/mtk_battery_cmd/en_power_path 2>/dev/null)" != "1" ] && echo 1 > /proc/mtk_battery_cmd/en_power_path 2>/dev/null
             echo 0 > /proc/lynx/bypass_charging 2>/dev/null
-            chmod 666 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
+            chmod 644 /sys/devices/platform/odm/odm:tran_battery/Charging_CallState /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
             echo 0 > /sys/devices/platform/odm/odm:tran_battery/Charging_CallState 2>/dev/null
             echo 0 > /sys/devices/platform/tran_battery/Charging_CallState 2>/dev/null
 
@@ -243,7 +246,7 @@ object StandardChargingScript {
                         /sys/devices/platform/charger/BatteryNotify \
                         /sys/devices/platform/charger/BN_TestMode; do
                 if [ -e "${'$'}node" ]; then
-                    chmod 666 "${'$'}node" 2>/dev/null
+                    chmod 644 "${'$'}node" 2>/dev/null
                     echo 0 > "${'$'}node" 2>/dev/null
                 fi
             done
@@ -251,7 +254,7 @@ object StandardChargingScript {
             for node in /sys/devices/platform/charger/pe20 \
                         /sys/devices/platform/charger/pe40; do
                 if [ -e "${'$'}node" ]; then
-                    chmod 666 "${'$'}node" 2>/dev/null
+                    chmod 644 "${'$'}node" 2>/dev/null
                     echo 1 > "${'$'}node" 2>/dev/null
                 fi
             done
@@ -272,7 +275,7 @@ object StandardChargingScript {
                         /sys/class/power_supply/battery/input_suspend \
                         /sys/class/power_supply/battery/charging_enabled; do
                 if [ -e "${'$'}node" ]; then
-                    chmod 666 "${'$'}node" 2>/dev/null
+                    chmod 644 "${'$'}node" 2>/dev/null
                     case "${'$'}node" in
                         */input_suspend) echo 0 > "${'$'}node" 2>/dev/null ;;
                         *) echo 1 > "${'$'}node" 2>/dev/null ;;
@@ -280,25 +283,27 @@ object StandardChargingScript {
                 fi
             done
 
+            # Active current limit (uA for MTK charger rails, mA for sc_ibat_limit)
             for node in /sys/devices/platform/charger/input_current \
-                        /sys/devices/platform/charger/sc_ibat_limit \
                         /sys/devices/platform/charger/chg1_current \
                         /sys/devices/platform/charger/chg2_current; do
                 if [ -e "${'$'}node" ]; then
-                    chmod 666 "${'$'}node" 2>/dev/null
-                    echo $effectiveMa > "${'$'}node" 2>/dev/null
-                    chmod 444 "${'$'}node" 2>/dev/null
+                    chmod 644 "${'$'}node" 2>/dev/null
+                    echo $effectiveUa > "${'$'}node" 2>/dev/null
                 fi
             done
+            if [ -e /sys/devices/platform/charger/sc_ibat_limit ]; then
+                chmod 644 /sys/devices/platform/charger/sc_ibat_limit 2>/dev/null
+                echo $effectiveMa > /sys/devices/platform/charger/sc_ibat_limit 2>/dev/null
+            fi
 
             for node in /sys/class/power_supply/battery/constant_charge_current_max \
                         /sys/class/power_supply/battery/constant_charge_current \
                         /sys/class/power_supply/main/current_max \
                         /sys/class/power_supply/usb/current_max; do
                 if [ -e "${'$'}node" ]; then
-                    chmod 666 "${'$'}node" 2>/dev/null
+                    chmod 644 "${'$'}node" 2>/dev/null
                     echo $effectiveUa > "${'$'}node" 2>/dev/null
-                    chmod 444 "${'$'}node" 2>/dev/null
                 fi
             done
 

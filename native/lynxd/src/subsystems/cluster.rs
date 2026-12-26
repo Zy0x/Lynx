@@ -35,6 +35,97 @@ static CACHED_CPU_CAP: OnceLock<crate::hardware::capability::CpuCapability> = On
 
 pub struct ClusterController;
 
+/// Parses a cgroup `cpu.uclamp.{min,max}` value into a normalized `0.0..=100.0` percentage,
+/// handling pure cgroup v2 floats (`"28.50"`), `"max"`, integer percentages (`"28"`), and
+/// legacy 1024-scaled values (`"512"`).
+pub(crate) fn parse_uclamp_to_pct(raw: &str, max_raw: Option<&str>) -> Option<f64> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.eq_ignore_ascii_case("max") {
+        return Some(100.0);
+    }
+    let val = trimmed.parse::<f64>().ok()?;
+    if !val.is_finite() {
+        return None;
+    }
+    if trimmed.contains('.') {
+        return Some(val.clamp(0.0, 100.0));
+    }
+    if let Some(ms) = max_raw {
+        let mt = ms.trim();
+        if !mt.contains('.') {
+            if let Ok(max_num) = mt.parse::<f64>() {
+                if max_num > 100.0 {
+                    return Some(((val / max_num) * 100.0).clamp(0.0, 100.0));
+                }
+            }
+        }
+    }
+    if val > 100.0 {
+        Some(((val / 1024.0) * 100.0).clamp(0.0, 100.0))
+    } else {
+        Some(val.clamp(0.0, 100.0))
+    }
+}
+
+/// Formats a `0..=100` uclamp percentage to match the target kernel node's syntax:
+/// pure cgroup v2 float (`"28.00"`), integer percent (`"28"`), or legacy `0..1024`.
+pub(crate) fn format_uclamp_min_for_node(
+    min_ratio_pct: u32,
+    cur_raw: Option<&str>,
+    max_raw: Option<&str>,
+    default_scale: u32,
+) -> String {
+    let clamped = min_ratio_pct.min(100);
+    let is_float = cur_raw.is_some_and(|s| s.trim().contains('.'))
+        || max_raw.is_some_and(|s| s.trim().contains('.'));
+    if is_float {
+        return format!("{:.2}", clamped as f64);
+    }
+    if let Some(ms) = max_raw {
+        let mt = ms.trim();
+        if mt.eq_ignore_ascii_case("max") {
+            return clamped.to_string();
+        }
+        if let Ok(max_num) = mt.parse::<u32>() {
+            if max_num > 100 {
+                return ((clamped * max_num) / 100).to_string();
+            }
+            return clamped.to_string();
+        }
+    }
+    if default_scale > 100 {
+        ((clamped * default_scale) / 100).to_string()
+    } else {
+        clamped.to_string()
+    }
+}
+
+fn read_uclamp_pct_from_node(path: &str) -> f64 {
+    let cur = SysfsReader::read_trimmed(path).ok();
+    let max_raw = Path::new(path)
+        .parent()
+        .and_then(|d| SysfsReader::read_trimmed(d.join("cpu.uclamp.max")).ok());
+    cur.as_deref()
+        .and_then(|c| parse_uclamp_to_pct(c, max_raw.as_deref()))
+        .unwrap_or(0.0)
+}
+
+fn write_uclamp_pct_to_node(path: &str, pct: u32) {
+    let p = Path::new(path);
+    if !p.exists() {
+        return;
+    }
+    let cur = SysfsReader::read_trimmed(p).ok();
+    let max_raw = p
+        .parent()
+        .and_then(|d| SysfsReader::read_trimmed(d.join("cpu.uclamp.max")).ok());
+    let payload = format_uclamp_min_for_node(pct, cur.as_deref(), max_raw.as_deref(), 100);
+    let _ = SysfsWriter::write(p, payload, WriteMode::Direct);
+}
+
 /// Selects an OPP frequency from sorted `available_freqs` at fractional quantile `(num / den)`,
 /// falling back to linear interpolation between `min_freq..max_freq`. Zero hardcoded SoC kHz values.
 pub(crate) fn pick_opp_quantile_freq(
@@ -235,8 +326,10 @@ impl ClusterController {
                 );
             }
         }
-        if target_min == target_max && Path::new("/proc/ppm/policy_status").exists() {
-            let _ = SysfsWriter::write("/proc/ppm/policy_status", "2 0", WriteMode::ForcePermission);
+        if target_min == target_max {
+            if let Some(pid) = crate::hardware::MtkHardware::resolve_ppm_policy_id("FORCE_LIMIT") {
+                let _ = SysfsWriter::write("/proc/ppm/policy_status", format!("{} 0", pid), WriteMode::ForcePermission);
+            }
         }
 
         if was_locked {
@@ -304,8 +397,8 @@ impl ClusterController {
                 );
             }
         }
-        if Path::new("/proc/ppm/policy_status").exists() {
-            let _ = SysfsWriter::write("/proc/ppm/policy_status", "2 1", WriteMode::ForcePermission);
+        if let Some(pid) = crate::hardware::MtkHardware::resolve_ppm_policy_id("FORCE_LIMIT") {
+            let _ = SysfsWriter::write("/proc/ppm/policy_status", format!("{} 1", pid), WriteMode::ForcePermission);
         }
 
         Ok(format!(
@@ -429,9 +522,9 @@ impl ClusterController {
                 "/sys/fs/cgroup/top-app/cpu.uclamp.min",
             ] {
                 if Path::new(uclamp_p).exists() {
-                    let cur_u = SysfsReader::read_int::<u32>(uclamp_p).unwrap_or(0);
-                    if cur_u < uclamp_touch {
-                        let _ = SysfsWriter::write(uclamp_p, uclamp_touch.to_string(), WriteMode::Direct);
+                    let cur_u = read_uclamp_pct_from_node(uclamp_p);
+                    if cur_u + 0.5 < (uclamp_touch as f64) {
+                        write_uclamp_pct_to_node(uclamp_p, uclamp_touch);
                     }
                 }
             }
@@ -460,8 +553,13 @@ impl ClusterController {
             if SysfsReader::read_int::<u32>("/dev/stune/top-app/schedtune.util.min").unwrap_or(0) < util_min {
                 let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.util.min", util_min.to_string(), WriteMode::Direct);
             }
-            if SysfsReader::read_int::<u32>("/dev/cpuctl/top-app/cpu.uclamp.min").unwrap_or(0) < uclamp_pct {
-                let _ = SysfsWriter::write("/dev/cpuctl/top-app/cpu.uclamp.min", uclamp_pct.to_string(), WriteMode::Direct);
+            for uclamp_p in [
+                "/dev/cpuctl/top-app/cpu.uclamp.min",
+                "/sys/fs/cgroup/top-app/cpu.uclamp.min",
+            ] {
+                if Path::new(uclamp_p).exists() && read_uclamp_pct_from_node(uclamp_p) + 0.5 < (uclamp_pct as f64) {
+                    write_uclamp_pct_to_node(uclamp_p, uclamp_pct);
+                }
             }
         }
         if SysfsReader::read_int::<u32>("/dev/stune/foreground/schedtune.boost").unwrap_or(0) < base_fg.parse::<u32>().unwrap_or(0) {
@@ -831,8 +929,8 @@ impl ClusterController {
             };
             let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.boost", game_stune, WriteMode::Direct);
             let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.prefer_high_cap", "1", WriteMode::Direct);
-            let _ = SysfsWriter::write("/dev/cpuctl/top-app/cpu.uclamp.min", game_uclamp.to_string(), WriteMode::Direct);
-            let _ = SysfsWriter::write("/sys/fs/cgroup/top-app/cpu.uclamp.min", game_uclamp.to_string(), WriteMode::Direct);
+            write_uclamp_pct_to_node("/dev/cpuctl/top-app/cpu.uclamp.min", game_uclamp);
+            write_uclamp_pct_to_node("/sys/fs/cgroup/top-app/cpu.uclamp.min", game_uclamp);
             return;
         }
         let (target_boost, _, fg_boost) = tier.stune_targets(current_profile);
@@ -846,7 +944,7 @@ impl ClusterController {
             "performance" => if tier.is_low_end_ram { "100" } else { "150" },
             _ => "0",
         };
-        let idle_uclamp_pct = if let Some(floor_pct) =
+        let idle_uclamp_pct_val = if let Some(floor_pct) =
             crate::subsystems::SchedulerGuardian::resolve_uclamp_floor_pct(
                 current_profile,
                 false,
@@ -854,40 +952,45 @@ impl ClusterController {
                 &tier,
             )
         {
-            floor_pct.to_string()
+            floor_pct
         } else if let Some(prof) = crate::profile::get_profile_by_name(current_profile) {
             if current_profile == "powersave" {
-                "0".to_string()
+                0
             } else {
-                prof.scheduler.uclamp_min_percent.min(25).to_string()
+                prof.scheduler.uclamp_min_percent.min(25) as u32
             }
         } else {
-            "0".to_string()
+            0
         };
-        let fg_uclamp_pct = crate::subsystems::wakeup::foreground_uclamp_baseline_pct(current_profile);
+        let fg_uclamp_pct_val: u32 = crate::subsystems::wakeup::foreground_uclamp_baseline_pct(current_profile)
+            .parse()
+            .unwrap_or(0);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.boost", target_boost, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.prefer_high_cap", prefer_high, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.prefer_idle", "1", WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.util.min", idle_util_min, WriteMode::Direct);
-        let _ = SysfsWriter::write("/dev/cpuctl/top-app/cpu.uclamp.min", &idle_uclamp_pct, WriteMode::Direct);
-        let _ = SysfsWriter::write("/sys/fs/cgroup/top-app/cpu.uclamp.min", &idle_uclamp_pct, WriteMode::Direct);
-        let _ = SysfsWriter::write("/dev/cpuctl/foreground/cpu.uclamp.min", fg_uclamp_pct, WriteMode::Direct);
-        let _ = SysfsWriter::write("/sys/fs/cgroup/foreground/cpu.uclamp.min", fg_uclamp_pct, WriteMode::Direct);
+        write_uclamp_pct_to_node("/dev/cpuctl/top-app/cpu.uclamp.min", idle_uclamp_pct_val);
+        write_uclamp_pct_to_node("/sys/fs/cgroup/top-app/cpu.uclamp.min", idle_uclamp_pct_val);
+        write_uclamp_pct_to_node("/dev/cpuctl/foreground/cpu.uclamp.min", fg_uclamp_pct_val);
+        write_uclamp_pct_to_node("/sys/fs/cgroup/foreground/cpu.uclamp.min", fg_uclamp_pct_val);
         let _ = SysfsWriter::write("/dev/stune/foreground/schedtune.boost", fg_boost, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/foreground/schedtune.prefer_high_cap", "0", WriteMode::Direct);
         let bg_caps = tier.background_uclamp_max_pct(current_profile);
         for cg_dir in ["/dev/cpuctl", "/sys/fs/cgroup"] {
-            let max_ref = std::fs::read_to_string(format!("{}/top-app/cpu.uclamp.max", cg_dir)).ok();
-            let (bg_val, sysbg_val) = match bg_caps {
-                Some((bg, sysbg)) => (
-                    crate::subsystems::game::format_uclamp_min_for_max(bg, max_ref.as_deref()),
-                    crate::subsystems::game::format_uclamp_min_for_max(sysbg, max_ref.as_deref()),
-                ),
-                None => ("max".to_string(), "max".to_string()),
-            };
-            for (grp, val) in [("background", bg_val), ("system-background", sysbg_val)] {
+            for (grp, pct_opt) in [
+                ("background", bg_caps.map(|(bg, _)| bg)),
+                ("system-background", bg_caps.map(|(_, sysbg)| sysbg)),
+            ] {
                 let p = format!("{}/{}/cpu.uclamp.max", cg_dir, grp);
                 if Path::new(&p).exists() {
+                    let val = match pct_opt {
+                        Some(pct) => {
+                            let cur = SysfsReader::read_trimmed(&p).ok();
+                            let max_ref = std::fs::read_to_string(format!("{}/top-app/cpu.uclamp.max", cg_dir)).ok();
+                            format_uclamp_min_for_node(pct, cur.as_deref(), max_ref.as_deref(), 100)
+                        }
+                        None => "max".to_string(),
+                    };
                     let _ = SysfsWriter::write(&p, val, WriteMode::Direct);
                 }
             }
@@ -998,6 +1101,21 @@ mod tests {
         assert!(!ClusterController::matches_policy_cooling_device("thermal-devfreq-0", &[0, 1, 2, 3]));
         assert!(!ClusterController::matches_policy_cooling_device("battery", &[4, 5, 6, 7]));
         assert!(!ClusterController::matches_policy_cooling_device("sysrst", &[4, 5, 6, 7]));
+    }
+
+    #[test]
+    fn uclamp_cgroup_v2_float_and_legacy_scale_helpers() {
+        use super::{format_uclamp_min_for_node, parse_uclamp_to_pct};
+        assert_eq!(parse_uclamp_to_pct("0.00", Some("max")), Some(0.0));
+        assert_eq!(parse_uclamp_to_pct("28.50", Some("max")), Some(28.5));
+        assert_eq!(parse_uclamp_to_pct("max", Some("max")), Some(100.0));
+        assert_eq!(parse_uclamp_to_pct("512", Some("1024")), Some(50.0));
+        assert_eq!(parse_uclamp_to_pct("25", Some("100")), Some(25.0));
+
+        assert_eq!(format_uclamp_min_for_node(28, Some("0.00"), Some("max"), 100), "28.00");
+        assert_eq!(format_uclamp_min_for_node(140, Some("0.00"), Some("max"), 100), "100.00");
+        assert_eq!(format_uclamp_min_for_node(28, Some("0"), Some("max"), 100), "28");
+        assert_eq!(format_uclamp_min_for_node(50, Some("0"), Some("1024"), 1024), "512");
     }
 }
 

@@ -57,11 +57,44 @@ object LynxMediaSafeguardManager {
     private const val ORIG_DVFS_MARGIN_PATH = "/dev/lynx_media_orig_dvfs_margin"
     private const val ORIG_BOOST_AMP_PATH = "/dev/lynx_media_orig_boost_amp"
     private const val ORIG_KGSL_MIN_PATH = "/dev/lynx_media_orig_kgsl_min"
+    private const val ORIG_PAGE_CLUSTER_PATH = "/dev/lynx_media_orig_page_cluster"
+    private const val ORIG_PROPS_PATH = "/dev/lynx_media_orig_props"
+
+    private val MANAGED_PROPS = listOf(
+        "debug.egl.swapinterval",
+        "debug.sf.disable_backpressure",
+        "debug.sf.disable_client_composition_cache",
+        "debug.hwui.target_cpu_time_percent",
+        "media.stagefright.thumbnail.prefer_hw_codecs",
+        "vendor.perf.gestureflingboost.enable",
+        "ro.vendor.perf.scroll_opt",
+        "persist.vendor.qti.inputopts.touchboost",
+        "vendor.media.vdec.prefer.hw"
+    )
+    private val LATCH_PROPS = listOf(
+        "debug.sf.latch_unsignaled",
+        "debug.sf.auto_latch_unsignaled"
+    )
 
     internal fun shouldSkipGpuOverride(activeProfile: String?, gpuLocked: Boolean): Boolean {
         if (gpuLocked) return true
         val norm = activeProfile?.trim()?.lowercase().orEmpty()
         return norm == "extreme" || norm == "performance"
+    }
+
+    private fun readGpuIsLockedFromConfig(): Boolean {
+        val raw = runCatching {
+            Shell.cmd(
+                "if [ -s /data/adb/modules/Lynx/config.json ]; then cat /data/adb/modules/Lynx/config.json; " +
+                    "elif [ -s /data/adb/lynx/config.json ]; then cat /data/adb/lynx/config.json; fi"
+            ).exec().out.joinToString("\n")
+        }.getOrDefault("")
+        if (raw.isBlank()) return false
+        return runCatching {
+            val root = org.json.JSONObject(raw)
+            root.optJSONObject("gpu")?.optBoolean("is_locked", false) == true ||
+                root.optJSONObject("overclock")?.optBoolean("gpu_locked", false) == true
+        }.getOrDefault(false)
     }
 
     fun isMediaOrBrowserApp(context: Context, packageName: String): Boolean {
@@ -97,36 +130,43 @@ object LynxMediaSafeguardManager {
                 // Entering media app: preserve video stability while maintaining fluid compositor latching
                 Log.i(TAG, "[Shield Engage] $packageName foreground -> applying safe VSync & fluid compositor latch")
 
-                // Enforce safety: swapinterval=1 (prevents ExoPlayer drift) and latch_unsignaled=0
-                // to prevent black frames / black screen flicker during video playback and scrolling feeds.
-                // NOTE: debug.stagefright.ccodec is intentionally NOT overridden here so that user/system
-                // codec backend preferences (e.g. omx_compat for devices lacking C2 hardware decoders) are strictly preserved.
-                // Check whether user locked GPU or active profile is extreme/performance before mutating GPU nodes.
                 val profRes = Shell.cmd(
                     "cat /data/adb/lynx/active_profile 2>/dev/null || echo balance; " +
-                        "grep -q '\"is_locked\"[[:space:]]*:[[:space:]]*true' /data/adb/modules/Lynx/config.json /data/adb/lynx/config.json 2>/dev/null && echo LOCKED || echo UNLOCKED"
+                        "pgrep -f '[l]ynxd daemon run' >/dev/null 2>&1 && echo DAEMON_ALIVE || echo DAEMON_DEAD"
                 ).exec().out
                 val activeProf = profRes.firstOrNull()?.trim()
-                val isGpuLocked = profRes.any { it.trim() == "LOCKED" }
+                val daemonAlive = profRes.any { it.trim() == "DAEMON_ALIVE" }
+                val isGpuLocked = readGpuIsLockedFromConfig()
                 val skipGpuOverride = shouldSkipGpuOverride(activeProf, isGpuLocked)
 
+                // Capture original prop values & page-cluster BEFORE mutating so disengage restores exact stock state
+                val propsToSave = if (daemonAlive) MANAGED_PROPS else (MANAGED_PROPS + LATCH_PROPS)
+                val savePropsCmd = buildString {
+                    append("if [ ! -f $ORIG_PROPS_PATH ]; then : > $ORIG_PROPS_PATH; ")
+                    for (p in propsToSave) {
+                        append("v=\$(getprop $p 2>/dev/null); printf '%s=%s\\n' '$p' \"\$v\" >> $ORIG_PROPS_PATH; ")
+                    }
+                    append("chmod 600 $ORIG_PROPS_PATH 2>/dev/null; fi")
+                }
+
                 val cmds = mutableListOf(
+                    savePropsCmd,
                     "setprop debug.egl.swapinterval 1",
-                    "setprop debug.sf.latch_unsignaled 0",
-                    "setprop debug.sf.auto_latch_unsignaled 0",
                     "setprop debug.sf.disable_backpressure 0",
-                    "resetprop -d debug.hwui.render_thread 2>/dev/null",
-                    "resetprop -d debug.hwui.use_buffer_age 2>/dev/null",
                     "setprop debug.sf.disable_client_composition_cache 0",
                     "setprop debug.hwui.target_cpu_time_percent 85",
-                    "resetprop -d media.stagefright.thumbnail.prefer_hw_codecs 2>/dev/null",
                     "setprop media.stagefright.thumbnail.prefer_hw_codecs true",
                     "setprop vendor.perf.gestureflingboost.enable 1",
                     "setprop ro.vendor.perf.scroll_opt 1",
                     "setprop persist.vendor.qti.inputopts.touchboost 1",
                     "setprop vendor.media.vdec.prefer.hw 1",
-                    "echo 0 > /proc/sys/vm/page-cluster 2>/dev/null"
+                    "if [ -w /proc/sys/vm/page-cluster ]; then [ ! -f $ORIG_PAGE_CLUSTER_PATH ] && cat /proc/sys/vm/page-cluster 2>/dev/null > $ORIG_PAGE_CLUSTER_PATH; echo 0 > /proc/sys/vm/page-cluster 2>/dev/null; fi"
                 )
+                // Do not fight native lynxd daemon on latch_unsignaled / auto_latch_unsignaled
+                if (!daemonAlive) {
+                    cmds.add("setprop debug.sf.latch_unsignaled 0")
+                    cmds.add("setprop debug.sf.auto_latch_unsignaled 0")
+                }
                 if (!skipGpuOverride) {
                     cmds.add("if [ -w /sys/kernel/ged/hal/custom_boost_gpu_freq ]; then [ ! -f $ORIG_GPU_BOOST_PATH ] && cat /sys/kernel/ged/hal/custom_boost_gpu_freq 2>/dev/null > $ORIG_GPU_BOOST_PATH; echo 32 > /sys/kernel/ged/hal/custom_boost_gpu_freq; fi")
                     cmds.add("if [ -w /sys/kernel/ged/hal/dvfs_margin_value ]; then [ ! -f $ORIG_DVFS_MARGIN_PATH ] && cat /sys/kernel/ged/hal/dvfs_margin_value 2>/dev/null > $ORIG_DVFS_MARGIN_PATH; echo 40 > /sys/kernel/ged/hal/dvfs_margin_value; fi")
@@ -142,8 +182,10 @@ object LynxMediaSafeguardManager {
             if (_isSafeguardEngaged.value) {
                 Log.i(TAG, "[Shield Disengage] Returning to non-media app: $packageName")
 
-                // Restore only the exact original GPU scaling floor values captured before engaging safeguard.
+                // Restore exact original props, page-cluster, and GPU scaling floor values captured before engaging safeguard.
                 Shell.cmd(
+                    "if [ -f $ORIG_PROPS_PATH ]; then while IFS='=' read -r k v; do [ -z \"\$k\" ] && continue; if [ -n \"\$v\" ]; then case \"\$k\" in ro.*) resetprop \"\$k\" \"\$v\" 2>/dev/null ;; *) setprop \"\$k\" \"\$v\" 2>/dev/null ;; esac; else resetprop -d \"\$k\" 2>/dev/null || true; fi; done < $ORIG_PROPS_PATH; rm -f $ORIG_PROPS_PATH; fi",
+                    "if [ -f $ORIG_PAGE_CLUSTER_PATH ]; then v=\$(tr -d '[:space:]' < $ORIG_PAGE_CLUSTER_PATH); [ -n \"\$v\" ] && [ -w /proc/sys/vm/page-cluster ] && printf '%s' \"\$v\" > /proc/sys/vm/page-cluster 2>/dev/null; rm -f $ORIG_PAGE_CLUSTER_PATH; fi",
                     "if [ -f $ORIG_GPU_BOOST_PATH ]; then v=\$(tr -d '[:space:]' < $ORIG_GPU_BOOST_PATH); [ -n \"\$v\" ] && [ -w /sys/kernel/ged/hal/custom_boost_gpu_freq ] && printf '%s' \"\$v\" > /sys/kernel/ged/hal/custom_boost_gpu_freq 2>/dev/null; rm -f $ORIG_GPU_BOOST_PATH; fi",
                     "if [ -f $ORIG_DVFS_MARGIN_PATH ]; then v=\$(tr -d '[:space:]' < $ORIG_DVFS_MARGIN_PATH); [ -n \"\$v\" ] && [ -w /sys/kernel/ged/hal/dvfs_margin_value ] && printf '%s' \"\$v\" > /sys/kernel/ged/hal/dvfs_margin_value 2>/dev/null; rm -f $ORIG_DVFS_MARGIN_PATH; fi",
                     "if [ -f $ORIG_BOOST_AMP_PATH ]; then v=\$(tr -d '[:space:]' < $ORIG_BOOST_AMP_PATH); [ -n \"\$v\" ] && [ -w /sys/module/ged/parameters/boost_amp ] && printf '%s' \"\$v\" > /sys/module/ged/parameters/boost_amp 2>/dev/null; rm -f $ORIG_BOOST_AMP_PATH; fi",

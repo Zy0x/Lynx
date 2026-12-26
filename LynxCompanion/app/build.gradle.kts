@@ -191,7 +191,11 @@ android {
                 enableV1Signing = true
                 enableV2Signing = true
             } else {
-                // Graceful fallback to default debug keystore if cloned in clean environment without local signing creds
+                // Loud warning instead of silent fallback when local/CI signing credentials are absent
+                logger.warn(
+                    "WARNING: Lynx release signing credentials or keystore not found (checked ${permanentKeystore.absolutePath}). " +
+                        "Falling back to debug keystore — DO NOT distribute a production release signed with debug keys."
+                )
                 val debugConfig = signingConfigs.getByName("debug")
                 storeFile = debugConfig.storeFile
                 storePassword = debugConfig.storePassword

@@ -53,6 +53,7 @@ class LynxViewModel : ViewModel() {
     val batteryInformationUiState: StateFlow<BatteryInformationUiState> = _batteryInformationUiState.asStateFlow()
 
     private var fileObserver: StateFileObserver? = null
+    private var observedConfigPath: String? = null
     private var initJob: Job? = null
     private var periodicSyncJob: Job? = null
     internal var telemetryPollingJob: Job? = null
@@ -1021,13 +1022,15 @@ class LynxViewModel : ViewModel() {
     }
 
     internal fun startFileObserver() {
-        if (fileObserver != null) return
-        val observedConfigPath = if (_uiState.value.isModuleInstalled) {
+        val desiredConfigPath = if (_uiState.value.isModuleInstalled) {
             "/data/adb/modules/Lynx/config.json"
         } else {
             "/data/adb/lynx/config.json"
         }
-        fileObserver = StateFileObserver(configPath = observedConfigPath) {
+        if (fileObserver != null && observedConfigPath == desiredConfigPath) return
+        fileObserver?.stopWatching()
+        observedConfigPath = desiredConfigPath
+        fileObserver = StateFileObserver(configPath = desiredConfigPath) {
             viewModelScope.launch(Dispatchers.IO) {
                 delay(300L)
                 if (!isBatteryInformationScreenActive && System.currentTimeMillis() - lastStateMutationTime >= 4000L) {
@@ -1047,6 +1050,11 @@ class LynxViewModel : ViewModel() {
                 if (isForeground) {
                     if (System.currentTimeMillis() - lastStateMutationTime >= 4000L) {
                         LynxRepository.invalidateCurrentProfileCache()
+                        val installedNow = LynxRepository.isModuleInstalled()
+                        if (installedNow != _uiState.value.isModuleInstalled) {
+                            _uiState.update { it.copy(isModuleInstalled = installedNow) }
+                            startFileObserver()
+                        }
                     }
                     val liveProp = LynxRepository.readCurrentProfileFast()
                     if (liveProp.isNotBlank() && !liveProp.equals(_uiState.value.state.activeProfile, ignoreCase = true)) {
@@ -1220,6 +1228,7 @@ class LynxViewModel : ViewModel() {
                 // Preserve user-configured profileOverrides and custom kernelProfileId unless explicitly reset
                 current.copy(
                     state = current.state.copy(activeProfile = norm),
+                    kernelProfileCatalog = current.kernelProfileCatalog.copy(activeId = norm),
                     cpuComprehensiveProfile = mapModuleProfileToCpuProfile(norm)
                 )
             }

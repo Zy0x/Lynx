@@ -1,46 +1,53 @@
 package com.noir.lynx.data
+import android.system.Os
 import java.io.File
 import android.content.Context
 import android.util.Log
+import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import kotlin.math.abs
 internal object LynxCpuClusterRepository {
+    private val clusterLockMonitor = Any()
+
     fun reapplyClusterLock(policyId: Int, minFreq: Long, maxFreq: Long) {
         if (LynxRepository.explicitlyUnlockedClusters.contains(policyId)) return
-        try {
-            val pDir = "/sys/devices/system/cpu/cpufreq/policy$policyId"
-            val hwMax = Shell.cmd("cat $pDir/cpuinfo_max_freq 2>/dev/null").exec().out.firstOrNull()?.toLongOrNull() ?: 2400000L
-            val cmd = buildString {
-                append("chmod 644 $pDir/scaling_min_freq $pDir/scaling_max_freq 2>/dev/null; ")
-                append("echo $hwMax > $pDir/scaling_max_freq 2>/dev/null; ")
-                append("echo $minFreq > $pDir/scaling_min_freq 2>/dev/null; ")
-                append("echo $maxFreq > $pDir/scaling_max_freq 2>/dev/null; ")
-                // Dynamic MTK cluster discovery:
-                append("c_idx=0; ")
-                append("for p in /sys/devices/system/cpu/cpufreq/policy*; do ")
-                append("if [ \"\${p##*policy}\" = \"$policyId\" ]; then ")
-                append("if [ -f /proc/ppm/policy/hard_userlimit_max_cpu_freq ]; then ")
-                append("echo \"\$c_idx $maxFreq\" > /proc/ppm/policy/hard_userlimit_max_cpu_freq 2>/dev/null; ")
-                append("echo \"\$c_idx $minFreq\" > /proc/ppm/policy/hard_userlimit_min_cpu_freq 2>/dev/null; ")
-                append("fi; ")
-                append("if [ -f /proc/ppm/policy/userlimit_max_cpu_freq ]; then ")
-                append("echo \"\$c_idx $maxFreq\" > /proc/ppm/policy/userlimit_max_cpu_freq 2>/dev/null; ")
-                append("echo \"\$c_idx $minFreq\" > /proc/ppm/policy/userlimit_min_cpu_freq 2>/dev/null; ")
-                append("fi; ")
-                append("break; ")
-                append("fi; ")
-                append("c_idx=\$((c_idx + 1)); ")
-                append("done; ")
-                if (minFreq == maxFreq) {
-                    append("if [ -f /proc/ppm/policy_status ]; then echo '2 0' > /proc/ppm/policy_status 2>/dev/null; fi; ")
+        synchronized(clusterLockMonitor) {
+            if (LynxRepository.explicitlyUnlockedClusters.contains(policyId)) return
+            try {
+                val pDir = "/sys/devices/system/cpu/cpufreq/policy$policyId"
+                val hwMax = Shell.cmd("cat $pDir/cpuinfo_max_freq 2>/dev/null").exec().out.firstOrNull()?.toLongOrNull() ?: 2400000L
+                val cmd = buildString {
+                    append("chmod 644 $pDir/scaling_min_freq $pDir/scaling_max_freq 2>/dev/null; ")
+                    append("echo $hwMax > $pDir/scaling_max_freq 2>/dev/null; ")
+                    append("echo $minFreq > $pDir/scaling_min_freq 2>/dev/null; ")
+                    append("echo $maxFreq > $pDir/scaling_max_freq 2>/dev/null; ")
+                    // Dynamic MTK cluster discovery:
+                    append("c_idx=0; ")
+                    append("for p in /sys/devices/system/cpu/cpufreq/policy*; do ")
+                    append("if [ \"\${p##*policy}\" = \"$policyId\" ]; then ")
+                    append("if [ -f /proc/ppm/policy/hard_userlimit_max_cpu_freq ]; then ")
+                    append("echo \"\$c_idx $maxFreq\" > /proc/ppm/policy/hard_userlimit_max_cpu_freq 2>/dev/null; ")
+                    append("echo \"\$c_idx $minFreq\" > /proc/ppm/policy/hard_userlimit_min_cpu_freq 2>/dev/null; ")
+                    append("fi; ")
+                    append("if [ -f /proc/ppm/policy/userlimit_max_cpu_freq ]; then ")
+                    append("echo \"\$c_idx $maxFreq\" > /proc/ppm/policy/userlimit_max_cpu_freq 2>/dev/null; ")
+                    append("echo \"\$c_idx $minFreq\" > /proc/ppm/policy/userlimit_min_cpu_freq 2>/dev/null; ")
+                    append("fi; ")
+                    append("break; ")
+                    append("fi; ")
+                    append("c_idx=\$((c_idx + 1)); ")
+                    append("done; ")
+                    if (minFreq == maxFreq) {
+                        append("if [ -f /proc/ppm/policy_status ]; then echo '2 0' > /proc/ppm/policy_status 2>/dev/null; fi; ")
+                    }
+                    append("chmod 444 $pDir/scaling_min_freq $pDir/scaling_max_freq 2>/dev/null; ")
                 }
-                append("chmod 444 $pDir/scaling_min_freq $pDir/scaling_max_freq 2>/dev/null; ")
-            }
-            Shell.cmd(cmd).submit()
-        } catch (_: Exception) {}
+                Shell.cmd(cmd).exec()
+            } catch (_: Exception) {}
+        }
     }
 
     private var cachedTopology: List<CpuClusterInfo>? = null
@@ -80,8 +87,12 @@ internal object LynxCpuClusterRepository {
                                 File(pDir, "scaling_available_governors").readText().trim().split(Regex("\\s+")).filter { it.isNotBlank() }
                             }.getOrDefault(emptyList())
 
+                            // Check actual Unix write bits via Os.stat so unprivileged app UID doesn't always report 0644 root nodes as locked
                             val maxFile = File(pDir, "scaling_max_freq")
-                            val isLocked = !maxFile.canWrite()
+                            val isLocked = runCatching {
+                                val st = Os.stat(maxFile.absolutePath)
+                                (st.st_mode and 0b010010010) == 0
+                            }.getOrElse { false }
 
                             val dynamicRole = when {
                                 totalClusters <= 1 -> "Kluster Utama"
@@ -117,7 +128,7 @@ internal object LynxCpuClusterRepository {
 
             val moduleClusters = if (directList == null && LynxRepository.isModuleInstalled()) {
                 try {
-                    val cmd = "'$LYNXD_PATH' cluster topology 2>/dev/null"
+                    val cmd = "${ShellEscape.quote(LYNXD_PATH)} cluster topology 2>/dev/null"
                     val result = Shell.cmd(cmd).exec()
 
                     if (result.isSuccess && result.out.isNotEmpty()) {
@@ -285,7 +296,7 @@ internal object LynxCpuClusterRepository {
         try {
             // Tier 0 Fast-Path: lynxd native engine (<2ms, verified safe in Rust)
             if (LynxRepository.isModuleInstalled()) {
-                val cmd = "'$LYNXD_PATH' cluster set-freq $policyId '${minFreq ?: 0}' '${maxFreq ?: 0}'"
+                val cmd = "${ShellEscape.quote(LYNXD_PATH)} cluster set-freq $policyId ${ShellEscape.quote((minFreq ?: 0).toString())} ${ShellEscape.quote((maxFreq ?: 0).toString())}"
                 val res = Shell.cmd(cmd).exec()
                 if (res.isSuccess) return@withContext true
             }
@@ -461,7 +472,7 @@ internal object LynxCpuClusterRepository {
         try {
             // Tier 0 Fast-Path: lynxd native governor setter (<2ms)
             if (LynxRepository.isModuleInstalled()) {
-                val cmd = "'$LYNXD_PATH' cluster set-gov $policyId '$gov'"
+                val cmd = "${ShellEscape.quote(LYNXD_PATH)} cluster set-gov $policyId ${ShellEscape.quote(gov)}"
                 val res = Shell.cmd(cmd).exec()
                 if (res.isSuccess) return@withContext true
             }
@@ -473,16 +484,16 @@ internal object LynxCpuClusterRepository {
                 ?: runCatching { java.io.File(pDir, "scaling_available_governors").readText().trim() }.getOrNull()
                 ?: Shell.cmd("cat $pDir/scaling_available_governors 2>/dev/null").exec().out.firstOrNull() ?: ""
 
-            if (availGovs.isNotBlank() && !availGovs.contains(gov)) {
+            if (availGovs.isNotBlank() && !availGovs.split(Regex("\\s+")).contains(gov)) {
                 Log.w("LynxRepository", "Governor '$gov' is not in available governors ($availGovs), aborting for safety")
                 return@withContext false
             }
 
+            val qGov = ShellEscape.quote(gov)
             val cmd = if (LynxRepository.isModuleInstalled()) {
-                "'$LYNXD_PATH' cluster set-gov $policyId '$gov'"
+                "${ShellEscape.quote(LYNXD_PATH)} cluster set-gov $policyId $qGov"
             } else {
-
-                "chmod 644 /sys/devices/system/cpu/cpufreq/policy$policyId/scaling_governor 2>/dev/null; echo '$gov' > /sys/devices/system/cpu/cpufreq/policy$policyId/scaling_governor 2>/dev/null"
+                "chmod 644 /sys/devices/system/cpu/cpufreq/policy$policyId/scaling_governor 2>/dev/null; printf '%s\\n' $qGov > /sys/devices/system/cpu/cpufreq/policy$policyId/scaling_governor 2>/dev/null"
             }
             Shell.cmd(cmd).exec().isSuccess
         } catch (e: Exception) {
@@ -511,8 +522,8 @@ internal object LynxCpuClusterRepository {
                 targets += "${c.role} (Policy ${c.id}) · Gubernur" to "/sys/devices/system/cpu/cpufreq/policy${c.id}/scaling_governor"
             }
         } else {
-            targets += "Policy 0 · Clock Aktual" to "/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq"
-            targets += "Policy 0 · Gubernur" to "/sys/devices/system/cpu/cpufreq/policy0/scaling_governor"
+            targets += "Kluster Utama · Clock Aktual" to "__FIRST_POLICY_CUR_FREQ__"
+            targets += "Kluster Utama · Gubernur" to "__FIRST_POLICY_GOV__"
         }
         targets += "CPU Hotplug Core 1" to "/sys/devices/system/cpu/cpu1/online"
         targets += "Uclamp Kernel Global" to "/proc/sys/kernel/sched_util_clamp_min"
@@ -544,15 +555,32 @@ internal object LynxCpuClusterRepository {
             appendLine("}")
             targets.forEach { (label, path) ->
                 val safeLabel = label.replace("|", "/").replace("'", "")
-                if (path == "__QCOM_DEVFREQ_AUTO__") {
-                    appendLine("bus_p=''")
-                    appendLine("for cand in /sys/class/devfreq/*ddr*/governor /sys/class/devfreq/*cpu-cpu-ddr-bw*/governor /sys/class/devfreq/*llcc*/governor; do")
-                    appendLine("  if [ -e \"\$cand\" ]; then bus_p=\"\$cand\"; break; fi")
-                    appendLine("done")
-                    appendLine("[ -z \"\$bus_p\" ] && bus_p='/sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/governor'")
-                    appendLine("probe_node '$safeLabel' \"\$bus_p\"")
-                } else {
-                    appendLine("probe_node '$safeLabel' '$path'")
+                when (path) {
+                    "__QCOM_DEVFREQ_AUTO__" -> {
+                        appendLine("bus_p=''")
+                        appendLine("for cand in /sys/class/devfreq/*ddr*/governor /sys/class/devfreq/*cpu-cpu-ddr-bw*/governor /sys/class/devfreq/*llcc*/governor; do")
+                        appendLine("  if [ -e \"\$cand\" ]; then bus_p=\"\$cand\"; break; fi")
+                        appendLine("done")
+                        appendLine("[ -z \"\$bus_p\" ] && bus_p='/sys/class/devfreq/soc:qcom,cpu-cpu-ddr-bw/governor'")
+                        appendLine("probe_node ${ShellEscape.quote(safeLabel)} \"\$bus_p\"")
+                    }
+                    "__FIRST_POLICY_CUR_FREQ__" -> {
+                        appendLine("fp_p=''")
+                        appendLine("for cand in /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq; do")
+                        appendLine("  if [ -e \"\$cand\" ]; then fp_p=\"\$cand\"; break; fi")
+                        appendLine("done")
+                        appendLine("probe_node ${ShellEscape.quote(safeLabel)} \"\$fp_p\"")
+                    }
+                    "__FIRST_POLICY_GOV__" -> {
+                        appendLine("fg_p=''")
+                        appendLine("for cand in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do")
+                        appendLine("  if [ -e \"\$cand\" ]; then fg_p=\"\$cand\"; break; fi")
+                        appendLine("done")
+                        appendLine("probe_node ${ShellEscape.quote(safeLabel)} \"\$fg_p\"")
+                    }
+                    else -> {
+                        appendLine("probe_node ${ShellEscape.quote(safeLabel)} ${ShellEscape.quote(path)}")
+                    }
                 }
             }
         }

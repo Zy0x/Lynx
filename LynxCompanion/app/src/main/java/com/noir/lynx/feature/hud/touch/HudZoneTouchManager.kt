@@ -78,8 +78,6 @@ class HudZoneTouchManager(
         val pkg = activePackage
         if (pkg != null) {
             perGameStore.update(pkg) { it.copy(touchEsportsEnabled = enabled) }
-        } else {
-            prefs.edit().putBoolean("touch_esports_enabled", enabled).apply()
         }
         applySettings()
     }
@@ -89,8 +87,6 @@ class HudZoneTouchManager(
         val pkg = activePackage
         if (pkg != null) {
             perGameStore.update(pkg) { it.copy(touchSamplingBoost = enabled) }
-        } else {
-            prefs.edit().putBoolean("touch_sampling_boost", enabled).apply()
         }
         applySettings()
     }
@@ -109,6 +105,38 @@ class HudZoneTouchManager(
     private fun restoreSync() {
         appliedAnyHardware = false
         val restoreCmd = """
+            if [ -f /dev/lynx_zt_orig_resamp ]; then
+                rv=${'$'}(cat /dev/lynx_zt_orig_resamp 2>/dev/null)
+                if [ -n "${'$'}rv" ]; then
+                    resetprop ro.input.resampling "${'$'}rv" 2>/dev/null || true
+                else
+                    resetprop -d ro.input.resampling 2>/dev/null || true
+                fi
+                rm -f /dev/lynx_zt_orig_resamp 2>/dev/null
+            fi
+            if [ -f /dev/lynx_zt_orig_settings ]; then
+                while IFS='|' read -r ns key val; do
+                    [ -z "${'$'}ns" ] || [ -z "${'$'}key" ] && continue
+                    if [ "${'$'}val" = "__UNSET__" ] || [ -z "${'$'}val" ]; then
+                        settings delete "${'$'}ns" "${'$'}key" 2>/dev/null
+                    else
+                        settings put "${'$'}ns" "${'$'}key" "${'$'}val" 2>/dev/null
+                    fi
+                done < /dev/lynx_zt_orig_settings
+                rm -f /dev/lynx_zt_orig_settings 2>/dev/null
+            else
+                settings put system touch_game_mode 0 2>/dev/null
+                settings put system high_touch_polling_rate_enable 0 2>/dev/null
+                settings put system high_touch_sensitivity_enable 0 2>/dev/null
+            fi
+            if [ -f /dev/lynx_zt_orig_nice ]; then
+                while IFS=':' read -r tid nice_val; do
+                    case "${'$'}tid" in ''|*[!0-9]*) continue ;; esac
+                    case "${'$'}nice_val" in ''|*[!0-9-]*) continue ;; esac
+                    [ -d "/proc/${'$'}tid" ] && renice -n "${'$'}nice_val" -p "${'$'}tid" 2>/dev/null || true
+                done < /dev/lynx_zt_orig_nice
+                rm -f /dev/lynx_zt_orig_nice 2>/dev/null
+            fi
             [ -e /sys/module/tpd_setting/parameters/tpd_em_debounce_time ] && echo 4 > /sys/module/tpd_setting/parameters/tpd_em_debounce_time 2>/dev/null
             [ -e /sys/module/tpd_setting/parameters/tpd_em_debounce_time0 ] && echo 4 > /sys/module/tpd_setting/parameters/tpd_em_debounce_time0 2>/dev/null
             [ -e /sys/module/tpd_setting/parameters/tpd_em_debounce_time1 ] && echo 4 > /sys/module/tpd_setting/parameters/tpd_em_debounce_time1 2>/dev/null
@@ -127,9 +155,6 @@ class HudZoneTouchManager(
                         /proc/touchscreen/game_mode; do
                 [ -e "${'$'}node" ] && echo 0 > "${'$'}node" 2>/dev/null
             done
-            settings put system touch_game_mode 0 2>/dev/null
-            settings put system high_touch_polling_rate_enable 0 2>/dev/null
-            settings put system high_touch_sensitivity_enable 0 2>/dev/null
         """.trimIndent()
         Shell.cmd(restoreCmd).exec()
     }
@@ -156,6 +181,10 @@ class HudZoneTouchManager(
                 }
                 val esportsCmd = if (esports) {
                     """
+                    if [ ! -f /dev/lynx_zt_orig_resamp ]; then
+                        getprop ro.input.resampling 2>/dev/null > /dev/lynx_zt_orig_resamp
+                        chmod 600 /dev/lynx_zt_orig_resamp 2>/dev/null
+                    fi
                     RESAMP_CMD=""
                     for lib in /system/lib64/libinput.so /system/lib/libinput.so /system/lib64/libinputflinger.so /system/lib/libinputflinger.so; do
                         if [ -r "${'$'}lib" ] && grep -Fq "ro.input.resampling" "${'$'}lib" 2>/dev/null; then
@@ -165,6 +194,17 @@ class HudZoneTouchManager(
                     done
                     if [ "${'$'}RESAMP_CMD" = "1" ]; then
                         ${com.noir.lynx.hardware.GraphicsPipelineProbe.buildSetPropCommand("ro.input.resampling", "1", readOnlyProp = true)}
+                    fi
+                    if [ ! -f /dev/lynx_zt_orig_settings ]; then
+                        : > /dev/lynx_zt_orig_settings
+                        for pair in system:high_touch_polling_rate_enable secure:high_touch_polling_rate_enable global:high_touch_polling_rate_enable system:high_touch_sensitivity_enable secure:high_touch_sensitivity_enable system:touch_game_mode; do
+                            ns="${'$'}{pair%%:*}"
+                            k="${'$'}{pair#*:}"
+                            ov=${'$'}(settings get "${'$'}ns" "${'$'}k" 2>/dev/null | tr -d '\r\n')
+                            [ "${'$'}ov" = "null" ] || [ -z "${'$'}ov" ] && ov="__UNSET__"
+                            printf '%s|%s|%s\n' "${'$'}ns" "${'$'}k" "${'$'}ov" >> /dev/lynx_zt_orig_settings
+                        done
+                        chmod 600 /dev/lynx_zt_orig_settings 2>/dev/null
                     fi
                     setprop vendor.perf.gestureFlingBoost.enable 1 2>/dev/null
                     settings put system high_touch_polling_rate_enable 1 2>/dev/null
@@ -188,6 +228,12 @@ class HudZoneTouchManager(
                                 /proc/touchscreen/game_mode; do
                         [ -e "${'$'}node" ] && echo 1 > "${'$'}node" 2>/dev/null
                     done
+                    SAVE_NICE=0
+                    if [ ! -f /dev/lynx_zt_orig_nice ]; then
+                        : > /dev/lynx_zt_orig_nice
+                        chmod 600 /dev/lynx_zt_orig_nice 2>/dev/null
+                        SAVE_NICE=1
+                    fi
                     sys_pid=${'$'}(pidof system_server)
                     if [ -n "${'$'}sys_pid" ] && [ -d "/proc/${'$'}sys_pid/task" ]; then
                         for t in /proc/${'$'}sys_pid/task/*; do
@@ -195,6 +241,10 @@ class HudZoneTouchManager(
                             case "${'$'}comm" in
                                 InputReader*|InputDispatcher*|android.anim*|RenderThread*)
                                     tid=${'$'}(basename "${'$'}t")
+                                    if [ "${'$'}SAVE_NICE" = "1" ]; then
+                                        cur_nice=${'$'}(awk '{print ${'$'}19}' "${'$'}t/stat" 2>/dev/null)
+                                        [ -n "${'$'}cur_nice" ] && printf '%s:%s\n' "${'$'}tid" "${'$'}cur_nice" >> /dev/lynx_zt_orig_nice
+                                    fi
                                     renice -n -20 -p "${'$'}tid" 2>/dev/null
                                     ;;
                             esac
@@ -202,9 +252,18 @@ class HudZoneTouchManager(
                     fi
                     sf_pid=${'$'}(pidof surfaceflinger)
                     if [ -n "${'$'}sf_pid" ] && [ -d "/proc/${'$'}sf_pid/task" ]; then
+                        if [ "${'$'}SAVE_NICE" = "1" ]; then
+                            cur_sf=${'$'}(awk '{print ${'$'}19}' "/proc/${'$'}sf_pid/stat" 2>/dev/null)
+                            [ -n "${'$'}cur_sf" ] && printf '%s:%s\n' "${'$'}sf_pid" "${'$'}cur_sf" >> /dev/lynx_zt_orig_nice
+                        fi
                         renice -n -20 -p "${'$'}sf_pid" 2>/dev/null
                         for st in /proc/${'$'}sf_pid/task/*; do
-                            renice -n -20 -p "${'$'}(basename "${'$'}st")" 2>/dev/null
+                            stid=${'$'}(basename "${'$'}st")
+                            if [ "${'$'}SAVE_NICE" = "1" ]; then
+                                cur_st=${'$'}(awk '{print ${'$'}19}' "${'$'}st/stat" 2>/dev/null)
+                                [ -n "${'$'}cur_st" ] && printf '%s:%s\n' "${'$'}stid" "${'$'}cur_st" >> /dev/lynx_zt_orig_nice
+                            fi
+                            renice -n -20 -p "${'$'}stid" 2>/dev/null
                         done
                     fi
                     """.trimIndent()

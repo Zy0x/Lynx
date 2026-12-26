@@ -32,7 +32,7 @@ object LynxTouchPrecisionRepository {
             nvtMicroGain = prefs.getInt("nvt_micro_gain", 1).coerceIn(0, 12),
             nvtEdgeGuardPx = prefs.getInt("nvt_edge_guard_px", 48).coerceIn(0, 240),
             nvtSpiSpeedHz = prefs.getInt("nvt_spi_speed_hz", 15_000_000).coerceIn(4_800_000, 24_000_000),
-            nvtGameMode = prefs.getBoolean("nvt_game_mode", true),
+            nvtGameMode = prefs.getBoolean("nvt_game_mode", false),
             nvtHopFix = prefs.getBoolean("nvt_hop_fix", true),
             nvtJitterLevel = prefs.getInt("nvt_jitter_level", 0).coerceIn(0, 3),
             nvtSmoothLevel = prefs.getInt("nvt_smooth_level", 0).coerceIn(0, 3),
@@ -220,18 +220,23 @@ object LynxTouchPrecisionRepository {
 
         val cmd = """
             if [ -e /proc/nvt_micro_gain ]; then
-                echo $gameVal > /proc/nvt_game_mode 2>/dev/null
-                echo $spi > /proc/nvt_spi_speed 2>/dev/null
-                echo $gain > /proc/nvt_micro_gain 2>/dev/null
-                echo $eg > /proc/nvt_edge_guard 2>/dev/null
-                echo "$hopCmd" > /proc/nvt_touch_cmd 2>/dev/null
-                echo "$jitCmd" > /proc/nvt_touch_cmd 2>/dev/null
-                echo "$smCmd" > /proc/nvt_touch_cmd 2>/dev/null
+                [ -w /proc/nvt_game_mode ] && echo $gameVal > /proc/nvt_game_mode 2>/dev/null
+                # Guard SPI bus clock write strictly to existing writable node (never force blindly if unsupported)
+                if [ -e /proc/nvt_spi_speed ] && [ -w /proc/nvt_spi_speed ] && [ "$spi" -gt 0 ]; then
+                    echo $spi > /proc/nvt_spi_speed 2>/dev/null
+                fi
+                [ -w /proc/nvt_micro_gain ] && echo $gain > /proc/nvt_micro_gain 2>/dev/null
+                [ -w /proc/nvt_edge_guard ] && echo $eg > /proc/nvt_edge_guard 2>/dev/null
+                if [ -w /proc/nvt_touch_cmd ]; then
+                    echo "$hopCmd" > /proc/nvt_touch_cmd 2>/dev/null
+                    echo "$jitCmd" > /proc/nvt_touch_cmd 2>/dev/null
+                    echo "$smCmd" > /proc/nvt_touch_cmd 2>/dev/null
+                fi
             fi
             if [ -e /proc/perfmgr/tchbst/kernel/tb_enable ]; then
                 echo $ktchEn > /proc/perfmgr/tchbst/kernel/tb_enable 2>/dev/null
-                echo $ktchDur > /proc/perfmgr/tchbst/kernel/tb_duration_ms 2>/dev/null
-                echo $ktchEas > /proc/perfmgr/tchbst/kernel/tb_eas_boost 2>/dev/null
+                [ -w /proc/perfmgr/tchbst/kernel/tb_duration_ms ] && echo $ktchDur > /proc/perfmgr/tchbst/kernel/tb_duration_ms 2>/dev/null
+                [ -w /proc/perfmgr/tchbst/kernel/tb_eas_boost ] && echo $ktchEas > /proc/perfmgr/tchbst/kernel/tb_eas_boost 2>/dev/null
             fi
             $irqCmd
             $resampCmd
@@ -277,8 +282,10 @@ object LynxTouchPrecisionRepository {
             if (idx > 0) line.substring(0, idx) to line.substring(idx + 1) else null
         }.toMap()
 
+        val nvtPresent = kv["NVT"] == "1"
         val spiRaw = kv["SPI"].orEmpty()
-        val spiHz = Regex("spi_hz=(\\d+)").find(spiRaw)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 15_000_000
+        val spiDefault = if (nvtPresent) 15_000_000 else 0
+        val spiHz = Regex("spi_hz=(\\d+)").find(spiRaw)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: spiDefault
         val spiReq = Regex("req=(\\d+)").find(spiRaw)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: spiHz
         val stats = kv["STATS"].orEmpty()
         val dtLast = Regex("dt_us\\(last/min/max\\)=(\\d+)/").find(stats)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
@@ -306,7 +313,7 @@ object LynxTouchPrecisionRepository {
         val mlActive = Regex("mMLModelThreshold=([0-9.]+)").find(edgeRaw)?.groupValues?.getOrNull(1) ?: "0.96"
 
         return TouchPrecisionHardwareSupport(
-            nvtPresent = kv["NVT"] == "1",
+            nvtPresent = nvtPresent,
             nvtIrqBigCoresNodePresent = kv["NVT_IRQ_NODE"] == "1",
             ktchPresent = kv["KTCH"] == "1",
             nvtMicroGainActive = kv["GAIN"]?.toIntOrNull() ?: 1,
@@ -323,7 +330,7 @@ object LynxTouchPrecisionRepository {
             nvtCsumErrors = csumErr,
             nvtFrameCount = frameCnt,
             nvtMicroMoveCount = microMoveCnt,
-            ktchDurationActive = kv["KDUR"]?.toIntOrNull() ?: 280,
+            ktchDurationActive = kv["KDUR"]?.toIntOrNull() ?: 150,
             ktchEasBoostActive = kv["KEAS"]?.toIntOrNull() ?: 80,
             edgeWidthLeftPx = leftPx,
             edgeWidthRightPx = rightPx,

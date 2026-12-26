@@ -38,6 +38,7 @@ fun EditAppRuleDialog(
     rule: AppProfileRule,
     isExistingRule: Boolean,
     supportedRefreshRates: List<Int> = listOf(60, 90, 120),
+    availableProfiles: List<Pair<String, String>> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (AppProfileRule) -> Unit,
     onDelete: (String) -> Unit
@@ -45,10 +46,10 @@ fun EditAppRuleDialog(
     val haptic = LocalHapticFeedback.current
     val accent = MaterialTheme.colorScheme.primary
 
-    var targetProf by remember(rule) { mutableStateOf(rule.targetProfile) }
-    var targetHz by remember(rule) { mutableStateOf(rule.targetRefreshRate) }
-    var autoHud by remember(rule) { mutableStateOf(rule.autoFloatingHud) }
-    var isRuleEnabled by remember(rule) { mutableStateOf(rule.enabled) }
+    var targetProf by remember(rule.packageName) { mutableStateOf(rule.targetProfile) }
+    var targetHz by remember(rule.packageName) { mutableStateOf(rule.targetRefreshRate) }
+    var autoHud by remember(rule.packageName) { mutableStateOf(rule.autoFloatingHud) }
+    var isRuleEnabled by remember(rule.packageName) { mutableStateOf(rule.enabled) }
     var showExtremeWarning by remember { mutableStateOf(false) }
 
     val resolvedRefreshRates = remember(supportedRefreshRates) {
@@ -243,14 +244,37 @@ fun EditAppRuleDialog(
                             )
                             Spacer(Modifier.height(8.dp))
 
-                            val profOptions = listOf(
-                                "extreme" to ("Ekstrem" to SemanticDanger),
+                            val dangerColor = SemanticDanger
+                            val secondaryColor = TextSecondary
+                            val builtInProfiles = listOf(
+                                "extreme" to ("Ekstrem" to dangerColor),
                                 "performance" to ("Performa" to accent),
                                 "balance" to ("Seimbang" to accent),
                                 "powersave" to ("Hemat" to accent),
+                                "dormant" to ("Pasif" to secondaryColor),
                             )
+                            val profOptions = remember(availableProfiles, targetProf, accent, dangerColor, secondaryColor) {
+                                val base = if (availableProfiles.isNotEmpty()) {
+                                    availableProfiles.map { (id, label) ->
+                                        val color = when (id.lowercase()) {
+                                            "extreme" -> dangerColor
+                                            "dormant" -> secondaryColor
+                                            else -> accent
+                                        }
+                                        id to (label to color)
+                                    }
+                                } else {
+                                    builtInProfiles
+                                }
+                                if (base.any { it.first.equals(targetProf, ignoreCase = true) } || targetProf.isBlank()) {
+                                    base
+                                } else {
+                                    base + (targetProf to (targetProf.replaceFirstChar { it.uppercase() } to accent))
+                                }
+                            }
+                            val profChunks = remember(profOptions) { profOptions.chunked(2) }
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                profOptions.chunked(2).forEach { chunk ->
+                                profChunks.forEach { chunk ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -261,7 +285,7 @@ fun EditAppRuleDialog(
                                             Surface(
                                                 onClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    if (prof == "extreme" && !targetProf.equals("extreme", ignoreCase = true)) {
+                                                    if (prof.equals("extreme", ignoreCase = true) && !targetProf.equals("extreme", ignoreCase = true)) {
                                                         showExtremeWarning = true
                                                     } else {
                                                         targetProf = prof
@@ -291,6 +315,9 @@ fun EditAppRuleDialog(
                                                     )
                                                 }
                                             }
+                                        }
+                                        if (chunk.size < 2) {
+                                            Spacer(Modifier.weight(1f))
                                         }
                                     }
                                 }

@@ -135,7 +135,7 @@ impl SysfsWriter {
                         #[cfg(unix)]
                         {
                             let is_dir = p.is_dir();
-                            let effective_mode = if is_dir { 0o755 } else { 0o666 };
+                            let effective_mode = if is_dir { 0o755 } else { 0o644 };
                             let perm = fs::Permissions::from_mode(effective_mode);
                             let _ = fs::set_permissions(p, perm);
                             let mut retry_opts = fs::OpenOptions::new();

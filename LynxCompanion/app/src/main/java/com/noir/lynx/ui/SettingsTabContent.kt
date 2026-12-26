@@ -32,6 +32,7 @@ import com.noir.lynx.BuildConfig
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.core.locale.localizedUiText
+import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.data.LynxRepository
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.data.NativeEngineStatus
@@ -328,9 +329,14 @@ fun SettingsTabContent(
                                         isRestartingDaemon = true
                                         coroutineScope.launch {
                                             val ok = withContext(Dispatchers.IO) {
-                                                Shell.cmd("pkill -9 -f 'lynxd daemon' 2>/dev/null; rm -f /dev/lynxd.pid 2>/dev/null").exec()
+                                                Shell.cmd(
+                                                    "dpid=\$(cat /dev/lynxd.pid 2>/dev/null | tr -dc '0-9'); " +
+                                                        "if [ -n \"\$dpid\" ]; then kill -TERM \"\$dpid\" 2>/dev/null || true; sleep 0.2 2>/dev/null || sleep 1; kill -0 \"\$dpid\" 2>/dev/null && kill -KILL \"\$dpid\" 2>/dev/null || true; fi; " +
+                                                        "pkill -TERM -f '/lynxd daemon' 2>/dev/null || true; " +
+                                                        "rm -f /dev/lynxd.pid 2>/dev/null"
+                                                ).exec()
                                                 delay(250)
-                                                LynxRepository.ensureDaemonRunning()
+                                                LynxRepository.ensureDaemonRunning(forceVerify = true)
                                             }
                                             refreshSettingsTelemetry()
                                             feedbackBanner = if (ok) {
@@ -848,8 +854,11 @@ fun SettingsTabContent(
                                     val ok = withContext(Dispatchers.IO) {
                                         val res = Shell.cmd(
                                             "mkdir -p /sdcard/Lynx 2>/dev/null; " +
-                                                "if [ -s /data/adb/modules/Lynx/config.json ]; then " +
-                                                "cp -f /data/adb/modules/Lynx/config.json /sdcard/Lynx/lynx_config_backup.json && " +
+                                                "src_cfg=''; " +
+                                                "if [ -s /data/adb/modules/Lynx/config.json ]; then src_cfg='/data/adb/modules/Lynx/config.json'; " +
+                                                "elif [ -s /data/adb/lynx/config.json ]; then src_cfg='/data/adb/lynx/config.json'; fi; " +
+                                                "if [ -n \"\$src_cfg\" ]; then " +
+                                                "cp -f \"\$src_cfg\" /sdcard/Lynx/lynx_config_backup.json && " +
                                                 "([ -s /data/adb/lynx/app_rules.json ] && cp -f /data/adb/lynx/app_rules.json /sdcard/Lynx/lynx_app_rules_backup.json || true) && " +
                                                 "echo OK; fi"
                                         ).exec().out
@@ -943,22 +952,35 @@ fun SettingsTabContent(
                         isConfigBusy = true
                         coroutineScope.launch {
                             val ok = withContext(Dispatchers.IO) {
+                                val qLynxd = ShellEscape.quote(LynxRepository.getLynxdPath())
+                                val resolveBinSnippet =
+                                    "lynxd_bin=$qLynxd; " +
+                                        "if [ ! -x \"\$lynxd_bin\" ]; then " +
+                                        "for cand in /data/adb/modules/Lynx/system/bin/lynxd /data/adb/lynx/bin/lynxd; do " +
+                                        "if [ -x \"\$cand\" ]; then lynxd_bin=\"\$cand\"; break; fi; " +
+                                        "done; fi; "
                                 when (chosen) {
                                     SettingsConfirmAction.RESTORE_CONFIG_BACKUP -> {
                                         val res = Shell.cmd(
-                                            "if [ -s /sdcard/Lynx/lynx_config_backup.json ]; then " +
-                                                "cp -f /sdcard/Lynx/lynx_config_backup.json /data/adb/modules/Lynx/config.json && chmod 644 /data/adb/modules/Lynx/config.json && " +
+                                            resolveBinSnippet +
+                                                "dst_cfg='/data/adb/lynx/config.json'; " +
+                                                "[ -d /data/adb/modules/Lynx ] && dst_cfg='/data/adb/modules/Lynx/config.json'; " +
+                                                "if [ -s /sdcard/Lynx/lynx_config_backup.json ]; then " +
+                                                "mkdir -p \"\$(dirname \"\$dst_cfg\")\" 2>/dev/null; " +
+                                                "cp -f /sdcard/Lynx/lynx_config_backup.json \"\$dst_cfg\" && chmod 644 \"\$dst_cfg\" && " +
                                                 "([ -s /sdcard/Lynx/lynx_app_rules_backup.json ] && cp -f /sdcard/Lynx/lynx_app_rules_backup.json /data/adb/lynx/app_rules.json || true) && " +
-                                                "/data/adb/modules/Lynx/system/bin/lynxd profile apply balance --silent >/dev/null 2>&1; " +
-                                                "echo OK; fi"
-                                        ).exec().out
-                                        res.any { it.trim() == "OK" }
+                                                "if [ -x \"\$lynxd_bin\" ]; then \"\$lynxd_bin\" profile apply balance --silent >/dev/null 2>&1 && echo OK; else echo OK; fi; fi"
+                                        ).exec()
+                                        res.isSuccess && res.out.any { it.trim() == "OK" }
                                     }
                                     SettingsConfirmAction.RESET_CONFIG_DEFAULT -> {
-                                        Shell.cmd("rm -f /data/adb/modules/Lynx/config.json /dev/lynx_session_hz_override /dev/lynx_hud_override /data/adb/lynx/hud_override 2>/dev/null").exec()
+                                        Shell.cmd("rm -f /data/adb/modules/Lynx/config.json /data/adb/lynx/config.json /dev/lynx_session_hz_override /dev/lynx_hud_override /data/adb/lynx/hud_override 2>/dev/null").exec()
                                         LynxRepository.readState()
-                                        Shell.cmd("/data/adb/modules/Lynx/system/bin/lynxd profile apply balance --silent >/dev/null 2>&1").exec()
-                                        true
+                                        val res = Shell.cmd(
+                                            resolveBinSnippet +
+                                                "if [ -x \"\$lynxd_bin\" ]; then \"\$lynxd_bin\" profile apply balance --silent >/dev/null 2>&1 && echo OK; else echo OK; fi"
+                                        ).exec()
+                                        res.isSuccess && res.out.any { it.trim() == "OK" }
                                     }
                                 }
                             }

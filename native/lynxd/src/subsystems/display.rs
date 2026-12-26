@@ -374,26 +374,33 @@ impl DisplayController {
     fn sync_cfs_and_hwc_for_hz(target_hz: u32, is_gaming_or_perf: bool) {
         Self::sync_nvt_game_mode(is_gaming_or_perf);
         let active_game = is_gaming_or_perf || Path::new("/dev/lynx_active_game").exists();
-        if target_hz >= 90 {
-            let frame_ns = 1_000_000_000u32 / target_hz.max(60);
-            let latency_ns = ((frame_ns * 3) / 4).clamp(5_000_000, 7_500_000);
-            let min_gran_ns = (frame_ns / 8).clamp(800_000, 1_250_000);
-            let wakeup_gran_ns = ((frame_ns * 9) / 100).clamp(600_000, 1_000_000);
-            Self::write_opt("/proc/sys/kernel/sched_latency_ns", &latency_ns.to_string());
-            Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", &min_gran_ns.to_string());
-            Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", &wakeup_gran_ns.to_string());
+        if target_hz >= 90 || is_gaming_or_perf {
+            // Aligned with HardwareTranslator performance/extreme (6ms / 1ms / 0.75ms)
+            Self::write_opt("/proc/sys/kernel/sched_latency_ns", "6000000");
+            Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "1000000");
+            Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "750000");
             Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "500000");
-            // Keep NT36672C SPI at verified 15MHz (20MHz degrades flex signal integrity to fw_ver=0xFF)
-            if !std::fs::read_to_string("/proc/nvt_spi_speed").map(|s| s.contains("15000000")).unwrap_or(false) {
-                Self::write_opt("/proc/nvt_spi_speed", "15000000");
+            // Keep NT36672C SPI at user-configured safe speed (<= 15MHz; 20MHz degrades flex signal integrity to fw_ver=0xFF)
+            if Path::new("/proc/nvt_spi_speed").exists() {
+                let desired_spi = ConfigStore::get("display_touch.nvt_spi_speed_hz")
+                    .and_then(|s| s.trim().parse::<i64>().ok())
+                    .unwrap_or(crate::subsystems::touch_precision::TouchPrecisionController::DEFAULT_SPI_SPEED_HZ)
+                    .clamp(4_800_000, 15_000_000)
+                    .to_string();
+                if !std::fs::read_to_string("/proc/nvt_spi_speed").map(|s| s.contains(&desired_spi)).unwrap_or(false) {
+                    Self::write_opt("/proc/nvt_spi_speed", &desired_spi);
+                }
             }
             let _ = Self::run_cmd("setprop", &["persist.sys.sf.disable_hwc_overlays", "0"]);
             // Keep SurfaceFlinger & HWC composer in top-app & elevate VSyncThread_0 to SCHED_FIFO
             crate::subsystems::game::GameController::prioritize_surfaceflinger(-20);
         } else {
-            Self::write_opt("/proc/sys/kernel/sched_latency_ns", "8000000");
-            Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "1500000");
-            Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "1500000");
+            let active_prof = ConfigStore::get("active_profile").unwrap_or_default().to_ascii_lowercase();
+            let lat_ns = if active_prof == "powersave" { "12000000" } else { "10000000" };
+            // Aligned with HardwareTranslator balance (10ms / 3ms / 2ms) & powersave (12ms / 3ms / 2ms)
+            Self::write_opt("/proc/sys/kernel/sched_latency_ns", lat_ns);
+            Self::write_opt("/proc/sys/kernel/sched_min_granularity_ns", "3000000");
+            Self::write_opt("/proc/sys/kernel/sched_wakeup_granularity_ns", "2000000");
             Self::write_opt("/proc/sys/kernel/sched_migration_cost_ns", "500000");
             crate::subsystems::game::GameController::prioritize_surfaceflinger(
                 Self::resolve_surfaceflinger_nice(target_hz, active_game),
@@ -627,7 +634,8 @@ impl DisplayController {
              settings put global min_refresh_rate {min} 2>/dev/null; \
              settings put global peak_refresh_rate {peak} 2>/dev/null; \
              settings put global user_refresh_rate 0 2>/dev/null; \
-             settings put global infinix_refresh_rate_mode 0 2>/dev/null",
+             ir=$(settings get global infinix_refresh_rate_mode 2>/dev/null); \
+             [ -n \"$ir\" ] && [ \"$ir\" != \"null\" ] && settings put global infinix_refresh_rate_mode 0 2>/dev/null",
             min = min_hz_str,
             peak = peak_hz_str,
         );
@@ -649,7 +657,8 @@ impl DisplayController {
              settings put global min_refresh_rate {hz} 2>/dev/null; \
              settings put global peak_refresh_rate {hz} 2>/dev/null; \
              settings put global user_refresh_rate {t} 2>/dev/null; \
-             settings put global infinix_refresh_rate_mode {t} 2>/dev/null; \
+             ir=$(settings get global infinix_refresh_rate_mode 2>/dev/null); \
+             [ -n \"$ir\" ] && [ \"$ir\" != \"null\" ] && settings put global infinix_refresh_rate_mode {t} 2>/dev/null; \
              tr=$(settings get system tran_refresh_mode 2>/dev/null); \
              [ -n \"$tr\" ] && [ \"$tr\" != \"null\" ] && settings put system tran_refresh_mode {t} 2>/dev/null",
             hz = hz_str,

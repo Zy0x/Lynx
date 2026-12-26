@@ -218,6 +218,7 @@ import kotlinx.coroutines.flow.update
         viewModelScope.launch(Dispatchers.IO) {
             val ok = LynxRepository.setMglruEnabled(enabled)
             if (ok) {
+                LynxRepository.writeStateKey("memory.mglru_enabled", enabled.toString(), "bool")
                 _uiState.update { it.copy(successMessage = "MGLRU ${if (enabled) "diaktifkan" else "dinonaktifkan"}") }
             } else {
                 val freshVm = LynxRepository.readVirtualMemoryAdvancedConfig(forceRefresh = true)
