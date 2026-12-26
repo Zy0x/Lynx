@@ -806,11 +806,22 @@ impl ClusterController {
     pub fn restore_baseline_floor(cpu: &crate::hardware::capability::CpuCapability, current_profile: &str) {
         let tier = crate::hardware::DeviceTier::cached_live();
         let active_game = Path::new("/dev/lynx_active_game").exists();
-        if active_game && matches!(current_profile, "performance" | "extreme") {
-            let game_uclamp = crate::state::ConfigStore::get("uclamp.game_min_ratio")
+        let cfg_game_min = if active_game {
+            crate::state::ConfigStore::get("game_min_ratio")
+                .or_else(|| crate::state::ConfigStore::get("uclamp.game_min_ratio"))
                 .and_then(|s| s.parse::<u32>().ok())
                 .map(|v| v.clamp(20, 100))
-                .unwrap_or_else(|| if tier.is_low_end_ram { 50 } else { 70 });
+        } else {
+            None
+        };
+        if active_game && matches!(current_profile, "performance" | "extreme") {
+            let game_uclamp = crate::subsystems::SchedulerGuardian::resolve_uclamp_floor_pct(
+                current_profile,
+                true,
+                cfg_game_min,
+                &tier,
+            )
+            .unwrap_or(70);
             let game_stune = if current_profile == "extreme" {
                 "55"
             } else if tier.is_low_end_ram {
@@ -835,34 +846,31 @@ impl ClusterController {
             "performance" => if tier.is_low_end_ram { "100" } else { "150" },
             _ => "0",
         };
-        let idle_uclamp_pct = match current_profile {
-            "extreme" => "25",
-            "performance" => if tier.is_low_end_ram { "10" } else { "15" },
-            _ => if let Some(prof) = crate::profile::get_profile_by_name(current_profile) {
-                if current_profile == "powersave" { "0" } else {
-                    // Preserve configured balanced top-app floor (default 10%)
-                    return_pct_str(prof.scheduler.uclamp_min_percent)
-                }
+        let idle_uclamp_pct = if let Some(floor_pct) =
+            crate::subsystems::SchedulerGuardian::resolve_uclamp_floor_pct(
+                current_profile,
+                false,
+                None,
+                &tier,
+            )
+        {
+            floor_pct.to_string()
+        } else if let Some(prof) = crate::profile::get_profile_by_name(current_profile) {
+            if current_profile == "powersave" {
+                "0".to_string()
             } else {
-                "0"
-            },
-        };
-        fn return_pct_str(p: u8) -> &'static str {
-            match p {
-                0 => "0",
-                1..=10 => "10",
-                11..=15 => "15",
-                16..=20 => "20",
-                _ => "25",
+                prof.scheduler.uclamp_min_percent.min(25).to_string()
             }
-        }
+        } else {
+            "0".to_string()
+        };
         let fg_uclamp_pct = crate::subsystems::wakeup::foreground_uclamp_baseline_pct(current_profile);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.boost", target_boost, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.prefer_high_cap", prefer_high, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.prefer_idle", "1", WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/top-app/schedtune.util.min", idle_util_min, WriteMode::Direct);
-        let _ = SysfsWriter::write("/dev/cpuctl/top-app/cpu.uclamp.min", idle_uclamp_pct, WriteMode::Direct);
-        let _ = SysfsWriter::write("/sys/fs/cgroup/top-app/cpu.uclamp.min", idle_uclamp_pct, WriteMode::Direct);
+        let _ = SysfsWriter::write("/dev/cpuctl/top-app/cpu.uclamp.min", &idle_uclamp_pct, WriteMode::Direct);
+        let _ = SysfsWriter::write("/sys/fs/cgroup/top-app/cpu.uclamp.min", &idle_uclamp_pct, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/cpuctl/foreground/cpu.uclamp.min", fg_uclamp_pct, WriteMode::Direct);
         let _ = SysfsWriter::write("/sys/fs/cgroup/foreground/cpu.uclamp.min", fg_uclamp_pct, WriteMode::Direct);
         let _ = SysfsWriter::write("/dev/stune/foreground/schedtune.boost", fg_boost, WriteMode::Direct);

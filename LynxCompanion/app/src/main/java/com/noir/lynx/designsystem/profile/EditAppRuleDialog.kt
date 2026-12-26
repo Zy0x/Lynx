@@ -49,6 +49,7 @@ fun EditAppRuleDialog(
     var targetHz by remember(rule) { mutableStateOf(rule.targetRefreshRate) }
     var autoHud by remember(rule) { mutableStateOf(rule.autoFloatingHud) }
     var isRuleEnabled by remember(rule) { mutableStateOf(rule.enabled) }
+    var showExtremeWarning by remember { mutableStateOf(false) }
 
     val resolvedRefreshRates = remember(supportedRefreshRates) {
         val cleanList = supportedRefreshRates.filter { it in 30..240 }.distinct().sorted()
@@ -260,7 +261,11 @@ fun EditAppRuleDialog(
                                             Surface(
                                                 onClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    targetProf = prof
+                                                    if (prof == "extreme" && !targetProf.equals("extreme", ignoreCase = true)) {
+                                                        showExtremeWarning = true
+                                                    } else {
+                                                        targetProf = prof
+                                                    }
                                                 },
                                                 shape = RoundedCornerShape(10.dp),
                                                 color = if (isSel) profColor.copy(alpha = 0.12f) else BgElevated,
@@ -528,5 +533,47 @@ fun EditAppRuleDialog(
                 }
             }
         }
+    }
+
+    if (showExtremeWarning) {
+        AlertDialog(
+            onDismissRequest = { showExtremeWarning = false },
+            containerColor = BgModalSheet,
+            title = {
+                Text(
+                    text = "Peringatan Mode Ekstrem",
+                    color = SemanticDanger,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = "Mode Ekstrem mengunci frekuensi maksimum CPU/GPU dan melonggarkan batas termal. Disarankan memakai pendingin eksternal (phone cooler) agar baterai dan SoC tetap aman.",
+                    color = TextSecondary,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        targetProf = "extreme"
+                        showExtremeWarning = false
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Tetap Pilih", color = SemanticDanger, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showExtremeWarning = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Batal", color = TextSecondary)
+                }
+            }
+        )
     }
 }

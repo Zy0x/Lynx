@@ -1,3 +1,25 @@
+# Lynx [Race/Baseline Hardening, Unify uclamp.min, Overlay Guards, Media Safeguard & HUD Cleanup] 7.0.0-RC633
+Released on: 2026-12-26
+> Bundled `lynxd v0.5.0 (7.0.0-RC633 rev=1325)` — V7 Locked (`SHA-256: 932ff86c78d5b0f77b41b6766f37b1516d5010cbd9edbc25a1457dcf57381fd9`)
+
+### Perbaikan & Optimasi Terbaru
+- **Race Safety & Sinkronisasi Baseline Daemon (`devopts.rs`, `thermal.rs`, `cluster.rs`, `game.rs`, `executor.rs`, `config_store.rs`)**:
+  - Menserialisasi `apply_game_entry()` dan `restore_game_exit()` di `devopts.rs` dengan `Mutex` + generation token serta guard `!exists()` pada capture `disable_window_blurs` agar transisi Game A → Game B atau keluar-masuk cepat tidak merusak baseline pengguna.
+  - Memindahkan `capture_thermal_zone_baseline_once()` ke baris paling atas `ThermalController::set_mode()` agar pemanggilan mode `balanced` pertama kali tidak menimpa baseline OEM.
+  - Menyatukan `ClusterController::restore_baseline_floor()` dengan `SchedulerGuardian::resolve_uclamp_floor_pct()` guna menghilangkan tarik-menarik `uclamp.min` setiap 4 detik pada mode `performance`/`extreme`.
+  - Mempromosikan `INITIALIZED_PIDS` ke level modul agar dibersihkan saat `game_off()`, memulihkan `VSyncThread` (`SCHED_FIFO 2 → SCHED_OTHER 0`) dan afinitas `mali-utility`, serta memulihkan `cgroup2` `top-app/cpu.uclamp.min` dari nilai tersimpan.
+  - Menjadikan `ProfileStateManager::record_pre_commit()` sinkron pada `executor.rs` dan menyinkronkan `DEFAULT_CONFIG_TEMPLATE` di `config_store.rs` dengan `config.json` (`7.0.0`, `rc`, `dormant`, `setup_pending: true`, `auto`, `4500`, `adb_keepalive.enabled: false`).
+- **Guard Overlay Hardware, Script Fallback & WebUI (`customize.sh`, `apply_profile.sh`, `lynx_watcher.sh`, `webroot/app.js`)**:
+  - Membatasi overlay `thermal-engine.conf` Qualcomm hanya untuk hardware `sdm660` (anti-spoof DT check) dan menghentikan overlay generik `wifi.cfg` pada perangkat MediaTek agar kalibrasi OEM tidak tertimpa.
+  - Memperbaiki typo `adreno_boost → adrenoboost`, batas `thrm_temp_th=85`, pemulihan `fpsgo_enable=1`/`thrm_limit_cpu=1`/`thrm_temp_th` serta backup/restore `thermal_zone` aman (`85000`/`75000`, melewati `battery`/`mtkts*`/`quiet-therm`/`skin-therm`) di `apply_profile.sh`.
+  - Menghapus hardcode `120Hz` di `lynx_watcher.sh` dan menyimpan `min_refresh_rate` serta `peak_refresh_rate` secara terpisah.
+  - Memperbaiki penyorotan chip aktif `filterDeepTunables()` di `webroot/app.js` agar cocok dengan parameter `onclick`.
+- **Safeguard Media, Isolasi Otomasi & Pembersihan HUD (`LynxMediaSafeguardManager.kt`, `LynxAppProfileRepository.kt`, `LynxAppAutomationService.kt`, `EditAppRuleDialog.kt`, `LynxForegroundDetector.kt`, `HudTouchPage.kt`, `HudCaptureConsole.kt`, `HudDriverSession.kt`, `HudBypassPage.kt`)**:
+  - Menyimpan dan memulihkan nilai asli GPU/GED/KGSL pada `LynxMediaSafeguardManager` (melewati override jika GPU terkunci atau mode `extreme`/`performance`), disertai unit test.
+  - Mencegah `stopAppAutomation()` membunuh `lynxd` secara global dan menjaga receiver `SCREEN_OFF`/`POWER_*` di `LynxAppAutomationService` tidak bentrok dengan daemon native.
+  - Menambahkan dialog konfirmasi peringatan sebelum memilih mode `extreme` di `EditAppRuleDialog` dan mengganti auto-deteksi benchmark menjadi `performance` di `LynxForegroundDetector`.
+  - Memisahkan toggle Kernel Touch Boost dari `zoneTouch.setEsportsEnabled()`, menghapus duplikasi `Brightness Lock` di `HudCaptureConsole`, serta membaca status `thermalCutActive` langsung dari `emergency_guard_active`/suhu baterai `>= 42°C` dan menyimpan preferensi `hud_bypass_threshold` lewat `onValueChangeFinished`.
+
 # Lynx [Mode Revert Overhaul, Per-Game HUD Sidebar Config, Dormant Isolation & QPNP Polarity Fix] 7.0.0-RC632
 Released on: 2026-12-26
 > Bundled `lynxd v0.5.0 (7.0.0-RC632 rev=1324)` — V7 Locked (`SHA-256: 7927da96f720aea2c333b9cfe0e84d94e7820eff8bbd34449cb705fd88e490b1`)

@@ -165,7 +165,6 @@ internal fun HudTouchPage(
                             checked = touchStatus.enabled,
                             onCheckedChange = { isChecked ->
                                 onToggleTouchBoost(isChecked)
-                                zoneTouch?.setEsportsEnabled(isChecked)
                             },
                             enabled = touchStatus.capability == HudCapability.READY && !busy,
                             colors = SwitchDefaults.colors(

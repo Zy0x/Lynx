@@ -78,10 +78,6 @@ internal fun HudConsoleControls(brightnessLocked: Boolean, onBrightness: (Boolea
                     valueRange = 0f..state.maxVolume.toFloat(), enabled = !state.fixedVolume, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = volumeLabel })
             } else {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(hudString(R.string.hud_brightness_lock_title), fontSize = 12.sp, color = Color.White, modifier = Modifier.weight(1f))
-                    Switch(brightnessLocked, onBrightness, enabled = root, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = HudBlueBadge))
-                }
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(hudString(R.string.hud_console_awake), fontSize = 12.sp, color = Color.White, modifier = Modifier.weight(1f))
                     Switch(state.awakeRequested, runtime::setAwake, enabled = root, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = HudBlueBadge))
                 }

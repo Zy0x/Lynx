@@ -192,8 +192,9 @@ class LynxForegroundDetector(private val context: Context) {
         if (lower.contains("antutu") || lower.contains("benchmark") || lower.contains("geekbench") ||
             lower.contains("3dmark") || lower.contains("androbench") || lower.contains("cputhrottlingtest") ||
             lower.contains("futuremark") || lower.contains("pcmark")) {
-            categoryProfileCache[pkg] = "extreme"
-            return "extreme"
+            // Never silently bypass thermal safety on unconfigured apps; use performance by default.
+            categoryProfileCache[pkg] = "performance"
+            return "performance"
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

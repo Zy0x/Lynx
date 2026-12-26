@@ -883,6 +883,8 @@ impl ThermalController {
 
     /// Applies thermal mode (conservative, balanced, stable, gaming, extreme, bypass).
     pub fn set_mode(mode: &str) -> String {
+        // Always capture the OEM thermal zone baseline before any mode mutates trip points or mode flags.
+        Self::capture_thermal_zone_baseline_once();
         let m = mode.trim().to_lowercase();
         match m.as_str() {
             "conservative" | "balanced" | "default" | "default_oem" | "restore" => {
@@ -891,7 +893,6 @@ impl ThermalController {
                 Self::restore_thermal_protections(hyper_charging, restore_fmax);
 
                 if m == "conservative" {
-                    Self::capture_thermal_zone_baseline_once();
                     Self::set_limit_raw(46_000);
                 } else {
                     let restored_baseline = Self::restore_thermal_zone_baseline_if_saved(hyper_charging);
@@ -908,7 +909,6 @@ impl ThermalController {
             }
 
             "stable" | "thermal_stable" => {
-                Self::capture_thermal_zone_baseline_once();
                 let hyper_charging = crate::hardware::ChargingRegulator::is_hyper_charging_active();
                 Self::restore_thermal_protections(hyper_charging, true);
 
@@ -923,7 +923,6 @@ impl ThermalController {
             }
 
             "gaming" | "hardware_safety_dominant" | "dominant" | "performance" => {
-                Self::capture_thermal_zone_baseline_once();
                 Self::freeze_oem_throttlers();
 
                 // Software Throttling Stripped (MTK)
@@ -1001,7 +1000,6 @@ impl ThermalController {
                 Self::write_opt("/sys/module/msm_thermal/core_control/enabled", "0");
 
                 // Elevate non-battery trip points to 85°C (85000)
-                Self::capture_thermal_zone_baseline_once();
                 Self::set_limit_raw(85000);
                 Self::neutralize_quiet_therm();
 

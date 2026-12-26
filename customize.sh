@@ -165,12 +165,23 @@ esac
 # ── 4. Conditional Hardware Abstraction Layer Injection ────────────
 ui_print "$(lynx_t inject_hal "$TARGET_SOC")"
 if [ "$TARGET_SOC" = "qcom" ]; then
+    dt_compat_lc=""
+    [ -f "/sys/firmware/devicetree/base/compatible" ] && dt_compat_lc=$(tr '\0' ' ' < /sys/firmware/devicetree/base/compatible 2>/dev/null | tr '[:upper:]' '[:lower:]')
+    [ -z "$dt_compat_lc" ] && [ -f "/proc/device-tree/compatible" ] && dt_compat_lc=$(tr '\0' ' ' < /proc/device-tree/compatible 2>/dev/null | tr '[:upper:]' '[:lower:]')
+    is_sdm660=0
+    case "$dt_compat_lc" in
+        *sdm660*) is_sdm660=1 ;;
+    esac
     if [ -d "$MODPATH/platforms/qcom/system" ]; then
         cp -af "$MODPATH/platforms/qcom/system/"* "$MODPATH/system/" 2>/dev/null
     fi
     if [ -d "$MODPATH/platforms/qcom/system/vendor" ]; then
         mkdir -p "$MODPATH/vendor" 2>/dev/null
         cp -af "$MODPATH/platforms/qcom/system/vendor/"* "$MODPATH/vendor/" 2>/dev/null
+    fi
+    # Guard hardcoded SD660/PM660 thermal-engine.conf strictly to SDM660 hardware
+    if [ "$is_sdm660" != "1" ]; then
+        rm -f "$MODPATH/system/vendor/etc/thermal-engine.conf" "$MODPATH/vendor/etc/thermal-engine.conf" 2>/dev/null
     fi
     if [ -f "$MODPATH/platforms/qcom/system.prop" ]; then
         echo "" >> "$MODPATH/system.prop"
@@ -181,6 +192,8 @@ elif [ "$TARGET_SOC" = "mtk" ]; then
     if [ -d "$MODPATH/platforms/mtk/system" ]; then
         cp -af "$MODPATH/platforms/mtk/system/"* "$MODPATH/system/" 2>/dev/null
     fi
+    # Never overlay generic wifi.cfg calibration across heterogeneous MediaTek gen4m chips
+    rm -f "$MODPATH/system/vendor/firmware/wifi.cfg" "$MODPATH/vendor/firmware/wifi.cfg" 2>/dev/null
     if [ -f "$MODPATH/platforms/mtk/system.prop" ]; then
         echo "" >> "$MODPATH/system.prop"
         cat "$MODPATH/platforms/mtk/system.prop" >> "$MODPATH/system.prop"
@@ -189,7 +202,8 @@ elif [ "$TARGET_SOC" = "mtk" ]; then
 else
     ui_print "$(lynx_t generic_vendor)"
 fi
-[ -d "$MODPATH/system/vendor" ] && rmdir "$MODPATH/system/vendor" 2>/dev/null
+[ -d "$MODPATH/system/vendor" ] && find "$MODPATH/system/vendor" -type d -empty -delete 2>/dev/null
+[ -d "$MODPATH/vendor" ] && find "$MODPATH/vendor" -type d -empty -delete 2>/dev/null
 
 # ── 4b. Dynamic RAM-Proportional Dalvik Heap Tuning ──────────────
 tune_dalvik_heap() {

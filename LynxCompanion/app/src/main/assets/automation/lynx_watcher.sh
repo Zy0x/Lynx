@@ -22,7 +22,8 @@ fi
 
 CURRENT_ACTIVE_APP=""
 BASELINE_PROFILE="balance"
-BASELINE_HZ="120.0"
+BASELINE_MIN_HZ=""
+BASELINE_PEAK_HZ=""
 COOLDOWN_BUFFER=3
 COOLDOWN_REMAINING=0
 AUTO_STARTED_HUD=0
@@ -72,8 +73,8 @@ while true; do
         if [ "$is_enabled" != "1" ]; then
             if [ -n "$CURRENT_ACTIVE_APP" ]; then
                 sh "$APPLY_SCRIPT" "$BASELINE_PROFILE" watcher "" >/dev/null 2>&1
-                settings put system min_refresh_rate "$BASELINE_HZ" 2>/dev/null
-                settings put system peak_refresh_rate "$BASELINE_HZ" 2>/dev/null
+                [ -n "$BASELINE_MIN_HZ" ] && settings put system min_refresh_rate "$BASELINE_MIN_HZ" 2>/dev/null
+                [ -n "$BASELINE_PEAK_HZ" ] && settings put system peak_refresh_rate "$BASELINE_PEAK_HZ" 2>/dev/null
                 if [ "$AUTO_STARTED_HUD" = "1" ]; then
                     am start-service -a com.noir.lynx.service.STOP_HUD "$LYNX_PKG/com.noir.lynx.service.LynxFloatingHudService" >/dev/null 2>&1
                 fi
@@ -119,7 +120,7 @@ while true; do
         app_label=$(echo "$rule_line" | cut -d'|' -f5)
     elif [ -n "$top_app" ] && [ -f "$PERF_LIST" ] && grep -Fxq "$top_app" "$PERF_LIST" 2>/dev/null; then
         target_profile="performance"
-        target_hz="120"
+        target_hz=""
         auto_hud=0
         app_label="$top_app"
     elif [ -n "$top_app" ]; then
@@ -140,7 +141,7 @@ while true; do
 
         if [ "$cached_mode" = "performance" ]; then
             target_profile="performance"
-            target_hz="120"
+            target_hz=""
             app_label="$top_app"
         fi
     fi
@@ -155,7 +156,9 @@ while true; do
                 [ -n "$cur_prof" ] && [ "$cur_prof" != "extreme" ] && [ "$cur_prof" != "performance" ] && [ "$cur_prof" != "auto" ] && BASELINE_PROFILE="$cur_prof"
                 [ -z "$BASELINE_PROFILE" ] || [ "$BASELINE_PROFILE" = "auto" ] && BASELINE_PROFILE="balance"
                 cur_min_hz=$(settings get system min_refresh_rate 2>/dev/null | tr -d '[:space:]')
-                [ -n "$cur_min_hz" ] && [ "$cur_min_hz" != "null" ] && BASELINE_HZ="$cur_min_hz"
+                [ -n "$cur_min_hz" ] && [ "$cur_min_hz" != "null" ] && BASELINE_MIN_HZ="$cur_min_hz"
+                cur_peak_hz=$(settings get system peak_refresh_rate 2>/dev/null | tr -d '[:space:]')
+                [ -n "$cur_peak_hz" ] && [ "$cur_peak_hz" != "null" ] && BASELINE_PEAK_HZ="$cur_peak_hz"
             fi
 
             CURRENT_ACTIVE_APP="$top_app"
@@ -190,8 +193,8 @@ while true; do
                 [ -z "$BASELINE_PROFILE" ] || [ "$BASELINE_PROFILE" = "auto" ] && BASELINE_PROFILE="balance"
                 sh "$APPLY_SCRIPT" "$BASELINE_PROFILE" watcher "" >/dev/null 2>&1
                 [ -e /sys/module/ged/parameters/gx_top_app_pid ] && echo "0" > /sys/module/ged/parameters/gx_top_app_pid 2>/dev/null
-                settings put system min_refresh_rate "$BASELINE_HZ" 2>/dev/null
-                settings put system peak_refresh_rate "$BASELINE_HZ" 2>/dev/null
+                [ -n "$BASELINE_MIN_HZ" ] && settings put system min_refresh_rate "$BASELINE_MIN_HZ" 2>/dev/null
+                [ -n "$BASELINE_PEAK_HZ" ] && settings put system peak_refresh_rate "$BASELINE_PEAK_HZ" 2>/dev/null
 
                 if [ "$AUTO_STARTED_HUD" = "1" ]; then
                     am start-service -a com.noir.lynx.service.STOP_HUD "$LYNX_PKG/com.noir.lynx.service.LynxFloatingHudService" >/dev/null 2>&1

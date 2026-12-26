@@ -121,6 +121,8 @@ internal fun HudBypassPage(snapshot: HudSnapshot, bypassStatus: HudBypassStatus,
                         value = threshold.toFloat(),
                         onValueChange = {
                             threshold = it.toInt()
+                        },
+                        onValueChangeFinished = {
                             runtime?.bypass?.setThreshold(threshold)
                         },
                         valueRange = 20f..90f,

@@ -1427,7 +1427,10 @@ async function runDeepScan() {
 function filterDeepTunables(cat) {
     activeTunableFilter = cat;
     document.querySelectorAll('#deep-filters .filter-chip').forEach(c => {
-        if (c.textContent.toLowerCase() === cat.toLowerCase() || (cat === 'all' && c.textContent === 'Semua')) {
+        const handler = c.getAttribute('onclick') || '';
+        const match = handler.match(/filterDeepTunables\('([^']+)'\)/);
+        const chipCat = match ? match[1] : '';
+        if (chipCat.toLowerCase() === cat.toLowerCase()) {
             c.classList.add('active');
         } else {
             c.classList.remove('active');

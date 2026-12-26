@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::state::ConfigStore;
@@ -29,6 +30,8 @@ pub struct DevOptsCapabilities {
 }
 
 static CACHED_CAPS: OnceLock<DevOptsCapabilities> = OnceLock::new();
+static DEVOPTS_GAME_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static DEVOPTS_GAME_GEN: AtomicU64 = AtomicU64::new(0);
 
 pub struct DevOptsController;
 
@@ -518,7 +521,12 @@ impl DevOptsController {
         }
     }
 
+    pub(crate) fn should_capture_blurs_baseline(marker_exists: bool) -> bool {
+        !marker_exists
+    }
+
     pub fn apply_game_entry() {
+        let gen = DEVOPTS_GAME_GEN.fetch_add(1, Ordering::AcqRel) + 1;
         let mode = Self::read_blurs_mode();
         let suppress_hu = Self::should_suppress_heads_up_in_game(
             ConfigStore::get("game.suppress_heads_up").as_deref(),
@@ -531,13 +539,21 @@ impl DevOptsController {
             .unwrap_or(-1);
 
         // Dispatch Binder-heavy `settings`/`cmd`/`device_config` IPC asynchronously off the
-        // main daemon hot path to eliminate 200-800ms stalls on low-end CPUs.
+        // main daemon hot path while serializing transitions with a mutex + generation guard.
         std::thread::spawn(move || {
+            let lock = DEVOPTS_GAME_LOCK.get_or_init(|| Mutex::new(()));
+            let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+            if DEVOPTS_GAME_GEN.load(Ordering::Acquire) != gen {
+                return;
+            }
+
             let mut cmds: Vec<String> = Vec::new();
             if mode == "auto" {
-                let orig = Self::run_stdout("settings", &["get", "global", "disable_window_blurs"])
-                    .unwrap_or_else(|| "0".to_string());
-                let _ = fs::write(GAME_BLURS_ACTIVE_PATH, Self::normalize_setting_read(&orig));
+                if Self::should_capture_blurs_baseline(Path::new(GAME_BLURS_ACTIVE_PATH).exists()) {
+                    let orig = Self::run_stdout("settings", &["get", "global", "disable_window_blurs"])
+                        .unwrap_or_else(|| "0".to_string());
+                    let _ = fs::write(GAME_BLURS_ACTIVE_PATH, Self::normalize_setting_read(&orig));
+                }
                 cmds.push("settings put global disable_window_blurs 1 2>/dev/null; setprop persist.sys.sf.disable_blurs 1 2>/dev/null".to_string());
             }
 
@@ -583,14 +599,21 @@ impl DevOptsController {
                 ));
             }
 
-            if !cmds.is_empty() {
+            if !cmds.is_empty() && DEVOPTS_GAME_GEN.load(Ordering::Acquire) == gen {
                 let _ = Self::run_shell_ok(&cmds.join("; "));
             }
         });
     }
 
     pub fn restore_game_exit() {
-        std::thread::spawn(|| {
+        let gen = DEVOPTS_GAME_GEN.fetch_add(1, Ordering::AcqRel) + 1;
+        std::thread::spawn(move || {
+            let lock = DEVOPTS_GAME_LOCK.get_or_init(|| Mutex::new(()));
+            let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+            if DEVOPTS_GAME_GEN.load(Ordering::Acquire) != gen {
+                return;
+            }
+
             let _ = Self::restore_game_heads_up_if_saved();
             let _ = Self::restore_game_dnd_if_saved();
 
@@ -1129,5 +1152,11 @@ mod tests {
 
         let (flag3, reason3) = DevOptsController::detect_gles_client_fallback(mixed, "1.1");
         assert!(flag3 && reason3.contains("color_saturation=1.1"));
+    }
+
+    #[test]
+    fn blurs_baseline_is_captured_only_once_across_game_switches() {
+        assert!(DevOptsController::should_capture_blurs_baseline(false));
+        assert!(!DevOptsController::should_capture_blurs_baseline(true));
     }
 }

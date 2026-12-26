@@ -100,11 +100,11 @@ internal object LynxAppProfileRepository {
 
     suspend fun stopAppAutomation(context: Context): Boolean = withContext(Dispatchers.IO) {
         try {
-            val lynxdPath = LynxRepository.getLynxdPath()
+            // Only disable app-profile automation; NEVER stop/kill lynxd globally because
+            // the native daemon owns telemetry, thermal guard, and charging safety.
             Shell.cmd(
                 "echo 0 > /data/adb/lynx/automation_enabled",
-                "if [ -x '$lynxdPath' ]; then '$lynxdPath' daemon stop 2>/dev/null; fi",
-                "killall lynxd 2>/dev/null",
+                "chmod 666 /data/adb/lynx/automation_enabled 2>/dev/null",
                 "pkill -f lynx_watcher.sh 2>/dev/null",
                 "rm -f /data/adb/lynx/watcher.pid 2>/dev/null"
             ).exec()

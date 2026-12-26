@@ -141,7 +141,9 @@ class LynxAppAutomationService : Service() {
                         activeCustomPid = null
                         val base = if (baselineProfile.isBlank() || baselineProfile == "dormant") "balance" else baselineProfile
                         serviceScope.launch(Dispatchers.IO) {
-                            LynxRepository.setProfile(base, caller = "watcher")
+                            if (!isNativeDaemonHandlingProfiles()) {
+                                LynxRepository.setProfile(base, caller = "watcher")
+                            }
                         }
                     } else if (LynxFloatingHudService.isHudProcessAlive(this@LynxAppAutomationService)) {
                         val userPinned = runCatching {
@@ -222,12 +224,13 @@ class LynxAppAutomationService : Service() {
                     lastPowerConnectedTime = now
                     serviceScope.launch(Dispatchers.IO) {
                         try {
-                            if (!isNativeDaemonHandlingProfiles()) {
-                                LynxMemoryShield.checkAndProtectMemory()
+                            if (isNativeDaemonHandlingProfiles()) {
+                                return@launch
                             }
+                            LynxMemoryShield.checkAndProtectMemory()
 
-                            // 2. Enforce fluid compositor latching during charging to prevent AC ripple touch jank
-                            Shell.cmd("setprop debug.sf.latch_unsignaled 0; setprop debug.sf.auto_latch_unsignaled 0; setprop debug.sf.disable_backpressure 0; resetprop -d debug.hwui.render_thread 2>/dev/null; resetprop -d debug.hwui.use_buffer_age 2>/dev/null; setprop debug.sf.disable_client_composition_cache 0; setprop debug.hwui.target_cpu_time_percent 70").submit()
+                            // Enforce fluid compositor latching during charging only when standalone (no lynxd)
+                            Shell.cmd("setprop debug.sf.latch_unsignaled 0; setprop debug.sf.disable_backpressure 0; resetprop -d debug.hwui.render_thread 2>/dev/null; resetprop -d debug.hwui.use_buffer_age 2>/dev/null; setprop debug.sf.disable_client_composition_cache 0; setprop debug.hwui.target_cpu_time_percent 70").submit()
 
                             val state = LynxRepository.readState().charging
                             if (state.extremeChargingEnabled || state.bypassEnabled) {
@@ -239,7 +242,9 @@ class LynxAppAutomationService : Service() {
                 Intent.ACTION_POWER_DISCONNECTED -> {
                     serviceScope.launch(Dispatchers.IO) {
                         try {
-                            LynxRepository.applySavedChargingConfig()
+                            if (!isNativeDaemonHandlingProfiles()) {
+                                LynxRepository.applySavedChargingConfig()
+                            }
                         } catch (_: Exception) {}
                     }
                 }

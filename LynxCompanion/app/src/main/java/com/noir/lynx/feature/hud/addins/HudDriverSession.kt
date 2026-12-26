@@ -267,7 +267,24 @@ class HudBypassSession(context: Context) : HudDriverSession(context, "bypass", l
     fun getThreshold(): Int = journal.getInt("threshold_pct", 40).coerceIn(20, 90)
 
     fun setThreshold(pct: Int) {
-        journal.edit().putInt("threshold_pct", pct.coerceIn(20, 90)).commit()
+        val clamped = pct.coerceIn(20, 90)
+        journal.edit().putInt("threshold_pct", clamped).commit()
+        if (root()) {
+            Shell.cmd(
+                "mkdir -p /data/adb/lynx 2>/dev/null; printf '%s\\n' '$clamped' > /data/adb/lynx/hud_bypass_threshold 2>/dev/null"
+            ).submit()
+        }
+    }
+
+    private fun isThermalCutActiveNow(parsedJson: String? = null): Boolean {
+        if (parsedJson != null && Regex(""""emergency_guard_active"\s*:\s*true""").containsMatchIn(parsedJson)) {
+            return true
+        }
+        return runCatching {
+            val statusIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val tempTenths = statusIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
+            tempTenths >= 420
+        }.getOrDefault(false)
     }
 
     private fun binaryPath(): String? {
@@ -299,7 +316,7 @@ class HudBypassSession(context: Context) : HudDriverSession(context, "bypass", l
     fun probe(): HudBypassStatus {
         if (!root()) return HudBypassStatus(capability = HudCapability.NEEDS_ROOT)
         val threshold = getThreshold()
-        val isThermalCut = journal.getBoolean("thermal_cut_active", false)
+        val isThermalCut = isThermalCutActiveNow()
         val isPlugged = isChargerConnected()
 
         // 1. Check Native Lynx Daemon (lynxd / liblynxhud.so)
@@ -321,7 +338,7 @@ class HudBypassSession(context: Context) : HudDriverSession(context, "bypass", l
                         enabled = isEffectiveEnabled,
                         active = isEffectiveActive,
                         thresholdPct = threshold,
-                        thermalCutActive = isThermalCut,
+                        thermalCutActive = isThermalCutActiveNow(raw),
                         isPlugged = isPlugged
                     )
                 }

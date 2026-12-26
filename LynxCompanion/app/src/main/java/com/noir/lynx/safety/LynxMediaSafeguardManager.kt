@@ -53,6 +53,17 @@ object LynxMediaSafeguardManager {
     private val _activeProtectedPackage = MutableStateFlow<String?>(null)
     val activeProtectedPackage: StateFlow<String?> = _activeProtectedPackage.asStateFlow()
 
+    private const val ORIG_GPU_BOOST_PATH = "/dev/lynx_media_orig_gpu_boost"
+    private const val ORIG_DVFS_MARGIN_PATH = "/dev/lynx_media_orig_dvfs_margin"
+    private const val ORIG_BOOST_AMP_PATH = "/dev/lynx_media_orig_boost_amp"
+    private const val ORIG_KGSL_MIN_PATH = "/dev/lynx_media_orig_kgsl_min"
+
+    internal fun shouldSkipGpuOverride(activeProfile: String?, gpuLocked: Boolean): Boolean {
+        if (gpuLocked) return true
+        val norm = activeProfile?.trim()?.lowercase().orEmpty()
+        return norm == "extreme" || norm == "performance"
+    }
+
     fun isMediaOrBrowserApp(context: Context, packageName: String): Boolean {
         if (MEDIA_AND_BROWSER_PACKAGES.contains(packageName.lowercase())) return true
 
@@ -90,7 +101,16 @@ object LynxMediaSafeguardManager {
                 // to prevent black frames / black screen flicker during video playback and scrolling feeds.
                 // NOTE: debug.stagefright.ccodec is intentionally NOT overridden here so that user/system
                 // codec backend preferences (e.g. omx_compat for devices lacking C2 hardware decoders) are strictly preserved.
-                Shell.cmd(
+                // Check whether user locked GPU or active profile is extreme/performance before mutating GPU nodes.
+                val profRes = Shell.cmd(
+                    "cat /data/adb/lynx/active_profile 2>/dev/null || echo balance; " +
+                        "grep -q '\"is_locked\"[[:space:]]*:[[:space:]]*true' /data/adb/modules/Lynx/config.json /data/adb/lynx/config.json 2>/dev/null && echo LOCKED || echo UNLOCKED"
+                ).exec().out
+                val activeProf = profRes.firstOrNull()?.trim()
+                val isGpuLocked = profRes.any { it.trim() == "LOCKED" }
+                val skipGpuOverride = shouldSkipGpuOverride(activeProf, isGpuLocked)
+
+                val cmds = mutableListOf(
                     "setprop debug.egl.swapinterval 1",
                     "setprop debug.sf.latch_unsignaled 0",
                     "setprop debug.sf.auto_latch_unsignaled 0",
@@ -105,13 +125,15 @@ object LynxMediaSafeguardManager {
                     "setprop ro.vendor.perf.scroll_opt 1",
                     "setprop persist.vendor.qti.inputopts.touchboost 1",
                     "setprop vendor.media.vdec.prefer.hw 1",
-                    "echo 0 > /proc/sys/vm/page-cluster 2>/dev/null",
-                    // High-resolution media scaling headroom (2K/4K downscaling via SurfaceFlinger GPU composition)
-                    "if [ -w /sys/kernel/ged/hal/custom_boost_gpu_freq ]; then echo 32 > /sys/kernel/ged/hal/custom_boost_gpu_freq; fi",
-                    "if [ -w /sys/kernel/ged/hal/dvfs_margin_value ]; then echo 40 > /sys/kernel/ged/hal/dvfs_margin_value; fi",
-                    "if [ -w /sys/module/ged/parameters/boost_amp ]; then echo 30 > /sys/module/ged/parameters/boost_amp; fi",
-                    "if [ -w /sys/class/kgsl/kgsl-3d0/devfreq/min_freq ]; then echo 300000000 > /sys/class/kgsl/kgsl-3d0/devfreq/min_freq; fi"
-                ).submit()
+                    "echo 0 > /proc/sys/vm/page-cluster 2>/dev/null"
+                )
+                if (!skipGpuOverride) {
+                    cmds.add("if [ -w /sys/kernel/ged/hal/custom_boost_gpu_freq ]; then [ ! -f $ORIG_GPU_BOOST_PATH ] && cat /sys/kernel/ged/hal/custom_boost_gpu_freq 2>/dev/null > $ORIG_GPU_BOOST_PATH; echo 32 > /sys/kernel/ged/hal/custom_boost_gpu_freq; fi")
+                    cmds.add("if [ -w /sys/kernel/ged/hal/dvfs_margin_value ]; then [ ! -f $ORIG_DVFS_MARGIN_PATH ] && cat /sys/kernel/ged/hal/dvfs_margin_value 2>/dev/null > $ORIG_DVFS_MARGIN_PATH; echo 40 > /sys/kernel/ged/hal/dvfs_margin_value; fi")
+                    cmds.add("if [ -w /sys/module/ged/parameters/boost_amp ]; then [ ! -f $ORIG_BOOST_AMP_PATH ] && cat /sys/module/ged/parameters/boost_amp 2>/dev/null > $ORIG_BOOST_AMP_PATH; echo 30 > /sys/module/ged/parameters/boost_amp; fi")
+                    cmds.add("if [ -w /sys/class/kgsl/kgsl-3d0/devfreq/min_freq ]; then [ ! -f $ORIG_KGSL_MIN_PATH ] && cat /sys/class/kgsl/kgsl-3d0/devfreq/min_freq 2>/dev/null > $ORIG_KGSL_MIN_PATH; echo 300000000 > /sys/class/kgsl/kgsl-3d0/devfreq/min_freq; fi")
+                }
+                Shell.cmd(*cmds.toTypedArray()).submit()
 
                 _isSafeguardEngaged.value = true
                 _activeProtectedPackage.value = packageName
@@ -120,12 +142,12 @@ object LynxMediaSafeguardManager {
             if (_isSafeguardEngaged.value) {
                 Log.i(TAG, "[Shield Disengage] Returning to non-media app: $packageName")
 
-                // Restore GPU scaling floor to default idle
+                // Restore only the exact original GPU scaling floor values captured before engaging safeguard.
                 Shell.cmd(
-                    "if [ -w /sys/kernel/ged/hal/custom_boost_gpu_freq ]; then echo 48 > /sys/kernel/ged/hal/custom_boost_gpu_freq; fi",
-                    "if [ -w /sys/kernel/ged/hal/dvfs_margin_value ]; then echo 0 > /sys/kernel/ged/hal/dvfs_margin_value; fi",
-                    "if [ -w /sys/module/ged/parameters/boost_amp ]; then echo 0 > /sys/module/ged/parameters/boost_amp; fi",
-                    "if [ -w /sys/class/kgsl/kgsl-3d0/devfreq/min_freq ]; then echo 0 > /sys/class/kgsl/kgsl-3d0/devfreq/min_freq; fi"
+                    "if [ -f $ORIG_GPU_BOOST_PATH ]; then [ -w /sys/kernel/ged/hal/custom_boost_gpu_freq ] && cat $ORIG_GPU_BOOST_PATH > /sys/kernel/ged/hal/custom_boost_gpu_freq 2>/dev/null; rm -f $ORIG_GPU_BOOST_PATH; fi",
+                    "if [ -f $ORIG_DVFS_MARGIN_PATH ]; then [ -w /sys/kernel/ged/hal/dvfs_margin_value ] && cat $ORIG_DVFS_MARGIN_PATH > /sys/kernel/ged/hal/dvfs_margin_value 2>/dev/null; rm -f $ORIG_DVFS_MARGIN_PATH; fi",
+                    "if [ -f $ORIG_BOOST_AMP_PATH ]; then [ -w /sys/module/ged/parameters/boost_amp ] && cat $ORIG_BOOST_AMP_PATH > /sys/module/ged/parameters/boost_amp 2>/dev/null; rm -f $ORIG_BOOST_AMP_PATH; fi",
+                    "if [ -f $ORIG_KGSL_MIN_PATH ]; then [ -w /sys/class/kgsl/kgsl-3d0/devfreq/min_freq ] && cat $ORIG_KGSL_MIN_PATH > /sys/class/kgsl/kgsl-3d0/devfreq/min_freq 2>/dev/null; rm -f $ORIG_KGSL_MIN_PATH; fi"
                 ).submit()
 
                 _isSafeguardEngaged.value = false

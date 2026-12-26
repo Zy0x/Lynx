@@ -2288,7 +2288,7 @@
 
     <!-- Smart Bypass Threshold -->
     <string name="hud_bypass_threshold_label">Ambang Batas Bypass: %1$d%%</string>
-    <string name="hud_bypass_threshold_desc">Baterai mengisi daya hingga mencapai %1$d%%, lalu daya charger langsung dialirkan ke SoC (0 mA ke baterai).</string>
+    <string name="hud_bypass_threshold_desc">Target preferensi HUD: %1$d%% (Auto-Cut sistem dikelola di menu Baterai/Pengisian).</string>
     <string name="hud_bypass_thermal_cut">Proteksi Panas 42.0°C: Bypass dipaksa aktif saat panas untuk melindungi baterai.</string>
     <string name="hud_addin_inactive">Nonaktif</string>
     <string name="hud_network_manual_test">Uji manual</string>

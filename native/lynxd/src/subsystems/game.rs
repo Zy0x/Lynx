@@ -22,6 +22,8 @@ static LAST_GX_TOP_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::Atomic
 static LAST_SOL_GAME_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static PREV_THREAD_TICKS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<(u32, u32), u64>>> =
     std::sync::OnceLock::new();
+static INITIALIZED_PIDS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<u32>>> =
+    std::sync::OnceLock::new();
 static DEFERRED_AOT_QUEUE: std::sync::OnceLock<std::sync::Mutex<Vec<String>>> =
     std::sync::OnceLock::new();
 static LIGHT_LOAD_STREAK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
@@ -908,8 +910,8 @@ impl GameController {
             .unwrap_or_else(|| "0".to_string());
         Self::write_opt("/dev/cpuctl/top-app/cpu.uclamp.min", &orig_uclamp_min);
         Self::write_opt("/dev/cpuctl/top-app/cpu.uclamp.latency_sensitive", &orig_uclamp_lat);
-        Self::write_opt("/sys/fs/cgroup/top-app/cpu.uclamp.min", "0");
-        Self::write_opt("/sys/fs/cgroup/top-app/cpu.uclamp.latency_sensitive", "0");
+        Self::write_opt("/sys/fs/cgroup/top-app/cpu.uclamp.min", &orig_uclamp_min);
+        Self::write_opt("/sys/fs/cgroup/top-app/cpu.uclamp.latency_sensitive", &orig_uclamp_lat);
         Self::write_opt("/dev/cpuset/top-app/cpu.uclamp.min", "0");
         Self::write_opt("/proc/sys/kernel/sched_util_clamp_min", "0");
         let _ = fs::remove_file("/dev/lynx_orig_cpuctl_uclamp_min");
@@ -1018,6 +1020,11 @@ impl GameController {
         Self::write_opt("/sys/module/ged/parameters/gx_top_app_pid", "0");
         if let Some(map) = PREV_THREAD_TICKS.get() {
             if let Ok(mut g) = map.lock() {
+                g.clear();
+            }
+        }
+        if let Some(set) = INITIALIZED_PIDS.get() {
+            if let Ok(mut g) = set.lock() {
                 g.clear();
             }
         }
@@ -1497,13 +1504,16 @@ impl GameController {
                     }
                     Self::set_tid_nice(pid, nice);
                     // Quarantine SurfaceFlinger's Mali utility helper threads off reserved Big/Prime game cores
-                    if non_prime_mask != 0 {
-                        if let Ok(tasks) = fs::read_dir(entry.path().join("task")) {
-                            for t in tasks.flatten() {
-                                let Ok(tid) = t.file_name().to_string_lossy().parse::<u32>() else { continue };
-                                let Ok(tcomm) = fs::read_to_string(t.path().join("comm")) else { continue };
-                                if tcomm.trim().starts_with("mali-utility") {
+                    // during gaming, and restore full affinity when leaving Game Mode.
+                    if let Ok(tasks) = fs::read_dir(entry.path().join("task")) {
+                        for t in tasks.flatten() {
+                            let Ok(tid) = t.file_name().to_string_lossy().parse::<u32>() else { continue };
+                            let Ok(tcomm) = fs::read_to_string(t.path().join("comm")) else { continue };
+                            if tcomm.trim().starts_with("mali-utility") {
+                                if is_gaming && non_prime_mask != 0 {
                                     Self::set_thread_affinity(tid, non_prime_mask);
+                                } else if !is_gaming && topo.all_mask != 0 {
+                                    Self::set_thread_affinity(tid, topo.all_mask);
                                 }
                             }
                         }
@@ -1544,8 +1554,9 @@ impl GameController {
                                 if tcomm.trim().starts_with("VSyncThread") {
                                     // Android Toybox `chrt` uses `-p <PID> <PRIO>`; fall back to util-linux order if needed
                                     let tid_s = tid.to_string();
+                                    let (sched_flag, prio) = if is_gaming { ("-f", "2") } else { ("-o", "0") };
                                     let ok = Command::new("chrt")
-                                        .args(&["-f", "-p", &tid_s, "2"])
+                                        .args(&[sched_flag, "-p", &tid_s, prio])
                                         .stdin(std::process::Stdio::null())
                                         .stdout(std::process::Stdio::null())
                                         .stderr(std::process::Stdio::null())
@@ -1554,7 +1565,7 @@ impl GameController {
                                         .unwrap_or(false);
                                     if !ok {
                                         let _ = Command::new("chrt")
-                                            .args(&["-f", "-p", "2", &tid_s])
+                                            .args(&[sched_flag, "-p", prio, &tid_s])
                                             .stdin(std::process::Stdio::null())
                                             .output();
                                     }
@@ -1585,8 +1596,6 @@ impl GameController {
     /// Optimizes thread scheduling, CPU affinity, and I/O priority for a specific process ID
     /// dynamically across any SoC cluster layout and any game engine without hardcoding.
     pub fn optimize_pid(pid: u32) {
-        static INITIALIZED_PIDS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<u32>>> =
-            std::sync::OnceLock::new();
         let first_pass = {
             let set = INITIALIZED_PIDS.get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()));
             let mut guard = set.lock().unwrap_or_else(|e| e.into_inner());

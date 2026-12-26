@@ -96,10 +96,10 @@ impl ConfigStore {
 
 pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
   "version": 1,
-  "module_version": "3.0.0",
-  "release_type": "beta",
-  "active_profile": "balance",
-  "setup_pending": false,
+  "module_version": "7.0.0",
+  "release_type": "rc",
+  "active_profile": "dormant",
+  "setup_pending": true,
   "media": {
     "decoder_mode": "system",
     "decoder_apply_on_boot": false
@@ -130,7 +130,7 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
   "memory": {
     "zram_enabled": true,
     "zram_size_mb": 2048,
-    "comp_algorithm": "lz4",
+    "comp_algorithm": "auto",
     "swappiness": 50,
     "mglru_enabled": true
   },
@@ -139,7 +139,7 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
     "bypass_enabled": false,
     "extreme_charging_enabled": false,
     "temp_cutoff_c": 45,
-    "limit_current_ma": 2000,
+    "limit_current_ma": 4500,
     "max_battery_percent": 80,
     "auto_cut_enabled": false,
     "game_auto_bypass_enabled": true,
@@ -163,7 +163,7 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
     "wifi_power_save_in_game": false
   },
   "adb_keepalive": {
-    "enabled": true,
+    "enabled": false,
     "port": 5555
   },
   "audio": {
@@ -844,7 +844,7 @@ mod tests {
         assert_eq!(ConfigStore::get_from_str(&content, "charging.bypass_enabled").as_deref(), Some("false"));
         assert_eq!(ConfigStore::get_from_str(&content, "charging.extreme_charging_enabled").as_deref(), Some("true"));
         assert_eq!(ConfigStore::get_from_str(&content, "charging.temp_cutoff_c").as_deref(), Some("45"));
-        assert_eq!(ConfigStore::get_from_str(&content, "charging.limit_current_ma").as_deref(), Some("2000"));
+        assert_eq!(ConfigStore::get_from_str(&content, "charging.limit_current_ma").as_deref(), Some("4500"));
         assert_eq!(ConfigStore::get_from_str(&content, "display_touch.refresh_rate_lock").as_deref(), Some("0"));
     }
 

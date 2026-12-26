@@ -2264,7 +2264,7 @@
 
     <!-- Smart Bypass Threshold -->
     <string name="hud_bypass_threshold_label">Bypass Threshold: %1$d%%</string>
-    <string name="hud_bypass_threshold_desc">Battery charges up to %1$d%%, then charger power directs straight to SoC (0 mA to battery).</string>
+    <string name="hud_bypass_threshold_desc">HUD target preference: %1$d%% (system Auto-Cut is managed in Battery/Charging settings).</string>
     <string name="hud_bypass_thermal_cut">42.0°C Thermal Auto-Cut: Bypass is forced active at high temperatures to protect the battery.</string>
     <string name="hud_addin_inactive">Inactive</string>
     <string name="hud_network_manual_test">Manual test</string>

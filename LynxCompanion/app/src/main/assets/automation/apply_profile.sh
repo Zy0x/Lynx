@@ -239,7 +239,7 @@ case "$PROFILE" in
             write_node "0" "/sys/class/kgsl/kgsl-3d0/min_pwrlevel"
             write_node "0" "/sys/class/kgsl/kgsl-3d0/thermal_pwrlevel"
             write_node "0" "/sys/class/kgsl/kgsl-3d0/default_pwrlevel"
-            write_node "3" "/sys/class/kgsl/kgsl-3d0/devfreq/adreno_boost"
+            write_node "3" "/sys/class/kgsl/kgsl-3d0/devfreq/adrenoboost"
             write_node "1" "/sys/class/kgsl/kgsl-3d0/force_bus_on"
             write_node "1" "/sys/class/kgsl/kgsl-3d0/force_clk_on"
             write_node "1" "/sys/class/kgsl/kgsl-3d0/force_rail_on"
@@ -275,7 +275,7 @@ case "$PROFILE" in
             write_node "1" "/sys/kernel/ged/hal/gpu_boost_level"
             write_node "30" "/sys/kernel/ged/hal/dvfs_margin_value"
             write_node "1" "/sys/class/kgsl/kgsl-3d0/min_pwrlevel"
-            write_node "1" "/sys/class/kgsl/kgsl-3d0/devfreq/adreno_boost"
+            write_node "1" "/sys/class/kgsl/kgsl-3d0/devfreq/adrenoboost"
             write_node "60" "/sys/class/kgsl/kgsl-3d0/idle_timer"
             if [ -f "/proc/gpufreq/gpufreq_opp_dump" ]; then
                 opp_line=$(head -n 1 /proc/gpufreq/gpufreq_opp_dump 2>/dev/null)
@@ -383,7 +383,7 @@ case "$PROFILE" in
         if [ "$PROFILE" = "extreme" ]; then
             write_node "0" "/sys/kernel/fpsgo/common/fpsgo_enable"
             write_node "0" "/sys/kernel/fpsgo/fbt/thrm_limit_cpu"
-            write_node "200" "/sys/kernel/fpsgo/fbt/thrm_temp_th"
+            write_node "85" "/sys/kernel/fpsgo/fbt/thrm_temp_th"
         else
             write_node "1" "/sys/kernel/fpsgo/common/fpsgo_enable"
             write_node "1" "/sys/kernel/fpsgo/common/force_onoff"
@@ -836,12 +836,31 @@ case "$PROFILE" in
             done
         fi
 
+        tz_base="/dev/lynx_thermal_zone_baseline"
+        if [ ! -d "$tz_base" ]; then
+            mkdir -p "$tz_base" 2>/dev/null
+            for tz in /sys/class/thermal/thermal_zone*; do
+                [ -d "$tz" ] || continue
+                tz_id=$(basename "$tz")
+                [ -r "$tz/mode" ] && cat "$tz/mode" 2>/dev/null > "$tz_base/${tz_id}.mode"
+                [ -r "$tz/trip_point_0_temp" ] && cat "$tz/trip_point_0_temp" 2>/dev/null > "$tz_base/${tz_id}.trip0"
+            done
+        fi
+        is_safe_tz_override() {
+            local tz_t
+            tz_t=$(cat "$1/type" 2>/dev/null | tr '[:upper:]' '[:lower:]')
+            case "$tz_t" in
+                *battery*|*bms*|*bcct*|*chg*|mtkts*|*quiet-therm*|*skin-therm*) return 1 ;;
+            esac
+            return 0
+        }
         if [ "$PROFILE" = "extreme" ]; then
             write_node "0" "/proc/cpufreq/cpufreq_imax_thermal_protect"
             for tz in /sys/class/thermal/thermal_zone*; do
                 [ -d "$tz" ] || continue
+                is_safe_tz_override "$tz" || continue
                 write_node "disabled" "$tz/mode"
-                write_node "150000" "$tz/trip_point_0_temp"
+                write_node "85000" "$tz/trip_point_0_temp"
             done
 
             for path in /sys/devices/system/cpu/cpu[0-9]*; do
@@ -854,8 +873,9 @@ case "$PROFILE" in
             write_node "1" "/proc/cpufreq/cpufreq_imax_thermal_protect"
             for tz in /sys/class/thermal/thermal_zone*; do
                 [ -d "$tz" ] || continue
+                is_safe_tz_override "$tz" || continue
                 write_node "enabled" "$tz/mode"
-                write_node "85000" "$tz/trip_point_0_temp"
+                write_node "75000" "$tz/trip_point_0_temp"
             done
             for path in /sys/devices/system/cpu/cpu[0-9]*; do
                 [ -d "$path" ] || continue
@@ -1196,6 +1216,9 @@ case "$PROFILE" in
         write_node "0" "/sys/module/ged/parameters/ged_boost_enable"
         write_node "0" "/sys/module/ged/parameters/boost_amp"
         write_node "0" "/sys/kernel/fpsgo/common/gpu_block_boost"
+        write_node "1" "/sys/kernel/fpsgo/common/fpsgo_enable"
+        write_node "1" "/sys/kernel/fpsgo/fbt/thrm_limit_cpu"
+        write_node "55" "/sys/kernel/fpsgo/fbt/thrm_temp_th"
         for pp in /sys/devices/platform/*mali*/power_policy /sys/devices/platform/soc/*mali*/power_policy; do
             [ -e "$pp" ] && write_node "coarse_demand" "$pp"
         done
@@ -1203,9 +1226,23 @@ case "$PROFILE" in
         write_node "1" "/proc/mali/dvfs_enable"
         num_pwr=$(cat "/sys/class/kgsl/kgsl-3d0/num_pwrlevels" 2>/dev/null)
         [ -n "$num_pwr" ] && [ "$num_pwr" -gt 1 ] && write_node "$((num_pwr - 1))" "/sys/class/kgsl/kgsl-3d0/min_pwrlevel"
-        write_node "0" "/sys/class/kgsl/kgsl-3d0/devfreq/adreno_boost"
+        write_node "0" "/sys/class/kgsl/kgsl-3d0/devfreq/adrenoboost"
         write_node "1" "/sys/class/kgsl/kgsl-3d0/throttling"
         write_node "20" "/sys/class/kgsl/kgsl-3d0/idle_timer"
+        write_node "1" "/proc/cpufreq/cpufreq_imax_thermal_protect"
+        tz_base="/dev/lynx_thermal_zone_baseline"
+        for tz in /sys/class/thermal/thermal_zone*; do
+            [ -d "$tz" ] || continue
+            tz_id=$(basename "$tz")
+            if [ -f "$tz_base/${tz_id}.mode" ]; then
+                write_node "$(cat "$tz_base/${tz_id}.mode" 2>/dev/null)" "$tz/mode"
+            else
+                write_node "enabled" "$tz/mode"
+            fi
+            if [ -f "$tz_base/${tz_id}.trip0" ]; then
+                write_node "$(cat "$tz_base/${tz_id}.trip0" 2>/dev/null)" "$tz/trip_point_0_temp"
+            fi
+        done
 
         for u_node in "/dev/cpuset/top-app/cpu.uclamp.min" "/proc/sys/kernel/sched_util_clamp_min"; do
             write_node "0" "$u_node"
@@ -1278,9 +1315,18 @@ case "$PROFILE" in
         settings put system peak_refresh_rate 60.0 2>/dev/null
 
         write_node "1" "/proc/cpufreq/cpufreq_imax_thermal_protect"
+        tz_base="/dev/lynx_thermal_zone_baseline"
         for tz in /sys/class/thermal/thermal_zone*; do
             [ -d "$tz" ] || continue
-            write_node "enabled" "$tz/mode"
+            tz_id=$(basename "$tz")
+            if [ -f "$tz_base/${tz_id}.mode" ]; then
+                write_node "$(cat "$tz_base/${tz_id}.mode" 2>/dev/null)" "$tz/mode"
+            else
+                write_node "enabled" "$tz/mode"
+            fi
+            if [ -f "$tz_base/${tz_id}.trip0" ]; then
+                write_node "$(cat "$tz_base/${tz_id}.trip0" 2>/dev/null)" "$tz/trip_point_0_temp"
+            fi
         done
 
         # Reset MediaTek EAS perfmgr
@@ -1490,7 +1536,7 @@ case "$PROFILE" in
         write_node "80" "/sys/class/kgsl/kgsl-3d0/idle_timer"
         num_pwr=$(cat "/sys/class/kgsl/kgsl-3d0/num_pwrlevels" 2>/dev/null)
         [ -n "$num_pwr" ] && [ "$num_pwr" -gt 1 ] && write_node "$((num_pwr - 1))" "/sys/class/kgsl/kgsl-3d0/min_pwrlevel"
-        write_node "0" "/sys/class/kgsl/kgsl-3d0/devfreq/adreno_boost"
+        write_node "0" "/sys/class/kgsl/kgsl-3d0/devfreq/adrenoboost"
 
         for u_node in "/dev/cpuset/top-app/cpu.uclamp.min" "/proc/sys/kernel/sched_util_clamp_min"; do
             if [ -e "$u_node" ]; then
@@ -1585,6 +1631,9 @@ case "$PROFILE" in
         write_node "1" "/proc/sys/vm/stat_interval"
 
         # Restore FPSGO & GED Parameters
+        write_node "1" "/sys/kernel/fpsgo/common/fpsgo_enable"
+        write_node "1" "/sys/kernel/fpsgo/fbt/thrm_limit_cpu"
+        write_node "65" "/sys/kernel/fpsgo/fbt/thrm_temp_th"
         write_node "1" "/sys/module/ged/parameters/gpu_idle"
         write_node "0" "/sys/module/ged/parameters/gx_top_app_pid"
         write_node "0" "/sys/module/ged/parameters/ged_force_mdp_enable"
@@ -1659,9 +1708,18 @@ case "$PROFILE" in
         done
 
         write_node "1" "/proc/cpufreq/cpufreq_imax_thermal_protect"
+        tz_base="/dev/lynx_thermal_zone_baseline"
         for tz in /sys/class/thermal/thermal_zone*; do
             [ -d "$tz" ] || continue
-            write_node "enabled" "$tz/mode"
+            tz_id=$(basename "$tz")
+            if [ -f "$tz_base/${tz_id}.mode" ]; then
+                write_node "$(cat "$tz_base/${tz_id}.mode" 2>/dev/null)" "$tz/mode"
+            else
+                write_node "enabled" "$tz/mode"
+            fi
+            if [ -f "$tz_base/${tz_id}.trip0" ]; then
+                write_node "$(cat "$tz_base/${tz_id}.trip0" 2>/dev/null)" "$tz/trip_point_0_temp"
+            fi
         done
 
         if [ "$PROFILE" = "auto" ]; then
