@@ -1,6 +1,8 @@
 package com.noir.lynx.feature.deviceinfo.data
 
+import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoUiState
+import com.noir.lynx.feature.deviceinfo.model.SectionLoadStatus
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -23,7 +25,51 @@ object DeviceInfoExporter {
 
     private const val REDACTED = "[DISENSOR]"
 
-    fun build(state: DeviceInfoUiState, options: DeviceExportOptions): String {
+    private val SENSITIVE_CMDLINE_REGEX = Regex(
+        """\b(androidboot\.serialno|androidboot\.em\.did|androidboot\.chipid|androidboot\.wifimac|androidboot\.btmac|serialno|chipid|macaddr|btaddr|wifiaddr|imei|imsi|iccid)=([^\s]+)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val SENSITIVE_KEY_REGEX = Regex(
+        """(serial|imei|imsi|iccid|mac|android_id|bssid|ssid|uuid|keybox|auth_token|private_key|attest_key|em\.did|chipid)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val SENSITIVE_FORENSIC_LABEL_REGEX = Regex(
+        """(serial|sha-256|verified boot key|vbmeta|root ca|ekosistem root|modul|keybox|crl|diblokir)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private fun sanitizeCmdline(raw: String, opt: DeviceExportOptions, redacted: String): String {
+        if (raw.isBlank() || raw == "—") return raw
+        return if (opt.includeSensitive) raw else SENSITIVE_CMDLINE_REGEX.replace(raw) { m -> "${m.groupValues[1]}=$redacted" }
+    }
+
+    private fun isPublicIpValid(raw: String): Boolean {
+        val t = raw.trim()
+        return t.isNotBlank() && t != "—" &&
+            !t.startsWith("Offline", ignoreCase = true) &&
+            !t.startsWith("Gagal", ignoreCase = true)
+    }
+
+    private fun sanitizeSimSlotEntry(entry: String, opt: DeviceExportOptions, redacted: String): String {
+        if (opt.includeSensitive || entry.isBlank()) return entry
+        val colon = entry.indexOf(':')
+        return if (colon > 0) {
+            val slotPrefix = entry.substring(0, colon + 1)
+            val rest = entry.substring(colon + 1).trim()
+            if (rest.contains("Kosong", true) || rest.contains("Absent", true) || rest == "—") entry
+            else "$slotPrefix $redacted"
+        } else {
+            redacted
+        }
+    }
+
+    private fun isSensitiveKv(key: String): Boolean = SENSITIVE_KEY_REGEX.containsMatchIn(key)
+
+    fun build(
+        state: DeviceInfoUiState,
+        options: DeviceExportOptions,
+        warnings: List<String> = emptyList()
+    ): String {
         val redacted = if (options.english) "[REDACTED]" else REDACTED
         val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(Date())
         val sens: (String) -> String = { v ->
@@ -34,15 +80,17 @@ object DeviceInfoExporter {
                 else -> redacted
             }
         }
-        return if (options.asJson) buildJson(state, options, ts, sens)
-        else buildMarkdown(state, options, ts, sens)
+        return if (options.asJson) buildJson(state, options, ts, redacted, sens, warnings)
+        else buildMarkdown(state, options, ts, redacted, sens, warnings)
     }
 
     private fun buildJson(
         s: DeviceInfoUiState,
         opt: DeviceExportOptions,
         ts: String,
-        sens: (String) -> String
+        redacted: String,
+        sens: (String) -> String,
+        warnings: List<String>
     ): String {
         val id = s.identity
         val sy = s.system
@@ -59,10 +107,23 @@ object DeviceInfoExporter {
             put("meta", JSONObject().apply {
                 put("generator", "Lynx Device Passport (Full 10-Tab Audit)")
                 put("exportedAt", ts)
+                put("redactionMode", if (opt.includeSensitive) "full_sensitive" else "redacted_safe")
                 put("includeSensitive", opt.includeSensitive)
                 put("includeApps", opt.includeApps)
                 put("includeKernelTuningDump", opt.includeKernelTuningDump)
                 put("loadedTabs", JSONArray(s.loadedTabs.map { it.name }))
+                put("completeness", JSONObject().apply {
+                    val statuses = JSONObject()
+                    DeviceInfoTab.values().forEach { tab ->
+                        val st = s.sectionStatuses[tab] ?: if (tab in s.loadedTabs) SectionLoadStatus.OK else SectionLoadStatus.IDLE
+                        statuses.put(tab.name, st.name)
+                    }
+                    statuses.put("KERNEL_TUNING_DUMP", if (!opt.includeKernelTuningDump) SectionLoadStatus.SKIPPED.name else s.kernelDumpStatus.name)
+                    statuses.put("PLAY_INTEGRITY", if (s.playIntegrity.isChecked) SectionLoadStatus.OK.name else SectionLoadStatus.NOT_RUN.name)
+                    statuses.put("PUBLIC_IP_WAN", if (isPublicIpValid(s.identity.publicIpInfo)) SectionLoadStatus.OK.name else SectionLoadStatus.NOT_RUN.name)
+                    put("sectionStatuses", statuses)
+                    put("warnings", JSONArray(warnings))
+                })
             })
 
             put("identity", JSONObject().apply {
@@ -81,10 +142,10 @@ object DeviceInfoExporter {
                 put("isSpoofed", id.isSpoofed)
                 if (id.isSpoofed) {
                     put("spoofReason", id.spoofReason)
-                    put("spoofSuspectModules", id.spoofSuspectModules)
+                    put("spoofSuspectModules", if (opt.includeSensitive) id.spoofSuspectModules else redacted)
                 }
                 put("initialAndroidRelease", id.firstApiLevel)
-                put("rootEnvironment", id.rootEnvironment)
+                put("rootEnvironment", if (opt.includeSensitive) id.rootEnvironment else redacted)
                 put("selinuxMode", id.selinuxMode)
                 put("buildFingerprint", id.buildFingerprint)
                 put("sensitive", JSONObject().apply {
@@ -99,7 +160,7 @@ object DeviceInfoExporter {
                     put("chipDieId", sens(id.chipDieId))
                     put("bluetoothMac", sens(id.bluetoothMac))
                     put("widevineUniqueId", sens(id.widevineDeviceId))
-                    if (id.publicIpInfo.isNotBlank()) put("publicIpWan", sens(id.publicIpInfo))
+                    if (isPublicIpValid(id.publicIpInfo)) put("publicIpWan", sens(id.publicIpInfo))
                 })
             })
 
@@ -109,16 +170,17 @@ object DeviceInfoExporter {
                     put("securityLevel", ig.securityLevel)
                     put("keybox", "${ig.keyboxState}: ${ig.keyboxLabel}")
                     put("crlStatus", ig.crlStatus)
-                    if (ig.crlRevokedSerial.isNotBlank()) put("crlRevokedSerial", ig.crlRevokedSerial)
+                    if (ig.crlRevokedSerial.isNotBlank()) put("crlRevokedSerial", sens(ig.crlRevokedSerial))
                     put("rootOfTrust", "${ig.rootOfTrustState}: ${ig.rootOfTrustLabel}")
                     put("deviceLocked", ig.deviceLocked ?: "—")
                     put("verifiedBootState", ig.verifiedBootState)
                     put("environment", "${ig.environmentState}: ${ig.environmentLabel}")
-                    put("environmentSignals", JSONArray(ig.environmentSignals))
-                    put("diagnosis", ig.diagnosis)
+                    put("environmentSignals", JSONArray(if (opt.includeSensitive) ig.environmentSignals else emptyList<String>()))
+                    put("diagnosis", if (opt.includeSensitive) ig.diagnosis else "Ringkasan forensik disembunyikan pada mode aman ($redacted).")
                     put("forensics", JSONArray().apply {
                         ig.forensicItems.forEach { fi ->
-                            put(JSONObject().put("label", fi.label).put("value", fi.value).put("tag", fi.tag))
+                            val outVal = if (!opt.includeSensitive && SENSITIVE_FORENSIC_LABEL_REGEX.containsMatchIn(fi.label)) redacted else fi.value
+                            put(JSONObject().put("label", fi.label).put("value", outVal).put("tag", fi.tag))
                         }
                     })
                 })
@@ -162,14 +224,21 @@ object DeviceInfoExporter {
                 put("uptimeAndDeepSleep", sy.uptimeAndDeepSleep)
                 put("tzdataAndFonts", sy.tzdataAndFonts)
                 put("trebleGsiRecommendation", sy.trebleGsiRecommendation)
-                put("kernelCmdline", sy.kernelCmdline)
+                put("kernelCmdline", sanitizeCmdline(sy.kernelCmdline, opt, redacted))
                 put("systemFeaturesCount", sy.systemFeatures.size)
                 put("systemPropertiesCount", sy.systemProperties.size)
                 put("kernelConfigHighlights", JSONArray().apply {
                     sy.kernelConfigItems.forEach { put(JSONObject().put("key", it.label).put("value", it.value)) }
                 })
                 put("modulePropOverrides", JSONArray().apply {
-                    sy.modulePropOverrides.forEach { put(JSONObject().put("prop", it.label).put("value", it.value).put("module", it.tag)) }
+                    if (opt.includeSensitive) {
+                        sy.modulePropOverrides.forEach { put(JSONObject().put("prop", it.label).put("value", it.value).put("module", it.tag)) }
+                    } else {
+                        sy.modulePropOverrides.forEach {
+                            val v = if (isSensitiveKv(it.label)) redacted else it.value
+                            put(JSONObject().put("prop", it.label).put("value", v).put("module", redacted))
+                        }
+                    }
                 })
             })
 
@@ -289,17 +358,17 @@ object DeviceInfoExporter {
                         put(JSONObject().put("name", pt.name).put("size", pt.sizeReadable).put("blockDevice", pt.blockDevice).put("byName", pt.byNamePath))
                     }
                 })
+                val primaryMounts = pm.mounts.filter {
+                    it.isPhysical && !it.mountPoint.contains("/data_mirror/") &&
+                        !it.mountPoint.endsWith(".so") && !it.mountPoint.endsWith(".jar") &&
+                        !it.mountPoint.endsWith(".apk") && !it.mountPoint.endsWith(".odex") &&
+                        !it.mountPoint.startsWith("/system/lib") && !it.mountPoint.startsWith("/vendor/lib")
+                }.distinctBy { it.mountPoint }
+                put("overlayBindMountsSkipped", (pm.mounts.count { it.isPhysical } - primaryMounts.size).coerceAtLeast(0))
                 put("physicalMounts", JSONArray().apply {
-                    val primaryMounts = pm.mounts.filter {
-                        it.isPhysical && !it.mountPoint.contains("/data_mirror/") &&
-                            !it.mountPoint.endsWith(".so") && !it.mountPoint.endsWith(".jar") &&
-                            !it.mountPoint.endsWith(".apk") && !it.mountPoint.endsWith(".odex") &&
-                            !it.mountPoint.startsWith("/system/lib") && !it.mountPoint.startsWith("/vendor/lib")
-                    }.distinctBy { it.mountPoint }
                     primaryMounts.forEach { mt ->
                         put(JSONObject().put("mountPoint", mt.mountPoint).put("fsType", mt.fsType).put("access", mt.accessMode).put("source", mt.source).put("flags", mt.flags))
                     }
-                    put(JSONObject().put("overlayBindMountsSkipped", (pm.mounts.count { it.isPhysical } - primaryMounts.size).coerceAtLeast(0)))
                 })
             })
 
@@ -356,7 +425,7 @@ object DeviceInfoExporter {
                 put("widevineLevel", dm.widevineLevel)
                 put("widevineVendorVersion", dm.widevineVendorVersion)
                 put("widevineHdcp", dm.widevineHdcp)
-                put("widevineSystemId", dm.widevineSystemId)
+                put("widevineSystemId", sens(dm.widevineSystemId))
                 put("clearKey", dm.clearKeySupported)
                 put("extraDrm", dm.extraDrmSupport)
                 put("videoDecodeMatrix", JSONArray(dm.videoDecodeMatrix))
@@ -479,11 +548,15 @@ object DeviceInfoExporter {
             })
 
             put("apps", JSONObject().apply {
-                val userCnt = s.installedApps.count { !it.isSystem }
-                put("total", s.installedApps.size)
-                put("userApps", userCnt)
-                put("systemApps", s.installedApps.size - userCnt)
-                if (opt.includeApps) {
+                val appsLoaded = s.sectionStatuses[DeviceInfoTab.APPS] in setOf(SectionLoadStatus.OK, SectionLoadStatus.EMPTY) || DeviceInfoTab.APPS in s.loadedTabs
+                put("status", (s.sectionStatuses[DeviceInfoTab.APPS] ?: if (appsLoaded) SectionLoadStatus.OK else SectionLoadStatus.IDLE).name)
+                if (appsLoaded) {
+                    val userCnt = s.installedApps.count { !it.isSystem }
+                    put("total", s.installedApps.size)
+                    put("userApps", userCnt)
+                    put("systemApps", s.installedApps.size - userCnt)
+                }
+                if (opt.includeApps && appsLoaded) {
                     put("list", JSONArray().apply {
                         s.installedApps.forEach { a ->
                             put(JSONObject().apply {
@@ -504,11 +577,16 @@ object DeviceInfoExporter {
             if (opt.includeKernelTuningDump && s.kernelTuningDump.isNotEmpty()) {
                 put("kernelTuningDump", JSONObject().apply {
                     s.kernelTuningDump.forEach { sec ->
+                        if (!opt.includeSensitive && sec.key.equals("active_root_modules", ignoreCase = true)) {
+                            put(sec.key, JSONObject().put("title", sec.title).put("redacted", true).put("nodes", JSONArray()))
+                            return@forEach
+                        }
                         put(sec.key, JSONObject().apply {
                             put("title", sec.title)
                             put("nodes", JSONArray().apply {
                                 sec.entries.forEach { e ->
-                                    put(JSONObject().put("path", e.path).put("mode", e.mode).put("value", e.value))
+                                    val outVal = if (!opt.includeSensitive && isSensitiveKv(e.path)) redacted else e.value
+                                    put(JSONObject().put("path", e.path).put("mode", e.mode).put("value", outVal))
                                 }
                             })
                         })
@@ -522,7 +600,9 @@ object DeviceInfoExporter {
         s: DeviceInfoUiState,
         opt: DeviceExportOptions,
         ts: String,
-        sens: (String) -> String
+        redacted: String,
+        sens: (String) -> String,
+        warnings: List<String>
     ): String = buildString(16384) {
         val id = s.identity
         val sy = s.system
@@ -539,12 +619,15 @@ object DeviceInfoExporter {
             val v = value.trim()
             if (v.isEmpty()) return
             append("- **").append(label).append("**: ")
-            if (mono && v != "—" && v != REDACTED) append('`').append(v).append('`') else append(v)
+            if (mono && v != "—" && v != redacted) append('`').append(v).append('`') else append(v)
             append('\n')
         }
 
         appendLine("# Lynx Device Passport (Audit Lengkap 10-Tab)")
         appendLine("> Diekspor: `$ts` · Data Sensitif: **${if (opt.includeSensitive) "DISERTAKAN (LENGKAP)" else "DISENSOR (AMAN)"}**")
+        if (warnings.isNotEmpty()) {
+            appendLine("> Catatan Kelengkapan: " + warnings.joinToString(" | "))
+        }
         appendLine()
 
         // 1. IDENTITAS
@@ -577,17 +660,28 @@ object DeviceInfoExporter {
         kv("SoC Chip Die ID", sens(id.chipDieId), mono = true)
         kv("Bluetooth MAC", sens(id.bluetoothMac), mono = true)
         kv("Widevine Unique ID", sens(id.widevineDeviceId), mono = true)
-        if (id.publicIpInfo.isNotBlank()) kv("IP Publik (WAN) & ISP", sens(id.publicIpInfo), mono = true)
+        if (isPublicIpValid(id.publicIpInfo)) kv("IP Publik (WAN) & ISP", sens(id.publicIpInfo), mono = true)
 
         if (s.playIntegrity.isChecked) {
             val ig = s.playIntegrity
             appendLine("\n### Key Attestation & Google CRL")
             kv("Security Level", ig.securityLevel)
             kv("Keybox / CRL", "${ig.keyboxState} (${ig.keyboxLabel}) · ${ig.crlStatus}")
+            if (ig.crlRevokedSerial.isNotBlank()) kv("Serial CRL Dicabut", sens(ig.crlRevokedSerial), mono = true)
             kv("Root of Trust", "${ig.rootOfTrustState} (${ig.rootOfTrustLabel}) · locked=${ig.deviceLocked ?: "—"} · ${ig.verifiedBootState}")
             kv("Lingkungan", "${ig.environmentState} (${ig.environmentLabel})")
-            if (ig.environmentSignals.isNotEmpty()) kv("Sinyal Stealth", ig.environmentSignals.joinToString(", "))
-            kv("Diagnosis", ig.diagnosis)
+            if (opt.includeSensitive && ig.environmentSignals.isNotEmpty()) kv("Sinyal Stealth", ig.environmentSignals.joinToString(", "))
+            kv("Diagnosis", if (opt.includeSensitive) ig.diagnosis else "Ringkasan forensik disembunyikan pada mode aman ($redacted).")
+            if (ig.forensicItems.isNotEmpty()) {
+                appendLine("\n#### Detail Forensik Key Attestation")
+                ig.forensicItems.forEach { fi ->
+                    val outVal = if (!opt.includeSensitive && SENSITIVE_FORENSIC_LABEL_REGEX.containsMatchIn(fi.label)) redacted else fi.value
+                    kv(fi.label, outVal)
+                }
+            }
+        } else {
+            appendLine("\n### Key Attestation & Google CRL")
+            kv("Status", "Belum dijalankan (on-demand)")
         }
 
         // 2. SISTEM
@@ -616,13 +710,18 @@ object DeviceInfoExporter {
             kv("SSL / CA Certs", "${sy.sslVersion} · ${sy.caCertificatesSummary}")
             kv("Uptime & Deep Sleep", sy.uptimeAndDeepSleep)
             kv("tzdata & Font Sistem", sy.tzdataAndFonts)
+            kv("Kernel Command Line", sanitizeCmdline(sy.kernelCmdline, opt, redacted), mono = true)
             if (sy.modulePropOverrides.isNotEmpty()) {
                 appendLine("\n### Root Module system.prop Overrides (${sy.modulePropOverrides.size})")
-                sy.modulePropOverrides.forEach { appendLine("- `[${it.tag}]` `${it.label}=${it.value}`") }
+                sy.modulePropOverrides.forEach {
+                    val v = if (!opt.includeSensitive && isSensitiveKv(it.label)) redacted else it.value
+                    val mod = if (opt.includeSensitive) it.tag else redacted
+                    appendLine("- `[$mod]` `${it.label}=$v`")
+                }
             }
             if (sy.kernelConfigItems.isNotEmpty()) {
                 appendLine("\n### Kernel Config Highlights (${sy.kernelConfigItems.size})")
-                sy.kernelConfigItems.take(40).forEach { appendLine("- `${it.label}=${it.value}`") }
+                sy.kernelConfigItems.forEach { appendLine("- `${it.label}=${it.value}`") }
             }
         }
 
@@ -683,6 +782,12 @@ object DeviceInfoExporter {
                 appendLine("\n### Dynamic super Breakdown")
                 pm.superBreakdown.forEach { appendLine("- `${it.label}`: ${it.value} (${it.tag})") }
             }
+            if (pm.partitions.isNotEmpty()) {
+                appendLine("\n### Partisi Blok (${pm.partitions.size})")
+                pm.partitions.forEach { pt ->
+                    appendLine("- `${pt.name}` (${pt.sizeReadable}) · `${pt.blockDevice}` → `${pt.byNamePath}`")
+                }
+            }
             val allPhys = pm.mounts.filter { it.isPhysical }
             val primaryMounts = allPhys.filter {
                 !it.mountPoint.contains("/data_mirror/") &&
@@ -701,7 +806,7 @@ object DeviceInfoExporter {
         }
 
         // 6. DRIVERS & CHIP
-        if (dr.touchChip.isNotBlank()) {
+        if (dr.touchChip.isNotBlank() || dr.i2cDevices.isNotEmpty() || dr.spiDevices.isNotEmpty() || dr.platformDrivers.isNotEmpty() || dr.kernelModules.isNotEmpty()) {
             appendLine("\n## 6. Drivers & Chip Hardware")
             kv("Touchscreen IC", "${dr.touchChip} (${dr.touchNode})")
             kv("Audio Card & Smart Amp", "${dr.audioSoundCard} · ${dr.audioAmpChip}")
@@ -721,6 +826,22 @@ object DeviceInfoExporter {
                 appendLine("\n### SPI Bus Devices (${dr.spiDevices.size})")
                 dr.spiDevices.forEach { appendLine("- `${it.busAddress}` **${it.name}** — ${it.detail}") }
             }
+            if (dr.iioDevices.isNotEmpty()) {
+                appendLine("\n### IIO Sensor & ADC Devices (${dr.iioDevices.size})")
+                dr.iioDevices.forEach { appendLine("- `${it.busAddress}` **${it.name}** — ${it.detail}") }
+            }
+            if (dr.inputDevices.isNotEmpty()) {
+                appendLine("\n### Input Devices (${dr.inputDevices.size})")
+                dr.inputDevices.forEach { appendLine("- **${it.name}** — ${it.detail}") }
+            }
+            if (dr.usbConnectedDevices.isNotEmpty()) {
+                appendLine("\n### Perangkat USB Tersambung (${dr.usbConnectedDevices.size})")
+                dr.usbConnectedDevices.forEach { appendLine("- **${it.name}** — ${it.detail}") }
+            }
+            if (dr.pcieSdioDevices.isNotEmpty()) {
+                appendLine("\n### PCIe & SDIO Devices (${dr.pcieSdioDevices.size})")
+                dr.pcieSdioDevices.forEach { appendLine("- `${it.busAddress}` **${it.name}** — ${it.detail}") }
+            }
             if (dr.kernelModules.isNotEmpty()) {
                 appendLine("\n### Loaded Kernel Modules (${dr.kernelModules.size})")
                 dr.kernelModules.forEach { appendLine("- `${it.name}` (${it.detail})") }
@@ -728,7 +849,7 @@ object DeviceInfoExporter {
         }
 
         // 7. LAYAR & MEDIA
-        if (dm.panelName.isNotBlank()) {
+        if (dm.panelName.isNotBlank() || dm.resolutionPx.isNotBlank() || dm.codecs.isNotEmpty()) {
             appendLine("\n## 7. Layar, Audio, DRM & Media Codecs")
             kv("Panel LCM", "${dm.panelName} (`${dm.panelNode}`)")
             kv("Resolusi & Dimensi", "${dm.resolutionPx} (${dm.resolutionDp}) · ${dm.diagonalAndMm} · ${dm.densityInfo} · ${dm.aspectRatio}")
@@ -738,15 +859,21 @@ object DeviceInfoExporter {
             kv("Audio ALSA & Latency", "${dm.soundCard} · ${dm.audioHardwareLatency}")
             if (dm.audioOutputRoutes.isNotEmpty()) kv("Audio Routes", dm.audioOutputRoutes.joinToString(", "))
             if (dm.audioCapabilities.isNotEmpty()) kv("Audio Caps", dm.audioCapabilities.joinToString(", "))
-            kv("Widevine DRM", "${dm.widevineLevel} · ${dm.widevineVendorVersion} · HDCP ${dm.widevineHdcp} · SysID `${dm.widevineSystemId}`")
+            kv("Widevine DRM", "${dm.widevineLevel} · ${dm.widevineVendorVersion} · HDCP ${dm.widevineHdcp} · SysID `${sens(dm.widevineSystemId)}`")
             kv("ClearKey & DRM Lain", "${dm.clearKeySupported} · ${dm.extraDrmSupport}")
             if (dm.videoDecodeMatrix.isNotEmpty()) kv("Hardware Decode Matrix", dm.videoDecodeMatrix.joinToString(", "))
             val hwCodecs = dm.codecs.filter { it.isHardware }
             kv("Total MediaCodecs", "${dm.codecs.size} total (${hwCodecs.size} Hardware Accelerated)")
+            if (hwCodecs.isNotEmpty()) {
+                appendLine("\n### Hardware Media Codecs (${hwCodecs.size})")
+                hwCodecs.forEach { c ->
+                    appendLine("- `${c.name}` [${if (c.isEncoder) "ENC" else "DEC"}]: ${c.mimeTypes}")
+                }
+            }
         }
 
         // 8. BATERAI
-        if (b.status.isNotBlank()) {
+        if (b.status.isNotBlank() || b.levelPercent > 0 || b.powerSupplyNodes.isNotEmpty()) {
             appendLine("\n## 8. Baterai & Telemetri Daya")
             kv("Status & Level", "${b.levelPercent}% · ${b.status} · Kesehatan API: ${b.health}")
             kv("Telemetri Live", "Suhu ${b.tempC} · Tegangan ${b.voltageMv} · Arus ${b.currentMa} · Daya ${b.livePowerWatts}")
@@ -758,7 +885,7 @@ object DeviceInfoExporter {
             }
             if (b.topWakelocks.isNotEmpty()) {
                 appendLine("\n### Top Kernel Wakelocks (${b.topWakelocks.size})")
-                b.topWakelocks.take(15).forEach { appendLine("- `${it.label}`: ${it.value}") }
+                b.topWakelocks.forEach { appendLine("- `${it.label}`: ${it.value}") }
             }
         }
 
@@ -786,7 +913,7 @@ object DeviceInfoExporter {
             kv("Identitas Wi-Fi", "SSID=${sens(cn.wifiSsid)} · BSSID=${sens(cn.wifiBssid)} · IPv4=${sens(cn.wifiIpV4)} · IPv6=${sens(cn.wifiIpV6)} · GW=${sens(cn.wifiGateway)} · DNS=${sens(cn.wifiDns)} · MAC=${sens(cn.wifiMac)}", mono = true)
             if (cn.wifiFeatures.isNotEmpty()) kv("Fitur Wi-Fi", cn.wifiFeatures.joinToString(", "))
             kv("Seluler & SIM", "${cn.simSummary} · Operator: ${sens(cn.cellOperator)} · ISO: ${cn.cellCountryIso} · Data: ${cn.cellNetworkType} · Radio: ${cn.cellRadioDetail} · IMS: ${cn.volteVowifiStatus} · Sinyal: ${cn.cellSignalStrength}")
-            if (cn.simSlotsDetail.isNotEmpty()) kv("Slot SIM", cn.simSlotsDetail.joinToString(" | ") { sens(it) })
+            if (cn.simSlotsDetail.isNotEmpty()) kv("Slot SIM", cn.simSlotsDetail.joinToString(" | ") { sanitizeSimSlotEntry(it, opt, redacted) })
             kv("Bluetooth", "${cn.bluetoothState} · Fitur: ${cn.bluetoothFeatures.joinToString(", ")} · Codecs: ${cn.bluetoothAudioCodecs.joinToString(", ")}")
             if (cn.gnssFeatures.isNotEmpty()) kv("GNSS / Lokasi", cn.gnssFeatures.joinToString(", "))
             if (cn.nfcCapabilities.isNotEmpty()) kv("NFC", cn.nfcCapabilities.joinToString(", "))
@@ -796,14 +923,19 @@ object DeviceInfoExporter {
         }
 
         // 10. APLIKASI
-        val userCnt = s.installedApps.count { !it.isSystem }
+        val appsLoaded = s.sectionStatuses[DeviceInfoTab.APPS] in setOf(SectionLoadStatus.OK, SectionLoadStatus.EMPTY) || DeviceInfoTab.APPS in s.loadedTabs
         appendLine("\n## 10. Aplikasi Terpasang")
-        kv("Ringkasan Paket", "${s.installedApps.size} total ($userCnt Pengguna · ${s.installedApps.size - userCnt} Sistem)")
-        if (opt.includeApps && s.installedApps.isNotEmpty()) {
-            s.installedApps.forEach { a ->
-                val kind = if (a.isSystem) "SYS" else "USR"
-                appendLine("- [$kind] **${a.appName}** (`${a.packageName}`) · v${a.versionName} · API ${a.targetSdk} · ${a.primaryAbi} · ${a.apkSizeReadable}")
+        if (appsLoaded) {
+            val userCnt = s.installedApps.count { !it.isSystem }
+            kv("Ringkasan Paket", "${s.installedApps.size} total ($userCnt Pengguna · ${s.installedApps.size - userCnt} Sistem)")
+            if (opt.includeApps && s.installedApps.isNotEmpty()) {
+                s.installedApps.forEach { a ->
+                    val kind = if (a.isSystem) "SYS" else "USR"
+                    appendLine("- [$kind] **${a.appName}** (`${a.packageName}`) · v${a.versionName} · API ${a.targetSdk} · ${a.primaryAbi} · ${a.apkSizeReadable}")
+                }
             }
+        } else {
+            kv("Ringkasan Paket", "Belum dimuat / gagal dipindai")
         }
 
         // 11. KERNEL TUNING PATHS & SYSFS DUMP (LYNX DEV REFERENCE)
@@ -811,9 +943,14 @@ object DeviceInfoExporter {
             val totalNodes = s.kernelTuningDump.sumOf { it.entries.size }
             appendLine("\n## 11. Kernel Tuning Paths & Sysfs Dump ($totalNodes node aktif)")
             s.kernelTuningDump.forEach { sec ->
+                if (!opt.includeSensitive && sec.key.equals("active_root_modules", ignoreCase = true)) {
+                    appendLine("\n### ${sec.title} ($redacted pada mode aman)")
+                    return@forEach
+                }
                 appendLine("\n### ${sec.title} (${sec.entries.size})")
                 sec.entries.forEach { e ->
-                    appendLine("- `[${e.mode}]` `${e.path}` = `${e.value}`")
+                    val outVal = if (!opt.includeSensitive && isSensitiveKv(e.path)) redacted else e.value
+                    appendLine("- `[${e.mode}]` `${e.path}` = `$outVal`")
                 }
             }
         }

@@ -1,9 +1,11 @@
 package com.noir.lynx.feature.deviceinfo.ui
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.os.PersistableBundle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,10 +57,36 @@ fun m3RowShape(pos: M3GroupPosition): Shape = when (pos) {
     M3GroupPosition.LAST -> SHAPE_LAST
 }
 
-fun copyToClipboard(context: Context, label: String, value: String, onCopied: (String) -> Unit) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-    cm?.setPrimaryClip(ClipData.newPlainText(label, value))
-    onCopied(localizeUiText(context, "Disalin: $label"))
+private const val MAX_CLIPBOARD_BYTES = 512 * 1024
+
+fun copyToClipboard(
+    context: Context,
+    label: String,
+    value: String,
+    onCopied: (String) -> Unit,
+    sensitive: Boolean = false
+): Boolean {
+    val byteSize = value.toByteArray(Charsets.UTF_8).size
+    if (byteSize > MAX_CLIPBOARD_BYTES) {
+        onCopied(localizeUiText(context, "Laporan terlalu besar untuk clipboard (${byteSize / 1024} KB). Gunakan Bagikan File atau Simpan."))
+        return false
+    }
+    return try {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clip = ClipData.newPlainText(label, value).apply {
+            if (sensitive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                description.extras = PersistableBundle().apply {
+                    putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                }
+            }
+        }
+        cm?.setPrimaryClip(clip)
+        onCopied(localizeUiText(context, "Disalin: $label"))
+        true
+    } catch (e: Exception) {
+        onCopied(localizeUiText(context, "Gagal menyalin ke clipboard (data terlalu besar atau ditolak sistem). Gunakan Bagikan File atau Simpan."))
+        false
+    }
 }
 
 @Composable

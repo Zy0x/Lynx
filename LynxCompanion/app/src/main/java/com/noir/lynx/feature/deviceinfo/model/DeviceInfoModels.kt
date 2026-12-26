@@ -525,6 +525,51 @@ data class AppDetailPayload(
     val nativeLibs: List<String>
 )
 
+enum class SectionLoadStatus {
+    IDLE,
+    LOADING,
+    OK,
+    EMPTY,
+    FAILED,
+    SKIPPED,
+    NOT_RUN
+}
+
+enum class ExportPhase {
+    IDLE,
+    PROBING,
+    SERIALIZING,
+    READY,
+    READY_WITH_WARNINGS,
+    FAILED
+}
+
+@Immutable
+data class PreparedDeviceExport(
+    val content: String,
+    val previewText: String,
+    val byteSize: Int,
+    val lineCount: Int,
+    val asJson: Boolean,
+    val includeSensitive: Boolean,
+    val includeApps: Boolean,
+    val includeKernelTuningDump: Boolean,
+    val generatedAtMs: Long,
+    val warnings: List<String> = emptyList()
+)
+
+@Immutable
+data class ExportPrepState(
+    val phase: ExportPhase = ExportPhase.IDLE,
+    val completedCount: Int = 0,
+    val totalCount: Int = 0,
+    val currentLabel: String = "",
+    val warnings: List<String> = emptyList(),
+    val failedTabs: Set<DeviceInfoTab> = emptySet(),
+    val kernelDumpFailed: Boolean = false,
+    val prepared: PreparedDeviceExport? = null
+)
+
 @Immutable
 data class DeviceInfoUiState(
     val selectedTab: DeviceInfoTab = DeviceInfoTab.IDENTITY,
@@ -533,6 +578,9 @@ data class DeviceInfoUiState(
     val privacyShield: Boolean = false,
     val loadingTabs: Set<DeviceInfoTab> = emptySet(),
     val loadedTabs: Set<DeviceInfoTab> = emptySet(),
+    val sectionStatuses: Map<DeviceInfoTab, SectionLoadStatus> = emptyMap(),
+    val sectionErrors: Map<DeviceInfoTab, String> = emptyMap(),
+    val sectionLoadedAtMs: Map<DeviceInfoTab, Long> = emptyMap(),
     val isIntegrityChecking: Boolean = false,
     val isPublicIpLoading: Boolean = false,
     val identity: IdentityInfo = IdentityInfo(),
@@ -548,6 +596,10 @@ data class DeviceInfoUiState(
     val installedApps: List<AppEntrySummary> = emptyList(),
     val kernelTuningDump: List<KernelTuningSection> = emptyList(),
     val isKernelDumpLoading: Boolean = false,
+    val kernelDumpStatus: SectionLoadStatus = SectionLoadStatus.IDLE,
+    val kernelDumpError: String? = null,
+    val kernelDumpLoadedAtMs: Long = 0L,
+    val exportPrep: ExportPrepState = ExportPrepState(),
     val activeAppDetail: AppDetailPayload? = null,
     val activeLiveSensorKey: String? = null,
     val activeLiveSensorReading: String = "",

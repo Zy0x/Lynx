@@ -33,6 +33,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.noir.lynx.designsystem.theme.LocalLynxSnackbar
 import com.noir.lynx.designsystem.theme.rememberFluidFlingBehavior
 import com.noir.lynx.feature.deviceinfo.data.DeviceExportOptions
+import android.content.ClipData
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextOverflow
+import com.noir.lynx.feature.deviceinfo.model.ExportPhase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,11 +69,14 @@ fun DeviceInfoHubScreen(
     var appSearchQuery by rememberSaveable { mutableStateOf("") }
     var appFilterMode by rememberSaveable { mutableIntStateOf(0) }
     var appSortMode by rememberSaveable { mutableIntStateOf(0) }
-    var showExportSheet by remember { mutableStateOf(false) }
-    var exportAsJson by remember { mutableStateOf(false) }
-    var exportIncludeSensitive by remember { mutableStateOf(false) }
-    var exportIncludeApps by remember { mutableStateOf(false) }
-    var exportIncludeKernelDump by remember { mutableStateOf(true) }
+    var showExportSheet by rememberSaveable { mutableStateOf(false) }
+    var showSensitiveConfirm by remember { mutableStateOf(false) }
+    var exportAsJson by rememberSaveable { mutableStateOf(false) }
+    var exportIncludeSensitive by rememberSaveable { mutableStateOf(false) }
+    var exportIncludeApps by rememberSaveable { mutableStateOf(false) }
+    var exportIncludeKernelDump by rememberSaveable { mutableStateOf(true) }
+    var exportForceRefreshTick by remember { mutableIntStateOf(0) }
+    var exportIoBusy by remember { mutableStateOf(false) }
     var activeHardwareTest by remember { mutableStateOf<HardwareTestType?>(null) }
 
     // Initial load + silent background prefetch of all remaining hardware tabs (Play Integrity stays strictly on-demand!)
@@ -182,7 +192,10 @@ fun DeviceInfoHubScreen(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = { showExportSheet = true }) {
+                IconButton(onClick = {
+                    deviceInfoViewModel.beginExportSheetOpen()
+                    showExportSheet = true
+                }) {
                     Icon(
                         imageVector = Icons.Default.Share,
                         contentDescription = com.noir.lynx.core.locale.localizedUiText("Ekspor laporan"),
@@ -294,6 +307,7 @@ fun DeviceInfoHubScreen(
             ) { pageIndex ->
                 val tab = tabs[pageIndex]
                 val isPageLoading = tab in state.loadingTabs && tab !in state.loadedTabs
+                val isPageRefreshing = tab in state.loadingTabs && tab in state.loadedTabs
                 val pageListState = rememberLazyListState()
 
                 if (isPageLoading) {
@@ -311,8 +325,12 @@ fun DeviceInfoHubScreen(
                         }
                     }
                 } else {
-                    LazyColumn(
-                        state = pageListState,
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (isPageRefreshing) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        LazyColumn(
+                            state = pageListState,
                         flingBehavior = fling,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 6.dp, bottom = 128.dp)
@@ -364,6 +382,7 @@ fun DeviceInfoHubScreen(
                             )
                         }
                     }
+                    }
                 }
             }
         }
@@ -401,15 +420,32 @@ fun DeviceInfoHubScreen(
         null -> Unit
     }
 
-    // ── Export Snapshot ModalBottomSheet ──
+    // ── Confirm Sensitive Export Dialog ──
+    if (showSensitiveConfirm) {
+        AlertDialog(
+            onDismissRequest = { showSensitiveConfirm = false },
+            title = { Text("Sertakan Data Sensitif?") },
+            text = {
+                Text("Mode ini menyertakan IMEI, IMSI, ICCID, Serial, MAC, IP Publik, detail Key Attestation, dan daftar modul root aktif. Hanya gunakan untuk cadangan pribadi — jangan dibagikan ke publik.")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    exportIncludeSensitive = true
+                    showSensitiveConfirm = false
+                }) {
+                    Text("Ya, Sertakan")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSensitiveConfirm = false }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+
+    // ── Export Snapshot ModalBottomSheet (Guaranteed Full-Load Gate + Off-Thread Prep) ──
     if (showExportSheet) {
-        LaunchedEffect(showExportSheet, exportIncludeApps, exportIncludeKernelDump) {
-            deviceInfoViewModel.ensureAllTabsLoadedForExport(
-                context = context,
-                includeApps = exportIncludeApps,
-                includeKernelDump = exportIncludeKernelDump
-            )
-        }
         val isEnglishExport = remember(context) {
             val selected = com.noir.lynx.core.locale.AppLocale.selected(context)
             selected == com.noir.lynx.core.locale.AppLocale.ENGLISH ||
@@ -425,21 +461,35 @@ fun DeviceInfoHubScreen(
                 english = isEnglishExport
             )
         }
-        val requiredTabsCount = if (exportIncludeApps) 10 else 9
-        val loadedRelevantCount = state.loadedTabs.count { exportIncludeApps || it != DeviceInfoTab.APPS }
-        val isHydrating = loadedRelevantCount < requiredTabsCount || (exportIncludeKernelDump && state.isKernelDumpLoading)
+        LaunchedEffect(showExportSheet, exportOptions, exportForceRefreshTick) {
+            deviceInfoViewModel.prepareFullExport(
+                context = context,
+                options = exportOptions,
+                forceRefresh = exportForceRefreshTick > 0
+            )
+        }
+
+        val prep = state.exportPrep
+        val prepared = prep.prepared
+        val isBusy = prep.phase == ExportPhase.PROBING || prep.phase == ExportPhase.SERIALIZING || prep.phase == ExportPhase.IDLE
+        val isReady = (prep.phase == ExportPhase.READY || prep.phase == ExportPhase.READY_WITH_WARNINGS) && prepared != null && !exportIoBusy
         val kernelNodeCount = remember(state.kernelTuningDump) { state.kernelTuningDump.sumOf { it.entries.size } }
-        val reportText = remember(exportOptions, state) { deviceInfoViewModel.buildExportReport(exportOptions) }
-        val reportSizeKb = remember(reportText) { (reportText.toByteArray().size / 1024.0) }
-        val reportLines = remember(reportText) { reportText.count { it == '\n' } + 1 }
+        val progressFraction = if (prep.totalCount > 0) (prep.completedCount.toFloat() / prep.totalCount.toFloat()).coerceIn(0f, 1f) else 0f
 
         ModalBottomSheet(
-            onDismissRequest = { showExportSheet = false },
+            onDismissRequest = {
+                if (isBusy) deviceInfoViewModel.cancelExportPreparation()
+                exportForceRefreshTick = 0
+                showExportSheet = false
+            },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
@@ -450,10 +500,22 @@ fun DeviceInfoHubScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Ekspor Paspor Perangkat", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = if (isHydrating) {
-                                "Memuat data lengkap ($loadedRelevantCount/$requiredTabsCount tab)..."
-                            } else {
-                                String.format(java.util.Locale.US, "Lengkap %d tab · %d baris · %.1f KB", loadedRelevantCount, reportLines, reportSizeKb)
+                            text = when {
+                                prep.phase == ExportPhase.PROBING ->
+                                    "Memindai lengkap (${prep.completedCount}/${prep.totalCount}): ${prep.currentLabel}"
+                                prep.phase == ExportPhase.SERIALIZING ->
+                                    "Menyusun laporan lengkap..."
+                                prep.phase == ExportPhase.FAILED ->
+                                    "Gagal menyiapkan laporan: ${prep.currentLabel}"
+                                prepared != null ->
+                                    String.format(
+                                        java.util.Locale.US,
+                                        "Siap · %d baris · %.1f KB%s",
+                                        prepared.lineCount,
+                                        prepared.byteSize / 1024.0,
+                                        if (prep.phase == ExportPhase.READY_WITH_WARNINGS) " · Ada catatan" else ""
+                                    )
+                                else -> "Menyiapkan pemindaian lengkap..."
                             },
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -465,8 +527,67 @@ fun DeviceInfoHubScreen(
                     }
                 }
 
-                if (isHydrating) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (isBusy) {
+                    LinearProgressIndicator(
+                        progress = { progressFraction },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Tombol ekspor dikunci hingga seluruh data selesai dimuat.",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { deviceInfoViewModel.cancelExportPreparation() }) {
+                            Text("Batal")
+                        }
+                    }
+                } else if (prep.warnings.isNotEmpty() || prep.phase == ExportPhase.FAILED) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (prep.phase == ExportPhase.READY_WITH_WARNINGS || prep.phase == ExportPhase.FAILED) {
+                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Catatan Kelengkapan Data:",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            prep.warnings.forEach { w ->
+                                Text("• $w", fontSize = 11.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (prep.failedTabs.isNotEmpty() || prep.kernelDumpFailed || prep.phase == ExportPhase.FAILED) {
+                                    TextButton(onClick = { exportForceRefreshTick += 1 }) {
+                                        Text("Coba Ulang", fontSize = 12.sp)
+                                    }
+                                }
+                                if (!state.playIntegrity.isChecked) {
+                                    TextButton(onClick = {
+                                        showExportSheet = false
+                                        onSelectTabCb(DeviceInfoTab.IDENTITY)
+                                        onRunIntegrityCb()
+                                    }) {
+                                        Text("Cek Key Attestation", fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // Sensitive Data Opt-In Switch (Safe by Default: OFF)
@@ -489,9 +610,9 @@ fun DeviceInfoHubScreen(
                             )
                             Text(
                                 text = if (exportIncludeSensitive) {
-                                    "Aktif — IMEI, IMSI, ICCID, Serial, MAC, IP & SSID asli disertakan. Jangan dibagikan ke publik."
+                                    "Aktif — IMEI, IMSI, ICCID, Serial, MAC, IP, cmdline & detail root asli disertakan."
                                 } else {
-                                    "Aman (Disensor) — IMEI, IMSI, Serial, MAC, IP & SSID otomatis disamarkan."
+                                    "Aman (Disensor) — IMEI, Serial, MAC, IP, cmdline, serial keybox & modul root disamarkan."
                                 },
                                 fontSize = 11.5.sp,
                                 lineHeight = 15.sp,
@@ -500,12 +621,14 @@ fun DeviceInfoHubScreen(
                         }
                         Switch(
                             checked = exportIncludeSensitive,
-                            onCheckedChange = { exportIncludeSensitive = it }
+                            onCheckedChange = { checked ->
+                                if (checked) showSensitiveConfirm = true else exportIncludeSensitive = false
+                            }
                         )
                     }
                 }
 
-                // Kernel Tuning Paths & Sysfs Dump Switch (Default: ON for Lynx Dev)
+                // Kernel Tuning Paths & Sysfs Dump Switch
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -526,7 +649,7 @@ fun DeviceInfoHubScreen(
                             Text(
                                 text = if (exportIncludeKernelDump) {
                                     if (state.isKernelDumpLoading) "Memindai path MGLRU, VM, CPU/GPU, MTK/QCOM, I/O, TCP & Thermal..."
-                                    else "Aktif ($kernelNodeCount node + nilai + RW/RO): MGLRU, VM, ZRAM, CPU/GPU, PPM/FPSGO/KGSL, I/O, TCP, Thermal"
+                                    else "Aktif ($kernelNodeCount node + nilai + RW/RO)"
                                 } else {
                                     "Nonaktif — hanya ringkasan spesifikasi perangkat"
                                 },
@@ -561,7 +684,7 @@ fun DeviceInfoHubScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (exportIncludeApps) "Semua paket, versi, target SDK & ukuran APK masuk laporan" else "Hanya ringkasan jumlah aplikasi (lebih ringkas untuk dibagikan)",
+                                text = if (exportIncludeApps) "Semua paket, versi, target SDK & ukuran APK masuk laporan" else "Hanya ringkasan jumlah aplikasi (tetap dipindai agar akurat)",
                                 fontSize = 11.5.sp,
                                 lineHeight = 15.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -580,74 +703,112 @@ fun DeviceInfoHubScreen(
                 ) {
                     FilledTonalButton(
                         modifier = Modifier.weight(1f),
+                        enabled = isReady,
                         onClick = {
-                            copyToClipboard(context, "Paspor Perangkat", reportText, notifyCopied)
-                            showExportSheet = false
+                            val report = prepared ?: return@FilledTonalButton
+                            val ok = copyToClipboard(
+                                context,
+                                "Paspor Perangkat",
+                                report.content,
+                                notifyCopied,
+                                sensitive = report.includeSensitive
+                            )
+                            if (ok) showExportSheet = false
                         },
                         shape = CircleShape
                     ) {
-                        Text("Salin", fontSize = 12.sp)
+                        Text("Salin", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     FilledTonalButton(
                         modifier = Modifier.weight(1f),
+                        enabled = isReady,
                         onClick = {
-                            runCatching {
-                                val ext = if (exportAsJson) "json" else "md"
-                                val mime = if (exportAsJson) "application/json" else "text/markdown"
-                                val tag = if (exportIncludeSensitive) "full_sensitive" else "safe"
-                                val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
-                                val exportDir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
-                                // Keep cache tidy: remove older temporary share files
-                                exportDir.listFiles()?.forEach { f ->
-                                    if (System.currentTimeMillis() - f.lastModified() > 3600_000L) f.delete()
+                            val report = prepared ?: return@FilledTonalButton
+                            exportIoBusy = true
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val ext = if (report.asJson) "json" else "md"
+                                        val mime = if (report.asJson) "application/json" else "text/markdown"
+                                        val tag = if (report.includeSensitive) "full_sensitive" else "safe"
+                                        val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS", java.util.Locale.US).format(java.util.Date())
+                                        val exportDir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+                                        exportDir.listFiles()?.forEach { f ->
+                                            if (System.currentTimeMillis() - f.lastModified() > 300_000L) f.delete()
+                                        }
+                                        val outFile = java.io.File(exportDir, "device_passport_${tag}_$ts.$ext")
+                                        outFile.writeText(report.content)
+                                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                                            context,
+                                            "${context.packageName}.fileprovider",
+                                            outFile
+                                        )
+                                        Triple(uri, mime, outFile.name)
+                                    }
                                 }
-                                val outFile = java.io.File(exportDir, "device_passport_${tag}_$ts.$ext")
-                                outFile.writeText(reportText)
-                                val uri = androidx.core.content.FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    outFile
-                                )
-                                val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                    type = mime
-                                    putExtra(android.content.Intent.EXTRA_SUBJECT, "Lynx Device Passport (${state.identity.model})")
-                                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                exportIoBusy = false
+                                res.onSuccess { (uri, mime, _) ->
+                                    runCatching {
+                                        val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                            type = mime
+                                            putExtra(android.content.Intent.EXTRA_SUBJECT, "Lynx Device Passport (${state.identity.model})")
+                                            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                            clipData = ClipData.newRawUri("Device Passport", uri)
+                                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(android.content.Intent.createChooser(sendIntent, "Bagikan File Paspor Perangkat"))
+                                        showExportSheet = false
+                                    }.onFailure {
+                                        notifyCopied("Gagal berbagi file: ${it.message ?: it.javaClass.simpleName}")
+                                    }
+                                }.onFailure {
+                                    notifyCopied("Gagal menyiapkan file: ${it.message ?: it.javaClass.simpleName}")
                                 }
-                                context.startActivity(android.content.Intent.createChooser(sendIntent, "Bagikan File Paspor Perangkat"))
-                            }.onFailure {
-                                notifyCopied("Gagal berbagi file: ${it.message ?: it.javaClass.simpleName}")
                             }
-                            showExportSheet = false
                         },
                         shape = CircleShape
                     ) {
-                        Text("Bagikan File", fontSize = 11.5.sp, maxLines = 1)
+                        Text("Bagikan File", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Button(
                         modifier = Modifier.weight(1f),
+                        enabled = isReady,
                         onClick = {
-                            val ext = if (exportAsJson) "json" else "md"
-                            val tag = if (exportIncludeSensitive) "full_sensitive" else "safe"
-                            val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
-                            val dir = java.io.File("/sdcard/Lynx")
-                            val saved = runCatching {
-                                if (!dir.exists()) dir.mkdirs()
-                                val outFile = java.io.File(dir, "device_passport_${tag}_$ts.$ext")
-                                outFile.writeText(reportText)
-                                outFile.absolutePath
-                            }.getOrElse {
-                                val fallback = java.io.File(context.getExternalFilesDir(null) ?: context.cacheDir, "device_passport_${tag}_$ts.$ext")
-                                fallback.writeText(reportText)
-                                fallback.absolutePath
+                            val report = prepared ?: return@Button
+                            exportIoBusy = true
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val ext = if (report.asJson) "json" else "md"
+                                        val tag = if (report.includeSensitive) "full_sensitive" else "safe"
+                                        val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS", java.util.Locale.US).format(java.util.Date())
+                                        val dir = java.io.File("/sdcard/Lynx")
+                                        val saved = runCatching {
+                                            if (!dir.exists()) dir.mkdirs()
+                                            val outFile = java.io.File(dir, "device_passport_${tag}_$ts.$ext")
+                                            outFile.writeText(report.content)
+                                            outFile.absolutePath to false
+                                        }.getOrElse {
+                                            val fallback = java.io.File(context.getExternalFilesDir(null) ?: context.cacheDir, "device_passport_${tag}_$ts.$ext")
+                                            fallback.writeText(report.content)
+                                            fallback.absolutePath to true
+                                        }
+                                        saved
+                                    }
+                                }
+                                exportIoBusy = false
+                                res.onSuccess { (path, usedFallback) ->
+                                    val prefix = if (usedFallback) "Tersimpan (folder privat app): " else "Tersimpan: "
+                                    notifyCopied("$prefix$path")
+                                    showExportSheet = false
+                                }.onFailure {
+                                    notifyCopied("Gagal menyimpan file: ${it.message ?: it.javaClass.simpleName}")
+                                }
                             }
-                            notifyCopied("Tersimpan: $saved")
-                            showExportSheet = false
                         },
                         shape = CircleShape
                     ) {
-                        Text("Simpan", fontSize = 12.sp)
+                        Text("Simpan", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Surface(
@@ -655,15 +816,10 @@ fun DeviceInfoHubScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
                 ) {
-                    val previewText = remember(reportText) {
-                        if (reportText.length > 16_000) {
-                            reportText.take(16_000) + "\n\n... (Pratinjau 16 KB pertama — tombol Salin/Simpan mengekspor 100% isi penuh)"
-                        } else reportText
-                    }
                     LazyColumn(modifier = Modifier.padding(14.dp)) {
                         item {
                             Text(
-                                text = previewText,
+                                text = prepared?.previewText ?: "Memindai seluruh bagian sebelum menyusun pratinjau...",
                                 fontSize = 11.5.sp,
                                 lineHeight = 16.sp,
                                 fontFamily = FontFamily.Monospace,
