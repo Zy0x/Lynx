@@ -67,7 +67,18 @@ data class HudPreferences(
     val focusBlockHeadsUp: Boolean = true,
     val awakeAutoSession: Boolean = false,
     val brightnessLockAutoSession: Boolean = false,
-    val timerPresetsSec: List<Int> = DEFAULT_TIMER_PRESETS
+    val timerPresetsSec: List<Int> = DEFAULT_TIMER_PRESETS,
+    val osdLayout: String = "vertical",
+    val osdColorScheme: String = "threshold",
+    val osdGraphMode: String = "line",
+    val osdClickThrough: Boolean = true,
+    val osdTidyGrid: Boolean = true,
+    val osdZeroChrome: Boolean = true,
+    val osdShowFps: Boolean = true,
+    val osdScale: Float = 0.90f,
+    val osdBgOpacity: Float = 0.0f,
+    val osdTextOpacity: Float = 0.94f,
+    val osdOrderCsv: String = ""
 )
 
 class HudPreferencesStore(context: Context) {
@@ -130,6 +141,17 @@ class HudPreferencesStore(context: Context) {
         val awakeAutoSession = prefs.getBoolean("hud_awake_auto_session", false)
         val brightnessAutoSession = prefs.getBoolean("hud_brightness_lock_auto_session", false)
         val timerPresets = parseTimerPresetsCsv(prefs.getString("hud_timer_presets_csv", null))
+        val osdLayout = prefs.getString("hud_osd_layout", "vertical") ?: "vertical"
+        val osdColorScheme = prefs.getString("hud_osd_color_scheme", "threshold") ?: "threshold"
+        val osdGraphMode = prefs.getString("hud_osd_graph_mode", "line") ?: "line"
+        val osdClickThrough = prefs.getBoolean("hud_osd_click_through", true)
+        val osdTidyGrid = prefs.getBoolean("hud_osd_tidy_grid", true)
+        val osdZeroChrome = prefs.getBoolean("hud_osd_zero_chrome", true)
+        val osdShowFps = prefs.getBoolean("hud_osd_show_fps", true)
+        val osdScale = prefs.getFloat("hud_osd_scale", 0.90f).coerceIn(0.55f, 1.40f)
+        val osdBgOpacity = prefs.getFloat("hud_osd_bg_opacity", 0.0f).coerceIn(0.0f, 0.90f)
+        val osdTextOpacity = prefs.getFloat("hud_osd_text_opacity", 0.94f).coerceIn(0.35f, 1.0f)
+        val osdOrderCsv = prefs.getString("hud_osd_order_csv", "") ?: ""
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom, autoSkipChoiceRank, autoPickupEnabled, autoPickupCollectAll,
@@ -139,7 +161,9 @@ class HudPreferencesStore(context: Context) {
             touchEsports, touchSampling, netTurbo, netCellular, netTcp,
             macroCombos, magicName, magicInterval, magicPoints,
             focusAutoSession, focusAutoLevel, focusBlockHeadsUp,
-            awakeAutoSession, brightnessAutoSession, timerPresets
+            awakeAutoSession, brightnessAutoSession, timerPresets,
+            osdLayout, osdColorScheme, osdGraphMode, osdClickThrough, osdTidyGrid,
+            osdZeroChrome, osdShowFps, osdScale, osdBgOpacity, osdTextOpacity, osdOrderCsv
         )
     }
 
@@ -356,5 +380,86 @@ class HudPreferencesStore(context: Context) {
     fun setTimerPresetsSec(presets: List<Int>) {
         val clean = if (presets.size == 4) presets.map { it.coerceIn(5, 1800) } else DEFAULT_TIMER_PRESETS
         prefs.edit().putString("hud_timer_presets_csv", clean.joinToString(",")).apply()
+    }
+
+    fun setOsdLayout(layout: String) {
+        prefs.edit().putString("hud_osd_layout", layout).apply()
+    }
+
+    fun setOsdColorScheme(scheme: String) {
+        prefs.edit().putString("hud_osd_color_scheme", scheme).apply()
+    }
+
+    fun setOsdGraphMode(mode: String) {
+        prefs.edit().putString("hud_osd_graph_mode", mode).apply()
+    }
+
+    fun setOsdClickThrough(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_osd_click_through", enabled).apply()
+    }
+
+    fun setOsdTidyGrid(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_osd_tidy_grid", enabled).apply()
+    }
+
+    fun setOsdZeroChrome(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_osd_zero_chrome", enabled).apply()
+    }
+
+    fun setOsdShowFps(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_osd_show_fps", enabled).apply()
+    }
+
+    fun setOsdScale(scale: Float) {
+        prefs.edit().putFloat("hud_osd_scale", scale.coerceIn(0.55f, 1.40f)).apply()
+    }
+
+    fun setOsdBgOpacity(opacity: Float) {
+        prefs.edit().putFloat("hud_osd_bg_opacity", opacity.coerceIn(0.0f, 0.90f)).apply()
+    }
+
+    fun setOsdTextOpacity(opacity: Float) {
+        prefs.edit().putFloat("hud_osd_text_opacity", opacity.coerceIn(0.35f, 1.0f)).apply()
+    }
+
+    fun setOsdOrderCsv(csv: String) {
+        prefs.edit().putString("hud_osd_order_csv", csv).apply()
+    }
+
+    fun resetOsdPosition() {
+        prefs.edit()
+            .remove("hud_osd_x_land")
+            .remove("hud_osd_y_land")
+            .remove("hud_osd_x_port")
+            .remove("hud_osd_y_port")
+            .apply()
+    }
+
+    fun applyOsdPreset(
+        layout: String,
+        colorScheme: String,
+        graphMode: String,
+        clickThrough: Boolean,
+        tidyGrid: Boolean,
+        zeroChrome: Boolean,
+        showFps: Boolean,
+        scale: Float,
+        bgOpacity: Float,
+        textOpacity: Float,
+        selectedKeys: Set<String>
+    ) {
+        prefs.edit()
+            .putString("hud_osd_layout", layout)
+            .putString("hud_osd_color_scheme", colorScheme)
+            .putString("hud_osd_graph_mode", graphMode)
+            .putBoolean("hud_osd_click_through", clickThrough)
+            .putBoolean("hud_osd_tidy_grid", tidyGrid)
+            .putBoolean("hud_osd_zero_chrome", zeroChrome)
+            .putBoolean("hud_osd_show_fps", showFps)
+            .putFloat("hud_osd_scale", scale.coerceIn(0.55f, 1.40f))
+            .putFloat("hud_osd_bg_opacity", bgOpacity.coerceIn(0.0f, 0.90f))
+            .putFloat("hud_osd_text_opacity", textOpacity.coerceIn(0.35f, 1.0f))
+            .putStringSet("mini_metrics_v1", selectedKeys)
+            .apply()
     }
 }

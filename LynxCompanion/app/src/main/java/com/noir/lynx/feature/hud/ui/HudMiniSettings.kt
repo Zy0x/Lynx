@@ -2,12 +2,9 @@ package com.noir.lynx.feature.hud.ui
 
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,8 +28,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.LynxText as Text
-import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.feature.hud.data.*
+import kotlin.math.roundToInt
 
 data class MetricUiItem(
     val metric: HudMetric,
@@ -62,13 +59,9 @@ fun HudMiniSettings(modifier: Modifier = Modifier) {
 }
 
 /**
- * Bento-style MD3 Metric Selection:
- * - Pin Capsule Master Card
- * - Live Mini Overlay Capsule Preview
- * - 1-Click Quick Presets (Esport, Hardware, Lengkap, Reset)
- * - Collapsible Category Bento Cards (primary expanded by default, secondary collapsed)
+ * Modular RivaTuner / MangoHud Pin Monitor OSD configuration + 1:1 interactive live preview.
+ * Leaves the HUD Sidebar drawer untouched until separately approved.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HudMetricSelection(
     prefs: HudPreferences,
@@ -78,8 +71,8 @@ internal fun HudMetricSelection(
 ) {
     val haptic = LocalHapticFeedback.current
     val colorScheme = MaterialTheme.colorScheme
-    val semantic = LocalLynxSemanticColors.current
     val accent = colorScheme.primary
+    val osdConfig = remember(prefs) { HudOsdConfig.fromPreferences(prefs) }
 
     val metricGroups = remember(accent) {
         listOf(
@@ -88,11 +81,11 @@ internal fun HudMetricSelection(
                 icon = Icons.Default.Speed,
                 accentColor = accent,
                 items = listOf(
-                    MetricUiItem(HudMetric.FPS, "FPS Game", "FPS", Icons.Default.Speed, "60 FPS"),
-                    MetricUiItem(HudMetric.FPS_LOW, "1% Low FPS", "FPS", Icons.Default.Analytics, "54 FPS"),
-                    MetricUiItem(HudMetric.FRAME_TIME, "Frame Time", "ms", Icons.Default.Timer, "16.6 ms"),
-                    MetricUiItem(HudMetric.FRAME_AVERAGE, "Rata-rata Frame", "ms", Icons.Default.Timeline, "16.8 ms"),
-                    MetricUiItem(HudMetric.DISPLAY_HZ, "Refresh Layar", "Hz", Icons.Default.Smartphone, "60 Hz")
+                    MetricUiItem(HudMetric.FPS, "FPS Game", "FPS", Icons.Default.Speed, "119"),
+                    MetricUiItem(HudMetric.FPS_LOW, "1% Low FPS", "1%L", Icons.Default.Analytics, "96"),
+                    MetricUiItem(HudMetric.FRAME_TIME, "Frame Time", "FT", Icons.Default.Timer, "8.4ms"),
+                    MetricUiItem(HudMetric.FRAME_AVERAGE, "Rata-rata Frame", "AVG", Icons.Default.Timeline, "117"),
+                    MetricUiItem(HudMetric.DISPLAY_HZ, "Refresh Layar", "HZ", Icons.Default.Smartphone, "120Hz")
                 )
             ),
             MetricGroupUi(
@@ -100,10 +93,10 @@ internal fun HudMetricSelection(
                 icon = Icons.Default.Memory,
                 accentColor = accent,
                 items = listOf(
-                    MetricUiItem(HudMetric.CPU_LOAD, "Beban CPU", "%", Icons.Default.Memory, "38%"),
-                    MetricUiItem(HudMetric.CPU_CLOCK, "Clock CPU", "MHz", Icons.Default.DeveloperBoard, "1958 MHz"),
-                    MetricUiItem(HudMetric.GPU_LOAD, "Beban GPU", "%", Icons.Default.SportsEsports, "45%"),
-                    MetricUiItem(HudMetric.GPU_CLOCK, "Clock GPU", "MHz", Icons.Default.VideogameAsset, "588 MHz")
+                    MetricUiItem(HudMetric.CPU_LOAD, "Beban CPU", "CPU", Icons.Default.Memory, "42%"),
+                    MetricUiItem(HudMetric.CPU_CLOCK, "Clock CPU", "C·CLK", Icons.Default.DeveloperBoard, "1958M"),
+                    MetricUiItem(HudMetric.GPU_LOAD, "Beban GPU", "GPU", Icons.Default.SportsEsports, "68%"),
+                    MetricUiItem(HudMetric.GPU_CLOCK, "Clock GPU", "CLK", Icons.Default.VideogameAsset, "912M")
                 )
             ),
             MetricGroupUi(
@@ -111,10 +104,10 @@ internal fun HudMetricSelection(
                 icon = Icons.Default.DeviceThermostat,
                 accentColor = accent,
                 items = listOf(
-                    MetricUiItem(HudMetric.RAM_USED, "RAM Terpakai", "GiB", Icons.Default.Storage, "2.7 GiB"),
-                    MetricUiItem(HudMetric.SOC_TEMP, "Suhu SoC", "°C", Icons.Default.DeviceThermostat, "41°C"),
-                    MetricUiItem(HudMetric.CPU_TEMP, "Suhu CPU", "°C", Icons.Default.Thermostat, "42°C"),
-                    MetricUiItem(HudMetric.GPU_TEMP, "Suhu GPU", "°C", Icons.Default.LocalFireDepartment, "40°C")
+                    MetricUiItem(HudMetric.RAM_USED, "RAM Terpakai", "RAM", Icons.Default.Storage, "5.2G"),
+                    MetricUiItem(HudMetric.SOC_TEMP, "Suhu SoC", "SoC", Icons.Default.DeviceThermostat, "42°C"),
+                    MetricUiItem(HudMetric.CPU_TEMP, "Suhu CPU", "CPU°", Icons.Default.Thermostat, "43°C"),
+                    MetricUiItem(HudMetric.GPU_TEMP, "Suhu GPU", "GPU°", Icons.Default.LocalFireDepartment, "43°C")
                 )
             ),
             MetricGroupUi(
@@ -122,13 +115,29 @@ internal fun HudMetricSelection(
                 icon = Icons.Default.BatteryChargingFull,
                 accentColor = accent,
                 items = listOf(
-                    MetricUiItem(HudMetric.BATTERY_LEVEL, "Level Baterai", "%", Icons.Default.BatteryChargingFull, "86%"),
-                    MetricUiItem(HudMetric.BATTERY_TEMP, "Suhu Baterai", "°C", Icons.Default.Thermostat, "39.4°C"),
-                    MetricUiItem(HudMetric.BATTERY_CURRENT, "Arus Baterai", "mA", Icons.Default.Bolt, "-380 mA"),
-                    MetricUiItem(HudMetric.BATTERY_POWER, "Daya Baterai", "W", Icons.Default.PowerSettingsNew, "3.8 W"),
-                    MetricUiItem(HudMetric.BATTERY_VOLTAGE, "Tegangan Sel", "mV", Icons.Default.Bolt, "4040 mV")
+                    MetricUiItem(HudMetric.BATTERY_TEMP, "Suhu Baterai", "BAT°", Icons.Default.Thermostat, "36°C"),
+                    MetricUiItem(HudMetric.BATTERY_CURRENT, "Arus Baterai", "mA", Icons.Default.Bolt, "-1180mA"),
+                    MetricUiItem(HudMetric.BATTERY_POWER, "Daya Baterai", "PWR", Icons.Default.PowerSettingsNew, "4.7W")
                 )
             )
+        )
+    }
+
+    val applyPreset: (HudOsdPreset) -> Unit = { preset ->
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        val p = HudOsdPolicy.presetSpec(preset)
+        store.applyOsdPreset(
+            layout = p.layout.key,
+            colorScheme = p.colorScheme.key,
+            graphMode = p.graphMode.key,
+            clickThrough = p.clickThrough,
+            tidyGrid = p.tidyGrid,
+            zeroChrome = p.zeroChrome,
+            showFps = p.showFps,
+            scale = p.scale,
+            bgOpacity = p.bgOpacity,
+            textOpacity = p.textOpacity,
+            selectedKeys = p.selectedKeys
         )
     }
 
@@ -136,7 +145,7 @@ internal fun HudMetricSelection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Pin Kapsul Mini
+        // 1. Master Pin Toggle
         if (showPin) {
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -171,20 +180,20 @@ internal fun HudMetricSelection(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PushPin,
-                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Pin Kapsul Mini"),
+                                contentDescription = com.noir.lynx.core.locale.localizedUiText("Pin Monitor OSD"),
                                 tint = if (prefs.pinned) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Pin Kapsul Mini",
+                                text = "Pin Monitor OSD",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colorScheme.onSurface
                             )
                             Text(
-                                text = if (prefs.pinned) "Selalu mengapung saat bilah ditutup" else "Hanya tampil saat bilah dibuka",
+                                text = if (prefs.pinned) "Overlay RTSS mengapung saat bilah ditutup" else "Aktifkan untuk menampilkan monitor di layar game",
                                 fontSize = 11.5.sp,
                                 color = colorScheme.onSurfaceVariant
                             )
@@ -210,229 +219,153 @@ internal fun HudMetricSelection(
             }
         }
 
-        // 2. Simulasi Kapsul Mini Overlay
-        val allItems = remember(metricGroups) { metricGroups.flatMap { it.items } }
-        val itemByMetric = remember(allItems) { allItems.associateBy { it.metric } }
-        val capsuleMetrics = remember(prefs.selected) { HudMiniPolicy.metrics(prefs.selected) }
-        val capsuleItems = remember(capsuleMetrics, itemByMetric) {
-            capsuleMetrics.mapNotNull { itemByMetric[it] }
-        }
-        val previewPager = rememberPagerState(pageCount = { capsuleItems.size.coerceAtLeast(1) })
-        LaunchedEffect(capsuleItems.size) {
-            if (previewPager.currentPage >= capsuleItems.size && capsuleItems.isNotEmpty()) {
-                previewPager.scrollToPage(0)
-            }
-        }
+        // 2. Authentic 1:1 Interactive Live Game Preview
+        HudLivePreviewStage(
+            config = osdConfig,
+            onToggleClickThrough = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                store.setOsdClickThrough(!osdConfig.clickThrough)
+            },
+            compactControls = !showPin
+        )
 
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(semantic.safe)
-                        )
-                        Text(
-                            text = "Pratinjau Kapsul Mini",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface
-                        )
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = colorScheme.surfaceContainerHigh
-                    ) {
-                        Text(
-                            text = "${capsuleItems.size} halaman",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                        )
-                    }
+        // 3. Quick Presets (4 RTSS Presets)
+        OsdSectionCard(title = "Preset Cepat") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OsdOptionChip(
+                        label = "RTSS Lengkap",
+                        selected = osdConfig.layout == HudOsdLayout.VERTICAL && osdConfig.tidyGrid && osdConfig.bgOpacity <= 0.05f,
+                        onClick = { applyPreset(HudOsdPreset.RTSS_FULL) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OsdOptionChip(
+                        label = "Esports Minimal",
+                        selected = osdConfig.layout == HudOsdLayout.PILL,
+                        onClick = { applyPreset(HudOsdPreset.ESPORTS_MIN) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
-                        modifier = Modifier.widthIn(min = 128.dp, max = 176.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            HorizontalPager(
-                                state = previewPager,
-                                userScrollEnabled = capsuleItems.size > 1,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { page ->
-                                val item = capsuleItems.getOrNull(page)
-                                if (item != null) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = item.title,
-                                            fontSize = 11.sp,
-                                            color = colorScheme.onSurfaceVariant,
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = item.sampleValue,
-                                            fontSize = 14.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (item.metric == HudMetric.FPS) accent else colorScheme.onSurface,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-                            if (capsuleItems.size > 1) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 5.dp),
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    capsuleItems.indices.forEach { index ->
-                                        Box(
-                                            modifier = Modifier
-                                                .padding(horizontal = 2.dp)
-                                                .size(if (index == previewPager.currentPage) 8.dp else 4.dp, 3.dp)
-                                                .background(
-                                                    if (index == previewPager.currentPage) accent
-                                                    else colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                                    CircleShape
-                                                )
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = if (capsuleItems.size > 1) {
-                            "FPS selalu di halaman 1. Geser kapsul untuk melihat ${capsuleItems.size - 1} metrik lainnya."
-                        } else {
-                            "FPS selalu disematkan. Ketuk ubin di bawah untuk menambah metrik."
-                        },
-                        fontSize = 11.sp,
-                        color = colorScheme.onSurfaceVariant,
-                        lineHeight = 15.5.sp,
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OsdOptionChip(
+                        label = "Thermal & Daya",
+                        selected = osdConfig.layout == HudOsdLayout.GRID2 && !osdConfig.showFps,
+                        onClick = { applyPreset(HudOsdPreset.THERMAL_POWER) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OsdOptionChip(
+                        label = "Ghost Transparan",
+                        selected = osdConfig.layout == HudOsdLayout.HORIZONTAL && osdConfig.bgOpacity <= 0.05f,
+                        onClick = { applyPreset(HudOsdPreset.GHOST) },
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
         }
 
-        // 3. Preset Cepat Metrik
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "Preset Cepat",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface
+        // 4. Layout, Skema Warna & Grafik Frametime
+        OsdSectionCard(title = "Tampilan OSD") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OsdMiniLabel("Layout")
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OsdOptionChip("Vertikal", osdConfig.layout == HudOsdLayout.VERTICAL, { store.setOsdLayout(HudOsdLayout.VERTICAL.key) }, Modifier.weight(1f))
+                    OsdOptionChip("Horizontal", osdConfig.layout == HudOsdLayout.HORIZONTAL, { store.setOsdLayout(HudOsdLayout.HORIZONTAL.key) }, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OsdOptionChip("Grid 2", osdConfig.layout == HudOsdLayout.GRID2, { store.setOsdLayout(HudOsdLayout.GRID2.key) }, Modifier.weight(1f))
+                    OsdOptionChip("Minimal Pill", osdConfig.layout == HudOsdLayout.PILL, { store.setOsdLayout(HudOsdLayout.PILL.key) }, Modifier.weight(1f))
+                }
+
+                OsdMiniLabel("Skema Warna")
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OsdOptionChip("Ambang", osdConfig.colorScheme == HudOsdColorScheme.THRESHOLD, { store.setOsdColorScheme(HudOsdColorScheme.THRESHOLD.key) }, Modifier.weight(1f))
+                    OsdOptionChip("Neon", osdConfig.colorScheme == HudOsdColorScheme.NEON, { store.setOsdColorScheme(HudOsdColorScheme.NEON.key) }, Modifier.weight(1f))
+                    OsdOptionChip("Monokrom", osdConfig.colorScheme == HudOsdColorScheme.MONO, { store.setOsdColorScheme(HudOsdColorScheme.MONO.key) }, Modifier.weight(1f))
+                }
+
+                OsdMiniLabel("Grafik Frametime (60 sampel)")
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OsdOptionChip("Off", osdConfig.graphMode == HudOsdGraphMode.OFF, { store.setOsdGraphMode(HudOsdGraphMode.OFF.key) }, Modifier.weight(1f))
+                    OsdOptionChip("Line", osdConfig.graphMode == HudOsdGraphMode.LINE, { store.setOsdGraphMode(HudOsdGraphMode.LINE.key) }, Modifier.weight(1f))
+                    OsdOptionChip("Bars", osdConfig.graphMode == HudOsdGraphMode.BARS, { store.setOsdGraphMode(HudOsdGraphMode.BARS.key) }, Modifier.weight(1f))
+                }
+            }
+        }
+
+        // 5. Perilaku & Transparansi
+        OsdSectionCard(title = "Perilaku & Transparansi") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OsdToggleRow(
+                    title = "Kunci Click-Through",
+                    subtitle = "Sentuhan menembus langsung ke tombol game",
+                    checked = osdConfig.clickThrough,
+                    onCheckedChange = { store.setOsdClickThrough(it) }
+                )
+                OsdToggleRow(
+                    title = "Grid 2-Kolom Rapi",
+                    subtitle = "Susun metrik 5×2 sejajar dengan garis pemisah",
+                    checked = osdConfig.tidyGrid,
+                    onCheckedChange = { store.setOsdTidyGrid(it) }
+                )
+                OsdToggleRow(
+                    title = "Zero-Chrome",
+                    subtitle = "Sembunyikan header, bingkai, dan tombol tutup",
+                    checked = osdConfig.zeroChrome,
+                    onCheckedChange = { store.setOsdZeroChrome(it) }
+                )
+                OsdToggleRow(
+                    title = "Tampilkan FPS",
+                    subtitle = "Dapat dimatikan jika hanya memantau suhu/daya",
+                    checked = osdConfig.showFps,
+                    onCheckedChange = { store.setOsdShowFps(it) }
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                OsdSliderRow(
+                    label = "Skala Teks",
+                    valueText = "${String.format(java.util.Locale.US, "%.2f", osdConfig.scale)}×",
+                    value = osdConfig.scale,
+                    range = 0.55f..1.40f,
+                    onValueChange = { store.setOsdScale((it * 20f).roundToInt() / 20f) }
+                )
+                OsdSliderRow(
+                    label = "Opasitas Latar",
+                    valueText = if (osdConfig.bgOpacity <= 0.02f) "0% Ghost" else "${(osdConfig.bgOpacity * 100f).roundToInt()}%",
+                    value = osdConfig.bgOpacity,
+                    range = 0f..0.90f,
+                    onValueChange = { store.setOsdBgOpacity((it * 20f).roundToInt() / 20f) }
+                )
+                OsdSliderRow(
+                    label = "Opasitas Teks / Watermark",
+                    valueText = "${(osdConfig.textOpacity * 100f).roundToInt()}%",
+                    value = osdConfig.textOpacity,
+                    range = 0.35f..1.0f,
+                    onValueChange = { store.setOsdTextOpacity((it * 100f).roundToInt() / 100f) }
+                )
+
+                TextButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        store.resetOsdPosition()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .heightIn(min = 40.dp)
                 ) {
-                    QuickPresetPill(
-                        title = "Esport",
-                        icon = Icons.Default.Speed,
-                        accentColor = accent,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            store.selectBatch(setOf("fps", "fps_low", "frame_time"))
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    QuickPresetPill(
-                        title = "Hardware",
-                        icon = Icons.Default.Memory,
-                        accentColor = accent,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            store.selectBatch(setOf("fps", "cpu_load", "gpu_load", "soc_temp"))
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    QuickPresetPill(
-                        title = "Lengkap",
-                        icon = Icons.Default.Analytics,
-                        accentColor = accent,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            store.selectBatch(
-                                setOf(
-                                    "fps", "frame_time", "display_hz",
-                                    "cpu_clock", "cpu_load", "gpu_clock", "gpu_load",
-                                    "ram_used", "soc_temp", "battery_level", "battery_power"
-                                )
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    QuickPresetPill(
-                        title = "Reset",
-                        icon = Icons.Default.RestartAlt,
-                        accentColor = colorScheme.onSurfaceVariant,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            store.reset()
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                    Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Reset Posisi OSD", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
-        // 4. Kategori Metrik (Hanya kategori pertama terbuka default)
+        // 6. Kategori Metrik (Checklist & Reorder)
         metricGroups.forEachIndexed { groupIndex, group ->
             var isExpanded by rememberSaveable(group.title) { mutableStateOf(groupIndex == 0) }
-            val groupSelectedCount = group.items.count { it.metric == HudMetric.FPS || it.metric.key in prefs.selected }
+            val groupSelectedCount = group.items.count {
+                if (it.metric == HudMetric.FPS) osdConfig.showFps else it.metric.key in prefs.selected
+            }
 
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -533,17 +466,15 @@ internal fun HudMetricSelection(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     val first = items[i]
-                                    val isFirstPinned = first.metric == HudMetric.FPS
-                                    val isFirstSelected = isFirstPinned || first.metric.key in prefs.selected
+                                    val isFirstSelected = if (first.metric == HudMetric.FPS) osdConfig.showFps else first.metric.key in prefs.selected
                                     BentoMetricTile(
                                         item = first,
                                         isSelected = isFirstSelected,
-                                        isAlwaysPinned = isFirstPinned,
                                         accentColor = accent,
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            if (isFirstPinned) {
-                                                store.select(first.metric.key, true)
+                                            if (first.metric == HudMetric.FPS) {
+                                                store.setOsdShowFps(!osdConfig.showFps)
                                             } else {
                                                 store.select(first.metric.key, !isFirstSelected)
                                             }
@@ -553,17 +484,15 @@ internal fun HudMetricSelection(
 
                                     if (i + 1 < items.size) {
                                         val second = items[i + 1]
-                                        val isSecondPinned = second.metric == HudMetric.FPS
-                                        val isSecondSelected = isSecondPinned || second.metric.key in prefs.selected
+                                        val isSecondSelected = if (second.metric == HudMetric.FPS) osdConfig.showFps else second.metric.key in prefs.selected
                                         BentoMetricTile(
                                             item = second,
                                             isSelected = isSecondSelected,
-                                            isAlwaysPinned = isSecondPinned,
                                             accentColor = accent,
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                if (isSecondPinned) {
-                                                    store.select(second.metric.key, true)
+                                                if (second.metric == HudMetric.FPS) {
+                                                    store.setOsdShowFps(!osdConfig.showFps)
                                                 } else {
                                                     store.select(second.metric.key, !isSecondSelected)
                                                 }
@@ -580,48 +509,220 @@ internal fun HudMetricSelection(
                 }
             }
         }
+
+        // 7. Reorder Active Metrics (collapsed by default for clean vertical rhythm)
+        var showOrder by rememberSaveable { mutableStateOf(false) }
+        val activeSpecs = remember(osdConfig) { HudOsdPolicy.activeSpecs(osdConfig) }
+        if (activeSpecs.size > 1) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = colorScheme.surfaceContainer,
+                border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { showOrder = !showOrder },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Urutan Metrik OSD", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
+                            Text("Atur posisi tampil (Horizontal / Pill / Grid)", fontSize = 11.sp, color = colorScheme.onSurfaceVariant)
+                        }
+                        Icon(
+                            imageVector = if (showOrder) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (showOrder) "Tutup" else "Buka",
+                            tint = colorScheme.onSurfaceVariant
+                        )
+                    }
+                    AnimatedVisibility(visible = showOrder) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            val orderedAll = HudOsdPolicy.orderedCatalog(osdConfig.orderCsv)
+                            activeSpecs.forEachIndexed { idx, spec ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(colorScheme.surfaceContainerHigh)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "${idx + 1}. ${spec.tidyLabel} (${spec.category.shortLabel})",
+                                        fontSize = 12.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colorScheme.onSurface
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        IconButton(
+                                            onClick = {
+                                                val prevIdx = orderedAll.indexOfFirst { it.metric == spec.metric }
+                                                if (prevIdx > 0) store.setOsdOrderCsv(HudOsdPolicy.moveKey(osdConfig.orderCsv, spec.metric.key, -1))
+                                            },
+                                            enabled = idx > 0,
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Naik", modifier = Modifier.size(18.dp))
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                val curIdx = orderedAll.indexOfFirst { it.metric == spec.metric }
+                                                if (curIdx in 0 until orderedAll.lastIndex) store.setOsdOrderCsv(HudOsdPolicy.moveKey(osdConfig.orderCsv, spec.metric.key, 1))
+                                            },
+                                            enabled = idx < activeSpecs.lastIndex,
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Turun", modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun QuickPresetPill(
-    title: String,
-    icon: ImageVector,
-    accentColor: Color,
+private fun OsdSectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = colorScheme.surfaceContainer,
+        border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun OsdMiniLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+@Composable
+private fun OsdOptionChip(
+    label: String,
+    selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        shape = CircleShape,
-        color = colorScheme.surfaceContainerHigh,
-        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
-        modifier = modifier.heightIn(min = 48.dp)
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) colorScheme.primaryContainer.copy(alpha = 0.65f) else colorScheme.surfaceContainerHigh,
+        border = BorderStroke(
+            if (selected) 1.dp else 0.7.dp,
+            if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.55f)
+        ),
+        modifier = modifier.heightIn(min = 44.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(15.dp)
-            )
-            Spacer(Modifier.width(4.dp))
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
             Text(
-                text = title,
-                fontSize = 11.sp,
+                text = label,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface,
+                color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+@Composable
+private fun OsdToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+            Text(subtitle, fontSize = 10.5.sp, color = colorScheme.onSurfaceVariant, lineHeight = 13.5.sp)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colorScheme.onPrimary,
+                checkedTrackColor = colorScheme.primary,
+                uncheckedThumbColor = colorScheme.onSurfaceVariant,
+                uncheckedTrackColor = colorScheme.surfaceContainerHighest,
+                uncheckedBorderColor = colorScheme.outline
+            )
+        )
+    }
+}
+
+@Composable
+private fun OsdSliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+            Text(
+                valueText,
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = colorScheme.primary
+            )
+        }
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = colorScheme.primary,
+                activeTrackColor = colorScheme.primary,
+                inactiveTrackColor = colorScheme.surfaceContainerHighest
+            )
+        )
     }
 }
 
@@ -662,8 +763,7 @@ private fun BentoMetricTile(
     isSelected: Boolean,
     accentColor: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    isAlwaysPinned: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Surface(
@@ -703,7 +803,7 @@ private fun BentoMetricTile(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (isAlwaysPinned) "${item.unit} • Utama" else item.unit,
+                    text = item.unit,
                     fontSize = 10.5.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
@@ -713,11 +813,7 @@ private fun BentoMetricTile(
             }
 
             Icon(
-                imageVector = when {
-                    isAlwaysPinned -> Icons.Default.PushPin
-                    isSelected -> Icons.Default.CheckCircle
-                    else -> Icons.Default.RadioButtonUnchecked
-                },
+                imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                 contentDescription = if (isSelected) "Aktif" else "Nonaktif",
                 tint = if (isSelected) accentColor else colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                 modifier = Modifier.size(17.dp)

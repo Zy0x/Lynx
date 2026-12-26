@@ -8114,4 +8114,49 @@
     <string name="rc641_s_1ee78e71027d" formatted="false">Membuka batas arus adaptor hingga daya maksimum yang didukung perangkat.</string>
     <string name="rc641_s_529337c19e57" formatted="false">Mode Hyper Charge diaktifkan. Arus mengikuti batas maksimum adaptor.</string>
     <string name="rc641_s_f08f6068dd94" formatted="false">Multitasking harian responsif, anti-dimming 52°C, dan pengisian daya tetap sejuk.</string>
+
+    <string name="rc642_s_1b1a4c3aae33" formatted="false">Pin Monitor OSD</string>
+    <string name="rc642_s_a927fea192bd" formatted="false">Overlay RTSS mengapung saat bilah ditutup</string>
+    <string name="rc642_s_75b26896eca9" formatted="false">Aktifkan untuk menampilkan monitor di layar game</string>
+    <string name="rc642_s_eb5b31d2775d" formatted="false">Live Preview (Perangkat)</string>
+    <string name="rc642_s_246125eec208" formatted="false">Live Preview (Simulasi)</string>
+    <string name="rc642_s_e5a36c6d815f" formatted="false">Click-Through</string>
+    <string name="rc642_s_4bcc27dfa680" formatted="false">Mode Seret</string>
+    <string name="rc642_s_e68e9a52bb34" formatted="false">Buka Seret</string>
+    <string name="rc642_s_3c7250609986" formatted="false">Kunci Tembus</string>
+    <string name="rc642_s_562b8dd4e9c2" formatted="false">Ke Pojok</string>
+    <string name="rc642_s_bb3303f420ab" formatted="false">Atas Skill</string>
+    <string name="rc642_s_25011e7e52fc" formatted="false">Picu Spike</string>
+    <string name="rc642_s_bba2b6d9174f" formatted="false">RTSS Lengkap</string>
+    <string name="rc642_s_e5bdb4939c27" formatted="false">Esports Minimal</string>
+    <string name="rc642_s_ac40e467c666" formatted="false">Thermal &amp; Daya</string>
+    <string name="rc642_s_5cf913b5d404" formatted="false">Ghost Transparan</string>
+    <string name="rc642_s_fc1a7f599227" formatted="false">Tampilan OSD</string>
+    <string name="rc642_s_972ad8d8a503" formatted="false">Layout</string>
+    <string name="rc642_s_dc5d00209a9f" formatted="false">Vertikal</string>
+    <string name="rc642_s_4f57a1ce99e6" formatted="false">Horizontal</string>
+    <string name="rc642_s_3f8225e51bd5" formatted="false">Grid 2</string>
+    <string name="rc642_s_68c4c43334e9" formatted="false">Minimal Pill</string>
+    <string name="rc642_s_144ad8a2dd04" formatted="false">Skema Warna</string>
+    <string name="rc642_s_3fc4af692c3c" formatted="false">Ambang</string>
+    <string name="rc642_s_00706b5e9ede" formatted="false">Neon</string>
+    <string name="rc642_s_40a6b515d2dd" formatted="false">Monokrom</string>
+    <string name="rc642_s_0bf4b65953d5" formatted="false">Grafik Frametime (60 sampel)</string>
+    <string name="rc642_s_ea9676003762" formatted="false">Line</string>
+    <string name="rc642_s_ad5fb3b6084b" formatted="false">Bars</string>
+    <string name="rc642_s_8b7b7d720e70" formatted="false">Perilaku &amp; Transparansi</string>
+    <string name="rc642_s_cd39e37934a1" formatted="false">Kunci Click-Through</string>
+    <string name="rc642_s_e764fcbebc13" formatted="false">Sentuhan menembus langsung ke tombol game</string>
+    <string name="rc642_s_7e56aa9b3193" formatted="false">Grid 2-Kolom Rapi</string>
+    <string name="rc642_s_b47eb5861cb5" formatted="false">Susun metrik 5×2 sejajar dengan garis pemisah</string>
+    <string name="rc642_s_880939c65cf1" formatted="false">Zero-Chrome</string>
+    <string name="rc642_s_7968ce747f87" formatted="false">Sembunyikan header, bingkai, dan tombol tutup</string>
+    <string name="rc642_s_7dfaec62edc6" formatted="false">Tampilkan FPS</string>
+    <string name="rc642_s_4ee515e6850f" formatted="false">Dapat dimatikan jika hanya memantau suhu/daya</string>
+    <string name="rc642_s_32b7b30f3648" formatted="false">Skala Teks</string>
+    <string name="rc642_s_9a75549b7140" formatted="false">Opasitas Latar</string>
+    <string name="rc642_s_c6b3f1a2185b" formatted="false">Opasitas Teks / Watermark</string>
+    <string name="rc642_s_10bc25fc3ee8" formatted="false">Reset Posisi OSD</string>
+    <string name="rc642_s_3765973b8049" formatted="false">Urutan Metrik OSD</string>
+    <string name="rc642_s_322cc219e456" formatted="false">Atur posisi tampil (Horizontal / Pill / Grid)</string>
 </resources>

@@ -1,3 +1,16 @@
+# Lynx [Modular RTSS Pin Monitor OSD & 1:1 Live Game Preview] 7.0.0-RC642
+Released on: 2026-12-26
+> Bundled `lynxd v0.5.0 (7.0.0-RC642 rev=1334)` — V7 Locked (SHA-256: 137c8be92587403686224e2bfc48845b1749232ede368bdb7e73a1ea7740b091)
+
+### Perbaikan & Optimasi Terbaru
+- **Lynx Pin Monitor OSD Modular (RivaTuner / MangoHud) — HUD Sidebar Tidak Diubah (`HudOsdPolicy.kt`, `HudRtssOsdContent.kt`, `HudRtssOsdWindow.kt`, `HudPreferences.kt`)**:
+  - Memisahkan overlay Pin Monitor menjadi window `TYPE_APPLICATION_OVERLAY` independen dengan **`FLAG_NOT_TOUCHABLE` click-through** bawaan sehingga sentuhan menembus langsung ke tombol game tanpa mengganggu sentuhan sidebar.
+  - Menyediakan **4 preset** (`RTSS Lengkap`, `Esports Minimal`, `Thermal & Daya`, `Ghost Transparan`), **4 layout** (`Vertikal 5×2 sejajar`, `Horizontal`, `Grid 2`, `Minimal Pill`), **3 skema warna** (`Ambang`, `Neon`, `Monokrom`), **sparkline frametime 60 sampel** (`Off` / `Line` / `Bars`), skala **`0.55×–1.40×`**, opasitas latar **`0%–90%`**, opasitas teks/watermark **`35%–100%`**, `Zero-Chrome`, opsi tampilkan/sembunyikan `FPS`, serta pengurutan ulang metrik.
+  - `HudMiniOverlay` disederhanakan menjadi `SidekickEdgeTab` bersih tanpa kapsul `HorizontalPager` duplikat; tata letak/tab/dock **HUD Sidebar** dibiarkan utuh sesuai permintaan pengguna.
+- **Live Game Preview 1:1 Interaktif di Pengaturan Pin Monitor (`HudLivePreviewStage.kt`, `HudMiniSettings.kt`)**:
+  - Merender Composable `HudRtssOsdContent` yang sama persis di atas panggung game 20:9 interaktif (langit terang uji kontras Ghost, horizon & grid arena, mini-radar berputar, crosshair, joystick, dan tombol `ATK / Q / E / ULT` yang bisa diklik tembus langsung saat `Click-Through` aktif atau diseret saat dibuka), memakai data live perangkat saat layanan HUD aktif dengan fallback simulasi & tombol `Picu Spike`.
+- **Unit Test & Paritas EN/ID**: Menambahkan `HudOsdPolicyTest` dan sinkronisasi penuh string EN/ID (`rc642_s_*`).
+
 # Lynx [Hyper Charge Label Disambiguation & RTSS Preview HiDPI Canvas Fix] 7.0.0-RC641
 Released on: 2026-12-26
 > Bundled `lynxd v0.5.0 (7.0.0-RC641 rev=1333)` — V7 Locked (`SHA-256: bad1f4f8f5abe692d0a240d45dc03967c2bcf21e75598e953efb3811fbb360fd`)

@@ -8090,4 +8090,49 @@
     <string name="rc641_s_1ee78e71027d" formatted="false">Opens adapter current limit up to the maximum power supported by the device.</string>
     <string name="rc641_s_529337c19e57" formatted="false">Hyper Charge mode enabled. Current follows maximum adapter limit.</string>
     <string name="rc641_s_f08f6068dd94" formatted="false">Responsive daily multitasking, 52°C anti-dimming, and cool charging.</string>
+
+    <string name="rc642_s_1b1a4c3aae33" formatted="false">Pin Monitor OSD</string>
+    <string name="rc642_s_a927fea192bd" formatted="false">RTSS overlay floats while the bar is closed</string>
+    <string name="rc642_s_75b26896eca9" formatted="false">Enable to show the monitor over games</string>
+    <string name="rc642_s_eb5b31d2775d" formatted="false">Live Preview (Device)</string>
+    <string name="rc642_s_246125eec208" formatted="false">Live Preview (Simulated)</string>
+    <string name="rc642_s_e5a36c6d815f" formatted="false">Click-Through</string>
+    <string name="rc642_s_4bcc27dfa680" formatted="false">Drag Mode</string>
+    <string name="rc642_s_e68e9a52bb34" formatted="false">Unlock Drag</string>
+    <string name="rc642_s_3c7250609986" formatted="false">Lock Pass-Through</string>
+    <string name="rc642_s_562b8dd4e9c2" formatted="false">To Corner</string>
+    <string name="rc642_s_bb3303f420ab" formatted="false">Over Skills</string>
+    <string name="rc642_s_25011e7e52fc" formatted="false">Trigger Spike</string>
+    <string name="rc642_s_bba2b6d9174f" formatted="false">RTSS Full</string>
+    <string name="rc642_s_e5bdb4939c27" formatted="false">Esports Minimal</string>
+    <string name="rc642_s_ac40e467c666" formatted="false">Thermal &amp; Power</string>
+    <string name="rc642_s_5cf913b5d404" formatted="false">Transparent Ghost</string>
+    <string name="rc642_s_fc1a7f599227" formatted="false">OSD Appearance</string>
+    <string name="rc642_s_972ad8d8a503" formatted="false">Layout</string>
+    <string name="rc642_s_dc5d00209a9f" formatted="false">Vertical</string>
+    <string name="rc642_s_4f57a1ce99e6" formatted="false">Horizontal</string>
+    <string name="rc642_s_3f8225e51bd5" formatted="false">2-Col Grid</string>
+    <string name="rc642_s_68c4c43334e9" formatted="false">Minimal Pill</string>
+    <string name="rc642_s_144ad8a2dd04" formatted="false">Color Scheme</string>
+    <string name="rc642_s_3fc4af692c3c" formatted="false">Threshold</string>
+    <string name="rc642_s_00706b5e9ede" formatted="false">Neon</string>
+    <string name="rc642_s_40a6b515d2dd" formatted="false">Monochrome</string>
+    <string name="rc642_s_0bf4b65953d5" formatted="false">Frametime Graph (60 samples)</string>
+    <string name="rc642_s_ea9676003762" formatted="false">Line</string>
+    <string name="rc642_s_ad5fb3b6084b" formatted="false">Bars</string>
+    <string name="rc642_s_8b7b7d720e70" formatted="false">Behavior &amp; Transparency</string>
+    <string name="rc642_s_cd39e37934a1" formatted="false">Lock Click-Through</string>
+    <string name="rc642_s_e764fcbebc13" formatted="false">Touches pass straight through to game controls</string>
+    <string name="rc642_s_7e56aa9b3193" formatted="false">Tidy 2-Col Grid</string>
+    <string name="rc642_s_b47eb5861cb5" formatted="false">Align metrics 5×2 with a clean divider spine</string>
+    <string name="rc642_s_880939c65cf1" formatted="false">Zero-Chrome</string>
+    <string name="rc642_s_7968ce747f87" formatted="false">Hide header, frame, and close button</string>
+    <string name="rc642_s_7dfaec62edc6" formatted="false">Show FPS</string>
+    <string name="rc642_s_4ee515e6850f" formatted="false">Can be turned off when only watching thermals/power</string>
+    <string name="rc642_s_32b7b30f3648" formatted="false">Text Scale</string>
+    <string name="rc642_s_9a75549b7140" formatted="false">Background Opacity</string>
+    <string name="rc642_s_c6b3f1a2185b" formatted="false">Text / Watermark Opacity</string>
+    <string name="rc642_s_10bc25fc3ee8" formatted="false">Reset OSD Position</string>
+    <string name="rc642_s_3765973b8049" formatted="false">OSD Metric Order</string>
+    <string name="rc642_s_322cc219e456" formatted="false">Customize order (Horizontal / Pill / Grid)</string>
 </resources>

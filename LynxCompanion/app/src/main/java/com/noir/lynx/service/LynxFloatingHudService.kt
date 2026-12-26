@@ -47,6 +47,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     private var stoppedForAutoExit = false
     private var params: WindowManager.LayoutParams? = null
     private var autoSkipWindow: HudAutoSkipWindow? = null
+    private var rtssOsdWindow: HudRtssOsdWindow? = null
     private var dragStartY = 0
     private var comboRecorderWindow: com.noir.lynx.feature.hud.overlay.HudComboRecorderWindow? = null
     private var comboTriggersOverlay: com.noir.lynx.feature.hud.overlay.HudComboTriggersOverlay? = null
@@ -268,6 +269,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         createOverlay()
         createAutoSkipOverlay()
         createMagicPinOverlay()
+        createRtssOsdOverlay()
         scope.launch {
             preferences.changes.collect { p ->
                 pinMiniFpsFlow.value = p.pinned
@@ -539,6 +541,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         com.noir.lynx.feature.floating.StandaloneApps.viewportChanged()
         clamp()
         autoSkipWindow?.updateBounds()
+        rtssOsdWindow?.updateBounds()
     }
 
     private fun publishSidebarBounds() {
@@ -695,6 +698,23 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         }
     }
 
+    private fun createRtssOsdOverlay() {
+        val visible = combine(interactive, pinMiniFpsFlow, activeModeFlow) { isInteractive, isPinned, mode ->
+            isInteractive && isPinned && mode == 0
+        }.distinctUntilChanged()
+        rtssOsdWindow = HudRtssOsdWindow(
+            context = this,
+            scope = scope,
+            lifecycle = this,
+            savedState = this,
+            snapshotFlow = rendered,
+            preferencesStore = preferences,
+            localeVersion = localeVersion,
+            visible = visible,
+            onHideRequested = { preferences.pin(false) }
+        )
+    }
+
     private fun createOverlay() {
         val pref = getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE)
         val initial = getSavedHandleYFraction()
@@ -723,7 +743,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         val host = HudSidebarHostView(
             context = this,
             sidebar = { activeModeFlow.value == 0 }, expanded = { open.value }, right = { dockRight.value },
-            paged = { pinMiniFpsFlow.value && HudMiniPolicy.metrics(preferences.read().selected).size > 1 },
+            paged = { false },
             onOpen = { open.value = it }, onDragStart = { dragStartY = params?.y ?: safeTop },
             onDrag = { _, dy, rawX ->
                 val p = params
@@ -870,11 +890,10 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             ) {
             val mode by activeModeFlow.collectAsState()
             val expanded by open.collectAsState()
-            val pinned by pinMiniFpsFlow.collectAsState()
             val isDockRight by dockRight.collectAsState()
 
-            if (mode == 0 && !expanded && !pinned) {
-                // Ultra-low-overhead collapsed edge handle: subscribes to zero telemetry or controller flows (0 frames/min).
+            if (mode == 0 && !expanded) {
+                // Ultra-low-overhead collapsed edge handle: pinned RTSS OSD runs in its own click-through window.
                 HudTheme {
                     SidekickEdgeTab(dockRight = isDockRight)
                 }
@@ -1002,6 +1021,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         if (!open.value) params?.y = safeTop + (safeHeight * getSavedHandleYFraction()).roundToInt()
         view?.post { clamp(); params?.let { p -> runCatching { windows.updateViewLayout(view, p) } } }
         autoSkipWindow?.updateBounds()
+        rtssOsdWindow?.updateBounds()
     }
 
     private fun stopHudByUser() {
@@ -1062,6 +1082,8 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         }
         autoSkipWindow?.close()
         autoSkipWindow = null
+        rtssOsdWindow?.close()
+        rtssOsdWindow = null
         comboRecorderWindow?.close()
         comboRecorderWindow = null
         comboTriggersOverlay?.close()
