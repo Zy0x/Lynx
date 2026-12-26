@@ -172,7 +172,7 @@ import kotlinx.coroutines.flow.update
             val ok = LynxRepository.applyGovernorPreset(preset, policyId)
             if (ok) {
                 val label = when (preset) {
-                    "esports" -> "Esports (Ultra Latensi Rendah)"
+                    "esports" -> "Responsif Maksimal (Latensi Rendah)"
                     "responsive" -> "Responsif (Agresif)"
                     "powersave" -> "Hemat Daya (Efisiensi)"
                     "oem" -> "Bawaan OEM"

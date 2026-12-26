@@ -100,7 +100,7 @@
     <string name="battery_mode_standard_desc" formatted="false">Factory OEM regulation balances charging speed and thermal control.</string>
     <string name="battery_mode_hyper" formatted="false">Hyper</string>
     <string name="battery_mode_hyper_sub" formatted="false">Full Power</string>
-    <string name="battery_mode_hyper_desc" formatted="false">Requests full power without a hardcoded cap, allowing the adapter and hardware to reach their potential.</string>
+    <string name="battery_mode_hyper_desc" formatted="false">Uses the highest charging current supported by the adapter and device.</string>
     <string name="battery_mode_custom" formatted="false">Custom</string>
     <string name="battery_mode_custom_sub" formatted="false">Manual mA</string>
     <string name="battery_mode_custom_desc" formatted="false">Set a precise current limit for your needs.</string>
@@ -140,19 +140,19 @@
     <string name="battery_protection_bypass_title" formatted="false">Battery Protection &amp; Direct Power</string>
     <string name="battery_bypass_switch" formatted="false">Direct Power to Phone (Bypass)</string>
     <string name="battery_bypass_desc" formatted="false">Routes charger power directly to the phone without charging the battery. Useful while gaming to reduce phone heat and battery wear.</string>
-    <string name="battery_bypass_plug_required_toast">⚠️ Connect charger first! Bypass Charging requires adapter power to keep motherboard running.</string>
-    <string name="battery_bypass_unplugged_sublabel">⚠️ Connect charger to activate Bypass</string>
+    <string name="battery_bypass_plug_required_toast">Connect charger first! Bypass Charging requires adapter power to keep motherboard running.</string>
+    <string name="battery_bypass_unplugged_sublabel">Connect charger to activate Bypass</string>
     <string name="battery_smart_charge_limit" formatted="false">Smart Charging Limit</string>
     <string name="battery_smart_limit_switch_desc" formatted="false">Limit battery charging to a specific percentage to extend battery lifespan.</string>
     <string name="battery_smart_limit_disabled_note" formatted="false">Disabled (Standard charging up to 100%)</string>
     <string name="battery_smart_limit_dialog_title" formatted="false">Smart Charging Limit Confirmation</string>
-    <string name="battery_smart_limit_dialog_desc" formatted="false">Smart Charging Limit stops charging at your chosen percentage to prolong battery health.\n\n⚠️ Hardware Compatibility Notice:\n\n• Dual-Path Devices (Dedicated Bypass IC / ROG Phone, Infinix Bypass, Black Shark, Sony): Equipped with a physical hardware switch routing charger power directly to the motherboard without charging the battery (0 mA, zero battery drain).\n\n• Single-Path Devices (Redmi Note 7, Xiaomi/POCO standard, &amp; most phones): Use a unified PMIC line without a dedicated bypass switch.\n- When actively used (screen ON / gaming / high load), system consumption (350–700mA) exceeds the restricted charger current. The battery will continue draining (tekor), dropping in percentage, and triggering continuous on/off flapping cycles.\n\n💡 Recommendations for Single-Path Devices:\n• Overnight Charging: Set slider to 100% (AutoCut) so charging terminates naturally and safely while sleeping.\n• Gaming While Plugged In: Use Cool Charging Mode (~1200–1500mA) in the Fast Charging tab to maintain low thermals without battery drain.\n\nDo you understand this hardware behavior and wish to proceed?</string>
+    <string name="battery_smart_limit_dialog_desc" formatted="false">Smart Charging Limit stops charging at your selected percentage to help preserve battery health.\n\n• Dual-Path devices (dedicated bypass IC): Adapter power routes directly to the motherboard without charging the battery cell.\n• Single-Path devices (shared PMIC without a bypass IC): Under active screen or gaming load, power draw may exceed input current, causing percentage drops and repeated stop/resume cycles. For overnight charging, set the limit to 100% or use a cool charging mode while gaming.\n\nContinue enabling this feature?</string>
     <string name="battery_bypass_dialog_title" formatted="false">Motherboard Bypass Confirmation</string>
-    <string name="battery_bypass_dialog_desc" formatted="false">Motherboard Bypass forces charging to stop and routes power directly to phone hardware.\n\n⚠️ Single-Path Hardware Notice:\nDevices without a dedicated physical bypass IC (such as Redmi Note 7) cannot isolate power rails. Enabling bypass will completely cut off adapter input, causing the device to run solely on battery power (Discharging).\n\nDo you understand this and wish to proceed?</string>
+    <string name="battery_bypass_dialog_desc" formatted="false">Bypass Charging stops charging current to the battery cell.\n\nNotice for Single-Path devices (without a dedicated physical bypass IC): power rails cannot be isolated, so enabling bypass may completely cut adapter input and run the device solely on battery power.\n\nContinue enabling this feature?</string>
     <string name="action_understand_activate" formatted="false">Understand &amp; Enable</string>
     <string name="battery_smart_limit_full" formatted="false">100% (Full &amp; AutoCut)</string>
     <string name="battery_smart_limit_bypass">%1$d%% (Direct Bypass)</string>
-    <string name="battery_smart_charge_limit_desc" formatted="false">Stops charging the battery cell at your selected level (50%–100%) and routes power directly to the phone. A smart 3% hysteresis buffer (for example, an 80% limit stops at 80% and resumes at 77%) prevents repeated connect/disconnect cycles.</string>
+    <string name="battery_smart_charge_limit_desc" formatted="false">Stop charging at your selected percentage (50–100%) with a 3% hysteresis buffer to avoid frequent stop/resume cycling.</string>
     <string name="battery_night_sleep_guard" formatted="false">Gentle Night Charging (23:00–06:00)</string>
     <string name="battery_night_sleep_guard_desc" formatted="false">Automatically switches to a gentle 1.5A current while you sleep to keep the battery below 30°C and avoid stress from high current.</string>
     <string name="battery_thermal_protection_banner" formatted="false">Thermal Protection: The system will reduce current if the battery temperature gets too high.</string>
@@ -1084,7 +1084,7 @@
     <string name="dynamic_armpll_power_saving">ARMPLL mode enabled (power saving)</string>
     <string name="dynamic_armpll_performance">ARMPLL mode disabled (performance)</string>
     <string name="cpu_parking_unpark_all">Unpark all cores (anti-stutter)</string>
-    <string name="cpu_idle_preset_gaming">Gaming (zero latency)</string>
+    <string name="cpu_idle_preset_gaming">Gaming (Low Latency)</string>
     <string name="cpu_idle_preset_battery">Battery saver (deep sleep)</string>
     <string name="cpu_idle_preset_balanced">Balanced default</string>
     <string name="cpu_parking_park_big">Park big cores (save power)</string>
@@ -7927,4 +7927,159 @@
     <string name="rc639_dyn_tab_empty_data">%1$s: empty / not exposed by device</string>
     <string name="rc639_dyn_dump_msg">Kernel Tuning Dump: %1$s</string>
     <string name="rc639_dyn_preview_trunc">\n\n... (First %1$s chars preview — Copy/Share File/Save exports 100%% full content)</string>
+
+    <string name="rc640_s_a03183318a11" formatted="false">Disabled: Reduces shader wake delay (higher power draw)</string>
+    <string name="rc640_s_d2baf2a41e93" formatted="false"># CHARGING &amp; BATTERY CAPACITY BENCHMARK REPORT</string>
+    <string name="rc640_s_07fdb1ef3f2b" formatted="false">## 1. Charging Performance Summary</string>
+    <string name="rc640_s_8e0ac260183c" formatted="false">## 1. Session Performance Summary</string>
+    <string name="rc640_s_801f4bb3d54d" formatted="false">## 2. Actual Capacity vs OEM Label Audit</string>
+    <string name="rc640_s_94ae668e804c" formatted="false">## 3. Stage Timing Milestones</string>
+    <string name="rc640_s_c6dc1607bdd2" formatted="false">- **Battery Status**: **HIGH DEGRADATION DETECTED / BELOW STANDARD CAPACITY**</string>
+    <string name="rc640_s_354aa627a546" formatted="false">Multi-Stage Adaptive Current Limit</string>
+    <string name="rc640_s_79ced08df379" formatted="false">Charge Slowdown (≥80%)</string>
+    <string name="rc640_s_f6599a8926b3" formatted="false">Frame pacing recorder, 1% low calculation &amp; drop analysis</string>
+    <string name="rc640_s_cf58d27aba0f" formatted="false">Profiler &amp; Frame Pacing</string>
+    <string name="rc640_s_cd6e78d31e31" formatted="false">## 1. Frame Pacing Metrics Analysis (SurfaceFlinger)</string>
+    <string name="rc640_s_5daceff889f9" formatted="false">## 2. Device Telemetry During Test</string>
+    <string name="rc640_s_cb178646fb88" formatted="false">Very Stable — Consistent frame pacing</string>
+    <string name="rc640_s_83c9f004a9a7" formatted="false">1 Min</string>
+    <string name="rc640_s_f9d01f382349" formatted="false">2 Min</string>
+    <string name="rc640_s_c4a623b812f2" formatted="false">Good — Stable frame pacing</string>
+    <string name="rc640_s_05aa90f60490" formatted="false">JANK FRAMES</string>
+    <string name="rc640_s_fe830a6d3dd3" formatted="false">FRAMETIME JITTER</string>
+    <string name="rc640_s_88a3b889112a" formatted="false">MIN LATENCY</string>
+    <string name="rc640_s_435af01277a2" formatted="false">MAX SPIKE</string>
+    <string name="rc640_s_9df0a887ee98" formatted="false">MEDIAN FRAMETIME</string>
+    <string name="rc640_s_5af9da279a40" formatted="false">SELECT TEST DURATION</string>
+    <string name="rc640_s_394287e17ef9" formatted="false">Average CPU</string>
+    <string name="rc640_s_6925eff1c0ae" formatted="false">Average GPU</string>
+    <string name="rc640_s_2908716ab480" formatted="false">LIVE BENCHMARK STUDIO</string>
+    <string name="rc640_s_6cefc2a1a8d2" formatted="false">DEVICE TELEMETRY DURING TEST</string>
+    <string name="rc640_s_f749f39507b2" formatted="false">LYNX BENCHMARK REPORT</string>
+    <string name="rc640_s_68e53866286a" formatted="false">FAST</string>
+    <string name="rc640_s_4b6f2b330d48" formatted="false">FAST CHARGING</string>
+    <string name="rc640_s_5141830a2240" formatted="false">FULL POWER CHARGING</string>
+    <string name="rc640_s_c1700df540dc" formatted="false">FULL</string>
+    <string name="rc640_s_0a4fd2e7cf95" formatted="false">Full Charge</string>
+    <string name="rc640_s_29dff3a7f5e1" formatted="false">Follows maximum adapter limit</string>
+    <string name="rc640_s_f8dfe87d5e8a" formatted="false">Full Power</string>
+    <string name="rc640_s_33b84435f6d6" formatted="false">System Default (OEM)</string>
+    <string name="rc640_s_9200d4323e1b" formatted="false">Gaming &amp; Fast Response</string>
+    <string name="rc640_s_ab973e750c6c" formatted="false">Extra Power Saver</string>
+    <string name="rc640_s_6b97d07f1e6b" formatted="false">Low-latency priority, performance core allocation for games, and active scheduler boost.</string>
+    <string name="rc640_s_631ddddeb4f0" formatted="false">Prioritize deep CPU sleep states, park performance cores, and reduce power allocation.</string>
+    <string name="rc640_s_bac72c3fac9d" formatted="false">Balanced Daily</string>
+    <string name="rc640_s_779ea841d4e8" formatted="false">Default Android system controls scheduling and power management.</string>
+    <string name="rc640_s_5ce0fcc13ea4" formatted="false">No persistent global CPU boost; governor stays dynamic with light acceleration on active apps.</string>
+    <string name="rc640_s_18018edbdabf" formatted="false">Kernel Engine</string>
+    <string name="rc640_s_15c2c48ebba1" formatted="false">Initial Standby</string>
+    <string name="rc640_s_4e19ac81418e" formatted="false">Automatic Mode Active</string>
+    <string name="rc640_s_bdb641dbd75a" formatted="false">Default Qualcomm Adreno governor that adjusts frequency based on GPU load via TrustZone.</string>
+    <string name="rc640_s_adc1bdbc72f5" formatted="false">msm-adreno-tz (TrustZone)</string>
+    <string name="rc640_s_3040969a9104" formatted="false">Peak Frequency</string>
+    <string name="rc640_s_a3c637de9bec" formatted="false">Frame Recovery (FPSGO Rescue)</string>
+    <string name="rc640_s_b9f7e8ea3efe" formatted="false">Kernel-level saturation, contrast, and brightness tuning</string>
+    <string name="rc640_s_fa1b6cc6a276" formatted="false">Apply calibration values to the display panel</string>
+    <string name="rc640_s_5280e5dfc8ed" formatted="false">KERNEL PANIC / WATCHDOG DETECTED</string>
+    <string name="rc640_s_c32989da0793" formatted="false">NORMAL BOOT</string>
+    <string name="rc640_s_ceb94fad5967" formatted="false">Automation Standby • Lynx</string>
+    <string name="rc640_s_34dbc38698dc" formatted="false">Enable Extreme</string>
+    <string name="rc640_s_be2eff4e1cc8" formatted="false">Extreme Mode — Safety Warning</string>
+    <string name="rc640_s_2258c7e2bcce" formatted="false">Extreme Mode locks CPU &amp; GPU to maximum frequencies and disables OEM thermal protections. Recommended ONLY with an external cooler.\n\nUse without active cooling may degrade the battery and SoC permanently.</string>
+    <string name="rc640_s_47ac36a7975f" formatted="false">Running in Standalone Root Mode. Install the Lynx root module to enable background automation &amp; charging bypass.</string>
+    <string name="rc640_s_d108106f5edc" formatted="false">Lynx Module Not Installed</string>
+    <string name="rc640_s_3679a1cba342" formatted="false">Install Lynx Module Now</string>
+    <string name="rc640_s_9c6d0d3cf8ad" formatted="false">Extreme (Unrestricted)</string>
+    <string name="rc640_s_3fd713bfdc3c" formatted="false">CFS latency 3 ms, migration 50 µs, uclamp 512, RT throttling disabled (-1), and C-State sleep disabled.</string>
+    <string name="rc640_s_e4b8bc217e68" formatted="false">Fast ramp-up, task latency 4 ms, preemption 0.75 ms, migration 200 µs, uclamp 128. Responsive for gaming with controlled thermals.</string>
+    <string name="rc640_s_7ddedb2c7712" formatted="false">Gaming Auto-Limit: Adaptive Current Cap (1500–1700 mA real-time).</string>
+    <string name="rc640_s_18bb0f19d34e" formatted="false">Charge Limit disabled (normal charging up to 100%).</string>
+    <string name="rc640_s_e255ffba9951" formatted="false">Failed to enable OEM fast charging</string>
+    <string name="rc640_s_c0a4d78e6b25" formatted="false">Full Charge enabled. Current follows maximum adapter limit.</string>
+    <string name="rc640_s_d48c95e66586" formatted="false">OEM fast charging disabled (Standard Mode)</string>
+    <string name="rc640_s_80ab2a4146e3" formatted="false">Gaming (Low Latency)</string>
+    <string name="rc640_s_67fa1f17f815" formatted="false">Max Responsive (Low Latency)</string>
+    <string name="rc640_s_98995f3157e3" formatted="false">Automatic Mode active: system adjusts profile based on load.</string>
+    <string name="rc640_s_ecdd01ec9bb5" formatted="false">720p Render Mode active</string>
+    <string name="rc640_s_5947e817494a" formatted="false">900p Render Mode active</string>
+    <string name="rc640_s_bdc667d5d9a7" formatted="false">Low Latency (All Active)</string>
+    <string name="rc640_s_62f5d76e9c83" formatted="false">Installing Lynx module...\n</string>
+    <string name="rc640_s_02e085eb1369" formatted="false">Lynx module installed!</string>
+    <string name="rc640_s_cb1fdd0c3831" formatted="false">Kernel Console Log Disabled (Printk)</string>
+    <string name="rc640_s_8ac93c1f4cb3" formatted="false">Suggestion: Codec Mismatch Detected</string>
+    <string name="rc640_s_6a3c092b3770" formatted="false">Enable GED load prediction to scale GPU clock proactively</string>
+    <string name="rc640_s_0894500ae309" formatted="false">RAM threshold to start background writeback</string>
+    <string name="rc640_s_8a7f8c70e4c1" formatted="false">RAM limit before forcing writes to storage</string>
+    <string name="rc640_s_90731b94cdc5" formatted="false">Dirty Expire</string>
+    <string name="rc640_s_1945adf2882f" formatted="false">Dirty Ratio</string>
+    <string name="rc640_s_5dbe5784cd04" formatted="false">Dirty Writeback</string>
+    <string name="rc640_s_7de562eb54df" formatted="false">Disk Writeback (Dirty Pages)</string>
+    <string name="rc640_s_5b1e46dc73c1" formatted="false">Check interval for unwritten data in RAM</string>
+    <string name="rc640_s_eccef5fb5d9a" formatted="false">Delay between scans to save CPU</string>
+    <string name="rc640_s_03ceca12dfc1" formatted="false">KSM Pages to Scan</string>
+    <string name="rc640_s_f1d7934b7efc" formatted="false">KSM Sleep Interval</string>
+    <string name="rc640_s_f073ae8853f4" formatted="false">Uses standard Linux page reclaim</string>
+    <string name="rc640_s_d9e67a95ceeb" formatted="false">Merges identical RAM pages to save memory</string>
+    <string name="rc640_s_47d4c1113764" formatted="false">Keeps frequently used apps resident in RAM</string>
+    <string name="rc640_s_ab067e7849fe" formatted="false">Multi-Gen LRU (MGLRU)</string>
+    <string name="rc640_s_80ee6c23c9e8" formatted="false">Hide Disk Writeback</string>
+    <string name="rc640_s_217e3df9c1cb" formatted="false">Maximum age of queued RAM data before flush</string>
+    <string name="rc640_s_b21885f90750" formatted="false">FQ-CoDel Queue</string>
+    <string name="rc640_s_c1a5daf26265" formatted="false">Enables direct kernel touch acceleration: PerfMgr Touch Boost on MediaTek, and Input Boost &amp; devfreq on Snapdragon.</string>
+    <string name="rc640_s_bebe261e0184" formatted="false">Controls thermal sensor integration with frequency tables across three kernel points: PPM_POLICY_THERMAL, EARA Thermal, and FPSGO CPU cap.</string>
+    <string name="rc640_s_0fee042e52dc" formatted="false">Disables MediaTek automatic power/current limiters (DLPT, CFP, Imax, low battery) and enables SYS_BOOST.</string>
+    <string name="rc640_s_b688d0844711" formatted="false">Unrestricted</string>
+    <string name="rc640_s_8a8e18c28941" formatted="false">Frequency Boost</string>
+    <string name="rc640_s_e3a10042ffe4" formatted="false">Disable Clock Gating (HWCG)</string>
+    <string name="rc640_s_154713b32cda" formatted="false">Standalone App</string>
+    <string name="rc640_s_3e98674157f4" formatted="false">• Overrides only change kernel values for the current session and do not modify MountX config or database.\n• When MountX restarts or the device reboots, MountX rules revert to default unless updated in MountX.</string>
+    <string name="rc640_s_2225926d2471" formatted="false">Thermal Bypass (Safety Cap)</string>
+    <string name="rc640_s_47d5ac9abe44" formatted="false">Enable Thermal Bypass (Safety Cap, 75°C)?</string>
+    <string name="rc640_s_986b388cac70" formatted="false">The 75°C limit enables Thermal Bypass (Safety Cap) and disables OEM software throttling. External cooling is recommended.</string>
+    <string name="rc640_s_497852e2576f" formatted="false">Bypass</string>
+    <string name="rc640_s_9132f66d106d" formatted="false">AnyKernel3 &amp; Partition Backups</string>
+    <string name="rc640_s_637437a9dc21" formatted="false">VPU Engine &amp; OMX/C2 Mode</string>
+    <string name="rc640_s_6bda3d5f97f0" formatted="false">FPS &amp; Frame Pacing Profiler</string>
+    <string name="rc640_s_0895d3219c49" formatted="false">Fuel Gauge Test &amp; Audit</string>
+    <string name="rc640_s_c7d14ae24af8" formatted="false">FPS &amp; Frame Pacing</string>
+    <string name="rc640_s_9445cd47a191" formatted="false">Audio &amp; Haptics</string>
+    <string name="rc640_s_e5c48b3ff878" formatted="false">Battery &amp; Charging</string>
+    <string name="rc640_s_8a7a0741b091" formatted="false">Charging Bypass &amp; Fast Charge</string>
+    <string name="rc640_s_3d2acccb6895" formatted="false">Game Extensions</string>
+    <string name="rc640_s_61acd8a4ad8d" formatted="false">GPU &amp; Display</string>
+    <string name="rc640_s_c7f956e84cfe" formatted="false">Low-Latency MMAP, DAC Gain &amp; Haptics</string>
+    <string name="rc640_s_5a1931fb5d80" formatted="false">Memory &amp; Storage</string>
+    <string name="rc640_s_0fde69e1c430" formatted="false">Game Overlay &amp; Live Telemetry</string>
+    <string name="rc640_s_6d924f580025" formatted="false">Game Overlay (HUD)</string>
+    <string name="rc640_s_9759a5114eca" formatted="false">Live Sensors, Trip Points &amp; Bypass</string>
+    <string name="rc640_s_e8ba635bd16f" formatted="false">System &amp; Kernel</string>
+    <string name="rc640_s_8cbe24e2afa6" formatted="false">Advanced Sysfs, Printk &amp; Kernel Security</string>
+    <string name="rc640_s_add3119c6da0" formatted="false">Wi-Fi CAM, TCP Congestion &amp; DNS</string>
+    <string name="rc640_s_3ce307524e73" formatted="false">Thermal bypass &amp; maximum clock</string>
+    <string name="rc640_s_cdc59dda1714" formatted="false">CPU Big (Performance)</string>
+    <string name="rc640_s_0e025f33e677" formatted="false">CPU Little (Efficiency)</string>
+    <string name="rc640_s_fe8cc6339251" formatted="false">Responsive daily multitasking, 52°C anti-dimming, adaptive charging that stays cool.</string>
+    <string name="rc640_s_bb8950680300" formatted="false">Audio Calibration</string>
+    <string name="rc640_s_6933d4dd456f" formatted="false">Display &amp; Anti-Dimming</string>
+    <string name="rc640_s_0cada1855c7b" formatted="false">Display Monitor</string>
+    <string name="rc640_s_37d425354f26" formatted="false">Thermal Notifications</string>
+    <string name="rc640_s_2dd5aca0efe3" formatted="false">Custom Parameters</string>
+    <string name="rc640_s_4eb5c5923a68" formatted="false">Battery Charging</string>
+    <string name="rc640_s_5a9486d68410" formatted="false">Emergency Protection</string>
+    <string name="rc640_s_bcd8c0167556" formatted="false">GPU Throttling</string>
+    <string name="rc640_s_72afd253ecdf" formatted="false">Virtual Governor</string>
+    <string name="rc640_dyn_wakelock_updated">Wakelocks updated (%1$s sources)</string>
+    <string name="rc640_dyn_charge_limit_on">Charge Limit enabled (%1$s%%).</string>
+    <string name="rc640_dyn_adaptive_recover">Adaptive • Restores to %1$s</string>
+    <string name="rc640_dyn_bench_hdr"># DEVICE PROFILING &amp; FRAME PACING REPORT — SESSION #%1$s</string>
+    <string name="rc640_dyn_bat_hdr"># CHARGING BENCHMARK REPORT — SESSION #%1$s</string>
+    <string name="rc640_dyn_bat_normal">- **Battery Status**: **NORMAL BATTERY CONDITION (%1$s%%)**</string>
+    <string name="rc640_dyn_bat_lab_cap">Measured capacity %1$s mAh (~%2$s%%). Adaptive current limit protects battery from overheating.</string>
+    <string name="rc640_dyn_frametime_dist">FRAMETIME DISTRIBUTION (%1$s FRAMES)</string>
+    <string name="rc640_dyn_ged_mode_desc">Mali GPU frequency scaling mode via MediaTek GED driver (level %1$s).</string>
+    <string name="rc640_dyn_ged_mode_lbl">GED Mode %1$s</string>
+    <string name="rc640_dyn_mod_installed">Lynx module %1$s (rev %2$s, SoC: %3$s) installed &amp; activated without reboot!</string>
+    <string name="rc640_dyn_ping_high">Ping spiked (+%1$s ms) — consider enabling FQ-CoDel</string>
+    <string name="rc640_dyn_zram_pull_ok">ZRAM used %1$s (%2$s MB). Free RAM %3$s (%4$s MB) is sufficient (512 MB reserve).\n\nData will move back to physical RAM and ZRAM will be cleared.</string>
+    <string name="rc640_dyn_zram_pull_low">Free RAM %1$s (%2$s MB) is not enough to pull %3$s (%4$s MB) from ZRAM (512 MB reserve required).\n\nFree up RAM first.</string>
 </resources>

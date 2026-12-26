@@ -61,7 +61,7 @@ fun StandaloneModuleBanner(onInstallModule: () -> Unit) {
                     )
                 }
                 Text(
-                    text = "Modul Lynx Deity Belum Terpasang",
+                    text = "Modul Lynx Belum Terpasang",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = AccentOrange
@@ -69,14 +69,14 @@ fun StandaloneModuleBanner(onInstallModule: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Berjalan dalam Mode Root Mandiri. Untuk mengaktifkan Smart-AI daemon & Charging Bypass, pasang modul root Lynx.",
+                text = "Berjalan dalam Mode Root Mandiri. Untuk mengaktifkan layanan otomatisasi latar & bypass pengisian daya, pasang modul root Lynx.",
                 fontSize = 12.sp,
                 color = TextSecondary,
                 lineHeight = 17.sp
             )
             Spacer(modifier = Modifier.height(12.dp))
             LynxActionButton(
-                text = "Pasang Modul Lynx Deity Sekarang",
+                text = "Pasang Modul Lynx Sekarang",
                 icon = Icons.Default.Build,
                 onClick = onInstallModule,
                 accentColor = AccentOrange

@@ -675,7 +675,7 @@ enum class VendorThermalPreset(
     BALANCED(
         id = "balanced",
         title = "Harian Seimbang Pro (Default)",
-        subtitle = "Daily driver multitasking responsif, anti-dimming 52°C, pengisian daya cerdas dan adem di saku.",
+        subtitle = "Daily driver multitasking responsif, anti-dimming 52°C, pengisian daya adaptif dan adem di saku.",
         tag = "REKOMENDASI"
     ),
     GAMING(
@@ -705,47 +705,47 @@ object VendorThermalPresets {
         val upper = sectionName.uppercase()
         return when {
             upper.contains("BATTERY_CHARGING") -> SectionMeta(
-                badge = "🔋 Pengisian Baterai",
+                badge = "Pengisian Baterai",
                 description = "Arus fast charging & mitigasi panas baterai"
             )
             upper.contains("LCD_MANAGEMENT") -> SectionMeta(
-                badge = "📱 Layar & Anti-Dimming",
+                badge = "Layar & Anti-Dimming",
                 description = "Mencegah layar meredup otomatis saat ponsel hangat"
             )
             upper.contains("LCD_MONITOR") -> SectionMeta(
-                badge = "🖥️ Monitor Layar",
+                badge = "Monitor Layar",
                 description = "Pemantauan batas termal panel display"
             )
             upper.contains("SS-GPU") || upper.contains("GPU") -> SectionMeta(
-                badge = "🎮 Throttling GPU Grafis",
+                badge = "Throttling GPU Grafis",
                 description = "Menjaga kelancaran render game & animasi UI"
             )
             upper.contains("SILVER") || upper.contains("CLUSTER0") -> SectionMeta(
-                badge = "⚙️ CPU Little (Efisiensi)",
+                badge = "CPU Little (Efisiensi)",
                 description = "Kelancaran multitasking dasar & efisiensi baterai"
             )
             upper.contains("GOLD") || upper.contains("CLUSTER1") -> SectionMeta(
-                badge = "⚡ CPU Big (Performa)",
+                badge = "CPU Big (Performa)",
                 description = "Daya komputasi berat, app launch & gaming"
             )
             upper.contains("SKIN-SHUTDOWN") -> SectionMeta(
-                badge = "🛡️ Proteksi Darurat",
+                badge = "Proteksi Darurat",
                 description = "Batas cut-off darurat agar hardware tetap aman"
             )
             upper.contains("VIRTUAL") -> SectionMeta(
-                badge = "🧠 Virtual Governor",
+                badge = "Virtual Governor",
                 description = "Algoritma virtual governor penyeimbang beban core"
             )
             upper.contains("SPEAKER") -> SectionMeta(
-                badge = "🔊 Kalibrasi Audio",
+                badge = "Kalibrasi Audio",
                 description = "Proteksi termal amplifier speaker"
             )
             upper.contains("THROTTLING-NOTIFY") -> SectionMeta(
-                badge = "🔔 Notifikasi Termal",
+                badge = "Notifikasi Termal",
                 description = "Pelaporan status panas ke Android framework"
             )
             else -> SectionMeta(
-                badge = "⚙️ Parameter Kustom",
+                badge = "Parameter Kustom",
                 description = "Konfigurasi daemon termal vendor"
             )
         }

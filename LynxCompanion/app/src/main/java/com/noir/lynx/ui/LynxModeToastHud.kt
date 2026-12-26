@@ -153,9 +153,9 @@ internal fun JewelToastPill(
         label = "ToastAccentColor"
     )
 
-    // Determine if toast is a concise label or a detailed/long message
-    val isLongMessage = toastData.modeLabel.contains("\n") || (toastData.type != ToastType.MODE && toastData.modeLabel.length > 26) || toastData.modeLabel.length > 35
-    val pillShape = if (isLongMessage) RoundedCornerShape(18.dp) else CircleShape
+    // Reserve 2-row expanded layout strictly for multi-line or genuinely long alerts
+    val isExpandedAlert = toastData.modeLabel.contains("\n") || toastData.modeLabel.length > 72
+    val pillShape = if (isExpandedAlert) RoundedCornerShape(18.dp) else RoundedCornerShape(22.dp)
 
     Surface(
         shape = pillShape,
@@ -165,7 +165,7 @@ internal fun JewelToastPill(
         modifier = Modifier
             .animateContentSize(animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f))
             .defaultMinSize(minHeight = if (isCompactMini) 34.dp else 38.dp)
-            .widthIn(min = if (isLongMessage) 240.dp else 120.dp, max = 350.dp)
+            .widthIn(min = if (isExpandedAlert) 240.dp else 140.dp, max = 336.dp)
             .clip(pillShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -196,14 +196,14 @@ internal fun JewelToastPill(
                 currentContext,
                 com.noir.lynx.data.ModeFeedbackCatalog.formatTagLabel(rawTag)
             )
-            val itemIsLong = currentToast.modeLabel.contains("\n") || (currentToast.type != ToastType.MODE && currentToast.modeLabel.length > 26) || currentToast.modeLabel.length > 35
+            val isModeToast = currentToast.type == ToastType.MODE
+            val itemIsExpanded = currentToast.modeLabel.contains("\n") || currentToast.modeLabel.length > 72
+            val showInlineClose = !isModeToast && currentToast.modeLabel.length > 44
 
-            if (itemIsLong) {
-                // === EXPANDED CONCISE ISLAND BENTO ===
+            if (itemIsExpanded) {
+                // === EXPANDED ALERT (MULTI-LINE / > 72 CHARS) ===
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -243,7 +243,7 @@ internal fun JewelToastPill(
 
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(24.dp)
                                 .clip(CircleShape)
                                 .clickable(onClick = onDismiss),
                             contentAlignment = Alignment.Center
@@ -251,8 +251,8 @@ internal fun JewelToastPill(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
-                                tint = TextSecondary.copy(alpha = 0.75f),
-                                modifier = Modifier.size(16.dp)
+                                tint = TextSecondary.copy(alpha = 0.72f),
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
@@ -262,7 +262,7 @@ internal fun JewelToastPill(
                     Text(
                         text = currentToast.modeLabel,
                         color = TextPrimary,
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                         lineHeight = 16.5.sp,
                         maxLines = 4,
@@ -270,57 +270,92 @@ internal fun JewelToastPill(
                     )
                 }
             } else {
-                // === COMPACT CONCENTRIC CAPSULE ===
+                // === BALANCED WRAP-CONTENT PILL (1–2 LINES) ===
                 Row(
                     modifier = Modifier.padding(
-                        start = 6.dp,
-                        end = 7.dp,
-                        top = if (isCompactMini) 4.dp else 5.dp,
-                        bottom = if (isCompactMini) 4.dp else 5.dp
+                        start = 7.dp,
+                        end = when {
+                            isModeToast -> 7.dp
+                            showInlineClose -> 8.dp
+                            else -> 12.dp
+                        },
+                        top = if (isCompactMini) 5.dp else 6.dp,
+                        bottom = if (isCompactMini) 5.dp else 6.dp
                     ),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
                         shape = CircleShape,
                         color = currentAccent.copy(alpha = 0.16f),
                         border = BorderStroke(0.6.dp, currentAccent.copy(alpha = 0.34f)),
-                        modifier = Modifier.size(if (isCompactMini) 22.dp else 24.dp)
+                        modifier = Modifier.size(24.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = currentIcon,
                                 contentDescription = null,
                                 tint = currentAccent,
-                                modifier = Modifier.size(if (isCompactMini) 12.5.dp else 13.5.dp)
+                                modifier = Modifier.size(13.5.dp)
                             )
                         }
                     }
 
-                    Text(
-                        text = currentToast.modeLabel,
-                        color = TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-
-                    Surface(
-                        shape = CircleShape,
-                        color = currentAccent.copy(alpha = 0.15f),
-                        border = BorderStroke(0.6.dp, currentAccent.copy(alpha = 0.36f))
-                    ) {
+                    if (isModeToast) {
                         Text(
-                            text = currentTag,
-                            color = currentAccent,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = currentToast.modeLabel,
+                            color = TextPrimary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 16.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            modifier = Modifier.weight(1f, fill = false)
                         )
+
+                        Surface(
+                            shape = CircleShape,
+                            color = currentAccent.copy(alpha = 0.15f),
+                            border = BorderStroke(0.6.dp, currentAccent.copy(alpha = 0.36f))
+                        ) {
+                            Text(
+                                text = currentTag,
+                                color = currentAccent,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = currentToast.modeLabel,
+                            color = TextPrimary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 16.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+
+                        if (showInlineClose) {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onDismiss),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
+                                    tint = TextSecondary.copy(alpha = 0.72f),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

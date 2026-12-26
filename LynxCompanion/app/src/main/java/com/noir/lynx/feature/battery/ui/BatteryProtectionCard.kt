@@ -297,7 +297,7 @@ fun BatteryProtectionCard(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        text = if (pct == 80) "80%★" else "$pct%",
+                                        text = if (pct == 80) "80%" else "$pct%",
                                         color = if (isSelected) primaryAccent else colorScheme.onSurfaceVariant,
                                         fontSize = 11.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -324,7 +324,7 @@ fun BatteryProtectionCard(
 
             // 4. Smart Tapering (>=80% voltage trickle guard)
             LynxSwitch(
-                label = "Perlambatan Cerdas (≥80%)",
+                label = "Perlambatan Pengisian (≥80%)",
                 subLabel = "Turunkan arus bertahap saat mendekati penuh demi usia sel",
                 checked = state.charging.smartTaperingEnabled,
                 onCheckedChange = { viewModel.setSmartTapering(it) }

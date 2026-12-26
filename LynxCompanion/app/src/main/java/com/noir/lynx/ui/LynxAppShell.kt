@@ -120,11 +120,11 @@ fun LynxAppContent(uiState: LynxUiState, viewModel: LynxViewModel) {
     // Extreme mode confirmation dialog (standardized MD3 confirm dialog)
     if (showExtremeDialog) {
         LynxConfirmDialog(
-            title = "Mode Extreme — Peringatan Bahaya",
-            message = "Mode Extreme mengunci CPU & GPU pada frekuensi maksimum mutlak dan menonaktifkan " +
-                "seluruh proteksi termal OEM. Direkomendasikan HANYA dengan phone cooler eksternal.\n\n" +
+            title = "Mode Ekstrem — Peringatan Bahaya",
+            message = "Mode Ekstrem mengunci CPU & GPU pada frekuensi maksimum mutlak dan menonaktifkan " +
+                "seluruh proteksi termal OEM. Direkomendasikan HANYA dengan pendingin eksternal.\n\n" +
                 "Penggunaan tanpa pendingin aktif dapat memicu degradasi baterai permanen dan komponen SoC.",
-            confirmLabel = "Aktifkan Extreme",
+            confirmLabel = "Aktifkan Ekstrem",
             isDestructive = true,
             icon = Icons.Default.LocalFireDepartment,
             onConfirm = {

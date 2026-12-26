@@ -6,11 +6,11 @@ import java.util.Locale
 import org.json.JSONObject
 
 enum class CpuControlProfile(val displayName: String, val badge: String, val description: String) {
-    OEM_MANAGED("Managed by System (OEM)", "OEM", "Sistem Android bawaan mengontrol penuh seluruh penjadwalan dan daya."),
-    GAMING("Gaming & Extreme Response", "Gaming", "Prioritas latensi instan 0µs, isolasi Big Cores untuk game, dan boost penjadwal aktif."),
-    BALANCED("Balanced Daily", "Seimbang", "Tanpa boost CPU global yang menetap; governor tetap dinamis dan memberi akselerasi ringan saat aplikasi aktif."),
-    BATTERY("Deep Battery Saver", "Hemat Daya", "Prioritaskan status tidur lelap mikroprosesor, park core performa, dan kurangi alokasi daya."),
-    CUSTOM("Custom User Tuning", "Kustom", "Seluruh subsistem dikonfigurasi secara manual sesuai kebutuhan pengguna.")
+    OEM_MANAGED("Bawaan Sistem (OEM)", "OEM", "Sistem Android bawaan mengontrol penuh penjadwalan dan daya."),
+    GAMING("Gaming & Respons Cepat", "Gaming", "Prioritas latensi rendah, alokasi core performa untuk game, dan boost penjadwal aktif."),
+    BALANCED("Seimbang Harian", "Seimbang", "Tanpa boost CPU global menetap; governor tetap dinamis dengan akselerasi ringan saat aplikasi aktif."),
+    BATTERY("Hemat Daya Ekstra", "Hemat Daya", "Prioritaskan status tidur dalam prosesor, parkir core performa, dan kurangi alokasi daya."),
+    CUSTOM("Kustom", "Kustom", "Seluruh subsistem dikonfigurasi secara manual sesuai kebutuhan pengguna.")
 }
 
 /**

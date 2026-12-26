@@ -687,8 +687,8 @@ fun LynxViewModel.setDisplayRenderScale(preset: String) {
                 ),
                 successMessage = when (preset) {
                     "native" -> "Resolusi dikembalikan ke Native (${info.nativeResolution})"
-                    "720p_esports" -> "Esports 720p Mode aktif — FPS boost ±40%"
-                    "900p_balanced" -> "Balanced 900p Mode aktif — FPS boost ±20%"
+                    "720p_esports" -> "Mode Render 720p aktif"
+                    "900p_balanced" -> "Mode Render 900p aktif"
                     else -> "Render scale diatur"
                 }
             ) }

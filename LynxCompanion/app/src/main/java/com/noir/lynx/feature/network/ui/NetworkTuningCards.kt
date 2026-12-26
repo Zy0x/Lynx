@@ -279,7 +279,7 @@ internal fun KernelNetworkStackCard(
             } else {
                 val qdiscHints = mapOf(
                     "pfifo_fast" to "Standar FIFO",
-                    "fq_codel" to "Anti-Lag Codel",
+                    "fq_codel" to "Antrean FQ-CoDel",
                     "fq" to "Fair Pacing",
                     "cake" to "Anti-Bufferbloat"
                 )

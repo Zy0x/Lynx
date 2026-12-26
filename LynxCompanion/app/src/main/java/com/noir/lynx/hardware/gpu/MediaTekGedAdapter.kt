@@ -92,7 +92,7 @@ class MediaTekGedAdapter : GpuBackendAdapter {
                 features.add(
                     GpuHardwareFeature(
                         id = "mtk_ultra_rescue",
-                        name = "FPSGO Ultra Rescue (Penyelamat Frame)",
+                        name = "Pemulihan Frame (FPSGO Rescue)",
                         description = "Akselerasi frekuensi instan jika frame terancam drop di bawah target FPS",
                         nodePath = rescuePath,
                         currentValue = curVal,
@@ -215,7 +215,7 @@ class MediaTekGedAdapter : GpuBackendAdapter {
                     GpuHardwareFeature(
                         id = "mtk_ged_smart_boost",
                         name = "MediaTek GED Smart Boost",
-                        description = "Aktifkan algoritma prediksi beban cerdas GED untuk akselerasi clock GPU proaktif",
+                        description = "Aktifkan prediksi beban GED untuk menaikkan clock GPU secara proaktif",
                         nodePath = smartBoostPath,
                         currentValue = curVal,
                         accessState = if (access.writable) FeatureAccessState.VERIFIED_WORKING else FeatureAccessState.READ_ONLY_LOCKED,

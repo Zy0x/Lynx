@@ -48,7 +48,7 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
 
     val (modeTitle, modeSub, heroIcon) = when (mode) {
         ThermalEngineMode.HARDWARE_SAFETY_DOMINANT -> Triple(
-            "Safety Dominant",
+            "Bypass Termal (Batas Darurat)",
             "Software throttling dinonaktifkan; proteksi darurat silikon & baterai tetap aktif.",
             Icons.Default.LocalFireDepartment
         )

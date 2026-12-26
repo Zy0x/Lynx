@@ -324,7 +324,7 @@ async function updateStateKey(key, value, isString = false) {
 
 window.toggleAutoCut = function(el) {
     if (el.checked) {
-        const msg = "Perhatian Kompatibilitas Hardware:\n\n• Perangkat dengan IC Bypass (Dual-Path PMIC / ROG / Infinix): Daya charger dialirkan langsung ke mesin.\n• Perangkat Tanpa IC Bypass (Single-Path PMIC seperti Redmi Note 7, POCO): Arus charger akan diputus total sehingga ponsel menyala murni dari baterai (Discharging) hingga turun 3% di bawah batas.\n\nApakah Anda memahami hal ini dan ingin mengaktifkan Batas Pengisian Cerdas?";
+        const msg = "Perhatian Kompatibilitas Hardware:\n\n• Perangkat Dual-Path (IC Bypass khusus): Daya adaptor dialirkan langsung ke motherboard tanpa mengisi sel baterai.\n• Perangkat Single-Path (PMIC bersama tanpa IC bypass): Arus pengisian diputus total sehingga perangkat berjalan dari baterai hingga turun 3% di bawah batas.\n\nApakah Anda memahami hal ini dan ingin mengaktifkan Batas Pengisian Cerdas?";
         if (!confirm(msg)) {
             el.checked = false;
             return;
@@ -1230,7 +1230,7 @@ async function pollGpuInfo() {
                         const opt = document.createElement('option');
                         opt.value = f;
                         const isMax = f === maxFreq;
-                        opt.textContent = `${f} MHz ${isMax ? '⚡ Peak Gaming (Max OPP)' : ''}`;
+                        opt.textContent = `${f} MHz ${isMax ? '(Maks)' : ''}`;
                         if (f === curMhz) opt.selected = true;
                         freqSel.appendChild(opt);
                     });

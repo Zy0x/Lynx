@@ -134,7 +134,7 @@ fun LynxViewModel.selectCpuTab(tab: Int) = setSelectedCpuTab(tab)
         viewModelScope.launch(Dispatchers.IO) {
             val ok = LynxRepository.setPrintkSilent(silent)
             if (ok) {
-                _uiState.update { it.copy(successMessage = if (silent) "Kernel Printk dimatikan (Zero Overhead)" else "Kernel Printk diaktifkan (Verbose)") }
+                _uiState.update { it.copy(successMessage = if (silent) "Log Konsol Kernel Dinonaktifkan (Printk)" else "Kernel Printk diaktifkan (Verbose)") }
             }
         }
     }

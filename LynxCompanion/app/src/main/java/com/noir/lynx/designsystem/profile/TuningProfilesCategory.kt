@@ -132,7 +132,7 @@ fun LazyListScope.tuningProfilesCategoryItems(
                     "balance" -> "Seimbang"
                     "performance" -> "Performa Tinggi"
                     "extreme" -> "Ekstrem"
-                    "auto" -> "Auto (AI Adaptif)"
+                    "auto" -> "Otomatis Adaptif"
                     "dormant" -> "Siaga Awal (Dormant)"
                     else -> uiState.kernelProfileCatalog.find(activeProfileId)?.name
                         ?: activeProfileId.replaceFirstChar { it.uppercase() }
@@ -141,7 +141,7 @@ fun LazyListScope.tuningProfilesCategoryItems(
                     "powersave" -> "Efisiensi maksimal untuk daya tahan baterai panjang"
                     "balance" -> "Responsif & dingin untuk aktivitas harian"
                     "performance" -> "Clock tinggi & boost agresif untuk frame rate stabil"
-                    "extreme" -> "Bypass batasan termal & clock puncak tanpa batas"
+                    "extreme" -> "Bypass batas termal & clock maksimum"
                     "auto" -> "Beralih ke performa saat gaming & pulih saat keluar"
                     "dormant" -> "Modul siaga; pilih profil di bawah untuk aktifkan tuning"
                     else -> "Profil kustom aktif pada sistem"

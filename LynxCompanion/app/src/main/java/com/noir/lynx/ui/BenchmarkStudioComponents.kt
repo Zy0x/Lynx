@@ -89,7 +89,7 @@ fun BenchmarkStudioDialog(
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("LIVE BENCHMARK STUDIO", color = TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                        Text("STUDIO BENCHMARK LANGSUNG", color = TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                         Text("Frame Pacing (SurfaceFlinger)", color = TextSecondary, fontSize = 11.sp)
                     }
                 }
@@ -236,7 +236,7 @@ fun BenchmarkStudioDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text("AVERAGE RENDER FPS", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text("RATA-RATA FPS", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     Text(
                                         text = "${result.averageFps} FPS",
                                         color = when {
@@ -249,7 +249,7 @@ fun BenchmarkStudioDialog(
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text("MEDIAN FRAMETIME", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text("MEDIAN WAKTU FRAME", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     Text(
                                         text = "${result.medianFrametimeMs} ms",
                                         color = TextPrimary,
@@ -264,8 +264,8 @@ fun BenchmarkStudioDialog(
                             Spacer(Modifier.height(8.dp))
 
                             val (verdictText, verdictColor) = when {
-                                result.jankyFramesPercent <= 5f -> "Ultra Smooth — Frame Pacing Sangat Stabil" to SemanticSafe
-                                result.jankyFramesPercent <= 15f -> "Sangat Baik — Stabilitas Tinggi" to primary
+                                result.jankyFramesPercent <= 5f -> "Sangat Stabil — Frame pacing konsisten" to SemanticSafe
+                                result.jankyFramesPercent <= 15f -> "Baik — Stabilitas frame terjaga" to primary
                                 else -> "Variasi Frametime Terdeteksi" to SemanticWarn
                             }
                             Text(
@@ -283,12 +283,12 @@ fun BenchmarkStudioDialog(
                             BenchmarkMetricTile("0.1% LOW FPS", "${result.fps01PercentLow} FPS", TextPrimary, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            BenchmarkMetricTile("FRAMETIME JITTER", "±${result.frametimeJitterMs} ms", TextPrimary, Modifier.weight(1f))
-                            BenchmarkMetricTile("JANKY FRAMES", "${result.jankyFramesCount} (${result.jankyFramesPercent}%)", if (result.jankyFramesPercent > 10f) SemanticDanger else SemanticSafe, Modifier.weight(1f))
+                            BenchmarkMetricTile("JITTER FRAMETIME", "±${result.frametimeJitterMs} ms", TextPrimary, Modifier.weight(1f))
+                            BenchmarkMetricTile("FRAME TERSENDAT", "${result.jankyFramesCount} (${result.jankyFramesPercent}%)", if (result.jankyFramesPercent > 10f) SemanticDanger else SemanticSafe, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            BenchmarkMetricTile("MIN LATENCY", "${result.minFrametimeMs} ms", SemanticSafe, Modifier.weight(1f))
-                            BenchmarkMetricTile("MAX SPIKE", "${result.maxFrametimeMs} ms", SemanticWarn, Modifier.weight(1f))
+                            BenchmarkMetricTile("LATENSI MIN", "${result.minFrametimeMs} ms", SemanticSafe, Modifier.weight(1f))
+                            BenchmarkMetricTile("LONJAKAN MAKS", "${result.maxFrametimeMs} ms", SemanticWarn, Modifier.weight(1f))
                         }
                     }
 
@@ -299,10 +299,10 @@ fun BenchmarkStudioDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("TELEMETRI HARDWARE SAAT PENGUJIAN", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("TELEMETRI PERANGKAT SAAT UJI", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             val stats = listOf(
-                                "CPU Avg" to if (result.avgCpuClockMhz > 0) "${result.avgCpuClockMhz} MHz" else "--",
-                                "GPU Avg" to if (result.avgGpuClockMhz > 0) "${result.avgGpuClockMhz} MHz (${result.avgGpuLoadPct}%)" else "--",
+                                "Rata-rata CPU" to if (result.avgCpuClockMhz > 0) "${result.avgCpuClockMhz} MHz" else "--",
+                                "Rata-rata GPU" to if (result.avgGpuClockMhz > 0) "${result.avgGpuClockMhz} MHz (${result.avgGpuLoadPct}%)" else "--",
                                 "Suhu" to if (result.avgBatteryTempC > 0f) "${result.avgBatteryTempC}°C" else "--",
                                 "Daya" to if (result.avgBatteryWatt > 0f) "${result.avgBatteryWatt} W" else "--"
                             )
@@ -324,7 +324,7 @@ fun BenchmarkStudioDialog(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(Modifier.padding(10.dp)) {
-                                Text("DISTRIBUSI FRAMETIME (${result.sampledFrames} FRAMES)", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("DISTRIBUSI FRAMETIME (${result.sampledFrames} FRAME)", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(4.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("16.6ms (60 FPS)", color = SemanticSafe, fontSize = 11.sp)
@@ -336,12 +336,12 @@ fun BenchmarkStudioDialog(
                         }
                     }
                 } else {
-                    Text("PILIH DURASI PENGUJIAN", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("PILIH DURASI UJI", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf(10 to "10s", 30 to "30s", 60 to "1 Min", 120 to "2 Min").forEach { (sec, label) ->
+                        listOf(10 to "10s", 30 to "30s", 60 to "1 Mnt", 120 to "2 Mnt").forEach { (sec, label) ->
                             val isSel = selectedDuration == sec
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -401,7 +401,7 @@ fun BenchmarkStudioDialog(
                         OutlinedButton(
                             onClick = {
                                 val reportText = """
-                                    LYNX LIVE BENCHMARK REPORT
+                                    LAPORAN BENCHMARK LYNX
                                     Aplikasi: ${result.appName} (${result.appPackage})
                                     Profil Kernel: ${result.activeProfile.uppercase()}
                                     Rata-rata FPS: ${result.averageFps} FPS
@@ -456,7 +456,7 @@ fun BenchmarkStudioDialog(
                     ) {
                         Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Mulai Live Benchmark", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Mulai Benchmark", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
             }

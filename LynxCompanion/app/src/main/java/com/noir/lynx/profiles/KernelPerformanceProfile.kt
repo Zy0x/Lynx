@@ -142,7 +142,7 @@ data class KernelPerformanceProfile(
         )
 
         fun builtIns(): List<KernelPerformanceProfile> = listOf(
-            builtin("auto", "Auto (AI)", "balance"),
+            builtin("auto", "Otomatis", "balance"),
             builtin("balance", "Seimbang", "balance"),
             builtin("performance", "Performa", "performance"),
             builtin("extreme", "Ekstrem", "extreme"),

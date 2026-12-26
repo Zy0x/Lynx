@@ -116,11 +116,11 @@ fun MemoryVmAdvancedCard(
 
                 if (vm.mglruWritable) {
                     LynxSwitch(
-                        label = "Multi-Gen LRU (MGLRU Page Reclaim)",
+                        label = "Multi-Gen LRU (MGLRU)",
                         subLabel = if (vm.mglruEnabled) {
-                            "Algoritma pemilah RAM generasi baru aktif — menjaga aplikasi yang sering dipakai agar tidak tertutup"
+                            "Menjaga aplikasi yang sering dipakai tetap di RAM"
                         } else {
-                            "Nonaktif — memakai pemilah halaman memori standar Linux"
+                            "Memakai pemilah halaman standar Linux"
                         },
                         checked = vm.mglruEnabled,
                         onCheckedChange = { enabled -> viewModel.setMglruEnabled(enabled) }
@@ -204,7 +204,7 @@ fun MemoryVmAdvancedCard(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = if (isWritebackExpanded) "Sembunyikan Disk Writeback (Dirty Pages)" else "Disk Writeback & Dirty Pages (Tunda Tulis)",
+                            text = if (isWritebackExpanded) "Sembunyikan Disk Writeback" else "Disk Writeback (Dirty Pages)",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isWritebackExpanded) TextPrimary else TextSecondary
@@ -237,8 +237,8 @@ fun MemoryVmAdvancedCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     LynxNumericPresetRow(
-                        label = "Dirty Ratio (Batas Maksimal Tunda Tulis)",
-                        subtitle = "Persentase maksimal RAM untuk menampung data baru sebelum aplikasi wajib menunggu penyimpanan",
+                        label = "Dirty Ratio",
+                        subtitle = "Batas RAM sebelum tulis paksa ke penyimpanan",
                         value = vm.dirtyRatio,
                         displayValue = "${vm.dirtyRatio}%",
                         min = 1,
@@ -258,8 +258,8 @@ fun MemoryVmAdvancedCard(
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.7.dp)
 
                     LynxNumericPresetRow(
-                        label = "Dirty Background Ratio (Batas Tulis Latar)",
-                        subtitle = "Persentase RAM saat kernel mulai mencicil tulis data ke penyimpanan di latar belakang",
+                        label = "Dirty Background Ratio",
+                        subtitle = "Ambang RAM untuk mulai tulis di latar belakang",
                         value = vm.dirtyBackgroundRatio,
                         displayValue = "${vm.dirtyBackgroundRatio}%",
                         min = 1,
@@ -280,8 +280,8 @@ fun MemoryVmAdvancedCard(
 
                     val expireSec = (vm.dirtyExpireCentisecs / 100).coerceAtLeast(1)
                     LynxNumericPresetRow(
-                        label = "Dirty Expire (Batas Usia Data Tunda)",
-                        subtitle = "Durasi maksimal data mengantre di RAM sebelum wajib segera ditulis ke penyimpanan",
+                        label = "Dirty Expire",
+                        subtitle = "Usia maksimum data antre di RAM sebelum ditulis",
                         value = expireSec,
                         displayValue = "$expireSec dtk",
                         min = 1,
@@ -302,8 +302,8 @@ fun MemoryVmAdvancedCard(
 
                     val wbSec = (vm.dirtyWritebackCentisecs / 100).coerceAtLeast(1)
                     LynxNumericPresetRow(
-                        label = "Dirty Writeback (Interval Pemeriksaan Tulis)",
-                        subtitle = "Seberapa sering thread kernel memeriksa data di RAM yang belum disimpan ke memori internal",
+                        label = "Dirty Writeback",
+                        subtitle = "Interval pemeriksaan data belum tertulis di RAM",
                         value = wbSec,
                         displayValue = "$wbSec dtk",
                         min = 1,
@@ -331,7 +331,7 @@ fun MemoryVmAdvancedCard(
                     subLabel = if (ksm.enabled) {
                         String.format(Locale.US, "Aktif • Menggabungkan halaman RAM identik (hemat %.1f MB / %d halaman)", ksm.savedMb, ksm.pagesShared)
                     } else {
-                        "Menggabungkan blok data identik di RAM menjadi satu salinan untuk menghemat kapasitas memori"
+                        "Menggabungkan halaman RAM identik untuk hemat memori"
                     },
                     checked = ksm.enabled,
                     onCheckedChange = { enabled -> viewModel.setKsmEnabled(enabled) }
@@ -344,8 +344,8 @@ fun MemoryVmAdvancedCard(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         LynxNumericPresetRow(
-                            label = "KSM Pages to Scan (Jumlah Pindai Halaman)",
-                            subtitle = "Banyaknya halaman RAM yang dipindai KSM setiap siklus penggabungan",
+                            label = "KSM Pages to Scan",
+                            subtitle = "Jumlah halaman dipindai per siklus",
                             value = ksm.pagesToScan,
                             displayValue = "${ksm.pagesToScan} hal",
                             min = 10,
@@ -363,8 +363,8 @@ fun MemoryVmAdvancedCard(
                         )
 
                         LynxNumericPresetRow(
-                            label = "KSM Sleep Interval (Jeda Istirahat Pindai)",
-                            subtitle = "Waktu jeda antar pemindaian halaman KSM agar penggunaan CPU tetap hemat",
+                            label = "KSM Sleep Interval",
+                            subtitle = "Jeda antar pemindaian untuk hemat CPU",
                             value = ksm.sleepMs,
                             displayValue = "${ksm.sleepMs} ms",
                             min = 5,

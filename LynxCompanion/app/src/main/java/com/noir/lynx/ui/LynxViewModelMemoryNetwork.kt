@@ -623,7 +623,7 @@ fun LynxViewModel.applyAudioPreset(preset: String) {
             "oem_default" -> "OEM Default (Standar Pabrik)"
             "gaming_mmap" -> "Low-Latency Gaming (MMAP Direct)"
             "hires_dac" -> "Hi-Res & DAC Offload"
-            "full_studio" -> "Ultra Studio & Gaming (All Active)"
+            "full_studio" -> "Latensi Rendah (Semua Aktif)"
             else -> preset
         }
         _uiState.update {
@@ -1289,18 +1289,20 @@ fun LynxViewModel.refreshInstalledApps() {
 //  Phase 2: Wakelocks & Deep Sleep Monitor
 // ----------------------------------------------------------------
 
-fun LynxViewModel.refreshWakelocks() {
+fun LynxViewModel.refreshWakelocks(silent: Boolean = false) {
     viewModelScope.launch(Dispatchers.IO) {
         try {
             val w = LynxRepository.readWakelocks()
             val top = LynxRepository.readTopWakelocks()
             val blocker = LynxRepository.readWakelockBlockerInfo()
-            _uiState.update { it.copy(
-                wakelocks = w,
-                topWakelocks = top,
-                wakelockBlockerInfo = blocker,
-                successMessage = "Wakelock kernel diperbarui (${top.size} sumber)"
-            ) }
+            _uiState.update { current ->
+                current.copy(
+                    wakelocks = w,
+                    topWakelocks = top,
+                    wakelockBlockerInfo = blocker,
+                    successMessage = if (silent) current.successMessage else "Wakelock diperbarui (${top.size} sumber)"
+                )
+            }
         } catch (_: Exception) {}
     }
 }

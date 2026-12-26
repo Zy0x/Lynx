@@ -442,7 +442,7 @@ class QualcommAdrenoAdapter : GpuBackendAdapter {
                 features.add(
                     GpuHardwareFeature(
                         id = "adreno_hwcg",
-                        name = "Anti-Lag Clock Gating (Matikan HWCG)",
+                        name = "Nonaktifkan Clock Gating (HWCG)",
                         description = "Matikan clock gating dinamis internal ALU saat gaming agar gerbang komputasi grafis selalu terbuka tanpa jeda switching",
                         nodePath = "$kgslDir/hwcg",
                         currentValue = if (isAntiLag) "1" else "0",

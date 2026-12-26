@@ -779,7 +779,7 @@ private fun BatteryTrueCapacityAuditCard(
                     Text(
                         text = when {
                             isPartial -> "Kernel tidak mengekspos register charge_full secara langsung. Metrik voltase, arus mA, dan suhu sel tetap dipantau akurat."
-                            isDegraded -> "Kapasitas terbaca $actualMah mAh (~$healthPct%). Modulasi arus cerdas aktif melindungi baterai dari panas berlebih."
+                            isDegraded -> "Kapasitas terbaca $actualMah mAh (~$healthPct%). Batas arus adaptif aktif melindungi baterai dari panas berlebih."
                             else -> "Fuel gauge terkalibrasi akurat ($actualMah / $designMah mAh, ~$healthPct%). Proteksi sel aktif menjaga kondisi aman."
                         },
                         color = TextSecondary,
@@ -1057,7 +1057,7 @@ private fun IntelligentChargingPipelineCard(
                         letterSpacing = 0.5.sp
                     )
                     Text(
-                        text = "Manajemen Arus Cerdas Multi-Tahap",
+                        text = "Batas Arus Adaptif Multi-Tahap",
                         color = TextPrimary,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold

@@ -1,3 +1,18 @@
+# Lynx [Toast & Wakelock UX, Non-HUD Copy Cleanup, EN/ID Parity & HUD HTML Preview] 7.0.0-RC640
+Released on: 2026-12-26
+> Bundled `lynxd v0.5.0 (7.0.0-RC640 rev=1332)` — V7 Locked (`SHA-256: b5c0cfef30854202a864ce807551c3bd0f2387692a96df4bf1d407677d92ee6e`)
+
+### Perbaikan & Optimasi Terbaru
+- **Perbaikan Toast Wakelock Otomatis & Redesain `JewelToastPill` (`ToolsTabContent.kt`, `LynxViewModelMemoryNetwork.kt`, `LynxModeToastHud.kt`, `ModeFeedbackCatalog.kt`)**:
+  - Mengganti pemanggilan `refreshWakelocks()` saat membuka tab `Tools` menjadi `loadWakelocksData()` serta menambahkan parameter `silent: Boolean = false` pada `refreshWakelocks()` agar tidak memicu toast wakelock tiba-tiba.
+  - Merapikan `JewelToastPill` agar menampilkan pill satu-baris seimbang untuk pesan hingga 72 karakter (tanpa pill `[Sukses]` ganda di baris kosong di atas teks), dan menyimpan detail di dalam tanda kurung pada toast non-mode (`formatSystemToastText`).
+- **Pembersihan Teks Berlebihan, Emoji & Konsistensi Istilah Non-HUD (`ui/`, `feature/`, `designsystem/`, `profiles/`, `hardware/`, `values*/strings.xml`, `webroot/`)**:
+  - Menghapus codename `"Deity"`, klaim `"Auto (AI)"` / `"Smart-AI"` / `"Zero Latency"` / `"Zero Overhead"` / `"FPS boost ±40%"`, serta menstandarkan istilah `"Ekstrem"`, `"Otomatis"`, dan kategori Indonesia di `TuningCategory.kt`, `CpuProfile.kt`, `ToolsCategory.kt`, dan `BenchmarkStudioComponents.kt`.
+  - Menghapus emoji dari badge termal (`VendorThermalConfigManager.kt`), laporan benchmark/baterai (`BatteryLabSessionManager.kt`, `BenchmarkSessionManager.kt`), log diagnostik (`LogDiagnosticsRepository.kt`), dialog baterai (`strings.xml`), serta WebUI (`webroot/index.html`, `webroot/app.js`).
+  - Mempersingkat penjelasan panjang pada `PlatformHardwareEngineCard.kt`, `MemoryVmAdvancedCard.kt`, `TelemetryDashboardCards.kt`, `StorageOverviewCards.kt`, dan dialog `strings.xml` (`battery_smart_limit_dialog_desc`, `battery_bypass_dialog_desc`, `battery_mode_hyper_desc`), serta menghapus hardcode nama perangkat/IC pada WebUI dan `strings.xml`.
+  - *Catatan*: File Kotlin Lynx HUD belum diubah sesuai permintaan (preview HTML 1:1 interaktif disediakan terpisah untuk evaluasi).
+- **Paritas i18n EN/ID**: Menambahkan `140` exact key dan `14` dynamic regex baru (`rc640_*`); `tools/audit_i18n.py` lulus **13/13** (`8026/8026/8026` XML, `605/605/605` `webroot/locale-data.js`).
+
 # Lynx [Device Info Layout, Novice Copy, Export Schema v2 & NUL-Safe Dump Speedup] 7.0.0-RC639
 Released on: 2026-12-26
 > Bundled `lynxd v0.5.0 (7.0.0-RC639 rev=1331)` — V7 Locked (`SHA-256: af442d30c286de45d703da4c683d52462e79ffa17c42e3980d2af1df753dd198`)

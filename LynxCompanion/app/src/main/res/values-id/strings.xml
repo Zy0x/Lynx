@@ -110,7 +110,7 @@
     <string name="battery_mode_standard_desc">Regulasi pabrik OEM. Keseimbangan alami antara kecepatan dan kontrol termal.</string>
     <string name="battery_mode_hyper">Hyper</string>
     <string name="battery_mode_hyper_sub">Daya Penuh</string>
-    <string name="battery_mode_hyper_desc">Daya penuh tanpa batas hardcoded. Membuka potensi maksimal adaptor &amp; hardware.</string>
+    <string name="battery_mode_hyper_desc">Menggunakan batas arus tertinggi yang didukung adaptor dan perangkat.</string>
     <string name="battery_mode_custom">Kustom</string>
     <string name="battery_mode_custom_sub">Manual mA</string>
     <string name="battery_mode_custom_desc">Batas arus presisi sesuai kebutuhan Anda.</string>
@@ -150,19 +150,19 @@
     <string name="battery_protection_bypass_title">Proteksi Baterai &amp; Daya Langsung</string>
     <string name="battery_bypass_switch">Daya Langsung ke Mesin (Bypass)</string>
     <string name="battery_bypass_desc">Mengalirkan listrik charger langsung ke mesin tanpa mengisi baterai. Sangat berguna saat bermain game agar suhu ponsel tetap dingin dan baterai tidak cepat aus.</string>
-    <string name="battery_bypass_plug_required_toast">⚠️ Hubungkan charger terlebih dahulu! Bypass Charging memerlukan daya adaptor untuk menghidupkan motherboard.</string>
-    <string name="battery_bypass_unplugged_sublabel">⚠️ Hubungkan kabel charger untuk mengaktifkan Bypass</string>
+    <string name="battery_bypass_plug_required_toast">Hubungkan charger terlebih dahulu! Bypass Charging memerlukan daya adaptor untuk menghidupkan motherboard.</string>
+    <string name="battery_bypass_unplugged_sublabel">Hubungkan kabel charger untuk mengaktifkan Bypass</string>
     <string name="battery_smart_charge_limit">Batas Pengisian Cerdas</string>
     <string name="battery_smart_limit_switch_desc">Batasi pengisian daya baterai pada persentase tertentu untuk memperpanjang usia baterai.</string>
     <string name="battery_smart_limit_disabled_note" formatted="false">Nonaktif (Pengisian normal hingga 100%)</string>
     <string name="battery_smart_limit_dialog_title">Konfirmasi Batas Pengisian Cerdas</string>
-    <string name="battery_smart_limit_dialog_desc" formatted="false">Fitur Batas Pengisian Cerdas membatasi pengisian baterai pada persentase tertentu untuk memperpanjang usia pakai baterai.\n\n⚠️ Catatan Kompatibilitas Hardware:\n\n• Perangkat Dual-Path (IC Bypass Khusus / ROG Phone, Infinix Bypass, Black Shark, Sony): Memiliki saklar fisik hardware yang menyalurkan daya charger langsung ke motherboard tanpa mengisi sel baterai (0 mA ke baterai, persentase baterai tidak berkurang).\n\n• Perangkat Single-Path (Redmi Note 7, Xiaomi/POCO standar, &amp; mayoritas ponsel): Menggunakan satu jalur PMIC bersama tanpa saklar fisik bypass.\n- Saat ponsel aktif digunakan (layar ON / gaming / multitasking), konsumsi daya mesin (350–700mA) melebihi arus charger yang dibatasi. Baterai akan tetap tekor tersedot, persentase baterai turun, lalu charger aktif kembali (siklus histeresis mati-nyala berulang).\n\n💡 Rekomendasi untuk Perangkat Single-Path:\n• Pengecasan Semalaman / Saat Tidur: Atur slider ke 100% (AutoCut) agar arus terputus secara alami dan aman saat layar mati tanpa siklus mati-nyala.\n• Bermain Game Sambil Mengisi Daya: Disarankan menggunakan Mode Dingin (~1200–1500mA) pada tab Mode Pengisian Cepat agar suhu adem tanpa membuat baterai tekor.\n\nApakah Anda memahami perilaku hardware ini dan ingin melanjutkannya?</string>
+    <string name="battery_smart_limit_dialog_desc" formatted="false">Batas Pengisian Cerdas menghentikan pengisian di persentase pilihan untuk membantu menjaga usia baterai.\n\n• Perangkat Dual-Path (IC bypass khusus): Daya adaptor dialirkan langsung ke motherboard tanpa mengisi sel baterai.\n• Perangkat Single-Path (PMIC bersama tanpa IC bypass): Saat layar aktif atau bermain game, konsumsi daya dapat melebihi arus masuk sehingga persentase turun lalu pengisian aktif kembali (siklus histeresis). Untuk pengisian semalaman, pilih batas 100% atau gunakan mode pengisian dingin saat bermain.\n\nLanjutkan mengaktifkan fitur ini?</string>
     <string name="battery_bypass_dialog_title">Konfirmasi Bypass Motherboard</string>
-    <string name="battery_bypass_dialog_desc" formatted="false">Fitur Bypass Motherboard memaksa penghentian pengisian sel baterai dan mengalirkan daya langsung ke mesin ponsel.\n\n⚠️ Perhatian Hardware Single-Path:\nPerangkat tanpa IC bypass fisik khusus (seperti Redmi Note 7) tidak dapat memisahkan jalur daya. Mengaktifkan bypass akan memutus total arus masuk dari adaptor, sehingga ponsel berjalan murni menggunakan daya baterai sepenuhnya (Discharging).\n\nApakah Anda memahami hal ini dan ingin melanjutkan?</string>
+    <string name="battery_bypass_dialog_desc" formatted="false">Bypass Charging menghentikan arus pengisian ke sel baterai.\n\nPerhatian untuk perangkat Single-Path (tanpa IC bypass fisik khusus): jalur daya tidak dapat dipisahkan sehingga mengaktifkan bypass dapat memutus total arus dari adaptor dan membuat perangkat berjalan murni dari baterai.\n\nLanjutkan mengaktifkan fitur ini?</string>
     <string name="action_understand_activate">Pahami &amp; Aktifkan</string>
     <string name="battery_smart_limit_full" formatted="false">100% (Penuh &amp; AutoCut)</string>
     <string name="battery_smart_limit_bypass">%1$d%% (Bypass Langsung)</string>
-    <string name="battery_smart_charge_limit_desc" formatted="false">Menghentikan pengisian sel baterai pada persentase pilihan Anda (50% - 100%) dan mengalirkan daya langsung ke mesin. Dilengkapi buffer histeresis 3% pintar (contoh: batas 80% akan berhenti di 80% dan hanya melanjutkan pengisian saat turun ke 77%) untuk mencegah siklus colok-cabut berulang.</string>
+    <string name="battery_smart_charge_limit_desc" formatted="false">Hentikan pengisian di persentase pilihan (50–100%) dengan jeda histeresis 3% agar tidak sering menyala-mati.</string>
     <string name="battery_night_sleep_guard">Pengisian Sejuk Malam Hari (23:00 - 06:00)</string>
     <string name="battery_night_sleep_guard_desc">Otomatis beralih ke arus santai &amp; lambat (1.5A) saat Anda tidur di malam hari agar suhu baterai tetap dingin (&lt;30°C) dan terhindar dari stres akibat arus tinggi.</string>
     <string name="battery_thermal_protection_banner">Proteksi Suhu: Sistem siaga menurunkan arus jika suhu baterai terdeteksi terlalu tinggi demi keamanan perangkat.</string>
@@ -1108,7 +1108,7 @@
     <string name="dynamic_armpll_power_saving">ARMPLL Mode Aktif (Hemat Daya)</string>
     <string name="dynamic_armpll_performance">ARMPLL Mode Dimatikan (Performa)</string>
     <string name="cpu_parking_unpark_all">Unpark Semua Core (Anti-Stutter)</string>
-    <string name="cpu_idle_preset_gaming">Gaming (Zero Latency)</string>
+    <string name="cpu_idle_preset_gaming">Gaming (Latensi Rendah)</string>
     <string name="cpu_idle_preset_battery">Hemat Baterai (Deep Sleep)</string>
     <string name="cpu_idle_preset_balanced">Standar Seimbang</string>
     <string name="cpu_parking_park_big">Park Big Core (Hemat Daya)</string>
@@ -7951,4 +7951,159 @@
     <string name="rc639_dyn_tab_empty_data">%1$s: data kosong / tidak diekspos perangkat</string>
     <string name="rc639_dyn_dump_msg">Kernel Tuning Dump: %1$s</string>
     <string name="rc639_dyn_preview_trunc">\n\n... (Pratinjau %1$s karakter pertama — Salin/Bagikan File/Simpan mengekspor 100%% isi penuh)</string>
+
+    <string name="rc640_s_a03183318a11" formatted="false">Nonaktif: Mengurangi jeda bangun shader (daya lebih tinggi)</string>
+    <string name="rc640_s_d2baf2a41e93" formatted="false"># LAPORAN BENCHMARK PENGISIAN DAYA &amp; KAPASITAS BATERAI</string>
+    <string name="rc640_s_07fdb1ef3f2b" formatted="false">## 1. Ringkasan Kinerja Pengisian</string>
+    <string name="rc640_s_8e0ac260183c" formatted="false">## 1. Ringkasan Kinerja Sesi</string>
+    <string name="rc640_s_801f4bb3d54d" formatted="false">## 2. Audit Kapasitas Fisik vs Label OEM</string>
+    <string name="rc640_s_94ae668e804c" formatted="false">## 3. Milestone Waktu Tahapan</string>
+    <string name="rc640_s_c6dc1607bdd2" formatted="false">- **Status Baterai**: **TERDETEKSI DEGRADASI TINGGI / KAPASITAS DI BAWAH STANDAR**</string>
+    <string name="rc640_s_354aa627a546" formatted="false">Batas Arus Adaptif Multi-Tahap</string>
+    <string name="rc640_s_79ced08df379" formatted="false">Perlambatan Pengisian (≥80%)</string>
+    <string name="rc640_s_f6599a8926b3" formatted="false">Perekam Frame Pacing, kalkulasi 1% low &amp; analisis drop</string>
+    <string name="rc640_s_cf58d27aba0f" formatted="false">Profiler &amp; Frame Pacing</string>
+    <string name="rc640_s_cd6e78d31e31" formatted="false">## 1. Analisis Metrik Frame Pacing (SurfaceFlinger)</string>
+    <string name="rc640_s_5daceff889f9" formatted="false">## 2. Telemetri Perangkat Saat Pengujian</string>
+    <string name="rc640_s_cb178646fb88" formatted="false">Sangat Stabil — Frame pacing konsisten</string>
+    <string name="rc640_s_83c9f004a9a7" formatted="false">1 Mnt</string>
+    <string name="rc640_s_f9d01f382349" formatted="false">2 Mnt</string>
+    <string name="rc640_s_c4a623b812f2" formatted="false">Baik — Stabilitas frame terjaga</string>
+    <string name="rc640_s_05aa90f60490" formatted="false">FRAME TERSENDAT</string>
+    <string name="rc640_s_fe830a6d3dd3" formatted="false">JITTER FRAMETIME</string>
+    <string name="rc640_s_88a3b889112a" formatted="false">LATENSI MIN</string>
+    <string name="rc640_s_435af01277a2" formatted="false">LONJAKAN MAKS</string>
+    <string name="rc640_s_9df0a887ee98" formatted="false">MEDIAN WAKTU FRAME</string>
+    <string name="rc640_s_5af9da279a40" formatted="false">PILIH DURASI UJI</string>
+    <string name="rc640_s_394287e17ef9" formatted="false">Rata-rata CPU</string>
+    <string name="rc640_s_6925eff1c0ae" formatted="false">Rata-rata GPU</string>
+    <string name="rc640_s_2908716ab480" formatted="false">STUDIO BENCHMARK LANGSUNG</string>
+    <string name="rc640_s_6cefc2a1a8d2" formatted="false">TELEMETRI PERANGKAT SAAT UJI</string>
+    <string name="rc640_s_f749f39507b2" formatted="false">LAPORAN BENCHMARK LYNX</string>
+    <string name="rc640_s_68e53866286a" formatted="false">CEPAT</string>
+    <string name="rc640_s_4b6f2b330d48" formatted="false">PENGISIAN CEPAT</string>
+    <string name="rc640_s_5141830a2240" formatted="false">PENGISIAN DAYA PENUH</string>
+    <string name="rc640_s_c1700df540dc" formatted="false">PENUH</string>
+    <string name="rc640_s_0a4fd2e7cf95" formatted="false">Pengisian Penuh</string>
+    <string name="rc640_s_29dff3a7f5e1" formatted="false">Sesuai batas maksimum adaptor</string>
+    <string name="rc640_s_f8dfe87d5e8a" formatted="false">Daya Penuh</string>
+    <string name="rc640_s_33b84435f6d6" formatted="false">Bawaan Sistem (OEM)</string>
+    <string name="rc640_s_9200d4323e1b" formatted="false">Gaming &amp; Respons Cepat</string>
+    <string name="rc640_s_ab973e750c6c" formatted="false">Hemat Daya Ekstra</string>
+    <string name="rc640_s_6b97d07f1e6b" formatted="false">Prioritas latensi rendah, alokasi core performa untuk game, dan boost penjadwal aktif.</string>
+    <string name="rc640_s_631ddddeb4f0" formatted="false">Prioritaskan status tidur dalam prosesor, parkir core performa, dan kurangi alokasi daya.</string>
+    <string name="rc640_s_bac72c3fac9d" formatted="false">Seimbang Harian</string>
+    <string name="rc640_s_779ea841d4e8" formatted="false">Sistem Android bawaan mengontrol penuh penjadwalan dan daya.</string>
+    <string name="rc640_s_5ce0fcc13ea4" formatted="false">Tanpa boost CPU global menetap; governor tetap dinamis dengan akselerasi ringan saat aplikasi aktif.</string>
+    <string name="rc640_s_18018edbdabf" formatted="false">Mesin Kernel</string>
+    <string name="rc640_s_15c2c48ebba1" formatted="false">Siaga Awal</string>
+    <string name="rc640_s_4e19ac81418e" formatted="false">Mode Otomatis Aktif</string>
+    <string name="rc640_s_bdb641dbd75a" formatted="false">Governor bawaan Qualcomm Adreno yang mengatur frekuensi berdasarkan beban GPU melalui TrustZone.</string>
+    <string name="rc640_s_adc1bdbc72f5" formatted="false">msm-adreno-tz (TrustZone)</string>
+    <string name="rc640_s_3040969a9104" formatted="false">Frekuensi Puncak</string>
+    <string name="rc640_s_a3c637de9bec" formatted="false">Pemulihan Frame (FPSGO Rescue)</string>
+    <string name="rc640_s_b9f7e8ea3efe" formatted="false">Penyesuaian saturasi, kontras, dan kecerahan tingkat kernel</string>
+    <string name="rc640_s_fa1b6cc6a276" formatted="false">Terapkan nilai kalibrasi ke panel layar</string>
+    <string name="rc640_s_5280e5dfc8ed" formatted="false">KERNEL PANIC / WATCHDOG DETECTED</string>
+    <string name="rc640_s_c32989da0793" formatted="false">NORMAL BOOT</string>
+    <string name="rc640_s_ceb94fad5967" formatted="false">Otomasi Siaga • Lynx</string>
+    <string name="rc640_s_34dbc38698dc" formatted="false">Aktifkan Ekstrem</string>
+    <string name="rc640_s_be2eff4e1cc8" formatted="false">Mode Ekstrem — Peringatan Bahaya</string>
+    <string name="rc640_s_2258c7e2bcce" formatted="false">Mode Ekstrem mengunci CPU &amp; GPU pada frekuensi maksimum mutlak dan menonaktifkan seluruh proteksi termal OEM. Direkomendasikan HANYA dengan pendingin eksternal.\n\nPenggunaan tanpa pendingin aktif dapat memicu degradasi baterai permanen dan komponen SoC.</string>
+    <string name="rc640_s_47ac36a7975f" formatted="false">Berjalan dalam Mode Root Mandiri. Untuk mengaktifkan layanan otomatisasi latar &amp; bypass pengisian daya, pasang modul root Lynx.</string>
+    <string name="rc640_s_d108106f5edc" formatted="false">Modul Lynx Belum Terpasang</string>
+    <string name="rc640_s_3679a1cba342" formatted="false">Pasang Modul Lynx Sekarang</string>
+    <string name="rc640_s_9c6d0d3cf8ad" formatted="false">Ekstrem (Batas Terbuka)</string>
+    <string name="rc640_s_3fd713bfdc3c" formatted="false">Latensi CFS 3 ms, migrasi 50 µs, uclamp 512, RT throttling nonaktif (-1), dan C-State sleep dinonaktifkan.</string>
+    <string name="rc640_s_e4b8bc217e68" formatted="false">Ramp-up cepat, latensi task 4 ms, preemption 0.75 ms, migrasi 200 µs, uclamp 128. Responsif untuk gaming dengan kontrol suhu terjaga.</string>
+    <string name="rc640_s_7ddedb2c7712" formatted="false">Auto-Limit Gaming: Batas Arus Adaptif (1500–1700 mA real-time).</string>
+    <string name="rc640_s_18bb0f19d34e" formatted="false">Batas Pengisian dinonaktifkan (Pengisian normal hingga 100%).</string>
+    <string name="rc640_s_e255ffba9951" formatted="false">Gagal mengaktifkan pengisian cepat OEM</string>
+    <string name="rc640_s_c0a4d78e6b25" formatted="false">Pengisian Penuh diaktifkan. Arus mengikuti batas maksimum adaptor.</string>
+    <string name="rc640_s_d48c95e66586" formatted="false">Pengisian cepat OEM dinonaktifkan (Mode Standar)</string>
+    <string name="rc640_s_80ab2a4146e3" formatted="false">Gaming (Latensi Rendah)</string>
+    <string name="rc640_s_67fa1f17f815" formatted="false">Responsif Maksimal (Latensi Rendah)</string>
+    <string name="rc640_s_98995f3157e3" formatted="false">Mode Otomatis aktif: sistem menyesuaikan profil sesuai beban.</string>
+    <string name="rc640_s_ecdd01ec9bb5" formatted="false">Mode Render 720p aktif</string>
+    <string name="rc640_s_5947e817494a" formatted="false">Mode Render 900p aktif</string>
+    <string name="rc640_s_bdc667d5d9a7" formatted="false">Latensi Rendah (Semua Aktif)</string>
+    <string name="rc640_s_62f5d76e9c83" formatted="false">Menginstal modul Lynx...\n</string>
+    <string name="rc640_s_02e085eb1369" formatted="false">Modul Lynx berhasil diinstal!</string>
+    <string name="rc640_s_cb1fdd0c3831" formatted="false">Log Konsol Kernel Dinonaktifkan (Printk)</string>
+    <string name="rc640_s_8ac93c1f4cb3" formatted="false">Saran: Asimetri Codec Terdeteksi</string>
+    <string name="rc640_s_6a3c092b3770" formatted="false">Aktifkan prediksi beban GED untuk menaikkan clock GPU secara proaktif</string>
+    <string name="rc640_s_0894500ae309" formatted="false">Ambang RAM untuk mulai tulis di latar belakang</string>
+    <string name="rc640_s_8a7f8c70e4c1" formatted="false">Batas RAM sebelum tulis paksa ke penyimpanan</string>
+    <string name="rc640_s_90731b94cdc5" formatted="false">Dirty Expire</string>
+    <string name="rc640_s_1945adf2882f" formatted="false">Dirty Ratio</string>
+    <string name="rc640_s_5dbe5784cd04" formatted="false">Dirty Writeback</string>
+    <string name="rc640_s_7de562eb54df" formatted="false">Disk Writeback (Dirty Pages)</string>
+    <string name="rc640_s_5b1e46dc73c1" formatted="false">Interval pemeriksaan data belum tertulis di RAM</string>
+    <string name="rc640_s_eccef5fb5d9a" formatted="false">Jeda antar pemindaian untuk hemat CPU</string>
+    <string name="rc640_s_03ceca12dfc1" formatted="false">KSM Pages to Scan</string>
+    <string name="rc640_s_f1d7934b7efc" formatted="false">KSM Sleep Interval</string>
+    <string name="rc640_s_f073ae8853f4" formatted="false">Memakai pemilah halaman standar Linux</string>
+    <string name="rc640_s_d9e67a95ceeb" formatted="false">Menggabungkan halaman RAM identik untuk hemat memori</string>
+    <string name="rc640_s_47d4c1113764" formatted="false">Menjaga aplikasi yang sering dipakai tetap di RAM</string>
+    <string name="rc640_s_ab067e7849fe" formatted="false">Multi-Gen LRU (MGLRU)</string>
+    <string name="rc640_s_80ee6c23c9e8" formatted="false">Sembunyikan Disk Writeback</string>
+    <string name="rc640_s_217e3df9c1cb" formatted="false">Usia maksimum data antre di RAM sebelum ditulis</string>
+    <string name="rc640_s_b21885f90750" formatted="false">Antrean FQ-CoDel</string>
+    <string name="rc640_s_c1a5daf26265" formatted="false">Mengaktifkan akselerasi sentuhan langsung di kernel: PerfMgr Touch Boost pada MediaTek, serta Input Boost dan devfreq pada Snapdragon.</string>
+    <string name="rc640_s_bebe261e0184" formatted="false">Mengontrol integrasi sensor suhu terhadap tabel frekuensi di tiga titik kernel: PPM_POLICY_THERMAL, EARA Thermal, serta batas suhu CPU pada FPSGO.</string>
+    <string name="rc640_s_0fee042e52dc" formatted="false">Menonaktifkan pembatas arus dan plafon daya otomatis pada MediaTek (DLPT, CFP, Imax, dan baterai lemah) serta mengaktifkan SYS_BOOST.</string>
+    <string name="rc640_s_b688d0844711" formatted="false">Batas Terbuka</string>
+    <string name="rc640_s_8a8e18c28941" formatted="false">Boost Frekuensi</string>
+    <string name="rc640_s_e3a10042ffe4" formatted="false">Nonaktifkan Clock Gating (HWCG)</string>
+    <string name="rc640_s_154713b32cda" formatted="false">App Standalone</string>
+    <string name="rc640_s_3e98674157f4" formatted="false">• Override hanya mengubah nilai kernel pada sesi berjalan dan tidak memodifikasi konfigurasi atau database MountX.\n• Saat layanan MountX dipicu atau perangkat reboot, aturan MountX akan kembali menjadi default kecuali diubah permanen di MountX.</string>
+    <string name="rc640_s_2225926d2471" formatted="false">Bypass Termal (Batas Darurat)</string>
+    <string name="rc640_s_47d5ac9abe44" formatted="false">Aktifkan Bypass Termal (Batas Darurat, 75°C)?</string>
+    <string name="rc640_s_986b388cac70" formatted="false">Batas 75°C mengaktifkan mode Bypass Termal (Batas Darurat) dan menonaktifkan software throttling OEM. Disarankan menggunakan pendingin eksternal.</string>
+    <string name="rc640_s_497852e2576f" formatted="false">Bypass</string>
+    <string name="rc640_s_9132f66d106d" formatted="false">AnyKernel3 &amp; Cadangan Partisi</string>
+    <string name="rc640_s_637437a9dc21" formatted="false">Mesin VPU &amp; Mode OMX/C2</string>
+    <string name="rc640_s_6bda3d5f97f0" formatted="false">Profiler FPS &amp; Frame Pacing</string>
+    <string name="rc640_s_0895d3219c49" formatted="false">Uji &amp; Audit Fuel Gauge</string>
+    <string name="rc640_s_c7d14ae24af8" formatted="false">FPS &amp; Frame Pacing</string>
+    <string name="rc640_s_9445cd47a191" formatted="false">Audio &amp; Getar</string>
+    <string name="rc640_s_e5c48b3ff878" formatted="false">Baterai &amp; Pengisian</string>
+    <string name="rc640_s_8a7a0741b091" formatted="false">Bypass Pengisian &amp; Arus Cepat</string>
+    <string name="rc640_s_3d2acccb6895" formatted="false">Ekstensi Game</string>
+    <string name="rc640_s_61acd8a4ad8d" formatted="false">GPU &amp; Layar</string>
+    <string name="rc640_s_c7f956e84cfe" formatted="false">Low-Latency MMAP, DAC Gain &amp; Haptik</string>
+    <string name="rc640_s_5a1931fb5d80" formatted="false">Memori &amp; Penyimpanan</string>
+    <string name="rc640_s_0fde69e1c430" formatted="false">Overlay Game &amp; Telemetri Real-Time</string>
+    <string name="rc640_s_6d924f580025" formatted="false">Overlay Game (HUD)</string>
+    <string name="rc640_s_9759a5114eca" formatted="false">Sensor Langsung, Trip Points &amp; Bypass</string>
+    <string name="rc640_s_e8ba635bd16f" formatted="false">Sistem &amp; Kernel</string>
+    <string name="rc640_s_8cbe24e2afa6" formatted="false">Sysfs Lanjutan, Printk &amp; Keamanan Kernel</string>
+    <string name="rc640_s_add3119c6da0" formatted="false">Wi-Fi CAM, TCP Congestion &amp; DNS</string>
+    <string name="rc640_s_3ce307524e73" formatted="false">Bypass batas termal &amp; clock maksimum</string>
+    <string name="rc640_s_cdc59dda1714" formatted="false">CPU Big (Performa)</string>
+    <string name="rc640_s_0e025f33e677" formatted="false">CPU Little (Efisiensi)</string>
+    <string name="rc640_s_fe8cc6339251" formatted="false">Daily driver multitasking responsif, anti-dimming 52°C, pengisian daya adaptif dan adem di saku.</string>
+    <string name="rc640_s_bb8950680300" formatted="false">Kalibrasi Audio</string>
+    <string name="rc640_s_6933d4dd456f" formatted="false">Layar &amp; Anti-Dimming</string>
+    <string name="rc640_s_0cada1855c7b" formatted="false">Monitor Layar</string>
+    <string name="rc640_s_37d425354f26" formatted="false">Notifikasi Termal</string>
+    <string name="rc640_s_2dd5aca0efe3" formatted="false">Parameter Kustom</string>
+    <string name="rc640_s_4eb5c5923a68" formatted="false">Pengisian Baterai</string>
+    <string name="rc640_s_5a9486d68410" formatted="false">Proteksi Darurat</string>
+    <string name="rc640_s_bcd8c0167556" formatted="false">Throttling GPU Grafis</string>
+    <string name="rc640_s_72afd253ecdf" formatted="false">Virtual Governor</string>
+    <string name="rc640_dyn_wakelock_updated">Wakelock diperbarui (%1$s sumber)</string>
+    <string name="rc640_dyn_charge_limit_on">Batas Pengisian diaktifkan (%1$s%%).</string>
+    <string name="rc640_dyn_adaptive_recover">Adaptif • Pulih ke %1$s</string>
+    <string name="rc640_dyn_bench_hdr"># LAPORAN PROFILING PERANGKAT &amp; FRAME PACING — SESI #%1$s</string>
+    <string name="rc640_dyn_bat_hdr"># LAPORAN BENCHMARK PENGISIAN DAYA — SESI #%1$s</string>
+    <string name="rc640_dyn_bat_normal">- **Status Baterai**: **KONDISI BATERAI NORMAL (%1$s%%)**</string>
+    <string name="rc640_dyn_bat_lab_cap">Kapasitas terbaca %1$s mAh (~%2$s%%). Batas arus adaptif aktif melindungi baterai dari panas berlebih.</string>
+    <string name="rc640_dyn_frametime_dist">DISTRIBUSI FRAMETIME (%1$s FRAME)</string>
+    <string name="rc640_dyn_ged_mode_desc">Mode penskalaan frekuensi GPU Mali melalui driver MediaTek GED (level %1$s).</string>
+    <string name="rc640_dyn_ged_mode_lbl">Mode GED %1$s</string>
+    <string name="rc640_dyn_mod_installed">Modul Lynx %1$s (rev %2$s, SoC: %3$s) berhasil dipasang &amp; diaktifkan langsung tanpa reboot!</string>
+    <string name="rc640_dyn_ping_high">Ping naik cukup tinggi (+%1$s ms) — disarankan aktifkan FQ-CoDel</string>
+    <string name="rc640_dyn_zram_pull_ok">ZRAM terpakai %1$s (%2$s MB). RAM bebas %3$s (%4$s MB) cukup (cadangan minimal 512 MB).\n\nData akan dikembalikan ke RAM fisik dan ZRAM dikosongkan.</string>
+    <string name="rc640_dyn_zram_pull_low">RAM bebas %1$s (%2$s MB) tidak cukup untuk menarik %3$s (%4$s MB) ZRAM (butuh cadangan 512 MB).\n\nBersihkan RAM terlebih dahulu.</string>
 </resources>

@@ -173,7 +173,7 @@ object BenchmarkSessionManager {
         val nextNumber = (_savedSessions.value.maxOfOrNull { it.sessionNumber } ?: 0) + 1
 
         val grade = when {
-            result.jankyFramesPercent <= 5f -> "Ultra Smooth — Pacing Sempurna"
+            result.jankyFramesPercent <= 5f -> "Sangat Stabil — Frame pacing konsisten"
             result.jankyFramesPercent <= 15f -> "Sangat Baik — Stabilitas Tinggi"
             result.jankyFramesPercent <= 25f -> "Cukup Baik — Stutter Ringan"
             else -> "Fluktuatif — Perlu Optimasi"
@@ -232,7 +232,7 @@ object BenchmarkSessionManager {
 
     fun exportSavedSessionReport(context: Context, session: SavedBenchmarkSession): Boolean {
         val sb = StringBuilder()
-        sb.appendLine("# 🎮 LAPORAN PROFILING HARDWARE & FRAME PACING — SESI #${session.sessionNumber}")
+        sb.appendLine("# LAPORAN PROFILING PERANGKAT & FRAME PACING — SESI #${session.sessionNumber}")
         sb.appendLine("> Diuji melalui **Lynx Kernel Manager — Lab Benchmark & Optimasi**")
         sb.appendLine("- **Aplikasi / Game Target**: ${session.appName} (`${session.appPackage}`)")
         sb.appendLine("- **Waktu Pengujian**: ${session.dateFormatted}")
@@ -240,7 +240,7 @@ object BenchmarkSessionManager {
         sb.appendLine("- **Profil Kernel Aktif**: `${session.activeProfile.uppercase()}`")
         sb.appendLine("- **Predikat Stabilitas**: **${session.stabilityGrade}**")
         sb.appendLine()
-        sb.appendLine("## 📊 1. Analisis Metrik Frame Pacing (SurfaceFlinger)")
+        sb.appendLine("## 1. Analisis Metrik Frame Pacing (SurfaceFlinger)")
         sb.appendLine("- **Rata-rata FPS (Average)**: ${String.format(Locale.US, "%.1f", session.averageFps)} FPS")
         sb.appendLine("- **1% Low FPS**: ${String.format(Locale.US, "%.1f", session.fps1PercentLow)} FPS")
         sb.appendLine("- **0.1% Low FPS**: ${String.format(Locale.US, "%.1f", session.fps01PercentLow)} FPS")
@@ -249,7 +249,7 @@ object BenchmarkSessionManager {
         sb.appendLine("- **Janky Frames (Frame Tersendat)**: ${session.jankyFramesCount} frames (${String.format(Locale.US, "%.1f", session.jankyFramesPercent)}%)")
         sb.appendLine("- **Latensi Min / Max**: ${String.format(Locale.US, "%.1f", session.minFrametimeMs)} ms / ${String.format(Locale.US, "%.1f", session.maxFrametimeMs)} ms")
         sb.appendLine()
-        sb.appendLine("## ⚡ 2. Telemetri Hardware Saat Pengujian")
+        sb.appendLine("## 2. Telemetri Perangkat Saat Pengujian")
         sb.appendLine("- **Rata-rata CPU Clock**: ${if (session.avgCpuClockMhz > 0) "${session.avgCpuClockMhz} MHz" else "Terkunci Governor"}")
         sb.appendLine("- **Rata-rata GPU Clock & Load**: ${if (session.avgGpuClockMhz > 0) "${session.avgGpuClockMhz} MHz (${session.avgGpuLoadPct}%)" else "N/A"}")
         sb.appendLine("- **Suhu Baterai Rata-rata**: ${if (session.avgBatteryTempC > 0f) "${String.format(Locale.US, "%.1f", session.avgBatteryTempC)} °C" else "N/A"}")

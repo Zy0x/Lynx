@@ -236,7 +236,7 @@ fun LynxViewModel.flashKernel(zipPath: String) {
 
 fun LynxViewModel.installLynxModule(zipPath: String) {
     viewModelScope.launch(Dispatchers.IO) {
-        _uiState.update { it.copy(isFlashing = true, flashLog = "Menginstal modul Lynx Deity...\n") }
+        _uiState.update { it.copy(isFlashing = true, flashLog = "Menginstal modul Lynx...\n") }
         val result = LynxRepository.installLynxModule(zipPath)
         LynxRepository.invalidateModuleInstalledCache()
         val installed = LynxRepository.isModuleInstalled()
@@ -246,7 +246,7 @@ fun LynxViewModel.installLynxModule(zipPath: String) {
         val isFailed = result.startsWith("Error", ignoreCase = true)
         val successMsg = when {
             isFailed -> null
-            installed -> "Modul Lynx Deity berhasil diinstal!"
+            installed -> "Modul Lynx berhasil diinstal!"
             pendingReboot -> "Modul berhasil dipasang! Reboot perangkat untuk mengaktifkan."
             else -> null
         }

@@ -20,7 +20,7 @@ import org.json.JSONObject
  * - App -> Module: installs or silently upgrades `/data/adb/modules/Lynx` directly from
  *   the bundled `assets/module/` payload + single-sourced `assets/bin/lynxd` (zero-reboot,
  *   anti-spoof SoC HAL injection, config/profile/rules preservation, Zero-Residue cleanup).
- * - Export: rebuilds a complete self-contained flashable `Lynx-Deity-<ver>.zip` into
+ * - Export: rebuilds a complete self-contained flashable `Lynx-<ver>.zip` into
  *   `/sdcard/Download/` using the running Companion APK + bundled module assets.
  */
 object LynxModuleManager {
@@ -277,7 +277,7 @@ object LynxModuleManager {
                     PROP_PLAT_LC=${'$'}(getprop ro.board.platform 2>/dev/null | tr '[:upper:]' '[:lower:]')
                     case "${'$'}TARGET_SOC" in
                         mtk)
-                            sed -i 's/^name=.*/name=Lynx - Deity (MediaTek)/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
+                            sed -i 's/^name=.*/name=Lynx (MediaTek)/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
                             sed -i 's/^description=.*/description=[ MediaTek Dimensity\/Helio Engine Active ]/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
                             [ -d "${'$'}SWAP_DIR/platforms/mtk/system" ] && cp -af "${'$'}SWAP_DIR/platforms/mtk/system/"* "${'$'}SWAP_DIR/system/" 2>/dev/null || true
                             IS_MT6785=0
@@ -292,7 +292,7 @@ object LynxModuleManager {
                             fi
                             ;;
                         qcom)
-                            sed -i 's/^name=.*/name=Lynx - Deity (Qualcomm)/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
+                            sed -i 's/^name=.*/name=Lynx (Qualcomm)/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
                             sed -i 's/^description=.*/description=[ Qualcomm Snapdragon Engine Active ]/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
                             [ -d "${'$'}SWAP_DIR/platforms/qcom/system" ] && cp -af "${'$'}SWAP_DIR/platforms/qcom/system/"* "${'$'}SWAP_DIR/system/" 2>/dev/null || true
                             if [ -d "${'$'}SWAP_DIR/platforms/qcom/system/vendor" ]; then
@@ -310,7 +310,7 @@ object LynxModuleManager {
                             fi
                             ;;
                         *)
-                            sed -i 's/^name=.*/name=Lynx - Deity (Universal)/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
+                            sed -i 's/^name=.*/name=Lynx (Universal)/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
                             sed -i 's/^description=.*/description=[ Generic Linux Engine Active ]/' "${'$'}SWAP_DIR/module.prop" 2>/dev/null || true
                             ;;
                     esac
@@ -457,7 +457,7 @@ object LynxModuleManager {
                 val rev = manifest?.moduleVersionCode ?: BuildConfig.BUNDLED_LYNXD_REV
                 val socTag = out.substringAfter("SOC=", "").substringBefore("|").ifBlank { "auto" }
                 Log.i(TAG, "Direct module sync succeeded: v$ver (rev $rev, soc=$socTag)")
-                "Modul Lynx Deity $ver (rev $rev, SoC: $socTag) berhasil dipasang & diaktifkan langsung tanpa reboot!"
+                "Modul Lynx $ver (rev $rev, SoC: $socTag) berhasil dipasang & diaktifkan langsung tanpa reboot!"
             } finally {
                 stagingDir.deleteRecursively()
             }
@@ -554,7 +554,7 @@ object LynxModuleManager {
     }
 
     /**
-     * Rebuilds a self-contained, flashable `Lynx-Deity-<version>.zip` straight from the running APK
+     * Rebuilds a self-contained, flashable `Lynx-<version>.zip` straight from the running APK
      * into `/sdcard/Download/` (including `LynxKernelManager.apk` for full 2-way portability).
      */
     suspend fun exportModuleZip(context: Context): Result<File> = withContext(Dispatchers.IO) {
@@ -567,7 +567,7 @@ object LynxModuleManager {
             val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             if (!downloadDir.exists()) downloadDir.mkdirs()
 
-            val targetZip = File(downloadDir, "Lynx-Deity-$versionName.zip")
+            val targetZip = File(downloadDir, "Lynx-$versionName.zip")
             if (targetZip.exists()) targetZip.delete()
 
             FileOutputStream(targetZip).use { fos ->

@@ -1198,9 +1198,9 @@ fun TelemetryMemoryCard(
 
     if (showZramFlushDialog) {
         val message = if (hasHeadroomForFlush) {
-            "ZRAM saat ini menampung ${formatZramGb(zramUsedMb)} ($zramUsedMb MB). Sisa RAM tersedia ${formatZramGb(freeRamMb)} ($freeRamMb MB), memenuhi cadangan aman minimal 512 MB.\n\nSeluruh data ZRAM akan didekompresi kembali ke RAM fisik lalu ZRAM dikosongkan ke 0 MB."
+            "ZRAM terpakai ${formatZramGb(zramUsedMb)} ($zramUsedMb MB). RAM bebas ${formatZramGb(freeRamMb)} ($freeRamMb MB) cukup (cadangan minimal 512 MB).\n\nData akan dikembalikan ke RAM fisik dan ZRAM dikosongkan."
         } else {
-            "Sisa RAM tersedia (${formatZramGb(freeRamMb)} / $freeRamMb MB) terlalu sempit untuk menarik ${formatZramGb(zramUsedMb)} ($zramUsedMb MB) isi ZRAM karena membutuhkan cadangan aman minimal 512 MB.\n\nBersihkan cache & proses latar RAM terlebih dahulu sebelum menarik ZRAM."
+            "RAM bebas ${formatZramGb(freeRamMb)} ($freeRamMb MB) tidak cukup untuk menarik ${formatZramGb(zramUsedMb)} ($zramUsedMb MB) ZRAM (butuh cadangan 512 MB).\n\nBersihkan RAM terlebih dahulu."
         }
         LynxConfirmDialog(
             title = if (hasHeadroomForFlush) "Tarik ZRAM ke RAM?" else "Headroom RAM Terlalu Sempit",

@@ -171,9 +171,9 @@ fun LynxSchedulerPresetSheet(
             listOf(
                 Triple(
                     "extreme",
-                    "Extreme (Unrestricted)",
+                    "Ekstrem (Batas Terbuka)",
                     Triple(
-                        "Performa puncak tanpa kompromi: Latensi CFS ditekan ke 3 ms, migrasi instan 50 µs, uclamp 512, RT throttling dimatikan (-1), dan C-State sleep disabled.",
+                        "Latensi CFS 3 ms, migrasi 50 µs, uclamp 512, RT throttling nonaktif (-1), dan C-State sleep dinonaktifkan.",
                         "Ramp-up: 0 µs • Latensi: 3 ms • RT Throttling: Off • Uclamp: 512",
                         AccentRed
                     )
@@ -182,7 +182,7 @@ fun LynxSchedulerPresetSheet(
                     "gaming",
                     "Responsif (Gaming Stabil)",
                     Triple(
-                        "Clock CPU melompat instan tanpa jeda (0 µs ramp-up), latensi task 4 ms, preemption 0.75 ms, migrasi 200 µs, uclamp 128. Sangat stabil untuk gaming tanpa panas berlebih.",
+                        "Ramp-up cepat, latensi task 4 ms, preemption 0.75 ms, migrasi 200 µs, uclamp 128. Responsif untuk gaming dengan kontrol suhu terjaga.",
                         "Ramp-up: 0 µs • Latensi: 4 ms • Uclamp: 128",
                         AccentOrange
                     )

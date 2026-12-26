@@ -226,7 +226,7 @@ fun SiliconSleepAndRegistersSection(
         // SPTP Power Collapse
         LynxSwitch(
             label = "SPTP Power Collapse (Sub-Pipeline ALU)",
-            subLabel = if (silicon.sptpPcEnabled) "ON: Efisiensi sub-pipeline ALU saat idle" else "OFF: Nol latency bangun ALU shader (Esports)",
+            subLabel = if (silicon.sptpPcEnabled) "ON: Efisiensi sub-pipeline ALU saat idle" else "Nonaktif: Mengurangi jeda bangun shader (daya lebih tinggi)",
             checked = silicon.sptpPcEnabled,
             onCheckedChange = onSetSptpPc
         )

@@ -22,6 +22,20 @@ private data class DynamicUiText(val pattern: Regex, val resource: Int)
 
 /** Patterns for legacy Compose labels whose values are interpolated at runtime. */
 private val dynamicUiTextResources = listOf(
+    DynamicUiText(Regex("^Wakelock diperbarui \\((\\d+) sumber\\)$"), R.string.rc640_dyn_wakelock_updated),
+    DynamicUiText(Regex("^Batas Pengisian diaktifkan \\((\\d+)%\\)\\.$"), R.string.rc640_dyn_charge_limit_on),
+    DynamicUiText(Regex("^Adaptif • Pulih ke (.+)$"), R.string.rc640_dyn_adaptive_recover),
+    DynamicUiText(Regex("^# LAPORAN PROFILING PERANGKAT & FRAME PACING — SESI #(.+)$"), R.string.rc640_dyn_bench_hdr),
+    DynamicUiText(Regex("^# LAPORAN BENCHMARK PENGISIAN DAYA — SESI #(.+)$"), R.string.rc640_dyn_bat_hdr),
+    DynamicUiText(Regex("^- \\*\\*Status Baterai\\*\\*: \\*\\*KONDISI BATERAI NORMAL \\((\\d+)%\\)\\*\\*$"), R.string.rc640_dyn_bat_normal),
+    DynamicUiText(Regex("^Kapasitas terbaca (\\d+) mAh \\(~(\\d+)%\\)\\. Batas arus adaptif aktif melindungi baterai dari panas berlebih\\.$"), R.string.rc640_dyn_bat_lab_cap),
+    DynamicUiText(Regex("^DISTRIBUSI FRAMETIME \\((\\d+) FRAME\\)$"), R.string.rc640_dyn_frametime_dist),
+    DynamicUiText(Regex("^Mode penskalaan frekuensi GPU Mali melalui driver MediaTek GED \\(level (.+)\\)\\.$"), R.string.rc640_dyn_ged_mode_desc),
+    DynamicUiText(Regex("^Mode GED (.+)$"), R.string.rc640_dyn_ged_mode_lbl),
+    DynamicUiText(Regex("^Modul Lynx (.+) \\(rev (.+), SoC: (.+)\\) berhasil dipasang & diaktifkan langsung tanpa reboot!$"), R.string.rc640_dyn_mod_installed),
+    DynamicUiText(Regex("^Ping naik cukup tinggi \\(\\+(\\d+) ms\\) — disarankan aktifkan FQ-CoDel$"), R.string.rc640_dyn_ping_high),
+    DynamicUiText(Regex("^ZRAM terpakai (.+) \\((\\d+) MB\\)\\. RAM bebas (.+) \\((\\d+) MB\\) cukup \\(cadangan minimal 512 MB\\)\\.\\n\\nData akan dikembalikan ke RAM fisik dan ZRAM dikosongkan\\.$"), R.string.rc640_dyn_zram_pull_ok),
+    DynamicUiText(Regex("^RAM bebas (.+) \\((\\d+) MB\\) tidak cukup untuk menarik (.+) \\((\\d+) MB\\) ZRAM \\(butuh cadangan 512 MB\\)\\.\\n\\nBersihkan RAM terlebih dahulu\\.$"), R.string.rc640_dyn_zram_pull_low),
     DynamicUiText(Regex("^Aktif: (\\d+) jari · Rekor Maks: (\\d+) jari$"), R.string.rc639_dyn_touch_active_max),
     DynamicUiText(Regex("^Siap · (\\d+) baris · ([0-9.,]+) KB(.*)$"), R.string.rc639_dyn_export_ready_line),
     DynamicUiText(Regex("^Memindai lengkap \\((\\d+)/(\\d+)\\): (.+)$"), R.string.rc639_dyn_export_scanning),

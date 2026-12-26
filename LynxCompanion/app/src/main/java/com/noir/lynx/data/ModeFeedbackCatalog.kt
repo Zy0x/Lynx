@@ -71,7 +71,7 @@ object ModeFeedbackCatalog {
         "extreme" -> "Ekstrem"
         "performance" -> "Performa"
         "powersave" -> "Hemat Daya"
-        "auto" -> "Auto (AI)"
+        "auto" -> "Otomatis"
         else -> "Seimbang"
     }
 
@@ -113,17 +113,16 @@ object ModeFeedbackCatalog {
         toast: ModeToastData,
         localize: (String) -> String = { it }
     ): String {
-        val cleanLabel = toast.modeLabel
-            .replace(Regex("\\s*\\([^)]*\\)"), "")
-            .trim()
-            .removePrefix("Mode ")
-            .removePrefix("mode ")
-            .removeSuffix(" Aktif")
-            .removeSuffix(" aktif")
-            .trim()
-
         return when (toast.type) {
             ToastType.MODE -> {
+                val cleanLabel = toast.modeLabel
+                    .replace(Regex("\\s*\\([^)]*\\)"), "")
+                    .trim()
+                    .removePrefix("Mode ")
+                    .removePrefix("mode ")
+                    .removeSuffix(" Aktif")
+                    .removeSuffix(" aktif")
+                    .trim()
                 val reason = toast.statusTag.trim()
                     .takeIf { it.isNotEmpty() && !it.equals("aktif", ignoreCase = true) }
                     .orEmpty()
@@ -135,8 +134,9 @@ object ModeFeedbackCatalog {
                     "Lynx • ${localize("Mode $cleanLabel Aktif")}"
                 }
             }
-            ToastType.SUCCESS, ToastType.ERROR, ToastType.WARNING -> "Lynx • ${localize(cleanLabel)}"
-            else -> "Lynx • ${localize(cleanLabel)}"
+            ToastType.SUCCESS, ToastType.ERROR, ToastType.WARNING ->
+                "Lynx • ${localize(toast.modeLabel.trim())}"
+            else -> "Lynx • ${localize(toast.modeLabel.trim())}"
         }
     }
 

@@ -83,9 +83,9 @@ fun LynxViewModel.setAutoCutEnabled(enabled: Boolean) {
         _uiState.update {
             it.copy(
                 successMessage = if (enabled) {
-                    "Batas Pengisian Cerdas diaktifkan (${_uiState.value.state.charging.maxBatteryPercent}%)."
+                    "Batas Pengisian diaktifkan (${_uiState.value.state.charging.maxBatteryPercent}%)."
                 } else {
-                    "Batas Pengisian Cerdas dinonaktifkan (Pengisian normal hingga 100%)."
+                    "Batas Pengisian dinonaktifkan (Pengisian normal hingga 100%)."
                 }
             )
         }
@@ -153,9 +153,9 @@ fun LynxViewModel.setMasterFastCharging(enabled: Boolean) {
         _uiState.update {
             it.copy(
                 successMessage = if (enabled) {
-                    if (ok) "Pengisian cepat OEM aktif; arus mengikuti adaptor, perangkat, suhu, dan level baterai." else "Gagal mengaktifkan Super Fast Charging"
+                    if (ok) "Pengisian cepat OEM aktif; arus mengikuti adaptor, perangkat, suhu, dan level baterai." else "Gagal mengaktifkan pengisian cepat OEM"
                 } else {
-                    "Super Fast Charging Dinonaktifkan (Mode Standar)"
+                    "Pengisian cepat OEM dinonaktifkan (Mode Standar)"
                 }
             )
         }
@@ -261,7 +261,7 @@ fun LynxViewModel.setChargingMode(mode: String, customMa: Int = 2000) {
                     when (normalized) {
                         "cool" -> "Mode Sejuk diaktifkan (~1.0A). Suhu minimal & menjaga keawetan baterai."
                         "standard" -> "Mode Standar OEM diaktifkan. Regulasi pabrik diterapkan."
-                        "hyper" -> "Mode Hyper diaktifkan! Batas arus dibuka penuh mengikuti potensi adaptor."
+                        "hyper" -> "Pengisian Penuh diaktifkan. Arus mengikuti batas maksimum adaptor."
                         "custom" -> "Mode Kustom diaktifkan. Batas arus diatur ke ${targetMa} mA."
                         else -> "Mode pengisian diperbarui."
                     }
@@ -608,7 +608,7 @@ fun LynxViewModel.setGameLimitCurrentMa(ma: Int) {
         _uiState.update {
             it.copy(
                 successMessage = if (safeMa == 0) {
-                    "Auto-Limit Gaming: Mode Adaptif Cerdas (1500–1700 mA real-time)."
+                    "Auto-Limit Gaming: Batas Arus Adaptif (1500–1700 mA real-time)."
                 } else {
                     "Auto-Limit Gaming: Dikunci flat di $safeMa mA."
                 }

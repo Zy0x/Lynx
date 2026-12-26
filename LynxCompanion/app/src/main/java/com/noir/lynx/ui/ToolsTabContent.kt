@@ -124,7 +124,7 @@ fun ToolsTabContent(
         if (uiState.customRulesScript.isEmpty()) viewModel.loadCustomRules()
         if (uiState.thermalZones.isEmpty()) viewModel.refreshThermalZones()
         if (uiState.wakelocks.isEmpty() && uiState.topWakelocks.isEmpty()) {
-            viewModel.refreshWakelocks()
+            viewModel.loadWakelocksData()
         }
         if (uiState.capabilityReport == null) {
             viewModel.scanKernelCapabilities()
@@ -225,7 +225,7 @@ fun ToolsTabContent(
                         ToolCategoryCard(
                             category = ToolsCategory.BENCHMARK,
                             badgeText = if (uiState.isLabRecording) "REC" else "${uiState.savedLabSessions.size} SESI",
-                            detailText1 = "FPS & Frame BLAST",
+                            detailText1 = "FPS & Frame Pacing",
                             detailText2 = "${uiState.savedLabSessions.size} Rekaman • I/O",
                             onClick = { onSelectedCategoryChange(ToolsCategory.BENCHMARK.id) }
                         )

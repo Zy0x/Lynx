@@ -70,7 +70,7 @@ fun CpuDashboardHeroCard(
     val isGlobalAuto = uiState.state.activeProfile.equals("auto", ignoreCase = true) && !uiState.isCpuModified
 
     val profileLabel = when {
-        isGlobalAuto -> "Otomatis (AI)"
+        isGlobalAuto -> "Otomatis"
         currentProfile == "battery" -> "Hemat Daya"
         currentProfile == "performance" || currentProfile == "gaming" -> "Performa Tinggi"
         currentProfile == "extreme" -> "Mode Ekstrem"

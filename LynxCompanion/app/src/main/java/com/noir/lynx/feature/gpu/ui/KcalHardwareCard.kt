@@ -64,14 +64,14 @@ fun KcalHardwareCard(
 
     LynxCard(
         title = "Kalibrasi Hardware Panel (KCAL)",
-        subtitle = "Koreksi warna pada tingkat kernel driver panel fisik",
+        subtitle = "Penyesuaian saturasi, kontras, dan kecerahan tingkat kernel",
         icon = Icons.Default.Tune,
         accentColor = cardAccent,
         modifier = modifier
     ) {
         LynxSwitch(
             label = "Aktifkan Engine KCAL Kernel",
-            subLabel = "Kontrol langsung parameter warna panel melalui driver kernel hardware",
+            subLabel = "Terapkan nilai kalibrasi ke panel layar",
             checked = kcalEnabled,
             onCheckedChange = {
                 kcalEnabled = it

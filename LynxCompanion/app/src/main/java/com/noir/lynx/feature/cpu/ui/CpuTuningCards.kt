@@ -75,7 +75,7 @@ fun CpuMasterProfileCard(
                         }
                     ) {
                         Text(
-                            text = if (uiState.isCpuModified) "Penyesuaian Lokal" else "Auto (AI)",
+                            text = if (uiState.isCpuModified) "Penyesuaian Lokal" else "Otomatis",
                             color = if (uiState.isCpuModified) {
                                 MaterialTheme.colorScheme.onSecondaryContainer
                             } else {

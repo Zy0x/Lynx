@@ -572,7 +572,7 @@ fun AdaptiveGpuHardwareCard(
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.6.dp, modifier = Modifier.padding(vertical = 4.dp))
 
                     LynxSwitch(
-                        label = "FPSGO Ultra Rescue (Penyelamat Frame)",
+                        label = "Pemulihan Frame (FPSGO Rescue)",
                         subLabel = "Akselerasi frekuensi instan jika frame terancam drop di bawah target FPS",
                         checked = gpu.isFpsgoUltraRescue,
                         onCheckedChange = { onSetFpsgoUltraRescue(it) }

@@ -46,7 +46,7 @@
         <div class="tab-pane active" id="tab-dashboard">
             <!-- Live Telemetry Card -->
             <div class="card">
-                <div class="card-title">Live Hardware Telemetry</div>
+                <div class="card-title">Telemetri Hardware Live</div>
                 <div class="telemetry-grid">
                     <div class="metric-box">
                         <div class="metric-title">GPU Clock</div>
@@ -61,7 +61,7 @@
                 </div>
                 
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase;">
-                    CPU Cores Real-Time Clocks
+                    Frekuensi Inti CPU (Real-Time)
                 </div>
                 <div class="cores-container" id="cores-grid">
                     <!-- Populated dynamically: Core 0-7 -->
@@ -77,24 +77,24 @@
                 <div class="card-title">Profil Performa</div>
                 <div class="profile-grid">
                     <button class="btn-profile" data-profile="auto" onclick="setProfile('auto')">
-                        Auto (AI)
-                        <span>Adaptive foreground gaming</span>
+                        Otomatis
+                        <span>Otomatis saat game aktif</span>
                     </button>
                     <button class="btn-profile" data-profile="balance" onclick="setProfile('balance')">
                         Balance
-                        <span>EAS daily efficiency</span>
+                        <span>Efisiensi harian (EAS)</span>
                     </button>
                     <button class="btn-profile" data-profile="performance" onclick="setProfile('performance')">
                         Performance
-                        <span>High clock sustained</span>
+                        <span>Clock tinggi stabil</span>
                     </button>
                     <button class="btn-profile" data-profile="extreme" onclick="setProfile('extreme')">
                         Extreme
-                        <span>Unrestricted (Cooler req.)</span>
+                        <span>Batas terbuka (butuh cooler)</span>
                     </button>
                     <button class="btn-profile" data-profile="powersave" onclick="setProfile('powersave')" style="grid-column: span 2;">
                         Powersave
-                        <span>Maximum battery endurance</span>
+                        <span>Daya tahan baterai ekstra</span>
                     </button>
                 </div>
             </div>
@@ -158,7 +158,7 @@
                             Level 1<span>Normal Boost</span>
                         </button>
                         <button class="btn-profile" id="web-btn-gpu-2" onclick="setWebGpuBoost(2)" style="padding: 8px;">
-                            Level 2<span>Hardcore</span>
+                            Level 2<span>Tinggi</span>
                         </button>
                     </div>
                 </div>
@@ -166,7 +166,7 @@
 
             <!-- Intelligent Governor Schedutil Presets -->
             <div class="card">
-                <div class="card-title">Tuning Governor Inteligen (Schedutil)</div>
+                <div class="card-title">Preset Governor Schedutil</div>
                 <div style="font-size: 11.5px; color: var(--text-secondary); margin-bottom: 8px;">
                     Optimasi waktu respon frekuensi CPU. Preset gaming mempercepat kenaikan clock ke frekuensi puncak (0µs ramp-up).
                 </div>
@@ -186,7 +186,7 @@
 
             <!-- Overclock & Thermal Limits -->
             <div class="card">
-                <div class="card-title">Overclock & Thermal Safety</div>
+                <div class="card-title">Overclock & Batas Termal</div>
 
                 <div class="switch-row">
                     <span class="switch-label">Mode Kernel Overclock (OC)</span>
@@ -200,7 +200,7 @@
                     <div>
                         <span class="switch-label">Mode Gaming Dingin (Anti-Overheat)</span>
                         <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">
-                            Mencegah HP cepat panas & menjaga FPS tetap stabil dengan optimasi kluster prosesor cerdas.
+                            Menjaga suhu perangkat tetap terkendali dan FPS stabil saat bermain.
                         </div>
                     </div>
                     <label class="switch">
@@ -220,7 +220,7 @@
                 </div>
 
                 <div class="switch-row" style="margin-top: 12px;">
-                    <span class="switch-label">Full Thermal Bypass (Unrestricted)</span>
+                    <span class="switch-label">Bypass Termal Penuh</span>
                     <label class="switch">
                         <input type="checkbox" id="thermal-bypass-toggle" onchange="updateStateKey('thermal.full_bypass', this.checked)">
                         <span class="slider"></span>
@@ -229,7 +229,7 @@
 
                 <div class="control-group" style="margin-top: 10px;">
                     <div class="control-label">
-                        <span>Batas Suhu Thermal Custom</span>
+                        <span>Batas Suhu Termal Kustom</span>
                         <strong id="custom-temp-val">50°C</strong>
                     </div>
                     <input type="range" id="custom-temp-slider" min="45" max="60" step="1" value="50"
@@ -252,7 +252,7 @@
             <div class="card">
                 <div class="card-title">Display Refresh Rate</div>
                 <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;">
-                    Kunci refresh rate layar untuk animasi ultra-halus dan respon sentuh gaming.
+                    Kunci refresh rate layar untuk tampilan lebih halus dan respon sentuh gaming.
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;" id="refresh-rate-container">
                     <button class="btn btn-primary" onclick="setRefreshRate(60)" id="rr-60" style="flex:1;">60 Hz (Hemat)</button>
@@ -268,7 +268,7 @@
                     <span id="web-touch-badge" style="font-size:10px; font-weight:700; padding:3px 8px; border-radius:6px; background:rgba(0,255,170,0.12); color:var(--accent-cyan);">KERNEL HAL</span>
                 </div>
                 <div id="web-touch-status" style="font-size:11.5px; color:var(--text-secondary); margin-bottom:10px;">
-                    Memuat status panel sentuh Novatek &amp; IRQ...
+                    Memuat status panel sentuh &amp; IRQ...
                 </div>
                 <div style="font-size:12px; font-weight:600; color:var(--text-primary); margin-bottom:6px;">Micro-Gain Sentuh (Lv 0–12)</div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;" id="web-touch-gain-chips">
@@ -289,7 +289,7 @@
                 </div>
                 <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
                     <label style="display:flex; justify-content:space-between; align-items:center; font-size:12px; min-height:44px;">
-                        <span>Novatek Game Mode (0x7D)</span>
+                        <span>Mode Gaming Panel Sentuh</span>
                         <input type="checkbox" id="web-touch-game-mode" checked>
                     </label>
                     <label style="display:flex; justify-content:space-between; align-items:center; font-size:12px; min-height:44px;">
@@ -307,7 +307,7 @@
             <div class="card">
                 <div class="card-title">Game Mode & Per-App Profiles</div>
                 <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;">
-                    AI otomatis beralih ke profil Performa saat game/aplikasi aktif.
+                    Beralih otomatis ke Performa saat game dibuka.
                 </div>
                 <div style="display: flex; gap: 8px; margin-bottom: 10px;">
                     <input type="text" id="applist-input" class="input-text" placeholder="com.dts.freefireth" style="flex:1;">
@@ -461,7 +461,7 @@
 
             <!-- Subsystem Tweaks -->
             <div class="card">
-                <div class="card-title">Subsystem & OEM Neutralizer</div>
+                <div class="card-title">Subsistem & Penetral OEM</div>
                 
                 <div class="switch-row">
                     <span class="switch-label">Wi-Fi Ping Stabilizer & FQ-CoDel</span>
@@ -472,7 +472,7 @@
                 </div>
 
                 <div class="switch-row">
-                    <span class="switch-label">Low-Latency Audio MMAP (Footstep Boost)</span>
+                    <span class="switch-label">Audio Latensi Rendah (MMAP)</span>
                     <label class="switch">
                         <input type="checkbox" id="audio-mmap-toggle" onchange="updateStateKey('audio.low_latency_mmap', this.checked)">
                         <span class="slider"></span>
@@ -490,7 +490,7 @@
 
             <!-- Virtual Memory & Cache Tuners -->
             <div class="card">
-                <div class="card-title">VM Cache & Memory Tuner</div>
+                <div class="card-title">Memori & Cache VM</div>
                 <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 10px;">
                     Konfigurasi manajemen swap, flush dirty page ke storage, dan agresivitas reclaim cache kernel.
                 </div>
@@ -658,7 +658,7 @@
                     </div>
                 </div>
                 <div class="switch-row">
-                    <span class="switch-label">Kernel Printk Silent Mode (Zero Overhead)</span>
+                    <span class="switch-label">Mode Senyap Log Kernel (Printk)</span>
                     <label class="switch">
                         <input type="checkbox" id="printk-toggle" onchange="setPrintkSilent(this.checked)">
                         <span class="slider"></span>

@@ -302,13 +302,13 @@ object LogDiagnosticsRepository {
 
             """
             ════════════════════════════════════════════
-            📊 LYNX FORENSIC & DIAGNOSTIC SUMMARY
+            LYNX FORENSIC & DIAGNOSTIC SUMMARY
             ════════════════════════════════════════════
             • Perangkat    : $model (Android $os)
             • Kernel       : $kernel
             • Uptime       : $uptime
             • Boot Reason  : $bootReason
-            • Panic State  : ${if (bootReason.contains("panic", ignoreCase = true) || bootReason.contains("watchdog", ignoreCase = true)) "⚠️ KERNEL PANIC / WATCHDOG DETECTED" else "✅ NORMAL BOOT"}
+            • Panic State  : ${if (bootReason.contains("panic", ignoreCase = true) || bootReason.contains("watchdog", ignoreCase = true)) "KERNEL PANIC / WATCHDOG DETECTED" else "NORMAL BOOT"}
             • Generated At : ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())}
             ════════════════════════════════════════════
             """.trimIndent()

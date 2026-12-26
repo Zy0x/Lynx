@@ -80,9 +80,9 @@ fun formatGpuGovernorLabel(gov: String, platform: String): String {
     val clean = gov.trim()
     val isMtk = platform.contains("mali", ignoreCase = true) || clean.startsWith("ged_mode_") || clean in listOf("0", "1", "2")
     return when {
-        clean.startsWith("ged_mode_") -> "GED Mode ${clean.removePrefix("ged_mode_")} (dvfs_loading_mode)"
-        isMtk && clean in listOf("0", "1", "2") -> "GED Mode $clean (dvfs_loading_mode)"
-        clean.contains("msm-adreno-tz", ignoreCase = true) -> "msm-adreno-tz (TrustZone AI)"
+        clean.startsWith("ged_mode_") -> "Mode GED ${clean.removePrefix("ged_mode_")}"
+        isMtk && clean in listOf("0", "1", "2") -> "Mode GED $clean"
+        clean.contains("msm-adreno-tz", ignoreCase = true) -> "msm-adreno-tz (TrustZone)"
         clean.contains("performance", ignoreCase = true) -> "performance"
         clean.contains("simple_ondemand", ignoreCase = true) -> "simple_ondemand"
         clean.contains("powersave", ignoreCase = true) -> "powersave"
@@ -98,9 +98,9 @@ fun getGpuGovernorDescription(gov: String, platform: String): String {
     return when {
         clean.startsWith("ged_mode_") || (isMtk && clean in listOf("0", "1", "2")) -> {
             val mode = if (clean.startsWith("ged_mode_")) clean.removePrefix("ged_mode_") else clean
-            "Parameter mode register driver MediaTek GED HAL (dvfs_loading_mode = $mode) untuk koordinasi penskalaan frekuensi GPU Mali."
+            "Mode penskalaan frekuensi GPU Mali melalui driver MediaTek GED (level $mode)."
         }
-        clean.contains("msm-adreno-tz", ignoreCase = true) -> "Governor TrustZone Qualcomm QTI: Algoritma cerdas yang memantau utilitas komputasi Adreno via secure kernel enclave."
+        clean.contains("msm-adreno-tz", ignoreCase = true) -> "Governor bawaan Qualcomm Adreno yang mengatur frekuensi berdasarkan beban GPU melalui TrustZone."
         clean.contains("performance", ignoreCase = true) -> "Mengunci frekuensi GPU pada clock tertinggi yang diizinkan tanpa downclocking idle."
         clean.contains("simple_ondemand", ignoreCase = true) -> "Menaikkan frekuensi seketika saat ada beban grafis dan turun saat idle secara responsif."
         clean.contains("powersave", ignoreCase = true) -> "Mengunci clock GPU pada level minimum untuk menghemat konsumsi baterai ekstrem."

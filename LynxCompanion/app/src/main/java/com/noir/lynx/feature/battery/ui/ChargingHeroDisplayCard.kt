@@ -769,7 +769,7 @@ fun ChargingHeroDisplayCard(
                 isCharging -> localizedUiText("Menghitung estimasi charging...")
                 else -> localizedUiText("Daya terhubung")
             }
-            if (isPropsSpoofed) "$rawBase • 🛡️ Anti-Spoof" else rawBase
+            if (isPropsSpoofed) "$rawBase • Anti-Spoof" else rawBase
         }
     }
     val modeInfo = remember(isPlugged, isBypass, isCharging, bypassBusMa, detectedProtocolName, baseLevel, batt.isSmartLimitLatched, localizedChargingBaseDesc, activeChargingMode, chargingConfig.limitCurrentMa, chargingConfig.autoCutEnabled, targetSoc, primaryAccent, secondaryAccent, tertiaryAccent, hyperAccent, bypassAccent) {
@@ -777,7 +777,7 @@ fun ChargingHeroDisplayCard(
             !isPlugged -> {
                 when (activeChargingMode) {
                     "hyper" -> ChargingDisplayMode(
-                        title = "Pengisian Hyper",
+                        title = "Pengisian Penuh",
                         description = localizedChargingBaseDesc,
                         badgeColor = hyperAccent,
                         badgeBg = hyperAccent.copy(alpha = 0.14f),
@@ -906,8 +906,8 @@ fun ChargingHeroDisplayCard(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = when {
-                            isHyperDecimalSupported && activeChargingMode == "hyper" -> "TAMPILAN PENGISIAN HYPER"
-                            isHyperDecimalSupported -> "TAMPILAN PENGISIAN TURBO"
+                            isHyperDecimalSupported && activeChargingMode == "hyper" -> "PENGISIAN DAYA PENUH"
+                            isHyperDecimalSupported -> "PENGISIAN CEPAT"
                             isPlugged -> "STATUS PENGISIAN DAYA"
                             else -> "STATUS DAYA & BATERAI"
                         },
@@ -1233,8 +1233,8 @@ fun ChargingHeroDisplayCard(
 
                                 val ringModeText = when {
                                     isBypass -> "BYPASS"
-                                    activeChargingMode == "hyper" -> "HYPER"
-                                    isHyperDecimalSupported -> "TURBO"
+                                    activeChargingMode == "hyper" -> "PENUH"
+                                    isHyperDecimalSupported -> "CEPAT"
                                     activeChargingMode == "cool" -> "COOL"
                                     activeChargingMode == "custom" -> "CUSTOM"
                                     else -> "STD"
@@ -1475,8 +1475,8 @@ private fun QuickChargingModeModal(
     val modes = listOf(
         ChargingModeOption(
             id = "hyper",
-            title = "Pengisian Hyper",
-            description = "Daya penuh maksimal sesuai adaptor",
+            title = "Pengisian Penuh",
+            description = "Sesuai batas maksimum adaptor",
             icon = Icons.Default.Bolt,
             color = hyperAccent
         ),

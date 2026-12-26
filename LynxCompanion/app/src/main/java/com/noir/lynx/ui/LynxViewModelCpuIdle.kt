@@ -93,7 +93,7 @@ fun LynxViewModel.applyCpuIdlePreset(preset: String, context: Context? = null, f
         val ok = LynxRepository.applyCpuIdlePreset(preset, context)
         if (ok) {
             val presetTitle = when (preset.lowercase()) {
-                "gaming" -> context?.let { AppLocale.getString(it, R.string.cpu_idle_preset_gaming) } ?: "Gaming (Zero Latency)"
+                "gaming" -> context?.let { AppLocale.getString(it, R.string.cpu_idle_preset_gaming) } ?: "Gaming (Latensi Rendah)"
                 "battery" -> context?.let { AppLocale.getString(it, R.string.cpu_idle_preset_battery) } ?: "Hemat Baterai (Deep Sleep)"
                 else -> context?.let { AppLocale.getString(it, R.string.cpu_idle_preset_balanced) } ?: "Standar Seimbang"
             }

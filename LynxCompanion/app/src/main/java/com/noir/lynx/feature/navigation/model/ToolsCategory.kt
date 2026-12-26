@@ -22,21 +22,21 @@ enum class ToolsCategory(
     BATTERY_LAB(
         id = "battery_lab",
         title = "Lab Baterai & Daya",
-        subtitle = "Bench & Audit Fuel Gauge",
+        subtitle = "Uji & Audit Fuel Gauge",
         icon = Icons.Default.BatteryChargingFull,
         accentColor = StaticAccentGreen
     ),
     BENCHMARK(
         id = "benchmark",
         title = "Lab Benchmark & Frame",
-        subtitle = "FPS Profiler & Frame BLAST",
+        subtitle = "Profiler FPS & Frame Pacing",
         icon = Icons.Default.Assessment,
         accentColor = StaticAccentPurple
     ),
     FLASHER(
         id = "flasher",
         title = "Flasher & Partisi Boot",
-        subtitle = "AnyKernel3 & Vault Backup",
+        subtitle = "AnyKernel3 & Cadangan Partisi",
         icon = Icons.Default.InstallMobile,
         accentColor = StaticAccentOrange
     ),
@@ -50,7 +50,7 @@ enum class ToolsCategory(
     MEDIA_CODEC(
         id = "media_codec",
         title = "Akselerasi Video & Codec",
-        subtitle = "VPU Engine & Switch OMX/C2",
+        subtitle = "Mesin VPU & Mode OMX/C2",
         icon = Icons.Default.Movie,
         accentColor = StaticAccentCyan
     );

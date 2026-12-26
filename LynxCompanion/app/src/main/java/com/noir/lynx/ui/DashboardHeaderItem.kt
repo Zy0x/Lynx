@@ -275,9 +275,9 @@ private fun DashboardHeaderCard(
                                 } else {
                                     val dotColor = if (isDormant) SemanticWarn else AccentGreen
                                     val subLabel = when {
-                                        isDormant -> "Deity • Siaga Awal"
-                                        compactSoc.isNotBlank() -> "Deity • $compactSoc"
-                                        else -> "Codename: Deity"
+                                        isDormant -> "Siaga Awal"
+                                        compactSoc.isNotBlank() -> compactSoc
+                                        else -> "Mesin Kernel"
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Surface(
@@ -567,13 +567,13 @@ private fun DashboardHeaderCard(
                         isDormant -> "Siaga Awal (Standby)"
                         activeGameName != null -> "Mengunci: $activeGameName"
                         hasOverrides -> "Override Otomasi Aktif"
-                        isAutoProfile -> "Engine Auto (AI) Aktif"
+                        isAutoProfile -> "Mode Otomatis Aktif"
                         else -> "Otomasi Per-App Siaga"
                     }
                     val pillSubtext = when {
                         isDormant -> "Pilih profil di bawah untuk mulai"
                         hasOverrides -> "Mode $activeProfileDisplayName • Pulih ke $baselineDisplayName"
-                        isAutoProfile -> "Adaptif pintar • Pulih ke $baselineDisplayName"
+                        isAutoProfile -> "Adaptif • Pulih ke $baselineDisplayName"
                         enabledRulesCount > 0 -> "$enabledRulesCount aturan • Pulih ke $baselineDisplayName"
                         else -> "Memantau • Pulih ke $baselineDisplayName"
                     }
@@ -670,7 +670,7 @@ private fun DashboardHeaderCard(
                     HeaderModeItem(
                         id = "powersave",
                         label = "Hemat",
-                        subtitle = if (isAutoProfile && resolvedBaselineId == "powersave") "Auto (AI)" else "Efisien",
+                        subtitle = if (isAutoProfile && resolvedBaselineId == "powersave") "Otomatis" else "Efisien",
                         accentColor = MaterialTheme.colorScheme.tertiary,
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         onContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -679,7 +679,7 @@ private fun DashboardHeaderCard(
                     HeaderModeItem(
                         id = "balance",
                         label = "Seimbang",
-                        subtitle = if (isAutoProfile && resolvedBaselineId == "balance") "Auto (AI)" else "Harian",
+                        subtitle = if (isAutoProfile && resolvedBaselineId == "balance") "Otomatis" else "Harian",
                         accentColor = MaterialTheme.colorScheme.primary,
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         onContainerColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -688,7 +688,7 @@ private fun DashboardHeaderCard(
                     HeaderModeItem(
                         id = "performance",
                         label = "Performa",
-                        subtitle = if (isAutoProfile && resolvedBaselineId == "performance") "Auto (AI)" else "Gaming",
+                        subtitle = if (isAutoProfile && resolvedBaselineId == "performance") "Otomatis" else "Gaming",
                         accentColor = MaterialTheme.colorScheme.secondary,
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         onContainerColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -697,7 +697,7 @@ private fun DashboardHeaderCard(
                     HeaderModeItem(
                         id = "extreme",
                         label = "Ekstrem",
-                        subtitle = if (isAutoProfile && resolvedBaselineId == "extreme") "Auto (AI)" else "Maksimal",
+                        subtitle = if (isAutoProfile && resolvedBaselineId == "extreme") "Otomatis" else "Maksimal",
                         accentColor = SemanticDanger,
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         onContainerColor = MaterialTheme.colorScheme.onErrorContainer,

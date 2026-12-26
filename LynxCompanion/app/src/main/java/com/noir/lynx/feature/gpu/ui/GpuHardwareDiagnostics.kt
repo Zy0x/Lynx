@@ -612,7 +612,7 @@ fun GpuOppTableCard(
                                     text = when {
                                         isActive -> "AKTIF"
                                         isClamped -> "Dibatasi"
-                                        isPeak -> "Turbo Peak"
+                                        isPeak -> "Frekuensi Puncak"
                                         isIdle -> "Idle Base"
                                         else -> "Tersedia"
                                     },

@@ -386,7 +386,7 @@ class LynxAppAutomationService : Service() {
             NOTIF_ID,
             notificationHelper.buildNotification(
                 notificationHelper.formatModeTitle("balance"),
-                "Otomasi Siaga • Lynx Deity",
+                "Otomasi Siaga • Lynx",
                 "balance"
             )
         )

@@ -74,7 +74,7 @@ fun ProfileGrid(
     val perfBoostTag = when {
         isQcom -> "Devfreq Boost"
         isMtk -> "GED Boost"
-        else -> "Turbo Boost"
+        else -> "Boost Frekuensi"
     }
     val peakClockTag = when {
         isMtk -> "Maks OPP"
@@ -107,11 +107,11 @@ fun ProfileGrid(
             }
 
             val tags = when (profile.id.lowercase()) {
-                "auto" -> listOf("AI Adaptif", "Otomatis", "Zero-Lag")
+                "auto" -> listOf("Adaptif", "Otomatis", "Responsif")
                 "powersave" -> listOf("Hemat Daya", "Idle Clock", "60 Hz Target")
                 "balance" -> listOf("Schedutil", dynamicScalingTag, "Sejuk & Stabil")
                 "performance" -> listOf(perfBoostTag, "Clock Tinggi", "Gaming")
-                "extreme" -> listOf("Bypass Termal", peakClockTag, "Maksimal")
+                "extreme" -> listOf("Bypass Termal", peakClockTag, "Batas Terbuka")
                 else -> listOf(
                     "CPU: ${profile.domainProfiles[ProfileDomain.CPU] ?: profile.baseProfile}",
                     "GPU: ${profile.domainProfiles[ProfileDomain.GPU] ?: "balanced"}"

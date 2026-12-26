@@ -92,7 +92,7 @@ fun LynxViewModel.applyComprehensiveCpuProfile(
         }
     }
     val successMsg = when {
-        rawLower == "auto" -> "Mode AI Otomatis aktif: sistem menyesuaikan profil secara dinamis."
+        rawLower == "auto" -> "Mode Otomatis aktif: sistem menyesuaikan profil sesuai beban."
         normalized == "battery" -> "Mode Efisiensi diterapkan: hemat daya maksimal."
         normalized == "performance" -> "Mode Performa diterapkan: responsivitas tinggi & gaming stabil."
         normalized == "extreme" -> "Mode Ekstrem diterapkan: frekuensi puncak terkunci tanpa batas."

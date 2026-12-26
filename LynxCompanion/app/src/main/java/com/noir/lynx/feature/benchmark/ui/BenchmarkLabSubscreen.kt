@@ -90,7 +90,7 @@ fun BenchmarkLabSubscreen(
     ) {
         LynxSegmentedTabRow(
             tabs = listOf(
-                LynxTabItem("Profiler & BLAST", Icons.Default.Speed),
+                LynxTabItem("Profiler & Frame Pacing", Icons.Default.Speed),
                 LynxTabItem(
                     label = "Suite & Riwayat",
                     icon = Icons.Default.Build,
@@ -118,9 +118,9 @@ fun BenchmarkLabSubscreen(
             // ── 2. Analisis Frame SurfaceFlinger (BLAST Frame Recorder) ───
             GpuSectionHeader(
                 title = "Perekam Frame SurfaceFlinger",
-                subtitle = "Perekam frame BLAST, kalkulasi 1% low & analisis drop",
+                subtitle = "Perekam Frame Pacing, kalkulasi 1% low & analisis drop",
                 accentColor = MaterialTheme.colorScheme.primary,
-                badge = if (uiState.isLabRecording) "REC" else "BLAST"
+                badge = if (uiState.isLabRecording) "REC" else "PACING"
             )
 
             LabRecordCard(

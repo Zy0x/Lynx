@@ -51,14 +51,14 @@ fun resolveChargingUiSummary(
         isManualBypass || (charging.bypassEnabled && isPlugged) -> "Bypass"
         isAutoCutLatched -> "Auto-Cut ${charging.maxBatteryPercent}%"
         activeKey == "cool" -> "Sejuk ~1.0A"
-        activeKey == "hyper" -> "Hyper Maks"
+        activeKey == "hyper" -> "Daya Penuh"
         activeKey == "custom" -> "$customMa mA"
         else -> "Standar OEM"
     }
 
     val modeTitle = when (activeKey) {
         "cool" -> "Mode Sejuk (~1.0A)"
-        "hyper" -> "Mode Hyper Charge"
+        "hyper" -> "Pengisian Penuh"
         "custom" -> "Arus Kustom ($customMa mA)"
         else -> "Standar Pabrikan OEM"
     }

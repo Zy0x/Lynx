@@ -246,7 +246,7 @@ private fun ThermalModeSelectionSection(
             ),
             ThermalModeOption(
                 key = "hardware_safety_dominant",
-                pillLabel = "Dominant",
+                pillLabel = "Bypass",
                 description = "Bypass throttling perangkat lunak hingga 75°C. Gunakan pendingin eksternal; batas darurat kernel tetap aktif.",
                 icon = Icons.Default.LocalFireDepartment,
                 tempLimit = 75,
@@ -328,7 +328,7 @@ private fun ThermalModeSelectionSection(
 
     if (showDominantConfirmDialog) {
         LynxConfirmDialog(
-            title = "Aktifkan Safety Dominant (75°C)?",
+            title = "Aktifkan Bypass Termal (Batas Darurat, 75°C)?",
             message = "Mode ini menonaktifkan software throttling OEM dan menaikkan batas suhu ke 75°C. Gunakan pendingin eksternal agar suhu baterai dan SoC tetap aman.",
             confirmLabel = "Aktifkan",
             dismissLabel = "Batal",
@@ -591,7 +591,7 @@ private fun ThermalFlexibleTuningSection(
         if (showDominantChipConfirm) {
             LynxConfirmDialog(
                 title = "Aktifkan Trip Point 75°C (Bypass)?",
-                message = "Batas 75°C mengaktifkan mode Safety Dominant dan menonaktifkan software throttling OEM. Disarankan menggunakan pendingin eksternal.",
+                message = "Batas 75°C mengaktifkan mode Bypass Termal (Batas Darurat) dan menonaktifkan software throttling OEM. Disarankan menggunakan pendingin eksternal.",
                 confirmLabel = "Terapkan 75°C",
                 dismissLabel = "Batal",
                 icon = Icons.Default.LocalFireDepartment,

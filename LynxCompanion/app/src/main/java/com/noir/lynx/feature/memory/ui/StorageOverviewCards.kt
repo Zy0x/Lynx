@@ -453,7 +453,7 @@ internal fun MountXIntegrationCard(
             !storage.mountxInstalled -> "Tidak terdeteksi di sistem"
             storage.mountxMode == "module+app" -> "Modul + App Standalone Aktif"
             storage.mountxMode == "module" -> "Modul Root Aktif"
-            storage.mountxMode == "app" -> "App Standalone (app.mountx)"
+            storage.mountxMode == "app" -> "App Standalone"
             else -> "Ekosistem Terhubung"
         },
         icon = Icons.Default.SdStorage,
@@ -742,7 +742,7 @@ internal fun MountXOverrideConfirmDialog(
                     }
                 }
                 Text(
-                    text = "• Override hanya mengubah nilai sysfs kernel pada sesi berjalan dan tidak memodifikasi file config.conf maupun database app.mountx.\n• Saat layanan MountX dipicu atau perangkat reboot, aturan MountX akan kembali menjadi default kecuali diubah permanen di MountX.",
+                    text = "• Override hanya mengubah nilai kernel pada sesi berjalan dan tidak memodifikasi konfigurasi atau database MountX.\n• Saat layanan MountX dipicu atau perangkat reboot, aturan MountX akan kembali menjadi default kecuali diubah permanen di MountX.",
                     fontSize = 11.sp,
                     color = TextSecondary,
                     lineHeight = 16.sp

@@ -466,7 +466,7 @@ fun PlatformHardwareEngineCard(
                                     id = "universal_touch_boost",
                                     title = "Akselerasi Respons Sentuhan (Touch Boost)",
                                     category = "Kernel Touch & Input Engine",
-                                    description = "Mengaktifkan akselerasi sentuhan langsung di tingkat driver kernel. Pada MediaTek mengonfigurasi PerfMgr Touch Boost serta mengaktifkan Game Mode pada IC digitizer layar. Pada Snapdragon mengaktifkan MSM Performance Touchboost, CPU Input Boost, serta devfreq bus wake.",
+                                    description = "Mengaktifkan akselerasi sentuhan langsung di kernel: PerfMgr Touch Boost pada MediaTek, serta Input Boost dan devfreq pada Snapdragon.",
                                     isChecked = touchBoostChecked,
                                     onCheckedChange = onUniversalTouchBoostChange,
                                     onStatusText = "Touch Boost & Digitizer Game Mode Aktif",
@@ -535,7 +535,7 @@ fun PlatformHardwareEngineCard(
                                         title = "Pertahankan Plafon Clock Puncak (Anti-Throttling)",
                                         category = "Silicon Ceiling & Power Guard",
                                         description = if (isMtk) {
-                                            "Menggabungkan perlindungan plafon frekuensi silikon secara menyeluruh: menonaktifkan Dynamic Low Power Throttling (PPM_POLICY_DLPT), Power Throttling baterai lemah, Force Limit, CPU Ceiling Frequency Protection, Syslimiter, dan pembatas arus puncak Imax, sekaligus mengaktifkan SYS_BOOST."
+                                            "Menonaktifkan pembatas arus dan plafon daya otomatis pada MediaTek (DLPT, CFP, Imax, dan baterai lemah) serta mengaktifkan SYS_BOOST."
                                         } else {
                                             "Mengunci batas plafon atas di /sys/module/msm_performance/parameters/cpu_max_freq ke frekuensi tertinggi pada seluruh core, sekaligus menahan seluruh core kluster Big tetap aktif melalui core_ctl."
                                         },
@@ -575,7 +575,7 @@ fun PlatformHardwareEngineCard(
                                         title = "Sinkronisasi Thermal Policy Hardware",
                                         category = "Hardware Thermal Governor",
                                         description = if (isMtk) {
-                                            "Mengontrol integrasi sensor suhu terhadap tabel frekuensi di tiga titik kernel: PPM_POLICY_THERMAL, EARA Thermal AI, serta batas suhu CPU pada FPSGO."
+                                            "Mengontrol integrasi sensor suhu terhadap tabel frekuensi di tiga titik kernel: PPM_POLICY_THERMAL, EARA Thermal, serta batas suhu CPU pada FPSGO."
                                         } else {
                                             "Mengontrol modul pembatas suhu kernel Qualcomm secara langsung (/sys/module/msm_thermal)."
                                         },

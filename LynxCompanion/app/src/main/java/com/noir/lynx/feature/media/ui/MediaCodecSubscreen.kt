@@ -318,7 +318,7 @@ fun MediaCodecSubscreen(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    text = "Rekomendasi Cerdas: Asimetri Codec Terdeteksi",
+                                    text = "Saran: Asimetri Codec Terdeteksi",
                                     color = primary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold

@@ -85,7 +85,7 @@ internal object LynxSpeedtestEngine {
             delta <= 15f -> "A+" to "Ping sangat stabil (+${deltaInt} ms saat jaringan sibuk)"
             delta <= 35f -> "A" to "Ping stabil untuk game online (+${deltaInt} ms saat jaringan sibuk)"
             delta <= 75f -> "B" to "Ada sedikit kenaikan ping (+${deltaInt} ms saat jaringan penuh)"
-            delta <= 140f -> "C" to "Ping naik cukup tinggi (+${deltaInt} ms) — disarankan aktifkan Anti-Lag (fq_codel)"
+            delta <= 140f -> "C" to "Ping naik cukup tinggi (+${deltaInt} ms) — disarankan aktifkan FQ-CoDel"
             else -> "D" to "Ping melonjak tajam (+${deltaInt} ms) — aktifkan Mode Gaming atau pengatur antrean paket"
         }
     }
