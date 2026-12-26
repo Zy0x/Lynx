@@ -1,7 +1,7 @@
 {
-    "version":  "7.0.0-RC640",
-    "versionCode":  1332,
-    "zipUrl":  "https://github.com/Zy0x/Lynx/releases/download/7.0.0-RC640/Lynx-Deity-7.0.0-RC640.zip",
+    "version":  "7.0.0-RC641",
+    "versionCode":  1333,
+    "zipUrl":  "https://github.com/Zy0x/Lynx/releases/download/7.0.0-RC641/Lynx-Deity-7.0.0-RC641.zip",
     "changelog":  "https://raw.githubusercontent.com/Zy0x/Lynx/main/changelog.md",
     "releaseType":  "rc"
 }

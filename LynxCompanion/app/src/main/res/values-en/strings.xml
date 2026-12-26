@@ -99,7 +99,7 @@
     <string name="battery_mode_standard_sub" formatted="false">OEM Default</string>
     <string name="battery_mode_standard_desc" formatted="false">Factory OEM regulation balances charging speed and thermal control.</string>
     <string name="battery_mode_hyper" formatted="false">Hyper</string>
-    <string name="battery_mode_hyper_sub" formatted="false">Full Power</string>
+    <string name="battery_mode_hyper_sub" formatted="false">Max Current</string>
     <string name="battery_mode_hyper_desc" formatted="false">Uses the highest charging current supported by the adapter and device.</string>
     <string name="battery_mode_custom" formatted="false">Custom</string>
     <string name="battery_mode_custom_sub" formatted="false">Manual mA</string>
@@ -8082,4 +8082,12 @@
     <string name="rc640_dyn_ping_high">Ping spiked (+%1$s ms) — consider enabling FQ-CoDel</string>
     <string name="rc640_dyn_zram_pull_ok">ZRAM used %1$s (%2$s MB). Free RAM %3$s (%4$s MB) is sufficient (512 MB reserve).\n\nData will move back to physical RAM and ZRAM will be cleared.</string>
     <string name="rc640_dyn_zram_pull_low">Free RAM %1$s (%2$s MB) is not enough to pull %3$s (%4$s MB) from ZRAM (512 MB reserve required).\n\nFree up RAM first.</string>
+
+    <string name="rc641_s_150fc8ad6c7b" formatted="false">Hyper Charge</string>
+    <string name="rc641_s_6ae609e8925c" formatted="false">HYPER CHARGE</string>
+    <string name="rc641_s_98cfefccd413" formatted="false">HYPER</string>
+    <string name="rc641_s_89a1298f4e0a" formatted="false">Hyper Charge Mode</string>
+    <string name="rc641_s_1ee78e71027d" formatted="false">Opens adapter current limit up to the maximum power supported by the device.</string>
+    <string name="rc641_s_529337c19e57" formatted="false">Hyper Charge mode enabled. Current follows maximum adapter limit.</string>
+    <string name="rc641_s_f08f6068dd94" formatted="false">Responsive daily multitasking, 52°C anti-dimming, and cool charging.</string>
 </resources>

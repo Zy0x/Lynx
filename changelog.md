@@ -1,3 +1,14 @@
+# Lynx [Hyper Charge Label Disambiguation & RTSS Preview HiDPI Canvas Fix] 7.0.0-RC641
+Released on: 2026-12-26
+> Bundled `lynxd v0.5.0 (7.0.0-RC641 rev=1333)` — V7 Locked (`SHA-256: bad1f4f8f5abe692d0a240d45dc03967c2bcf21e75598e953efb3811fbb360fd`)
+
+### Perbaikan & Optimasi Terbaru
+- **Koreksi Lokalisasi `Hyper Charge` agar Tidak Rancu dengan Baterai Penuh (`ChargingHeroDisplayCard.kt`, `ChargingUiStateResolver.kt`, `LynxViewModelBattery.kt`, `values*/strings.xml`, `LegacyUiTextResources.kt`)**:
+  - Mengganti badge ring `"PENUH"` → `"HYPER"`, header `"PENGISIAN DAYA PENUH"` → `"HYPER CHARGE"`, judul modal/mode `"Pengisian Penuh"` → `"Hyper Charge"` / `"Mode Hyper Charge"`, serta `battery_mode_hyper_sub` (`"Daya Penuh"` → `"Arus Maks"` / EN `"Max Current"`) agar jelas berbeda dari status baterai penuh `100%`.
+  - Menyederhanakan deskripsi profil termal seimbang di `VendorThermalConfigManager.kt` agar tetap netral dan ringkas.
+- **Paritas i18n EN/ID**: Menambahkan `7` exact key baru (`rc641_*`); `tools/audit_i18n.py` lulus **13/13** (`8033/8033/8033` XML, `6013` exact keys).
+- **Preview HTML 1:1 HUD (`lynx_hud_rtss_preview.html`)**: Memperbaiki *HiDPI canvas growth feedback loop* pada grafik frametime `RTSS Lengkap` dengan wrapper `position: relative` tetap, menambahkan mode **Ultra-Padat (3 baris + sparkline 18px)**, latar `0% Ghost`, slider **Opasitas Teks / Watermark (`35%–100%`)**, rentang skala **`0.55×–1.40×`**, **Click-Through (`FLAG_NOT_TOUCHABLE`)** aktif bawaan dengan tombol cepat buka kunci seret, serta badge ukuran layar langsung (`px` & `%`).
+
 # Lynx [Toast & Wakelock UX, Non-HUD Copy Cleanup, EN/ID Parity & HUD HTML Preview] 7.0.0-RC640
 Released on: 2026-12-26
 > Bundled `lynxd v0.5.0 (7.0.0-RC640 rev=1332)` — V7 Locked (`SHA-256: b5c0cfef30854202a864ce807551c3bd0f2387692a96df4bf1d407677d92ee6e`)

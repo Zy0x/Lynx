@@ -51,21 +51,21 @@ fun resolveChargingUiSummary(
         isManualBypass || (charging.bypassEnabled && isPlugged) -> "Bypass"
         isAutoCutLatched -> "Auto-Cut ${charging.maxBatteryPercent}%"
         activeKey == "cool" -> "Sejuk ~1.0A"
-        activeKey == "hyper" -> "Daya Penuh"
+        activeKey == "hyper" -> "Hyper Charge"
         activeKey == "custom" -> "$customMa mA"
         else -> "Standar OEM"
     }
 
     val modeTitle = when (activeKey) {
         "cool" -> "Mode Sejuk (~1.0A)"
-        "hyper" -> "Pengisian Penuh"
+        "hyper" -> "Mode Hyper Charge"
         "custom" -> "Arus Kustom ($customMa mA)"
         else -> "Standar Pabrikan OEM"
     }
 
     val modeDesc = when (activeKey) {
         "cool" -> "Membatasi arus pengisian ke ~1.0A agar suhu sel tetap rendah dan usia baterai awet."
-        "hyper" -> "Membuka penuh batas arus negosiasi adaptor hingga puncak aman perangkat keras."
+        "hyper" -> "Membuka batas arus adaptor hingga daya maksimum yang didukung perangkat."
         "custom" -> "Mengunci permintaan arus manual di $customMa mA secara adaptif."
         else -> "Menggunakan kurva regulasi arus bawaan pabrik OEM secara alami."
     }

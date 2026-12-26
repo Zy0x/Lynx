@@ -6036,4 +6036,12 @@ private fun putLegacyUiChunk5(target: MutableMap<String, Int>) {
     target["Proteksi Darurat"] = R.string.rc640_s_5a9486d68410
     target["Throttling GPU Grafis"] = R.string.rc640_s_bcd8c0167556
     target["Virtual Governor"] = R.string.rc640_s_72afd253ecdf
+
+    target["Hyper Charge"] = R.string.rc641_s_150fc8ad6c7b
+    target["HYPER CHARGE"] = R.string.rc641_s_6ae609e8925c
+    target["HYPER"] = R.string.rc641_s_98cfefccd413
+    target["Mode Hyper Charge"] = R.string.rc641_s_89a1298f4e0a
+    target["Membuka batas arus adaptor hingga daya maksimum yang didukung perangkat."] = R.string.rc641_s_1ee78e71027d
+    target["Mode Hyper Charge diaktifkan. Arus mengikuti batas maksimum adaptor."] = R.string.rc641_s_529337c19e57
+    target["Multitasking harian responsif, anti-dimming 52°C, dan pengisian daya tetap sejuk."] = R.string.rc641_s_f08f6068dd94
 }

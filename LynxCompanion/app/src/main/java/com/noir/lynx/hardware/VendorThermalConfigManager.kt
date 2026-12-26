@@ -675,7 +675,7 @@ enum class VendorThermalPreset(
     BALANCED(
         id = "balanced",
         title = "Harian Seimbang Pro (Default)",
-        subtitle = "Daily driver multitasking responsif, anti-dimming 52°C, pengisian daya adaptif dan adem di saku.",
+        subtitle = "Multitasking harian responsif, anti-dimming 52°C, dan pengisian daya tetap sejuk.",
         tag = "REKOMENDASI"
     ),
     GAMING(

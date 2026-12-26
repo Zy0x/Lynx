@@ -261,7 +261,7 @@ fun LynxViewModel.setChargingMode(mode: String, customMa: Int = 2000) {
                     when (normalized) {
                         "cool" -> "Mode Sejuk diaktifkan (~1.0A). Suhu minimal & menjaga keawetan baterai."
                         "standard" -> "Mode Standar OEM diaktifkan. Regulasi pabrik diterapkan."
-                        "hyper" -> "Pengisian Penuh diaktifkan. Arus mengikuti batas maksimum adaptor."
+                        "hyper" -> "Mode Hyper Charge diaktifkan. Arus mengikuti batas maksimum adaptor."
                         "custom" -> "Mode Kustom diaktifkan. Batas arus diatur ke ${targetMa} mA."
                         else -> "Mode pengisian diperbarui."
                     }

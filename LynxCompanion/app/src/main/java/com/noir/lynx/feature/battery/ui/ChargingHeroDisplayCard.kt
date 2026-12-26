@@ -777,7 +777,7 @@ fun ChargingHeroDisplayCard(
             !isPlugged -> {
                 when (activeChargingMode) {
                     "hyper" -> ChargingDisplayMode(
-                        title = "Pengisian Penuh",
+                        title = "Hyper Charge",
                         description = localizedChargingBaseDesc,
                         badgeColor = hyperAccent,
                         badgeBg = hyperAccent.copy(alpha = 0.14f),
@@ -906,7 +906,7 @@ fun ChargingHeroDisplayCard(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = when {
-                            isHyperDecimalSupported && activeChargingMode == "hyper" -> "PENGISIAN DAYA PENUH"
+                            isHyperDecimalSupported && activeChargingMode == "hyper" -> "HYPER CHARGE"
                             isHyperDecimalSupported -> "PENGISIAN CEPAT"
                             isPlugged -> "STATUS PENGISIAN DAYA"
                             else -> "STATUS DAYA & BATERAI"
@@ -1233,7 +1233,7 @@ fun ChargingHeroDisplayCard(
 
                                 val ringModeText = when {
                                     isBypass -> "BYPASS"
-                                    activeChargingMode == "hyper" -> "PENUH"
+                                    activeChargingMode == "hyper" -> "HYPER"
                                     isHyperDecimalSupported -> "CEPAT"
                                     activeChargingMode == "cool" -> "COOL"
                                     activeChargingMode == "custom" -> "CUSTOM"
@@ -1475,7 +1475,7 @@ private fun QuickChargingModeModal(
     val modes = listOf(
         ChargingModeOption(
             id = "hyper",
-            title = "Pengisian Penuh",
+            title = "Hyper Charge",
             description = "Sesuai batas maksimum adaptor",
             icon = Icons.Default.Bolt,
             color = hyperAccent

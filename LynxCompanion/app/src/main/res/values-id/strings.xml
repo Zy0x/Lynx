@@ -109,7 +109,7 @@
     <string name="battery_mode_standard_sub">Bawaan OEM</string>
     <string name="battery_mode_standard_desc">Regulasi pabrik OEM. Keseimbangan alami antara kecepatan dan kontrol termal.</string>
     <string name="battery_mode_hyper">Hyper</string>
-    <string name="battery_mode_hyper_sub">Daya Penuh</string>
+    <string name="battery_mode_hyper_sub">Arus Maks</string>
     <string name="battery_mode_hyper_desc">Menggunakan batas arus tertinggi yang didukung adaptor dan perangkat.</string>
     <string name="battery_mode_custom">Kustom</string>
     <string name="battery_mode_custom_sub">Manual mA</string>
@@ -8106,4 +8106,12 @@
     <string name="rc640_dyn_ping_high">Ping naik cukup tinggi (+%1$s ms) — disarankan aktifkan FQ-CoDel</string>
     <string name="rc640_dyn_zram_pull_ok">ZRAM terpakai %1$s (%2$s MB). RAM bebas %3$s (%4$s MB) cukup (cadangan minimal 512 MB).\n\nData akan dikembalikan ke RAM fisik dan ZRAM dikosongkan.</string>
     <string name="rc640_dyn_zram_pull_low">RAM bebas %1$s (%2$s MB) tidak cukup untuk menarik %3$s (%4$s MB) ZRAM (butuh cadangan 512 MB).\n\nBersihkan RAM terlebih dahulu.</string>
+
+    <string name="rc641_s_150fc8ad6c7b" formatted="false">Hyper Charge</string>
+    <string name="rc641_s_6ae609e8925c" formatted="false">HYPER CHARGE</string>
+    <string name="rc641_s_98cfefccd413" formatted="false">HYPER</string>
+    <string name="rc641_s_89a1298f4e0a" formatted="false">Mode Hyper Charge</string>
+    <string name="rc641_s_1ee78e71027d" formatted="false">Membuka batas arus adaptor hingga daya maksimum yang didukung perangkat.</string>
+    <string name="rc641_s_529337c19e57" formatted="false">Mode Hyper Charge diaktifkan. Arus mengikuti batas maksimum adaptor.</string>
+    <string name="rc641_s_f08f6068dd94" formatted="false">Multitasking harian responsif, anti-dimming 52°C, dan pengisian daya tetap sejuk.</string>
 </resources>
