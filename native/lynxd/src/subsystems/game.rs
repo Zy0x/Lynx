@@ -399,8 +399,22 @@ impl GameController {
             Self::write_opt(entry.join("power_policy"), mali_power_policy);
             Self::write_opt(entry.join("js_scheduling_period"), "10");
             Self::write_opt(entry.join("js_ctx_scheduling_mode"), "0");
+            let pm_off_node = entry.join("pm_poweroff");
+            if pm_off_node.exists() {
+                let save_path = Path::new("/dev/lynx_orig_mali_pm_poweroff");
+                if !save_path.exists() {
+                    if let Ok(orig) = fs::read_to_string(&pm_off_node) {
+                        let t = orig.trim();
+                        if !t.is_empty() {
+                            let _ = fs::write(save_path, t);
+                        }
+                    }
+                }
+                Self::write_opt(&pm_off_node, "1000000 25 0");
+            }
             crate::subsystems::GpuController::sync_mali_mempool_dir(&entry, mali_4k, mali_2m);
         }
+        let _ = crate::subsystems::zram::ZramController::writeback_idle_and_huge();
         Self::write_opt("/sys/kernel/ged/hal/dvfs_margin_value", "100");
         Self::write_opt("/sys/kernel/ged/hal/timer_base_dvfs_margin", "100");
         Self::write_opt("/sys/kernel/ged/hal/loading_base_dvfs_step", "4");
@@ -1117,6 +1131,18 @@ impl GameController {
         Self::write_opt(MtkHardware::CPUFREQ_IMAX_THERMAL_PROTECT, "1");
         MtkHardware::restore_orig_gpu_max_khz();
         MtkHardware::boost_ddr_peak(false);
+        let pm_save_path = Path::new("/dev/lynx_orig_mali_pm_poweroff");
+        if pm_save_path.exists() {
+            if let Ok(orig) = fs::read_to_string(pm_save_path) {
+                let t = orig.trim();
+                if !t.is_empty() {
+                    for entry in MtkHardware::mali_sysfs_paths() {
+                        Self::write_opt(entry.join("pm_poweroff"), t);
+                    }
+                }
+            }
+            let _ = fs::remove_file(pm_save_path);
+        }
         Self::write_opt(MtkHardware::FPSGO_ULTRA_RESCUE, "0");
 
         // Restore Dynamic Storage to Balanced Targets (Respecting MountX protection)
@@ -1710,14 +1736,29 @@ impl GameController {
             Self::sync_sol_game_pid(pid);
         }
 
-        // Re-assert cpuctl/cgroup2 uclamp floor on periodic sweeps so Android PowerHAL idle hints
-        // cannot drag top-app cpu.uclamp.min down to 25% mid-gameplay.
+        // Re-assert cpuctl/cgroup2 uclamp floor & peak DDR OPP on periodic sweeps so Android
+        // PowerHAL/DVFSRC idle hints cannot drag top-app uclamp or DDR below peak mid-gameplay.
         if Path::new("/dev/lynx_active_game").exists() {
             let min_ratio = ConfigStore::get("game_min_ratio")
                 .and_then(|v| v.parse::<u32>().ok())
                 .unwrap_or(70)
                 .min(100);
             Self::enforce_game_uclamp(min_ratio, false);
+            let prof_low = ConfigStore::get("active_profile")
+                .unwrap_or_default()
+                .trim()
+                .to_ascii_lowercase();
+            if matches!(prof_low.as_str(), "extreme" | "performance") {
+                if let Some(dvfsrc_dir) = MtkHardware::find_dvfsrc_dir() {
+                    let dump = fs::read_to_string(dvfsrc_dir.join("dvfsrc_dump")).unwrap_or_default();
+                    let at_opp0 = dump
+                        .lines()
+                        .any(|l| l.contains("MTK_PM_QOS_DDR_OPP") && l.contains("0x0"));
+                    if !at_opp0 {
+                        MtkHardware::boost_ddr_peak(true);
+                    }
+                }
+            }
         }
 
         // Dynamic topology discovery (Zero hardcoding of core counts or SoC IDs)
@@ -1762,13 +1803,16 @@ impl GameController {
             .zip(rank_ticks.into_iter())
             .map(|((tid, comm, raw_ticks), eff_ticks)| {
                 let role = classify_thread_role(&comm, raw_ticks.max(eff_ticks), &proc_comm);
+                let comm_lower = comm.to_ascii_lowercase();
                 let is_engine_worker_pool = comm.eq_ignore_ascii_case("Worker Thread")
-                    || comm.to_ascii_lowercase().contains("choreograph");
+                    || comm_lower.contains("choreograph");
+                let is_gpu_submit = is_gpu_submit_thread(&comm_lower);
                 ThreadInfo {
                     tid,
                     ticks: eff_ticks,
                     role,
                     is_engine_worker_pool,
+                    is_gpu_submit,
                 }
             })
             .collect();
@@ -2888,6 +2932,16 @@ pub(crate) struct ThreadInfo {
     pub(crate) ticks: u64,
     pub(crate) role: ThreadRole,
     pub(crate) is_engine_worker_pool: bool,
+    pub(crate) is_gpu_submit: bool,
+}
+
+pub(crate) fn is_gpu_submit_thread(comm_lower: &str) -> bool {
+    comm_lower.contains("rhithread")
+        || comm_lower.contains("rhi_thread")
+        || comm_lower.contains("unitygfx")
+        || comm_lower.contains("vksubmit")
+        || comm_lower.contains("vkworker")
+        || comm_lower.contains("glworker")
 }
 
 pub(crate) fn compute_low_little_mask(little_mask: u64) -> u64 {
@@ -2914,8 +2968,13 @@ pub(crate) fn select_exclusive_tids(threads: &[ThreadInfo], max_slots: usize) ->
     }
     let mut picked: Vec<u32> = Vec::with_capacity(max_slots);
 
-    // Pass 1: Ensure #1 RenderBackend and #1 MainGameLoop each claim an exclusive core first
-    if let Some(t) = threads.iter().find(|t| t.role == ThreadRole::RenderBackend) {
+    // Pass 1: Prefer actual GPU-submission threads (RHIThread / UnityGfxDeviceW / VkSubmit)
+    // over generic RenderThread 1 so UE4/5 RHIThread never gets evicted off CPU 7 mid-session.
+    if let Some(t) = threads
+        .iter()
+        .find(|t| t.role == ThreadRole::RenderBackend && t.is_gpu_submit)
+        .or_else(|| threads.iter().find(|t| t.role == ThreadRole::RenderBackend))
+    {
         picked.push(t.tid);
     }
     if picked.len() < max_slots {
@@ -3042,9 +3101,11 @@ pub(crate) fn resolve_shader_compiler_policy(topo: &TopologyMasks, reserved_mask
         (topo.big_plus_prime_mask(), -12)
     } else {
         // 6+2 / symmetric topologies where every Big core is reserved for Render+Main:
-        // Allow shader compilation to spill across all cores at nice -8 instead of
-        // contending exclusively inside the 2 reserved Render/Main cores (`reserved_mask`).
-        (topo.all_mask, -8)
+        // Confine shader compiler to non-reserved worker cores (e.g. CPU 0-5) at nice -10
+        // (above nice -8 workers) so NI -20 GameThread/RHIThread on CPU 6-7 never preempt it.
+        let non_reserved = topo.all_mask & !reserved_mask;
+        let mask = if non_reserved != 0 { non_reserved } else { topo.all_mask };
+        (mask, -10)
     }
 }
 
@@ -3403,7 +3464,7 @@ mod tests {
         assert_eq!(topo_6_2.little_mask, 0b0011_1111);
         assert_eq!(topo_6_2.big_plus_prime_mask(), 0b1100_0000);
         assert!(topo_6_2.has_asymmetric_worker_pool());
-        assert_eq!(resolve_shader_compiler_policy(&topo_6_2, 0b1100_0000), (0b1111_1111, -8));
+        assert_eq!(resolve_shader_compiler_policy(&topo_6_2, 0b1100_0000), (0b0011_1111, -10));
 
         // 1+3+4 SoC (e.g. Snapdragon flagship)
         let topo_1_3_4 = TopologyMasks::from_policies(
@@ -3467,13 +3528,28 @@ mod tests {
     #[test]
     fn exclusive_pinning_promotes_dual_unity_main_over_active_generic() {
         let threads = vec![
-            ThreadInfo { tid: 101, ticks: 7457, role: ThreadRole::MainGameLoop, is_engine_worker_pool: false },
-            ThreadInfo { tid: 102, ticks: 5837, role: ThreadRole::MainGameLoop, is_engine_worker_pool: false },
-            ThreadInfo { tid: 103, ticks: 13957, role: ThreadRole::QuarantineLow, is_engine_worker_pool: false },
-            ThreadInfo { tid: 104, ticks: 5969, role: ThreadRole::ActiveGeneric, is_engine_worker_pool: false },
+            ThreadInfo { tid: 101, ticks: 7457, role: ThreadRole::MainGameLoop, is_engine_worker_pool: false, is_gpu_submit: false },
+            ThreadInfo { tid: 102, ticks: 5837, role: ThreadRole::MainGameLoop, is_engine_worker_pool: false, is_gpu_submit: false },
+            ThreadInfo { tid: 103, ticks: 13957, role: ThreadRole::QuarantineLow, is_engine_worker_pool: false, is_gpu_submit: false },
+            ThreadInfo { tid: 104, ticks: 5969, role: ThreadRole::ActiveGeneric, is_engine_worker_pool: false, is_gpu_submit: false },
         ];
         assert_eq!(select_exclusive_tids(&threads, 2), vec![101, 102]);
         assert_eq!(compute_low_little_mask(0b0011_1111), 0b0000_1111);
+    }
+
+    #[test]
+    fn exclusive_pinning_prefers_rhithread_over_higher_tick_render_thread() {
+        // Simulates WuWa mid-session where RenderThread 1 accumulates more ticks than RHIThread.
+        // RHIThread must KEEP exclusive CPU 7 slot alongside GameThread on CPU 6.
+        let threads = vec![
+            ThreadInfo { tid: 25817, ticks: 66604, role: ThreadRole::RenderBackend, is_engine_worker_pool: false, is_gpu_submit: false },
+            ThreadInfo { tid: 25647, ticks: 30255, role: ThreadRole::RenderBackend, is_engine_worker_pool: false, is_gpu_submit: true },
+            ThreadInfo { tid: 24685, ticks: 66309, role: ThreadRole::MainGameLoop, is_engine_worker_pool: false, is_gpu_submit: false },
+        ];
+        assert_eq!(select_exclusive_tids(&threads, 2), vec![25647, 24685]);
+        assert!(is_gpu_submit_thread("rhithread"));
+        assert!(is_gpu_submit_thread("unitygfxdevicew"));
+        assert!(!is_gpu_submit_thread("renderthread 1"));
     }
 
     #[test]

@@ -428,6 +428,274 @@ impl ZramController {
         }
     }
 
+    /// Pure helper deciding whether `/data` free space & RAM headroom allow safe ZRAM writeback arming.
+    pub(crate) fn can_arm_writeback(
+        backing_dev_raw: &str,
+        is_emmc_primary: bool,
+        data_free_bytes: u64,
+        mem_avail_kb: u64,
+        zram_used_kb: u64,
+    ) -> bool {
+        const MIN_DATA_FREE_BYTES: u64 = 8 * 1024 * 1024 * 1024; // 8 GB
+        const SAFETY_HEADROOM_KB: u64 = 768 * 1024; // 768 MB
+        let bdev = backing_dev_raw.trim();
+        if bdev.is_empty() || bdev != "none" {
+            return false;
+        }
+        if is_emmc_primary || data_free_bytes < MIN_DATA_FREE_BYTES {
+            return false;
+        }
+        if zram_used_kb > 0 && (mem_avail_kb == 0 || mem_avail_kb < zram_used_kb.saturating_add(SAFETY_HEADROOM_KB)) {
+            return false;
+        }
+        true
+    }
+
+    fn read_data_free_bytes() -> u64 {
+        let Ok(out) = Command::new("df").args(["-k", "/data"]).output() else {
+            return 0;
+        };
+        if !out.status.success() {
+            return 0;
+        }
+        let text = String::from_utf8_lossy(&out.stdout);
+        for line in text.lines().skip(1) {
+            let cols: Vec<&str> = line.split_whitespace().collect();
+            if let Some(avail_kb) = cols.get(3).and_then(|s| s.parse::<u64>().ok()) {
+                return avail_kb.saturating_mul(1024);
+            }
+        }
+        0
+    }
+
+    fn read_zram_used_kb() -> u64 {
+        let Ok(swaps) = std::fs::read_to_string("/proc/swaps") else {
+            return 0;
+        };
+        for line in swaps.lines().skip(1) {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            if fields
+                .first()
+                .and_then(|p| Path::new(p).file_name())
+                .and_then(|n| n.to_str())
+                == Some("zram0")
+            {
+                return fields.get(3).and_then(|n| n.parse::<u64>().ok()).unwrap_or(0);
+            }
+        }
+        0
+    }
+
+    fn find_existing_loop_for_file(img_path: &str) -> Option<String> {
+        let entries = std::fs::read_dir("/sys/block").ok()?;
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !name.starts_with("loop") {
+                continue;
+            }
+            let bf = entry.path().join("loop/backing_file");
+            if let Ok(content) = std::fs::read_to_string(bf) {
+                if content.trim() == img_path {
+                    return Some(format!("/dev/block/{}", name));
+                }
+            }
+        }
+        None
+    }
+
+    fn attach_writeback_loop(img_path: &str) -> Option<String> {
+        if let Some(existing) = Self::find_existing_loop_for_file(img_path) {
+            return Some(existing);
+        }
+        if let Ok(out) = Command::new("losetup").args(["-f", "--show", img_path]).output() {
+            if out.status.success() {
+                let dev = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if dev.starts_with("/dev/") {
+                    return Some(dev);
+                }
+            }
+        }
+        if let Ok(out) = Command::new("losetup").arg("-f").output() {
+            if out.status.success() {
+                let dev = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if dev.starts_with("/dev/") {
+                    if Command::new("losetup").args([&dev, img_path]).output().map(|o| o.status.success()).unwrap_or(false) {
+                        return Some(dev);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Arms a bounded 512 MB UFS backing device for ZRAM writeback (256 MB/day wear budget)
+    /// when `CONFIG_ZRAM_WRITEBACK=y` is compiled in and `/data` has >= 8 GB free.
+    /// Never runs on eMMC; rolls back to plain `lz4` zram0 on any failure.
+    pub fn ensure_writeback_backing_dev() -> bool {
+        let backing_path = Path::new("/sys/block/zram0/backing_dev");
+        if !backing_path.exists() {
+            return false;
+        }
+        let Ok(cur_backing) = std::fs::read_to_string(backing_path) else {
+            return false;
+        };
+        let tier = crate::hardware::DeviceTier::cached_live();
+        let data_free = Self::read_data_free_bytes();
+        let mem_avail = Self::read_mem_available_kb();
+        let zram_used = Self::read_zram_used_kb();
+        if !Self::can_arm_writeback(&cur_backing, tier.is_emmc_primary, data_free, mem_avail, zram_used) {
+            return cur_backing.trim() != "none";
+        }
+        let Ok(_guard) = crate::apply::ModeLock::acquire() else {
+            return false;
+        };
+        const WB_IMG_PATH: &str = "/data/adb/lynx/zram_wb.img";
+        const WB_SIZE_BYTES: u64 = 512 * 1024 * 1024;
+        const WB_LIMIT_PAGES: &str = "65536"; // 256 MB @ 4KB pages
+        if std::fs::create_dir_all("/data/adb/lynx").is_err() {
+            return false;
+        }
+        let need_create = std::fs::metadata(WB_IMG_PATH)
+            .map(|m| m.len() != WB_SIZE_BYTES)
+            .unwrap_or(true);
+        if need_create {
+            let Ok(file) = std::fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(WB_IMG_PATH)
+            else {
+                return false;
+            };
+            if file.set_len(WB_SIZE_BYTES).is_err() {
+                return false;
+            }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(WB_IMG_PATH, std::fs::Permissions::from_mode(0o600));
+            }
+        }
+        let Some(loop_dev) = Self::attach_writeback_loop(WB_IMG_PATH) else {
+            return false;
+        };
+        let mem = HardwareCapability::resolve_memory();
+        let orig_algo = if mem.zram_active_algo.trim().is_empty() {
+            "lz4".to_string()
+        } else {
+            mem.zram_active_algo.trim().to_string()
+        };
+        let orig_size = std::fs::read_to_string("/sys/block/zram0/disksize")
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .filter(|&v| v > 0)
+            .unwrap_or(mem.zram_disksize_bytes);
+        if orig_size == 0 {
+            return false;
+        }
+        let was_active = zram_used > 0 || Self::read_swaps_has_zram0();
+        let restore_plain = || {
+            let _ = SysfsWriter::write("/sys/block/zram0/comp_algorithm", &orig_algo, WriteMode::Direct);
+            let _ = SysfsWriter::write("/sys/block/zram0/disksize", &orig_size.to_string(), WriteMode::Direct);
+            let _ = Command::new("mkswap").arg("/dev/block/zram0").output();
+            let _ = Command::new("swapon").args(["-p", "100", "/dev/block/zram0"]).output();
+            Self::disable_swap_readahead();
+        };
+        if Self::stop_unused_zram(was_active).is_err() {
+            return false;
+        }
+        if Self::reset_zram_with_retry().is_err() {
+            restore_plain();
+            return false;
+        }
+        if SysfsWriter::write(backing_path, &loop_dev, WriteMode::Direct).is_err() {
+            let _ = Self::reset_zram_with_retry();
+            restore_plain();
+            return false;
+        }
+        let _ = SysfsWriter::write("/sys/block/zram0/comp_algorithm", &orig_algo, WriteMode::Direct);
+        if SysfsWriter::write("/sys/block/zram0/disksize", &orig_size.to_string(), WriteMode::Direct).is_err() {
+            let _ = Self::reset_zram_with_retry();
+            restore_plain();
+            return false;
+        }
+        let mkswap_ok = Command::new("mkswap")
+            .arg("/dev/block/zram0")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+        let swapon_ok = mkswap_ok
+            && (Command::new("swapon")
+                .args(["-p", "100", "/dev/block/zram0"])
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false)
+                || Command::new("swapon")
+                    .args(["/dev/block/zram0", "-p", "100"])
+                    .output()
+                    .map(|o| o.status.success())
+                    .unwrap_or(false));
+        if !swapon_ok {
+            let _ = Self::reset_zram_with_retry();
+            restore_plain();
+            return false;
+        }
+        Self::disable_swap_readahead();
+        let _ = SysfsWriter::write("/sys/block/zram0/writeback_limit_enable", "1", WriteMode::ForcePermission);
+        let _ = SysfsWriter::write("/sys/block/zram0/writeback_limit", WB_LIMIT_PAGES, WriteMode::ForcePermission);
+        crate::Logger::info(format!(
+            "[ZRAM-WB] Armed 512 MB UFS backing dev ({}) with 256 MB writeback limit",
+            loop_dev
+        ));
+        true
+    }
+
+    fn read_swaps_has_zram0() -> bool {
+        std::fs::read_to_string("/proc/swaps")
+            .map(|s| s.lines().skip(1).any(|l| l.contains("zram0")))
+            .unwrap_or(false)
+    }
+
+    /// Writes back incompressible (`huge`) and cold (`idle`) ZRAM pages to the armed UFS backing file
+    /// (rate-limited to 180s cooldown) to free physical RAM before heavy game RSS climbs past 3.5 GB.
+    pub fn writeback_idle_and_huge() -> bool {
+        static LAST_WB_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let wb_path = Path::new("/sys/block/zram0/writeback");
+        let backing_path = Path::new("/sys/block/zram0/backing_dev");
+        if !wb_path.exists() || !backing_path.exists() {
+            return false;
+        }
+        let Ok(backing) = std::fs::read_to_string(backing_path) else {
+            return false;
+        };
+        if backing.trim().is_empty() || backing.trim() == "none" {
+            return false;
+        }
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let last = LAST_WB_SECS.load(std::sync::atomic::Ordering::Relaxed);
+        if last != 0 && now_secs.saturating_sub(last) < 180 {
+            return false;
+        }
+        let idle_path = Path::new("/sys/block/zram0/idle");
+        let mut did = false;
+        if SysfsWriter::write(wb_path, "huge", WriteMode::ForcePermission).is_ok() {
+            did = true;
+        }
+        if SysfsWriter::write(wb_path, "idle", WriteMode::ForcePermission).is_ok() {
+            did = true;
+        }
+        if idle_path.exists() {
+            let _ = SysfsWriter::write(idle_path, "all", WriteMode::ForcePermission);
+        }
+        if did {
+            LAST_WB_SECS.store(now_secs, std::sync::atomic::Ordering::Relaxed);
+        }
+        did
+    }
+
     /// Compresses incompressible ZRAM huge pages in-place using Linux 6.2 ZRAM Dual-Comp (`zstd`)
     /// when idle (protected by a 300s cooldown to avoid CPU burn).
     pub fn recompress_huge() -> bool {
@@ -479,5 +747,23 @@ mod tests {
         assert_eq!(ZramController::parse_size_bytes("2G"), Some(2 * 1_073_741_824));
         assert_eq!(ZramController::parse_size_bytes("2048B"), Some(2048));
         assert_eq!(ZramController::parse_size_bytes("2147483648"), Some(2_147_483_648));
+    }
+
+    #[test]
+    fn can_arm_writeback_enforces_ufs_space_and_ram_headroom() {
+        let gb20 = 20u64 * 1024 * 1024 * 1024;
+        let gb4 = 4u64 * 1024 * 1024 * 1024;
+        // Normal UFS device with 20 GB free and 2 GB MemAvailable vs 900 MB ZRAM used -> allow
+        assert!(ZramController::can_arm_writeback("none\n", false, gb20, 2_000_000, 900_000));
+        // Already armed -> skip re-arming
+        assert!(!ZramController::can_arm_writeback("/dev/block/loop36\n", false, gb20, 2_000_000, 0));
+        // eMMC primary -> forbidden
+        assert!(!ZramController::can_arm_writeback("none", true, gb20, 2_000_000, 0));
+        // Low /data free (< 8 GB) -> forbidden
+        assert!(!ZramController::can_arm_writeback("none", false, gb4, 2_000_000, 0));
+        // Tight RAM headroom (< used + 768 MB) -> forbidden
+        assert!(!ZramController::can_arm_writeback("none", false, gb20, 1_200_000, 900_000));
+        // Unused ZRAM with low MemAvailable still safe (no pages to pull into RAM)
+        assert!(ZramController::can_arm_writeback("none", false, gb20, 500_000, 0));
     }
 }

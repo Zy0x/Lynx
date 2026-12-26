@@ -18,6 +18,22 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC644` (`versionCode: 1336`) — *2026-12-27*
+- **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,923,952 B`, `SHA256: 89eea1bcb7db137164aaa8c769510966570c3c3e8e9e9341dfe2f4d75f13b6cc`)
+- **Commit Induk**: Branch `main` (`f0007ec9`, `7.0.0-RC643`)
+- **Ringkasan Perubahan (UE4 `RHIThread` Anti-Eviction, `mali-compiler` `CPU 0–5 NI -10`, `pm_poweroff`/`DDR OPP 0` Re-Assert & Bounded Safe `ZRAM Writeback`)**:
+  - **`native/lynxd/src/subsystems/game.rs`**:
+    1. `is_gpu_submit_thread()` + Pass 1 `select_exclusive_tids()`: Memprioritaskan `RHIThread`/`UnityGfxDeviceW` (`vksubmit`/`vkworker`/`glworker`) di `CPU 7` di atas `RenderThread 1` bertick lebih tinggi.
+    2. `resolve_shader_compiler_policy()`: Pada `6+2` (`high_non_reserved == 0`) mengembalikan `(0b0011_1111, -10)` (`CPU 0–5`, `NI -10`, di luar `CPU 6–7`).
+    3. `game_on()` / `game_off()`: Simpan/pulihkan `pm_poweroff` (`/dev/lynx_orig_mali_pm_poweroff`, target `1000000 25 0`), panggil `ZramController::writeback_idle_and_huge()`, dan tegaskan ulang `DVFSRC` `MTK_PM_QOS_DDR_OPP == 0x0` di `optimize_pid()` (`extreme`/`performance`).
+  - **`native/lynxd/src/subsystems/zram.rs` & `memory.rs`**:
+    1. `can_arm_writeback()`, `ensure_writeback_backing_dev()` (`512 MB` `/data/adb/lynx/zram_wb.img`, UFS-only, `/data` free `>= 8 GB`, `MemAvailable >= zram_used + 768 MB`, `writeback_limit_enable=1`, `writeback_limit=65536` = `256 MB`, full rollback on error), dan `writeback_idle_and_huge()` (cooldown `180s`).
+    2. Terhubung di `MemoryController::apply_ram()`.
+- **Verifikasi Nyata**:
+  - **Build ARM64 Release (`aarch64-linux-android`)**: `0` error (`1,923,952 B`).
+  - **Rust ARM64 On-Device Unit Tests (`H812X69801234567`, root)**: `subsystems::game::tests` **`24/24`** (`0.01s`) + `subsystems::zram::tests` **`3/3`** (`0.00s`) = **`27 passed; 0 failed`**.
+  - **Live Verification `Infinix Note 11S` (`H812X69801234567`, `Sol-Kernel-Virtues R1.248 #315`, `Enforcing`, `lynxd PID 5002/5310`)**: `backing_dev=/dev/block/loop36` (`/data/adb/lynx/zram_wb.img`), `writeback_limit_enable=1`, `writeback_limit=65536`, `comp_algorithm=lzo [lz4] lz4hc zstd`, `pm_poweroff=1000000 25 0`, uji `huge`/`idle`/`all` tanpa error & `0` AVC `lynxd`/`zram`/`loop`, `MountX` (`sdext2=1`, `kuro=9`, `mihoyo=54`, `hkrpg=81`), `SuSFS` aktif, `SD 91 MHz` (`FALL tap=16 len=32 ckgen=0`).
+
 ### `7.0.0-RC643` (`versionCode: 1335`) — *2026-12-27*
 - **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,914,280 B`, `SHA256: cc09be0048ab97f1ef8e7a7d576e72b7aa3c0e92614ebdc587adf94831d02e69`)
 - **Commit Induk**: Branch `main` (`a465a190`, `7.0.0-RC642`)

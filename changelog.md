@@ -1,3 +1,19 @@
+# Lynx [UE4 RHIThread Anti-Eviction, Mali Compiler De-Starvation, pm_poweroff/DDR Re-Assert & Safe ZRAM Writeback] 7.0.0-RC644
+Released on: 2026-12-27
+> Bundled `lynxd v0.5.0 (7.0.0-RC644 rev=1336)` — V7 Locked (SHA-256: 89eea1bcb7db137164aaa8c769510966570c3c3e8e9e9341dfe2f4d75f13b6cc)
+
+### Perbaikan & Optimasi Terbaru
+- **Anti-Eviction `RHIThread` / `UnityGfxDeviceW` di `CPU 7` (`native/lynxd/src/subsystems/game.rs`, `is_gpu_submit_thread`, `select_exclusive_tids`)**:
+  - Memprioritaskan thread submit GPU nyata (`rhithread`, `rhi_thread`, `unitygfx`, `vksubmit`, `vkworker`, `glworker`) pada Pass 1 alokasi slot eksklusif `CPU 7` agar `RenderThread 1` bertick lebih tinggi tidak menggusur `RHIThread` / `UnityGfxDeviceW`.
+- **De-Starvation `mali-compiler` di `CPU 0–5` (`resolve_shader_compiler_policy`)**:
+  - Pada topologi `6+2` (`high_non_reserved == 0`), menggeser kebijakan kompilasi shader menjadi `CPU 0–5` (`0b0011_1111`) dengan `NI -10` (terpisah dari `CPU 6–7` game utama) guna mengurangi stutter kompilasi shader saat berpindah area atau ganti karakter.
+- **Re-Assert `pm_poweroff` (`25 ms`) & `DVFSRC DDR OPP 0` (`game_on` / `game_off` / `optimize_pid`)**:
+  - Menyimpan nilai asal ke `/dev/lynx_orig_mali_pm_poweroff`, menulis `1000000 25 0` saat `game_on()` dan memulihkannya saat `game_off()`, serta menegaskan ulang `MTK_PM_QOS_DDR_OPP == 0x0` pada sapuan periodik `optimize_pid()` untuk profil `extreme`/`performance`.
+- **Bounded Safe `ZRAM Writeback` UFS (`native/lynxd/src/subsystems/zram.rs`, `memory.rs`)**:
+  - Menambahkan `can_arm_writeback()`, `ensure_writeback_backing_dev()` (berkas backing `512 MB` `/data/adb/lynx/zram_wb.img`, khusus UFS, butuh `/data` bebas `>= 8 GB`, headroom RAM `MemAvailable >= zram_used + 768 MB`, `writeback_limit_enable=1`, batas `256 MB` / `65536` halaman, rollback otomatis bila gagal), serta `writeback_idle_and_huge()` (cooldown `180s`, dipicu dari `game_on()`).
+  - Dihubungkan ke `MemoryController::apply_ram()` saat boot.
+- **Verifikasi Nyata**: `27/27` ARM64 on-device unit tests (`game::tests` `24/24` + `zram::tests` `3/3`) lulus; live verified pada `Infinix Note 11S` (`Sol-Kernel-Virtues R1.248 #315`, `Enforcing`): `zram0/backing_dev=/dev/block/loop36`, `writeback_limit_enable=1`, `writeback_limit=65536`, `pm_poweroff=1000000 25 0`, `0` error/AVC.
+
 # Lynx [Disjoint Big-Core Pinning, GPU IRQ Anti-CPU0 Wrap & mmap_sem Anti-ANR Fix] 7.0.0-RC643
 Released on: 2026-12-27
 > Bundled `lynxd v0.5.0 (7.0.0-RC643 rev=1335)` — V7 Locked (SHA-256: cc09be0048ab97f1ef8e7a7d576e72b7aa3c0e92614ebdc587adf94831d02e69)
