@@ -18,8 +18,9 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
-### `7.0.0-RC644` (`versionCode: 1336`) — *2026-12-27*
-- **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,923,952 B`, `SHA256: 89eea1bcb7db137164aaa8c769510966570c3c3e8e9e9341dfe2f4d75f13b6cc`)
+### `7.0.0-RC644` (`versionCode: 1336`) & `LynxCompanion v3.4.230` — *2026-12-27*
+- **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,923,952 B`, `SHA256: 316eb725f0ce2039d45f6e3e84468e799a4fe2e7b646d15683f5b9c4e0ecb81a`, `lynxd v0.5.0 (7.0.0-RC644 rev=1336)` — dibangun ulang otomatis oleh `:app:buildHudCollector` dengan metadata `module.prop` `RC644/1336` final)
+- **APK Companion**: `LynxCompanion v3.4.230` (`versionCode: 20261676`, `LynxKernelManager.apk` `12,142,018 B`, `SHA256: 73ad0f96df81882420ec750785043e66776be7fd6989d8975e04199c6aac81d9`) — membundel `assets/bin/lynxd` `316eb725...` & `assets/module/module.prop` `7.0.0-RC644/1336` sehingga tidak lagi menimpa daemon balik ke `RC642` (`137c8be9...`) saat aplikasi dibuka.
 - **Commit Induk**: Branch `main` (`f0007ec9`, `7.0.0-RC643`)
 - **Ringkasan Perubahan (UE4 `RHIThread` Anti-Eviction, `mali-compiler` `CPU 0–5 NI -10`, `pm_poweroff`/`DDR OPP 0` Re-Assert & Bounded Safe `ZRAM Writeback`)**:
   - **`native/lynxd/src/subsystems/game.rs`**:
@@ -32,7 +33,8 @@
 - **Verifikasi Nyata**:
   - **Build ARM64 Release (`aarch64-linux-android`)**: `0` error (`1,923,952 B`).
   - **Rust ARM64 On-Device Unit Tests (`H812X69801234567`, root)**: `subsystems::game::tests` **`24/24`** (`0.01s`) + `subsystems::zram::tests` **`3/3`** (`0.00s`) = **`27 passed; 0 failed`**.
-  - **Live Verification `Infinix Note 11S` (`H812X69801234567`, `Sol-Kernel-Virtues R1.248 #315`, `Enforcing`, `lynxd PID 5002/5310`)**: `backing_dev=/dev/block/loop36` (`/data/adb/lynx/zram_wb.img`), `writeback_limit_enable=1`, `writeback_limit=65536`, `comp_algorithm=lzo [lz4] lz4hc zstd`, `pm_poweroff=1000000 25 0`, uji `huge`/`idle`/`all` tanpa error & `0` AVC `lynxd`/`zram`/`loop`, `MountX` (`sdext2=1`, `kuro=9`, `mihoyo=54`, `hkrpg=81`), `SuSFS` aktif, `SD 91 MHz` (`FALL tap=16 len=32 ckgen=0`).
+  - **Live Verification `Infinix Note 11S` (`H812X69801234567`, `Sol-Kernel-Virtues R1.248 #315`, `Enforcing`, `lynxd PID 5002/5310` pra-`v3.4.230` `89eea1bc...`)**: `backing_dev=/dev/block/loop36` (`/data/adb/lynx/zram_wb.img`), `writeback_limit_enable=1`, `writeback_limit=65536`, `comp_algorithm=lzo [lz4] lz4hc zstd`, `pm_poweroff=1000000 25 0`, uji `huge`/`idle`/`all` tanpa error & `0` AVC `lynxd`/`zram`/`loop`, `MountX` (`sdext2=1`, `kuro=9`, `mihoyo=54`, `hkrpg=81`), `SuSFS` aktif, `SD 91 MHz` (`FALL tap=16 len=32 ckgen=0`).
+  - **Live Monitoring & `v3.4.230` Sync Fix (`lynxd PID 8410/8701`, SHA `316eb725...`)**: Sebelumnya APK `v3.4.229` menimpa `lynxd` balik ke `RC642` (`137c8be9...`) saat dibuka (tertangkap saat monitoring Genshin: `UnityMain` bertumpuk di `CPU 7`, `nvol=40,161/vol=35,454`, `mali-compiler` di `CPU 6 NI -8`, `IRQ 89 CPU 0=+114`; ZRAM Writeback tetap aktif `9,779` hal / `~38.2 MB`, `mali_fault=0`, `sd_data_err=0`, `allocstall=0`). Pasca-install `LynxCompanion v3.4.230` (`versionCode: 20261676`) + sinkronisasi `316eb725...`: membuka `com.noir.lynx` terverifikasi **tidak lagi menimpa** `lynxd`; 20s telemetry (`RC644`, foreground `com.rvext.patcher`/launcher): **`IRQ 89` `cpu4=+24,376` (`cpu0=+0`, `100%` murni `CPU 4`)**, `pm_poweroff=1000000 25 0`, `mali_fault=0`, `sd_data_err=0`, `allocstall=0`, Audio HAL jitter `-0.76/+0.77 ms` (uji ulang pin thread in-game menunggu game dibuka).
 
 ### `7.0.0-RC643` (`versionCode: 1335`) — *2026-12-27*
 - **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,914,280 B`, `SHA256: cc09be0048ab97f1ef8e7a7d576e72b7aa3c0e92614ebdc587adf94831d02e69`)

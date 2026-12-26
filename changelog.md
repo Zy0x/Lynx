@@ -1,6 +1,6 @@
 # Lynx [UE4 RHIThread Anti-Eviction, Mali Compiler De-Starvation, pm_poweroff/DDR Re-Assert & Safe ZRAM Writeback] 7.0.0-RC644
 Released on: 2026-12-27
-> Bundled `lynxd v0.5.0 (7.0.0-RC644 rev=1336)` — V7 Locked (SHA-256: 89eea1bcb7db137164aaa8c769510966570c3c3e8e9e9341dfe2f4d75f13b6cc)
+> Bundled `lynxd v0.5.0 (7.0.0-RC644 rev=1336)` — V7 Locked (SHA-256: `316eb725f0ce2039d45f6e3e84468e799a4fe2e7b646d15683f5b9c4e0ecb81a`) | `LynxCompanion v3.4.230` (`versionCode: 20261676`, `12,142,018 B`, SHA-256: `73ad0f96df81882420ec750785043e66776be7fd6989d8975e04199c6aac81d9`)
 
 ### Perbaikan & Optimasi Terbaru
 - **Anti-Eviction `RHIThread` / `UnityGfxDeviceW` di `CPU 7` (`native/lynxd/src/subsystems/game.rs`, `is_gpu_submit_thread`, `select_exclusive_tids`)**:
