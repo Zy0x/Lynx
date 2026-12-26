@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <permission
+        android:name="com.noir.lynx.permission.INTERNAL_CONTROL"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.noir.lynx.permission.INTERNAL_CONTROL" />
+
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- In-app notifications (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -152,7 +157,8 @@
 
         <receiver
             android:name=".receiver.LynxProfileReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="com.noir.lynx.permission.INTERNAL_CONTROL">
             <intent-filter>
                 <action android:name="com.noir.lynx.PROFILE_CHANGED" />
                 <action android:name="com.noir.lynx.SHOW_TOAST" />

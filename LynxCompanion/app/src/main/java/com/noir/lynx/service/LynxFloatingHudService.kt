@@ -418,7 +418,8 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             ) { isInteractive, isOpen, isPinned, mode, autoSkipEnabled ->
                 val needsStream = isOpen || isPinned || mode == 1
                 val hasCombos = HudGamingAddins.current?.comboManager?.combos?.value?.any { it.enabled && it.taps.isNotEmpty() } == true
-                isInteractive && !needsStream && (autoSkipEnabled || hasCombos)
+                val hasActiveGameScope = HudGamingAddins.current?.perGameStore?.getActivePackage() != null
+                isInteractive && !needsStream && (autoSkipEnabled || hasCombos || hasActiveGameScope)
             }.distinctUntilChanged().collectLatest { needsLightPoll ->
                 if (!needsLightPoll) return@collectLatest
                 while (isActive) {

@@ -74,7 +74,7 @@ internal object LynxAppProfileRepository {
 
             Shell.cmd(
                 "echo 1 > /data/adb/lynx/automation_enabled",
-                "chmod 666 /data/adb/lynx/automation_enabled 2>/dev/null"
+                "chmod 644 /data/adb/lynx/automation_enabled 2>/dev/null"
             ).exec()
 
             val lynxdPath = LynxRepository.getLynxdPath()
@@ -104,7 +104,7 @@ internal object LynxAppProfileRepository {
             // the native daemon owns telemetry, thermal guard, and charging safety.
             Shell.cmd(
                 "echo 0 > /data/adb/lynx/automation_enabled",
-                "chmod 666 /data/adb/lynx/automation_enabled 2>/dev/null",
+                "chmod 644 /data/adb/lynx/automation_enabled 2>/dev/null",
                 "pkill -f lynx_watcher.sh 2>/dev/null",
                 "rm -f /data/adb/lynx/watcher.pid 2>/dev/null"
             ).exec()

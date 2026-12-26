@@ -30,10 +30,10 @@ data class HudPerGameConfig(
     val focusBlockHeadsUp: Boolean = true,
     val awakeAutoSession: Boolean = false,
     val brightnessLockAutoSession: Boolean = false,
-    val autoSkipEnabled: Boolean = false,
-    val autoSkipSpeedMs: Long = 200L,
-    val autoSkipChoiceRank: Int = 1,
-    val autoPickupEnabled: Boolean = false,
+    val autoSkipEnabled: Boolean? = null,
+    val autoSkipSpeedMs: Long? = null,
+    val autoSkipChoiceRank: Int? = null,
+    val autoPickupEnabled: Boolean? = null,
     val macroCombosRaw: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
@@ -52,10 +52,10 @@ data class HudPerGameConfig(
         put("focus_block_hu", focusBlockHeadsUp)
         put("awake_auto", awakeAutoSession)
         put("bright_lock_auto", brightnessLockAutoSession)
-        put("autoskip_en", autoSkipEnabled)
-        put("autoskip_spd", autoSkipSpeedMs.coerceIn(45L, 600L))
-        put("autoskip_rank", autoSkipChoiceRank.coerceIn(0, 5))
-        put("autopickup_en", autoPickupEnabled)
+        if (autoSkipEnabled != null) put("autoskip_en", autoSkipEnabled)
+        if (autoSkipSpeedMs != null) put("autoskip_spd", autoSkipSpeedMs.coerceIn(45L, 600L))
+        if (autoSkipChoiceRank != null) put("autoskip_rank", autoSkipChoiceRank.coerceIn(0, 5))
+        if (autoPickupEnabled != null) put("autopickup_en", autoPickupEnabled)
         if (macroCombosRaw != null) put("combos_v2", macroCombosRaw)
     }
 
@@ -76,10 +76,10 @@ data class HudPerGameConfig(
             focusBlockHeadsUp = json.optBoolean("focus_block_hu", true),
             awakeAutoSession = json.optBoolean("awake_auto", false),
             brightnessLockAutoSession = json.optBoolean("bright_lock_auto", false),
-            autoSkipEnabled = json.optBoolean("autoskip_en", false),
-            autoSkipSpeedMs = json.optLong("autoskip_spd", 200L).coerceIn(45L, 600L),
-            autoSkipChoiceRank = json.optInt("autoskip_rank", 1).coerceIn(0, 5),
-            autoPickupEnabled = json.optBoolean("autopickup_en", false),
+            autoSkipEnabled = if (json.has("autoskip_en") && !json.isNull("autoskip_en")) json.optBoolean("autoskip_en") else null,
+            autoSkipSpeedMs = if (json.has("autoskip_spd") && !json.isNull("autoskip_spd")) json.optLong("autoskip_spd", 200L).coerceIn(45L, 600L) else null,
+            autoSkipChoiceRank = if (json.has("autoskip_rank") && !json.isNull("autoskip_rank")) json.optInt("autoskip_rank", 1).coerceIn(0, 5) else null,
+            autoPickupEnabled = if (json.has("autopickup_en") && !json.isNull("autopickup_en")) json.optBoolean("autopickup_en") else null,
             macroCombosRaw = if (json.has("combos_v2") && !json.isNull("combos_v2")) json.optString("combos_v2") else null,
         )
 

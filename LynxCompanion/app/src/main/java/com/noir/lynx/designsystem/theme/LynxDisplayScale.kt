@@ -43,10 +43,10 @@ object LynxDisplayScale {
     private const val COMPACT_FACTOR = 0.92f
     private const val LARGE_FACTOR = 1.08f
 
-    private const val STABILIZED_MIN_FONT_SCALE = 0.90f
-    private const val STABILIZED_MAX_FONT_SCALE = 1.15f
+    private const val STABILIZED_MIN_FONT_SCALE = 0.85f
+    private const val STABILIZED_MAX_FONT_SCALE = 1.35f
     private const val SYSTEM_MIN_FONT_SCALE = 0.85f
-    private const val SYSTEM_MAX_FONT_SCALE = 1.30f
+    private const val SYSTEM_MAX_FONT_SCALE = 1.50f
 
     private const val PHONE_MIN_SAFE_LOGICAL_WIDTH_DP = 360f
     private const val PHONE_MAX_SAFE_LOGICAL_WIDTH_DP = 480f
@@ -93,12 +93,12 @@ object LynxDisplayScale {
     }
 
     /**
-     * Reads full physical screen pixel bounds (immune to split-screen shrinking and DPI overrides).
+     * Reads active window pixel bounds (respects split-screen/freeform panes while stabilizing DPI).
      */
     private fun readFullDisplayPixels(context: Context): Pair<Int, Int> {
         val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         if (wm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val bounds = runCatching { wm.maximumWindowMetrics.bounds }.getOrNull()
+            val bounds = runCatching { wm.currentWindowMetrics.bounds }.getOrNull()
             if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
                 return bounds.width() to bounds.height()
             }

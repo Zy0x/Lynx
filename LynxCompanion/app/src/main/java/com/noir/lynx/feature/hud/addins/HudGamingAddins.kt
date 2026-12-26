@@ -71,6 +71,8 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
     @Volatile var focused = false
     @Volatile private var closed = false
     private var previousDimensions: Pair<Int, Int>? = null
+    private val sessionMutex = kotlinx.coroutines.sync.Mutex()
+    private val scopeGeneration = java.util.concurrent.atomic.AtomicLong(0L)
     var beforeMagicStart: () -> Unit = {}
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -207,49 +209,82 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
     fun update(pkg: String, hudOpen: Boolean, width: Int, height: Int) {
         hudExpanded = hudOpen
         recordingIndicator.update(recorder.state.value, !hudExpanded)
-        val isIgnoredPkg = pkg.isBlank() || pkg == "null" ||
-            pkg.equals("com.noir.lynx", ignoreCase = true) ||
-            pkg.startsWith("com.noir.lynx:", ignoreCase = true) ||
-            pkg.equals("com.android.systemui", ignoreCase = true) ||
-            pkg.contains("launcher", ignoreCase = true) ||
-            pkg.contains("home", ignoreCase = true)
+        val lowerPkg = pkg.trim().lowercase()
+        val isIgnoredPkg = lowerPkg.isBlank() || lowerPkg == "null" ||
+            lowerPkg == "com.noir.lynx" ||
+            lowerPkg.startsWith("com.noir.lynx:") ||
+            lowerPkg == "com.android.systemui" ||
+            lowerPkg.contains("launcher") ||
+            lowerPkg == "com.android.launcher" ||
+            lowerPkg == "com.android.launcher3" ||
+            lowerPkg == "com.miui.home" ||
+            lowerPkg == "com.sec.android.app.launcher" ||
+            lowerPkg == "com.transsion.hilauncher" ||
+            lowerPkg == "com.transsion.xoslauncher" ||
+            lowerPkg == "com.oppo.launcher" ||
+            lowerPkg == "com.huawei.android.launcher" ||
+            lowerPkg.endsWith(".home") ||
+            lowerPkg.endsWith(".trebuchet")
         val nextGamePkg = if (isIgnoredPkg) null else com.noir.lynx.feature.hud.data.HudPerGameConfig.normalizePkgKey(pkg)
         val transition = com.noir.lynx.feature.hud.data.HudPerGameConfig.resolveScopeTransition(activeScopedPackage, nextGamePkg)
         if (transition != com.noir.lynx.feature.hud.data.HudPerGameConfig.Companion.ScopeTransition.NONE) {
             val prevPkg = activeScopedPackage
-            if (transition == com.noir.lynx.feature.hud.data.HudPerGameConfig.Companion.ScopeTransition.EXIT_GAME ||
-                transition == com.noir.lynx.feature.hud.data.HudPerGameConfig.Companion.ScopeTransition.SWITCH_GAME
-            ) {
-                // Cleanly restore every driver session owned by the previous game so nothing leaks!
-                zoneTouch.exitGameScope()
-                networkTurbo.exitGameScope()
-                scope.launch(Dispatchers.IO) {
-                    if (qos.state.value.enabled) qos.restore()
-                    touch.restore()
-                    bypass.restore()
-                    focus.restore()
-                    console.restore()
-                    focused = false
-                }
-                onScopeExitOrSwitch?.invoke(prevPkg, nextGamePkg)
-            }
+            val gen = scopeGeneration.incrementAndGet()
             activeScopedPackage = nextGamePkg
             perGameStore.setActivePackage(nextGamePkg)
-            if (nextGamePkg != null) {
-                // Apply THIS game's isolated HUD config (never shares another game's tuning!)
-                val cfg = perGameStore.load(nextGamePkg)
-                zoneTouch.applyForGame(nextGamePkg, cfg.touchEsportsEnabled, cfg.touchSamplingBoost)
-                networkTurbo.applyForGame(nextGamePkg, cfg.netTurboEnabled, cfg.netCellularStandby, cfg.netTcpTuning)
-                scope.launch(Dispatchers.IO) {
-                    if (cfg.kernelTouchBoost) touch.set(true)
-                    if (cfg.bypassChargingEnabled) bypass.set(true)
-                    if (cfg.focusAutoSession) {
-                        focus.set("zen_mode", cfg.focusAutoLevel.coerceIn(1, 3))
-                        if (cfg.focusBlockHeadsUp) focus.set("heads_up_notifications_enabled", 0)
-                        focused = true
+            val shouldRestore = transition == com.noir.lynx.feature.hud.data.HudPerGameConfig.Companion.ScopeTransition.EXIT_GAME ||
+                transition == com.noir.lynx.feature.hud.data.HudPerGameConfig.Companion.ScopeTransition.SWITCH_GAME
+            if (shouldRestore) {
+                zoneTouch.exitGameScope()
+                networkTurbo.exitGameScope()
+                onScopeExitOrSwitch?.invoke(prevPkg, nextGamePkg)
+            }
+            scope.launch(Dispatchers.IO) {
+                sessionMutex.lock()
+                try {
+                    if (shouldRestore) {
+                        if (qos.state.value.enabled) qos.restore()
+                        touch.restore()
+                        bypass.restore()
+                        focus.restore()
+                        console.restore()
+                        focused = false
                     }
-                    if (cfg.awakeAutoSession) console.setAwake(true)
-                    if (cfg.brightnessLockAutoSession) console.setBrightnessLock(true)
+                    // Skip applying stale target if another transition already superseded this one
+                    if (nextGamePkg != null && gen == scopeGeneration.get() && !closed) {
+                        val cfg = perGameStore.load(nextGamePkg)
+                        zoneTouch.applyForGame(nextGamePkg, cfg.touchEsportsEnabled, cfg.touchSamplingBoost)
+                        networkTurbo.applyForGame(nextGamePkg, cfg.netTurboEnabled, cfg.netCellularStandby, cfg.netTcpTuning)
+                        if (cfg.kernelTouchBoost) touch.set(true)
+                        if (cfg.bypassChargingEnabled) bypass.set(true)
+                        if (cfg.focusAutoSession) {
+                            focus.set("zen_mode", cfg.focusAutoLevel.coerceIn(1, 3))
+                            if (cfg.focusBlockHeadsUp) focus.set("heads_up_notifications_enabled", 0)
+                            focused = true
+                        }
+                        if (cfg.awakeAutoSession) console.setAwake(true)
+                        if (cfg.brightnessLockAutoSession) console.setBrightnessLock(true)
+                        // Persist crash-safe HUD session journal so lynxd can reconcile if :hud dies unexpectedly
+                        runCatching {
+                            val j = org.json.JSONObject().apply {
+                                put("pkg", nextGamePkg)
+                                put("ts", System.currentTimeMillis())
+                                put("kernel_touch", cfg.kernelTouchBoost)
+                                put("touch_esports", cfg.touchEsportsEnabled)
+                                put("touch_sampling", cfg.touchSamplingBoost)
+                                put("net_turbo", cfg.netTurboEnabled)
+                                put("bypass_chg", cfg.bypassChargingEnabled)
+                                put("focus_auto", cfg.focusAutoSession)
+                            }.toString()
+                            com.topjohnwu.superuser.Shell.cmd(
+                                "printf '%s\\n' ${com.noir.lynx.core.shell.ShellEscape.quote(j)} > /dev/lynx_hud_session.json.tmp && chmod 644 /dev/lynx_hud_session.json.tmp && mv -f /dev/lynx_hud_session.json.tmp /dev/lynx_hud_session.json"
+                            ).exec()
+                        }
+                    } else if (nextGamePkg == null && gen == scopeGeneration.get()) {
+                        com.topjohnwu.superuser.Shell.cmd("rm -f /dev/lynx_hud_session.json 2>/dev/null").exec()
+                    }
+                } finally {
+                    sessionMutex.unlock()
                 }
             }
         }

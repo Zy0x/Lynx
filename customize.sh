@@ -189,8 +189,20 @@ if [ "$TARGET_SOC" = "qcom" ]; then
     fi
     ui_print "$(lynx_t injected_qcom)"
 elif [ "$TARGET_SOC" = "mtk" ]; then
+    dt_compat_lc=""
+    [ -f "/sys/firmware/devicetree/base/compatible" ] && dt_compat_lc=$(tr '\0' ' ' < /sys/firmware/devicetree/base/compatible 2>/dev/null | tr '[:upper:]' '[:lower:]')
+    [ -z "$dt_compat_lc" ] && [ -f "/proc/device-tree/compatible" ] && dt_compat_lc=$(tr '\0' ' ' < /proc/device-tree/compatible 2>/dev/null | tr '[:upper:]' '[:lower:]')
+    prop_plat_lc=$(getprop ro.board.platform 2>/dev/null | tr '[:upper:]' '[:lower:]')
+    is_mt6785=0
+    case "$dt_compat_lc:$prop_plat_lc" in
+        *mt6785*) is_mt6785=1 ;;
+    esac
     if [ -d "$MODPATH/platforms/mtk/system" ]; then
         cp -af "$MODPATH/platforms/mtk/system/"* "$MODPATH/system/" 2>/dev/null
+    fi
+    # Guard encrypted MT6785-specific .tp thermal tables strictly to MT6785 hardware
+    if [ "$is_mt6785" != "1" ]; then
+        rm -rf "$MODPATH/system/vendor/etc/.tp" "$MODPATH/vendor/etc/.tp" 2>/dev/null
     fi
     # Never overlay generic wifi.cfg calibration across heterogeneous MediaTek gen4m chips
     rm -f "$MODPATH/system/vendor/firmware/wifi.cfg" "$MODPATH/vendor/firmware/wifi.cfg" 2>/dev/null

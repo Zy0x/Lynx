@@ -19,10 +19,18 @@ internal object LynxThermalControlRepository {
                     "hardware_safety_dominant", "unrestricted", "dominant", "performance" -> "gaming"
                     "stable", "thermal_stable" -> "stable"
                     "extreme", "bypass" -> "extreme"
+                    "custom" -> {
+                        val safeLimit = customTempLimit.coerceIn(40, 85)
+                        val customRes = Shell.cmd("'$lynxdPath' thermal set-limit $safeLimit").exec()
+                        if (customRes.isSuccess && customRes.out.none { it.contains("Error:") }) {
+                            return@withContext true
+                        }
+                        return@withContext applyThermalStableEngine(safeLimit)
+                    }
                     else -> mode.lowercase()
                 }
-                val res = Shell.cmd("'$lynxdPath' thermal mode $rustMode").exec()
-                if (res.isSuccess) return@withContext true
+                val res = Shell.cmd("'$lynxdPath' thermal mode ${com.noir.lynx.core.shell.ShellEscape.quote(rustMode)}").exec()
+                if (res.isSuccess && res.out.none { it.contains("Error:") }) return@withContext true
             }
             com.noir.lynx.safety.OEMRestoreManager.captureBaselineIfMissing()
 
@@ -188,18 +196,15 @@ internal object LynxThermalControlRepository {
             val targetWrites = mutableListOf<Pair<String, String>>()
             val caps = com.noir.lynx.hardware.ThermalCapabilityDetector.detect()
 
-            // 1. Elevate writable trip points to Hardware Safety Dominant boundary (75°C - 80°C)
-            // Preserving physical silicon emergency shutdown at 95°C-105°C
+            // 1. Elevate writable non-battery/non-critical trip points to 80°C max
+            // while preserving battery zones and physical silicon emergency shutdown trips (>= 95°C).
             for (z in caps.zones) {
+                if (z.tempC < 0f || isBatteryZone(z.type)) continue
                 if (z.isPolicyWritable) {
                     targetWrites.add("/sys/class/thermal/thermal_zone${z.id}/policy" to "user_space")
                 }
-                for (tp in z.tripPoints) {
-                    if (tp.isWritable) {
-                        targetWrites.add(tp.path to "80000")
-                    }
-                }
             }
+            collectSafeTripWrites(caps.zones, 80_000L, enableModes = false, outWrites = targetWrites)
 
             // 2. Vendor Specific Hardware Safety Dominant
             if (caps.socVendor == "qcom") {

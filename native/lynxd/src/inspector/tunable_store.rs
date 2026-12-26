@@ -22,16 +22,72 @@ pub struct TunableStore;
 
 impl TunableStore {
     pub fn is_safe(path: &str, value: &str) -> bool {
-        let lower_path = path.trim().to_lowercase();
+        let raw_path = path.trim();
+        let lower_path = raw_path.to_lowercase();
         let lower_val = value.trim().to_lowercase();
 
-        if lower_val.is_empty()
+        if raw_path.is_empty()
+            || !raw_path.starts_with('/')
+            || raw_path.contains("..")
+            || raw_path.contains('\0')
+            || raw_path.contains('\n')
+            || raw_path.contains('\r')
+            || lower_val.is_empty()
             || lower_val.contains("<unsupported>")
             || lower_val.contains("from : to")
+            || lower_val.contains('\0')
             || lower_val.contains('\n')
             || lower_val.contains('\r')
         {
             return false;
+        }
+
+        // Strict canonical root allowlist: never allow arbitrary filesystem writes outside kernel sysfs/procfs
+        let path_for_check = raw_path.split(':').next().unwrap_or(raw_path);
+        let check_lower = path_for_check.to_lowercase();
+        const ALLOWED_PREFIXES: &[&str] = &[
+            "/proc/sys/",
+            "/proc/ppm/",
+            "/proc/gpufreq/",
+            "/proc/gpufreqv2/",
+            "/proc/ged/",
+            "/proc/mali/",
+            "/proc/cpufreq/",
+            "/proc/driver/thermal/",
+            "/proc/mtk_",
+            "/sys/devices/",
+            "/sys/class/",
+            "/sys/block/",
+            "/sys/module/",
+            "/sys/kernel/",
+        ];
+        if !ALLOWED_PREFIXES.iter().any(|p| check_lower.starts_with(p)) {
+            return false;
+        }
+        const BLOCKED_PREFIXES: &[&str] = &[
+            "/sys/kernel/debug/",
+            "/sys/kernel/security/",
+            "/sys/kernel/config/",
+            "/sys/kernel/tracing/",
+            "/sys/firmware/",
+            "/proc/sys/kernel/core_pattern",
+            "/proc/sys/kernel/modprobe",
+            "/proc/sys/kernel/hotplug",
+            "/proc/sys/kernel/sysrq",
+            "/proc/sys/vm/panic_on_oom",
+            "/proc/sys/kernel/panic",
+        ];
+        if BLOCKED_PREFIXES.iter().any(|p| check_lower.starts_with(p)) {
+            return false;
+        }
+        if let Ok(canon) = fs::canonicalize(path_for_check) {
+            let canon_s = canon.to_string_lossy().to_lowercase();
+            if !(canon_s.starts_with("/sys/") || canon_s.starts_with("/proc/")) {
+                return false;
+            }
+            if BLOCKED_PREFIXES.iter().any(|p| canon_s.starts_with(p)) {
+                return false;
+            }
         }
 
         const FORBIDDEN: &[&str] = &[

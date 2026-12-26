@@ -164,7 +164,12 @@ class HudNetworkStabilizer(
             }
             val bin = com.noir.lynx.data.LynxSystemControlRepository.resolveNetworkBinary()
             if (bin != null) {
-                Shell.cmd("'$bin' network preset oem >/dev/null 2>&1").exec()
+                val restorePreset = com.noir.lynx.LynxApp.instance
+                    .getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
+                    .getString("user_network_preset", "balanced")
+                    ?.takeIf { it in setOf("oem", "balanced", "gaming", "powersave") }
+                    ?: "balanced"
+                Shell.cmd("'$bin' network preset $restorePreset >/dev/null 2>&1").exec()
             } else {
                 Shell.cmd("cmd wifi force-low-latency-mode disabled 2>/dev/null; settings put global wifi_scan_always_enabled 1 2>/dev/null").exec()
             }

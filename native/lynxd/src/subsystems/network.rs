@@ -436,27 +436,49 @@ fn compute_cpu_mask_hex(prefer_avoid_cpu0: bool) -> String {
     if prefer_avoid_cpu0 && mask.count_ones() >= 4 && (mask & !1u64) != 0 {
         mask &= !1u64;
     }
-    // On heterogeneous big.LITTLE SoCs, keep network RPS/XPS softirqs strictly inside the
-    // non-prime/LITTLE cluster so Wi-Fi packets never trigger cross-cluster IPIs (TCPOFOQueue
-    // out-of-order floods) or preempt high-FPS game render threads on Big/Prime cores.
+    // On heterogeneous big.LITTLE / 3-cluster / 4-cluster SoCs, keep network RPS/XPS softirqs
+    // strictly inside the lowest-frequency (LITTLE/Efficiency) cluster so Wi-Fi packets never
+    // trigger cross-cluster IPIs or preempt game render threads on Mid/Big/Prime cores.
     let cpu = HardwareCapability::resolve_cpu();
     if cpu.policies.len() >= 2 {
-        if let Some(max_freq) = cpu.policies.iter().map(|p| p.max_freq).max() {
-            let mut prime_mask = 0u64;
+        if let Some(min_max_freq) = cpu.policies.iter().map(|p| p.max_freq).min() {
+            let mut little_mask = 0u64;
             for p in &cpu.policies {
-                if p.max_freq == max_freq {
+                if p.max_freq == min_max_freq {
                     for tok in p.related_cpus.split_whitespace() {
                         if let Ok(c) = tok.parse::<u32>() {
                             if c < 64 {
-                                prime_mask |= 1u64 << c;
+                                little_mask |= 1u64 << c;
                             }
                         }
                     }
                 }
             }
-            let non_prime = mask & !prime_mask;
-            if non_prime != 0 {
-                mask = non_prime;
+            if prefer_avoid_cpu0 && little_mask.count_ones() >= 2 && (little_mask & !1u64) != 0 {
+                little_mask &= !1u64;
+            }
+            let intersected = mask & little_mask;
+            if intersected != 0 {
+                mask = intersected;
+            } else if little_mask != 0 {
+                mask = little_mask;
+            } else if let Some(max_freq) = cpu.policies.iter().map(|p| p.max_freq).max() {
+                let mut prime_mask = 0u64;
+                for p in &cpu.policies {
+                    if p.max_freq == max_freq {
+                        for tok in p.related_cpus.split_whitespace() {
+                            if let Ok(c) = tok.parse::<u32>() {
+                                if c < 64 {
+                                    prime_mask |= 1u64 << c;
+                                }
+                            }
+                        }
+                    }
+                }
+                let non_prime = mask & !prime_mask;
+                if non_prime != 0 {
+                    mask = non_prime;
+                }
             }
         }
     }

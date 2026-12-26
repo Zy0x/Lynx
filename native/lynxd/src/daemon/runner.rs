@@ -581,12 +581,19 @@ impl DaemonRunner {
             }
 
             // ── Phase 4C: Autonomous Profile Decision & Hysteresis ───────────
+            // Honor /data/adb/lynx/automation_enabled toggle from LynxCompanion UI
+            let automation_enabled = std::fs::read_to_string("/data/adb/lynx/automation_enabled")
+                .map(|s| s.trim() != "0")
+                .unwrap_or(true);
+            let eval_fg = if automation_enabled { fg_app.as_ref() } else { None };
             let action = decision_engine.evaluate(
-                fg_app.as_ref(),
+                eval_fg,
                 current_screen,
                 &state,
                 now,
             );
+            // Crash-safe reconciliation of orphaned :hud session journal
+            Self::reconcile_orphaned_hud_session(now);
             let in_exit_cooldown = matches!(action, DecisionAction::HoldInCooldown { .. });
 
             match action {
@@ -975,6 +982,14 @@ impl DaemonRunner {
                 last_bg_reclaim_at = 0;
                 Self::maybe_refresh_ufs_hotcache_on_game_exit(&mut last_hotcache_refresh_at, now);
                 ChargingRegulator::set_game_charging_context(false);
+                // Re-apply baseline execution plan when exiting a game while baseline is performance/extreme
+                // so game_off() never leaves the kernel silently downgraded to balance.
+                if matches!(active_prof, "performance" | "extreme") {
+                    if let Some(base_prof) = get_profile_by_name(active_prof) {
+                        let plan = ExecutionPlan::build(&base_prof);
+                        let _ = ProfileExecutor::execute(&plan, false);
+                    }
+                }
             }
 
             // Maintain or cleanly restore the universal 60s cold-boot Big-Core thermal burst window
@@ -1568,7 +1583,7 @@ impl DaemonRunner {
                         "--user",
                         "0",
                         "-a",
-                        "com.noir.lynx.core.sync.ACTION_PROFILE_SYNCHRONIZED",
+                        "com.noir.lynx.ACTION_PROFILE_SYNCHRONIZED",
                         "-p",
                         "com.noir.lynx",
                         "-f",
@@ -1712,6 +1727,35 @@ impl DaemonRunner {
         base_ram_soft: bool,
     ) -> bool {
         base_ram_soft || (has_mountx_sd && mem_avail_pct < 25)
+    }
+
+    fn reconcile_orphaned_hud_session(now: u64) {
+        static LAST_CHECK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let prev = LAST_CHECK.load(std::sync::atomic::Ordering::Relaxed);
+        if now.saturating_sub(prev) < 15 {
+            return;
+        }
+        LAST_CHECK.store(now, std::sync::atomic::Ordering::Relaxed);
+        let journal = std::path::Path::new("/dev/lynx_hud_session.json");
+        if !journal.exists() {
+            return;
+        }
+        // Only clean up when :hud process is confirmed dead (avoid racing live HUD transitions)
+        let hud_alive = std::process::Command::new("/system/bin/pgrep")
+            .args(["-f", "com.noir.lynx:hud"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(true);
+        if !hud_alive {
+            let _ = std::fs::remove_file(journal);
+            let _ = std::fs::remove_file("/dev/lynx_hud_override");
+            let _ = std::fs::remove_file("/data/adb/lynx/hud_override");
+            ChargingRegulator::set_game_charging_context(false);
+            ChargingRegulator::apply_from_config();
+            Logger::info("[DAEMON] Reconciled orphaned /dev/lynx_hud_session.json after :hud exit.");
+        }
     }
 
     fn maybe_refresh_ufs_hotcache_on_game_exit(last_refresh_at: &mut u64, now: u64) {

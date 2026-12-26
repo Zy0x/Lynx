@@ -41,6 +41,7 @@ pub struct ForegroundApp {
 pub struct RulesEngine {
     custom_games: Vec<String>,
     app_rules: Vec<(String, String, Option<u32>)>, // (packageName lowercase, targetProfile lowercase, optional targetRefreshRate Hz)
+    disabled_packages: Vec<String>,
 }
 
 impl RulesEngine {
@@ -48,6 +49,7 @@ impl RulesEngine {
         let mut engine = Self {
             custom_games: Vec::new(),
             app_rules: Vec::new(),
+            disabled_packages: Vec::new(),
         };
         engine.load_default_custom_lists();
         engine
@@ -148,12 +150,16 @@ impl RulesEngine {
                 let enabled = extract_json_bool(block, "enabled").unwrap_or(true);
 
                 if enabled {
+                    self.disabled_packages.retain(|p| p != &pkg_lower);
                     if !self.custom_games.contains(&pkg_lower) {
                         self.custom_games.push(pkg_lower.clone());
                     }
                     self.app_rules.retain(|(p, _, _)| p != &pkg_lower);
                     self.app_rules.push((pkg_lower, profile, target_hz));
                 } else {
+                    if !self.disabled_packages.contains(&pkg_lower) {
+                        self.disabled_packages.push(pkg_lower.clone());
+                    }
                     self.custom_games.retain(|p| p != &pkg_lower);
                     self.app_rules.retain(|(p, _, _)| p != &pkg_lower);
                 }
@@ -185,7 +191,7 @@ impl RulesEngine {
                 let parts: Vec<&str> = trimmed.split('|').collect();
                 if !parts.is_empty() {
                     let pkg = parts[0].trim().to_lowercase();
-                    if !pkg.is_empty() {
+                    if !pkg.is_empty() && !self.disabled_packages.contains(&pkg) {
                         if !self.custom_games.contains(&pkg) {
                             self.custom_games.push(pkg.clone());
                         }

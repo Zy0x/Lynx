@@ -278,6 +278,20 @@ impl HardwareCapability {
                     }
                 }
             }
+            // Fallback for kernels hiding scaling_available_frequencies: parse OPP frequencies from stats/time_in_state
+            if available_freqs.is_empty() {
+                if let Ok(tis) = SysfsReader::read_trimmed(format!("{}/stats/time_in_state", pol_dir)) {
+                    for line in tis.lines() {
+                        if let Some(tok) = line.split_whitespace().next() {
+                            if let Ok(f) = tok.parse::<u64>() {
+                                if f > 0 {
+                                    available_freqs.push(f);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             available_freqs.sort_unstable();
             available_freqs.dedup();
 

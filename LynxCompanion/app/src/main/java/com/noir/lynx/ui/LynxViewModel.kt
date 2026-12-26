@@ -1217,9 +1217,9 @@ class LynxViewModel : ViewModel() {
             if (current.state.activeProfile.equals(norm, ignoreCase = true)) {
                 current
             } else {
+                // Preserve user-configured profileOverrides and custom kernelProfileId unless explicitly reset
                 current.copy(
-                    state = current.state.copy(activeProfile = norm, profileOverrides = emptyMap()),
-                    kernelProfileCatalog = current.kernelProfileCatalog.copy(activeId = norm),
+                    state = current.state.copy(activeProfile = norm),
                     cpuComprehensiveProfile = mapModuleProfileToCpuProfile(norm)
                 )
             }

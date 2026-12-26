@@ -336,10 +336,13 @@ object LynxDeepTunableRepository {
 
     suspend fun inspectNode(path: String): DeepTunable? = withContext(Dispatchers.IO) {
         try {
-            val safePath = path.trim().replace("\"", "")
+            val safePath = path.trim()
+            if (!com.noir.lynx.core.shell.ShellEscape.isSafeKernelPath(safePath)) return@withContext null
+            val qPath = com.noir.lynx.core.shell.ShellEscape.quote(safePath)
             val bin = LynxSystemControlRepository.resolveNetworkBinary()
             val cmd = if (bin != null) {
-                "'$bin' inspect node \"$safePath\" 2>/dev/null"
+                val qBin = com.noir.lynx.core.shell.ShellEscape.quote(bin)
+                "$qBin inspect node $qPath 2>/dev/null"
             } else {
                 buildStandaloneInspectScript(safePath)
             }
@@ -359,28 +362,34 @@ object LynxDeepTunableRepository {
 
     suspend fun setDeepTunable(path: String, value: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            val safeVal = value.replace("\"", "\\\"").trim()
-            val safePath = path.trim().replace("\"", "")
+            val safeVal = com.noir.lynx.core.shell.ShellEscape.sanitizeSingleLineValue(value)
+            val safePath = path.trim()
 
-            if (!isTunableSafe(safePath, safeVal)) {
+            if (!com.noir.lynx.core.shell.ShellEscape.isSafeKernelPath(safePath) || !isTunableSafe(safePath, safeVal)) {
                 Log.w(TAG, "Rejected unsafe tunable write: $safePath -> $safeVal")
                 return@withContext false
             }
 
+            val qPath = com.noir.lynx.core.shell.ShellEscape.quote(safePath)
+            val qVal = com.noir.lynx.core.shell.ShellEscape.quote(safeVal)
+
             // Native Rust Declarative Tunable Store Fast-Path (lynxd v0.5.0+)
             val bin = LynxSystemControlRepository.resolveNetworkBinary()
             if (bin != null) {
-                val res = Shell.cmd("if [ -x '$bin' ]; then '$bin' tunable set \"$safePath\" \"$safeVal\" && echo ok; fi").exec()
+                val qBin = com.noir.lynx.core.shell.ShellEscape.quote(bin)
+                val res = Shell.cmd("if [ -x $qBin ]; then $qBin tunable set $qPath $qVal && echo ok; fi").exec()
                 if (res.isSuccess && res.out.any { it.contains("ok") || it.contains("Successfully") }) {
                     return@withContext true
                 }
             }
 
-            val cmd = if (path.startsWith("/proc/ppm/policy_status:")) {
-                val idx = path.substringAfter(":")
-                "echo '$idx $safeVal' > /proc/ppm/policy_status && echo ok"
+            val cmd = if (safePath.startsWith("/proc/ppm/policy_status:")) {
+                val idx = safePath.substringAfter(":").trim()
+                if (!idx.matches(Regex("^\\d+$"))) return@withContext false
+                val qPayload = com.noir.lynx.core.shell.ShellEscape.quote("$idx $safeVal")
+                "printf '%s\\n' $qPayload > /proc/ppm/policy_status && echo ok"
             } else {
-                "chmod 644 '$safePath' 2>/dev/null; echo '$safeVal' > '$safePath' 2>/dev/null && echo ok"
+                "[ -e $qPath ] && [ ! -L $qPath ] && chmod 644 $qPath 2>/dev/null; printf '%s\\n' $qVal > $qPath 2>/dev/null && echo ok"
             }
             val result = Shell.cmd(cmd).exec()
             result.isSuccess && result.out.firstOrNull()?.trim() == "ok"

@@ -27,7 +27,16 @@ done
 if [ "$MODE" = "--late" ] && grep -q " $TARGET_XML " /proc/1/mountinfo 2>/dev/null; then
     if ! awk -v has_a2dp="$has_a2dp_hal" '
         /<devicePort[ \t]/ {
-            in_dev = ($0 ~ /AUDIO_DEVICE_IN_/ && $0 !~ /\/>/) ? 1 : 0
+            if ($0 ~ /AUDIO_DEVICE_IN_/) {
+                if ($0 ~ /\/>/) {
+                    if ($0 ~ /channelMasks="AUDIO_CHANNEL_OUT_/) bad=1
+                    in_dev = 0
+                } else {
+                    in_dev = 1
+                }
+            } else {
+                in_dev = 0
+            }
         }
         in_dev && /channelMasks="AUDIO_CHANNEL_OUT_/ { bad=1 }
         in_dev && /<\/devicePort>/ { in_dev=0 }
@@ -41,7 +50,22 @@ fi
 awk -v has_a2dp="$has_a2dp_hal" '
 BEGIN { in_dev=0; changed=0 }
 /<devicePort[ \t]/ {
-    in_dev = ($0 ~ /AUDIO_DEVICE_IN_/ && $0 !~ /\/>/) ? 1 : 0
+    if ($0 ~ /AUDIO_DEVICE_IN_/) {
+        if ($0 ~ /\/>/) {
+            if ($0 ~ /channelMasks="AUDIO_CHANNEL_OUT_STEREO"/) {
+                sub(/channelMasks="AUDIO_CHANNEL_OUT_STEREO"/, "channelMasks=\"AUDIO_CHANNEL_IN_MONO,AUDIO_CHANNEL_IN_STEREO\"")
+                changed=1
+            } else if ($0 ~ /channelMasks="AUDIO_CHANNEL_OUT_MONO"/) {
+                sub(/channelMasks="AUDIO_CHANNEL_OUT_MONO"/, "channelMasks=\"AUDIO_CHANNEL_IN_MONO\"")
+                changed=1
+            }
+            in_dev = 0
+        } else {
+            in_dev = 1
+        }
+    } else {
+        in_dev = 0
+    }
 }
 in_dev && /channelMasks="AUDIO_CHANNEL_OUT_STEREO"/ {
     sub(/channelMasks="AUDIO_CHANNEL_OUT_STEREO"/, "channelMasks=\"AUDIO_CHANNEL_IN_MONO,AUDIO_CHANNEL_IN_STEREO\"")

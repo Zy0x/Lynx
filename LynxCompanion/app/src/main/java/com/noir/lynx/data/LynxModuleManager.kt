@@ -208,11 +208,17 @@ object LynxModuleManager {
                     pkill -9 -x lynxd 2>/dev/null || true
                     rm -f /dev/lynxd.pid /dev/lynx_mode.lock 2>/dev/null || true
 
-                    # 4. Copy clean module payload into live module dir
-                    rm -rf "${'$'}PENDING_DIR" 2>/dev/null || true
-                    mkdir -p "${'$'}MODDIR" 2>/dev/null || true
+                    # 4. Copy clean module payload into staged temp dir first; only swap after copy succeeds
+                    rm -rf "${'$'}PENDING_DIR" "${'$'}MODDIR.stage_swap" 2>/dev/null || true
+                    mkdir -p "${'$'}MODDIR.stage_swap" "${'$'}MODDIR" 2>/dev/null || true
+                    if ! cp -af "${'$'}STAGE/." "${'$'}MODDIR.stage_swap/"; then
+                        rm -rf "${'$'}MODDIR.stage_swap" 2>/dev/null || true
+                        echo "ERR|COPY_STAGE_FAILED"
+                        exit 1
+                    fi
                     rm -rf "${'$'}MODDIR/system" "${'$'}MODDIR/core" "${'$'}MODDIR/platforms" "${'$'}MODDIR/webroot" "${'$'}MODDIR/zygisk" "${'$'}MODDIR/vendor" 2>/dev/null || true
-                    cp -af "${'$'}STAGE/." "${'$'}MODDIR/"
+                    cp -af "${'$'}MODDIR.stage_swap/." "${'$'}MODDIR/"
+                    rm -rf "${'$'}MODDIR.stage_swap" 2>/dev/null || true
 
                     # 5. Hardware Anti-Spoofing Ground Truth SoC Detection (mirrors customize.sh)
                     TARGET_SOC="generic"
@@ -250,12 +256,19 @@ object LynxModuleManager {
                     fi
                     echo "${'$'}TARGET_SOC" > "${'$'}MODDIR/target_soc"
 
-                    # 6. Dynamic module.prop metadata & conditional HAL injection
+                    # 6. Dynamic module.prop metadata & conditional HAL injection (mirrors customize.sh guards)
+                    PROP_PLAT_LC=${'$'}(getprop ro.board.platform 2>/dev/null | tr '[:upper:]' '[:lower:]')
                     case "${'$'}TARGET_SOC" in
                         mtk)
                             sed -i 's/^name=.*/name=Lynx - Deity (MediaTek)/' "${'$'}MODDIR/module.prop" 2>/dev/null || true
                             sed -i 's/^description=.*/description=[ MediaTek Dimensity\/Helio Engine Active ]/' "${'$'}MODDIR/module.prop" 2>/dev/null || true
                             [ -d "${'$'}MODDIR/platforms/mtk/system" ] && cp -af "${'$'}MODDIR/platforms/mtk/system/"* "${'$'}MODDIR/system/" 2>/dev/null || true
+                            IS_MT6785=0
+                            case "${'$'}DT_COMPAT:${'$'}PROP_PLAT_LC" in *mt6785*) IS_MT6785=1 ;; esac
+                            if [ "${'$'}IS_MT6785" != "1" ]; then
+                                rm -rf "${'$'}MODDIR/system/vendor/etc/.tp" "${'$'}MODDIR/vendor/etc/.tp" 2>/dev/null || true
+                            fi
+                            rm -f "${'$'}MODDIR/system/vendor/firmware/wifi.cfg" "${'$'}MODDIR/vendor/firmware/wifi.cfg" 2>/dev/null || true
                             if [ -f "${'$'}MODDIR/platforms/mtk/system.prop" ]; then
                                 echo "" >> "${'$'}MODDIR/system.prop"
                                 cat "${'$'}MODDIR/platforms/mtk/system.prop" >> "${'$'}MODDIR/system.prop"
@@ -268,6 +281,11 @@ object LynxModuleManager {
                             if [ -d "${'$'}MODDIR/platforms/qcom/system/vendor" ]; then
                                 mkdir -p "${'$'}MODDIR/vendor" 2>/dev/null || true
                                 cp -af "${'$'}MODDIR/platforms/qcom/system/vendor/"* "${'$'}MODDIR/vendor/" 2>/dev/null || true
+                            fi
+                            IS_SDM660=0
+                            case "${'$'}DT_COMPAT:${'$'}PROP_PLAT_LC" in *sdm660*) IS_SDM660=1 ;; esac
+                            if [ "${'$'}IS_SDM660" != "1" ]; then
+                                rm -f "${'$'}MODDIR/system/vendor/etc/thermal-engine.conf" "${'$'}MODDIR/vendor/etc/thermal-engine.conf" 2>/dev/null || true
                             fi
                             if [ -f "${'$'}MODDIR/platforms/qcom/system.prop" ]; then
                                 echo "" >> "${'$'}MODDIR/system.prop"
@@ -297,13 +315,13 @@ object LynxModuleManager {
                         done
                         rm -rf "${'$'}BAK" 2>/dev/null || true
                     fi
-                    if [ -f "${'$'}MODDIR/config.json" ]; then
-                        sed -i "s/\"target_soc\": \".*\"/\"target_soc\": \"${'$'}TARGET_SOC\"/" "${'$'}MODDIR/config.json" 2>/dev/null || true
-                        sed -i "s/\"soc_type\": \".*\"/\"soc_type\": \"${'$'}TARGET_SOC\"/" "${'$'}MODDIR/config.json" 2>/dev/null || true
-                        if [ "${'$'}HAS_BAK" = "0" ] || grep -qE '"soc_name": "(generic|mtk|qcom|unknown)?"' "${'$'}MODDIR/config.json" 2>/dev/null; then
-                            sed -i "s/\"soc_name\": \".*\"/\"soc_name\": \"${'$'}TARGET_SOC\"/" "${'$'}MODDIR/config.json" 2>/dev/null || true
+                    if [ -f "${'$'}MODDIR/config.json" ] && [ -x "${'$'}MODDIR/system/bin/lynxd" ]; then
+                        "${'$'}MODDIR/system/bin/lynxd" state set target_soc "${'$'}TARGET_SOC" >/dev/null 2>&1 || true
+                        "${'$'}MODDIR/system/bin/lynxd" state set soc_type "${'$'}TARGET_SOC" >/dev/null 2>&1 || true
+                        "${'$'}MODDIR/system/bin/lynxd" state set is_spoofed "${'$'}IS_SPOOFED" >/dev/null 2>&1 || true
+                        if [ "${'$'}HAS_BAK" = "0" ] || grep -qE '"soc_name"[[:space:]]*:[[:space:]]*"(generic|mtk|qcom|unknown)?"' "${'$'}MODDIR/config.json" 2>/dev/null; then
+                            "${'$'}MODDIR/system/bin/lynxd" state set soc_name "${'$'}TARGET_SOC" >/dev/null 2>&1 || true
                         fi
-                        sed -i "s/\"is_spoofed\": .*/\"is_spoofed\": ${'$'}IS_SPOOFED,/" "${'$'}MODDIR/config.json" 2>/dev/null || true
                     fi
 
                     # Capture stock baseline values if missing
@@ -326,7 +344,7 @@ object LynxModuleManager {
                     rm -f "${'$'}MODDIR"/*.bak* "${'$'}MODDIR"/*.tmp "${'$'}MODDIR/disable" "${'$'}MODDIR/remove" 2>/dev/null || true
                     rm -f /data/local/tmp/Lynx_install.zip /data/local/tmp/lynx_auto_install 2>/dev/null || true
 
-                    # 9. Permissions & SELinux context (mirrors customize.sh)
+                    # Update module.prop sync only; chmod 644 on markers
                     find "${'$'}MODDIR" -type d -exec chmod 755 {} + 2>/dev/null || true
                     find "${'$'}MODDIR" -type f -exec chmod 644 {} + 2>/dev/null || true
                     [ -d "${'$'}MODDIR/system/bin" ] && find "${'$'}MODDIR/system/bin" -type f -exec chmod 755 {} + 2>/dev/null || true
@@ -336,8 +354,10 @@ object LynxModuleManager {
                     chcon u:object_r:system_file:s0 "${'$'}MODDIR/game_unlocker.conf" 2>/dev/null || true
                     chown -R 0:0 "${'$'}MODDIR" 2>/dev/null || true
 
-                    # Keep /data/local/tmp/lynxd synced only if present
-                    cp -f "${'$'}MODDIR/system/bin/lynxd" /data/local/tmp/lynxd.tmp 2>/dev/null && chmod 755 /data/local/tmp/lynxd.tmp 2>/dev/null && chcon u:object_r:system_file:s0 /data/local/tmp/lynxd.tmp 2>/dev/null && mv -f /data/local/tmp/lynxd.tmp /data/local/tmp/lynxd 2>/dev/null || true
+                    # Keep root-owned standalone /data/adb/lynx/bin/lynxd synced (never write executable to /data/local/tmp)
+                    mkdir -p "${'$'}DATA_DIR/bin" 2>/dev/null && chmod 700 "${'$'}DATA_DIR" "${'$'}DATA_DIR/bin" 2>/dev/null || true
+                    cp -f "${'$'}MODDIR/system/bin/lynxd" "${'$'}DATA_DIR/bin/lynxd.tmp" 2>/dev/null && chown 0:0 "${'$'}DATA_DIR/bin/lynxd.tmp" 2>/dev/null && chmod 755 "${'$'}DATA_DIR/bin/lynxd.tmp" 2>/dev/null && chcon u:object_r:system_file:s0 "${'$'}DATA_DIR/bin/lynxd.tmp" 2>/dev/null && mv -f "${'$'}DATA_DIR/bin/lynxd.tmp" "${'$'}DATA_DIR/bin/lynxd" 2>/dev/null || true
+                    rm -f /data/local/tmp/lynxd /data/local/tmp/lynxd_new 2>/dev/null || true
 
                     # Reconcile dynamic Zygote/USAP safety state
                     PATH="/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/system/bin:${'$'}PATH" \

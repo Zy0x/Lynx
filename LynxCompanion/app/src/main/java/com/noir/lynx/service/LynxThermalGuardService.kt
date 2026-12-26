@@ -113,28 +113,37 @@ class LynxThermalGuardService : Service() {
                 val screenOnNow = isScreenOn
                 var isHyperCharging = false
                 try {
-                    if (screenOnNow) {
-                        val chg = LynxRepository.readState().charging
-                        isHyperCharging = chg.chargingMode == "hyper" || chg.extremeChargingEnabled
+                    val daemonAlive = com.topjohnwu.superuser.Shell.cmd("pgrep -f '[l]ynxd daemon run' >/dev/null 2>&1 && echo 1 || echo 0")
+                        .exec().out.firstOrNull()?.trim() == "1"
+                    val chg = LynxRepository.readState().charging
+                    isHyperCharging = chg.chargingMode == "hyper" || chg.extremeChargingEnabled
 
+                    // Always check emergency thermal conditions during charging/screen-off too!
+                    if (screenOnNow || isHyperCharging) {
                         val zones = LynxRepository.readThermalZones()
-                        val battTemp = zones.firstOrNull { 
+                        val battTemp = zones.firstOrNull {
                             val t = it.type.lowercase()
                             t.contains("batt") || t.contains("bms") || t.contains("charger")
                         }?.tempC ?: (LynxRepository.readTelemetry()?.temp?.toFloatOrNull() ?: 0f)
 
-                        val socTemp = zones.filter { 
+                        val socTemp = zones.filter {
                             val t = it.type.lowercase()
                             t.contains("soc") || t.contains("cpu") || t.contains("tsens") || t.contains("ap")
                         }.maxOfOrNull { it.tempC } ?: battTemp
 
-                        // Rule 1: Battery Protection Check (Hyper allowed up to 50°C; hard thermal clamp >= 51°C to prevent PMIC Thermal_reboot)
-                        if ((!isHyperCharging && battTemp >= batteryWarningC) || battTemp >= 51f) {
-                            Log.w(TAG, "EMERGENCY: Battery temperature reached ${battTemp}°C (hyper=$isHyperCharging). Applying protective clamp!")
+                        // When native lynxd is active, defer normal 45°C pacing to lynxd to avoid ping-pong
+                        // during performance/extreme gaming; still act as a last-resort hard emergency guard >= 51°C.
+                        val shouldClamp = if (daemonAlive) {
+                            battTemp >= 51f
+                        } else {
+                            (!isHyperCharging && battTemp >= batteryWarningC) || battTemp >= 51f
+                        }
+                        if (shouldClamp) {
+                            Log.w(TAG, "EMERGENCY: Battery temperature reached ${battTemp}°C (hyper=$isHyperCharging, lynxd=$daemonAlive). Applying protective clamp!")
                             LynxRepository.applyThermalMode("stable")
                         }
 
-                        // Rule 2: Silicon SoC Emergency Check
+                        // Rule 2: Silicon SoC Emergency Check (always active)
                         if (socTemp >= socEmergencyC) {
                             Log.e(TAG, "CRITICAL: Silicon SoC temperature reached ${socTemp}°C (>= ${socEmergencyC}°C). Executing Emergency Baseline Restore!")
                             OEMRestoreManager.restoreCapturedBaseline()
@@ -143,7 +152,7 @@ class LynxThermalGuardService : Service() {
                 } catch (e: Exception) {
                     Log.e(TAG, "Watchdog polling cycle error: ${e.message}")
                 }
-                delay(if (!screenOnNow) 15000L else if (isHyperCharging) 3000L else 5000L)
+                delay(if (!screenOnNow && !isHyperCharging) 15000L else if (isHyperCharging) 3000L else 5000L)
             }
         }
     }

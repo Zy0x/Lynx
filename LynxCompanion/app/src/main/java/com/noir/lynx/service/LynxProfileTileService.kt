@@ -37,7 +37,17 @@ class LynxProfileTileService : TileService() {
                 "extreme" -> "balance"
                 else -> "balance"
             }
-            LynxRepository.setProfile(nextProfile)
+            val inActiveGame = com.topjohnwu.superuser.Shell.cmd("[ -s /dev/lynx_active_game ] && echo 1 || echo 0")
+                .exec().out.firstOrNull()?.trim() == "1"
+            if (inActiveGame) {
+                // During active gameplay, override session via hud_override marker so baseline_profile is never poisoned
+                val qProf = com.noir.lynx.core.shell.ShellEscape.quote(nextProfile)
+                com.topjohnwu.superuser.Shell.cmd(
+                    "printf '%s\\n' $qProf > /dev/lynx_hud_override && chmod 644 /dev/lynx_hud_override 2>/dev/null"
+                ).exec()
+            } else {
+                LynxRepository.setProfile(nextProfile)
+            }
             val toastIntent = android.content.Intent("com.noir.lynx.PROFILE_CHANGED").apply {
                 setPackage(packageName)
                 putExtra("profile", nextProfile)

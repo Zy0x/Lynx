@@ -96,10 +96,15 @@ internal object LynxAppStateRepository {
             } else {
                 val cacheDir = try { LynxApp.instance.cacheDir } catch (_: Exception) { File("/data/local/tmp") }
                 cacheDir.mkdirs()
-                val cacheFile = File(cacheDir, "lynx_w_${System.currentTimeMillis()}.tmp")
+                val uid = java.util.UUID.randomUUID().toString()
+                val cacheFile = File(cacheDir, "lynx_w_$uid.tmp")
                 cacheFile.writeText(text, Charsets.UTF_8)
-                val dir = targetPath.substringBeforeLast("/")
-                val cmd = "mkdir -p '$dir' 2>/dev/null && cp -f '${cacheFile.absolutePath}' '$targetPath' && chmod $permissions '$targetPath' 2>/dev/null"
+                val safePerm = if (permissions.matches(Regex("^[0-7]{3,4}$"))) permissions else "640"
+                val qSrc = com.noir.lynx.core.shell.ShellEscape.quote(cacheFile.absolutePath)
+                val qDst = com.noir.lynx.core.shell.ShellEscape.quote(targetPath)
+                val qTmp = com.noir.lynx.core.shell.ShellEscape.quote("$targetPath.tmp.$uid")
+                val qDir = com.noir.lynx.core.shell.ShellEscape.quote(targetPath.substringBeforeLast("/"))
+                val cmd = "mkdir -p $qDir 2>/dev/null && cp -f $qSrc $qTmp && chmod $safePerm $qTmp 2>/dev/null && mv -f $qTmp $qDst"
                 val res = Shell.cmd(cmd).exec()
                 cacheFile.delete()
                 res.isSuccess
@@ -384,27 +389,32 @@ internal object LynxAppStateRepository {
         LynxRepository.lastActiveProfile = effectiveProfile
 
         val isGameSessionOverride = caller == "hud_game"
+        val preserveOverrides = isGameSessionOverride || caller == "boot" || caller == "sync"
         val targetBaseline = if (effectiveProfile == "auto") "balance" else effectiveProfile
-        val baselineCmd = if (!isGameSessionOverride) "echo '$targetBaseline' > /data/adb/lynx/baseline_profile 2>/dev/null; " else ""
+        val qEff = com.noir.lynx.core.shell.ShellEscape.quote(effectiveProfile)
+        val qProf = com.noir.lynx.core.shell.ShellEscape.quote(profile)
+        val qBase = com.noir.lynx.core.shell.ShellEscape.quote(targetBaseline)
+        val qLynxd = com.noir.lynx.core.shell.ShellEscape.quote(safeLynxd)
+        val baselineCmd = if (!isGameSessionOverride) "printf '%s\\n' $qBase > /data/adb/lynx/baseline_profile 2>/dev/null; " else ""
 
         val applyCmd = if (lynxdPath != null) {
             when (effectiveProfile) {
-                "auto" -> "pgrep -f 'lynxd daemon run' >/dev/null 2>&1 || nohup '$lynxdPath' daemon run </dev/null >/dev/null 2>&1 &"
-                "dormant" -> "rm -f /dev/lynx_mode.lock 2>/dev/null; '$lynxdPath' profile revert"
-                else -> "rm -f /dev/lynx_mode.lock 2>/dev/null; '$lynxdPath' profile apply '$profile'${if (isGameSessionOverride) " --transient" else ""}"
+                "auto" -> "pgrep -f '[l]ynxd daemon run' >/dev/null 2>&1 || nohup $qLynxd daemon run </dev/null >/dev/null 2>&1 &"
+                "dormant" -> "rm -f /dev/lynx_mode.lock 2>/dev/null; $qLynxd profile revert"
+                else -> "rm -f /dev/lynx_mode.lock 2>/dev/null; $qLynxd profile apply $qProf${if (isGameSessionOverride) " --transient" else ""}"
             }
         } else ""
 
         val batchSetup = buildString {
             append("mkdir -p /data/adb/lynx 2>/dev/null; ")
-            append("echo '$effectiveProfile' > /data/adb/lynx/active_profile 2>/dev/null; ")
+            append("printf '%s\\n' $qEff > /data/adb/lynx/active_profile 2>/dev/null; ")
             if (baselineCmd.isNotBlank()) append(baselineCmd)
-            append("setprop lynx.mode '$effectiveProfile' 2>/dev/null; ")
+            append("setprop lynx.mode $qEff 2>/dev/null; ")
             if (lynxdPath != null) {
-                if (isGameSessionOverride) {
-                    append("'$safeLynxd' state set active_profile='$effectiveProfile' 2>/dev/null; ")
+                if (preserveOverrides) {
+                    append("$qLynxd state set active_profile=$qEff 2>/dev/null; ")
                 } else {
-                    append("'$safeLynxd' state set active_profile='$effectiveProfile' kernel_profile_id='$profile' baseline_profile='$targetBaseline' profile_overrides='' 2>/dev/null; ")
+                    append("$qLynxd state set active_profile=$qEff kernel_profile_id=$qProf baseline_profile=$qBase profile_overrides='' 2>/dev/null; ")
                 }
             }
             if (applyCmd.isNotBlank()) {

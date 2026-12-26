@@ -40,19 +40,37 @@ impl HardwareTranslator {
         }
         let target: String = target_value.into();
         let cur = SysfsReader::read_trimmed(&p).unwrap_or_default();
+        // Compare against the last queued target for this exact path (if any) so an earlier
+        // relax/unclamp op never causes a later restore op to be dropped based on stale live sysfs.
+        let last_planned = ops
+            .iter()
+            .rev()
+            .find(|op| op.path == p)
+            .map(|op| op.target_value.as_str());
+        let effective_cur = last_planned.unwrap_or(cur.as_str());
 
         // Handle MediaTek fixed OPP status node explicitly
         if p.ends_with("gpufreq_opp_freq") {
-            if target == "0" && cur.contains("fixed OPP is disabled") {
-                return;
-            }
-            if target != "0" && cur.contains(&format!("freq = {}", target)) && cur.contains("fixed OPP is enabled") {
-                return;
+            if last_planned.is_some() {
+                if effective_cur == target {
+                    return;
+                }
+            } else {
+                if target == "0" && cur.contains("fixed OPP is disabled") {
+                    return;
+                }
+                if target != "0" && cur.contains(&format!("freq = {}", target)) && cur.contains("fixed OPP is enabled") {
+                    return;
+                }
             }
         } else {
             // Handle bracketed active choice strings like "mq-deadline [kyber] none"
             let is_choice_node = p.ends_with("scheduler") || p.ends_with("scaling_governor") || p.ends_with("current_governor");
-            if (is_choice_node && cur.contains(&format!("[{}]", target))) || cur == target {
+            if last_planned.is_some() {
+                if effective_cur == target {
+                    return;
+                }
+            } else if (is_choice_node && cur.contains(&format!("[{}]", target))) || cur == target {
                 return;
             }
         }
@@ -256,8 +274,24 @@ impl HardwareTranslator {
                     cap.cpu.policies.len(),
                 );
 
-            // If leaving 'performance' governor, pre-unclamp min frequency so kernel accepts governor switch without EINVAL
-            if target_gov != "performance" {
+            // Respect manual CPU frequency locks (e.g. chmod 0444 or user lock) without ForcePermission overwrite
+            if pol.is_locked {
+                if target_gov != pol.current_governor {
+                    Self::push_op(
+                        &mut ops,
+                        "CPU",
+                        format!("Policy {} ({}) governor", pol.index, pol.role),
+                        pol.path.join("scaling_governor"),
+                        target_gov,
+                        false,
+                    );
+                }
+                continue;
+            }
+
+            // Only pre-unclamp min_freq when actually LEAVING 'performance' governor so re-applying
+            // performance/balance never writes a lower floor that could clobber or flap live clocks.
+            if pol.current_governor == "performance" && target_gov != "performance" {
                 Self::push_op(
                     &mut ops,
                     "CPU",
@@ -266,6 +300,8 @@ impl HardwareTranslator {
                     pol.min_freq.to_string(),
                     false,
                 );
+            }
+            if target_gov != "performance" {
                 Self::push_op(
                     &mut ops,
                     "CPU",
@@ -956,6 +992,17 @@ impl HardwareTranslator {
                         let d = entry.path();
                         if d.join("governor").exists() && !bus_dirs.contains(&d) {
                             bus_dirs.push(d);
+                        } else if d.is_dir() {
+                            // Support 2-level nested bus_dcvs layouts on Snapdragon 8 Gen 1-Elite
+                            // (e.g. /sys/devices/system/cpu/bus_dcvs/DDR/<dev>/governor, LLCC, L3, DDRQOS)
+                            if let Ok(sub_entries) = std::fs::read_dir(&d) {
+                                for sub in sub_entries.flatten() {
+                                    let sd = sub.path();
+                                    if sd.join("governor").exists() && !bus_dirs.contains(&sd) {
+                                        bus_dirs.push(sd);
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -2400,6 +2447,25 @@ mod tests {
         assert_eq!(HardwareTranslator::pick_devfreq_governor("soc:qcom,cpu-cpu-ddr-bw", sd660_avail, false, false), Some("bw_hwmon"));
         assert_eq!(HardwareTranslator::pick_devfreq_governor("soc:qcom,gpubw", sd660_avail, false, true), Some("performance"));
         assert_eq!(HardwareTranslator::pick_devfreq_governor("soc:qcom,gpubw", "", false, false), None);
+    }
+
+    #[test]
+    fn push_op_tracks_planned_values_instead_of_stale_live_sysfs() {
+        let dir = std::env::temp_dir().join("lynx_push_op_test");
+        let _ = std::fs::create_dir_all(&dir);
+        let node = dir.join("scaling_min_freq");
+        let _ = std::fs::write(&node, "1401600");
+        let mut ops = Vec::new();
+        // First relax to 1113600 (differs from live 1401600 -> queued)
+        HardwareTranslator::push_op(&mut ops, "CPU", "relax", &node, "1113600", false);
+        // Then restore floor back to 1401600 (same as stale live, differs from planned 1113600 -> MUST be queued!)
+        HardwareTranslator::push_op(&mut ops, "CPU", "restore floor", &node, "1401600", false);
+        // Duplicate 1401600 after planned 1401600 -> skipped
+        HardwareTranslator::push_op(&mut ops, "CPU", "dup floor", &node, "1401600", false);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(ops.len(), 2);
+        assert_eq!(ops[0].target_value, "1113600");
+        assert_eq!(ops[1].target_value, "1401600");
     }
 
     #[test]

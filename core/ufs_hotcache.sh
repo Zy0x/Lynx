@@ -369,7 +369,7 @@ bind_mount_dir() {
   if is_mounted_in_proc 1 "$dst"; then
     return 0
   fi
-  su -mm -c "mount -o bind '$src' '$dst'" 2>>"$LOG" \
+  su -mm -c 'mount -o bind "$1" "$2"' _ "$src" "$dst" 2>>"$LOG" \
     || mount -o bind "$src" "$dst" 2>>"$LOG"
   if is_mounted_in_proc 1 "$dst"; then
     log_msg "MOUNTED $label: $rel_tag -> UFS"
@@ -402,7 +402,7 @@ propagate_zygote_bind() {
       continue
     fi
     if [ -n "$bb_bin" ]; then
-      "$bb_bin" nsenter -m -t "$zpid" /system/bin/sh -c "[ -d '$dst' ] && /system/bin/mount -o bind '$src' '$dst'" 2>>"$LOG"
+      "$bb_bin" nsenter -m -t "$zpid" /system/bin/sh -c '[ -d "$2" ] && /system/bin/mount -o bind "$1" "$2"' _ "$src" "$dst" 2>>"$LOG"
     else
       nsenter --mount="/proc/$zpid/ns/mnt" /system/bin/mount -o bind "$src" "$dst" 2>>"$LOG"
     fi
@@ -415,16 +415,18 @@ propagate_zygote_bind() {
 
 check_data_free_floor() {
   need_kb="$1"
-  df_line=$(df -k /data 2>/dev/null | awk 'NR==2 {print $2, $4}')
+  df_line=$(df -Pk /data 2>/dev/null | awk 'NR==2 {print $2, $4}')
   total_kb=$(echo "$df_line" | awk '{print $1}')
   avail_kb=$(echo "$df_line" | awk '{print $2}')
   case "$total_kb" in ''|*[!0-9]*) return 1 ;; esac
   case "$avail_kb" in ''|*[!0-9]*) return 1 ;; esac
-  pct8_kb=$(( total_kb * 8 / 100 ))
-  floor_kb="$MIN_FREE_KB"
-  [ "$pct8_kb" -gt "$floor_kb" ] && floor_kb="$pct8_kb"
-  rem_kb=$(( avail_kb - need_kb ))
-  [ "$rem_kb" -ge "$floor_kb" ]
+  awk -v t="$total_kb" -v a="$avail_kb" -v n="$need_kb" -v f="$MIN_FREE_KB" '
+    BEGIN {
+      pct8 = (t * 0.08);
+      fl = (pct8 > f) ? pct8 : f;
+      exit ((a - n) >= fl ? 0 : 1);
+    }
+  '
 }
 
 append_unique_rel() {

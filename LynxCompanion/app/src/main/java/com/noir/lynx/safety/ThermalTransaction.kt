@@ -78,7 +78,9 @@ object ThermalTransaction {
             val readSb = StringBuilder()
             readSb.append("mkdir -p '$BACKUP_DIR' 2>/dev/null\n")
             for ((path, _) in targetWrites) {
-                readSb.append("if [ -e '$path' ]; then echo '$path|'\$(cat '$path' 2>/dev/null | head -n 1); fi\n")
+                if (!com.noir.lynx.core.shell.ShellEscape.isSafeKernelPath(path)) continue
+                val qPath = com.noir.lynx.core.shell.ShellEscape.quote(path)
+                readSb.append("if [ -e $qPath ] && [ ! -L $qPath ]; then echo $qPath'|'\$(head -n 1 $qPath 2>/dev/null); fi\n")
             }
             val preReadLines = Shell.cmd(readSb.toString()).exec().out
             for (line in preReadLines) {
@@ -104,11 +106,12 @@ object ThermalTransaction {
             }
 
             val backupPath = "$BACKUP_DIR/$txId.json"
+            val qBackupPath = com.noir.lynx.core.shell.ShellEscape.quote(backupPath)
             val saveScript = """
-                cat << 'EOF' > '$backupPath'
+                cat << 'LYNX_TX_EOF' > $qBackupPath
 ${backupJson.toString(2)}
-EOF
-                chmod 644 '$backupPath' 2>/dev/null
+LYNX_TX_EOF
+                chmod 640 $qBackupPath 2>/dev/null
             """.trimIndent()
             Shell.cmd(saveScript).exec()
         } catch (e: Exception) {

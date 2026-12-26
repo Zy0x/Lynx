@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -141,11 +142,6 @@ val buildHudCollector = tasks.register<Exec>("buildHudCollector") {
             into(projectDir.resolve("src/main/assets/bin"))
             rename { "lynxd" }
         }
-        copy {
-            from(nativeRoot.resolve("target/aarch64-linux-android/release/lynxd"))
-            into(projectDir.resolve("src/main/assets"))
-            rename { "lynxd" }
-        }
     }
 }
 tasks.named("preBuild").configure {
@@ -176,19 +172,26 @@ android {
         }
     }
 
+    val localProps = Properties().apply {
+        val f = rootProject.file("local.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
     val centralKeystore = file("E:/Data/GitHub/_Signing/Lynx/lynx.keystore")
     val permanentKeystore = if (centralKeystore.exists()) centralKeystore else rootProject.file("lynx.keystore")
+    val ksStorePass = System.getenv("LYNX_STORE_PASSWORD") ?: localProps.getProperty("lynx.storePassword")
+    val ksKeyAlias = System.getenv("LYNX_KEY_ALIAS") ?: localProps.getProperty("lynx.keyAlias") ?: "lynx"
+    val ksKeyPass = System.getenv("LYNX_KEY_PASSWORD") ?: localProps.getProperty("lynx.keyPassword")
     signingConfigs {
         create("lynxKey") {
-            if (permanentKeystore.exists()) {
+            if (permanentKeystore.exists() && !ksStorePass.isNullOrBlank() && !ksKeyPass.isNullOrBlank()) {
                 storeFile = permanentKeystore
-                storePassword = "lynxcompanion"
-                keyAlias = "lynx"
-                keyPassword = "lynxcompanion"
+                storePassword = ksStorePass
+                keyAlias = ksKeyAlias
+                keyPassword = ksKeyPass
                 enableV1Signing = true
                 enableV2Signing = true
             } else {
-                // Graceful fallback to default debug keystore if cloned in clean environment without the private keystore
+                // Graceful fallback to default debug keystore if cloned in clean environment without local signing creds
                 val debugConfig = signingConfigs.getByName("debug")
                 storeFile = debugConfig.storeFile
                 storePassword = debugConfig.storePassword

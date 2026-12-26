@@ -8,7 +8,7 @@
 ACTION="${1:-enable}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
 LYNXD_BIN=""
-for cand in "$SCRIPT_DIR/../system/bin/lynxd" "/data/adb/modules/Lynx/system/bin/lynxd" "/data/local/tmp/lynxd"; do
+for cand in "$SCRIPT_DIR/../system/bin/lynxd" "/data/adb/modules/Lynx/system/bin/lynxd" "/data/adb/lynx/bin/lynxd"; do
     if [ -x "$cand" ]; then
         LYNXD_BIN="$cand"
         break
@@ -74,8 +74,14 @@ disable_network_turbo() {
     done
 
     settings put global wifi_scan_always_enabled 1 2>/dev/null
+    settings put global wifi_scan_throttle_enabled 0 2>/dev/null
+    settings put global mobile_data_always_on 0 2>/dev/null
     apply_sysctl net/ipv4/tcp_low_latency 0
     apply_sysctl net/ipv4/tcp_notsent_lowat 4294967295
+    apply_sysctl net/ipv4/tcp_fastopen 1
+    apply_sysctl net/ipv4/tcp_tw_reuse 0
+    apply_sysctl net/core/netdev_max_backlog 1000
+    apply_sysctl net/core/somaxconn 128
     for p in /sys/module/wlan/parameters/gActiveMaxChBw \
              /sys/module/wcn36xx/parameters/msi; do
         [ -e "$p" ] && echo 0 > "$p" 2>/dev/null

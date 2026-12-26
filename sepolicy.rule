@@ -1,7 +1,3 @@
-allow untrusted_app proc_net_tcp_udp file {read write open getattr}
-allow untrusted_app app_data_file file {read write open getattr execute execute_no_trans}
-allow untrusted_app device file {read open getattr}
-allow untrusted_app_all device file {read open getattr}
 allow system_server domain process { getattr }
 allow magisk proc_max_map_count file { read write open getattr }
 allow init proc_max_map_count file { read write open getattr }
@@ -9,8 +5,6 @@ allow magisk sysfs_zram file { read write open getattr }
 allow init sysfs_zram file { read write open getattr }
 allow magisk proc_thermal file { read write open getattr setattr }
 allow init proc_thermal file { read write open getattr setattr }
-allow untrusted_app proc_thermal file { read open getattr }
-allow * proc_thermal filesystem { associate }
 dontaudit surfaceflinger untrusted_app process { getattr }
 dontaudit surfaceflinger system_server process { getattr }
 dontaudit mnld sysfs_backlight_file file { read open getattr }
@@ -23,7 +17,7 @@ dontaudit surfaceflinger unlabeled filesystem { getattr }
 dontaudit vold system_server process { getattr }
 dontaudit hal_vibrator_default sysfs file { read write open getattr }
 dontaudit system_suspend sysfs dir { read open getattr }
-dontaudit system_suspend sysfs file { read open getattr }
+dontaudit system_suspend sysfs file { read write open getattr }
 dontaudit surfaceflinger ksu file { read open getattr }
 dontaudit surfaceflinger ksu dir { search read open getattr }
 dontaudit surfaceflinger ksu process { getattr }

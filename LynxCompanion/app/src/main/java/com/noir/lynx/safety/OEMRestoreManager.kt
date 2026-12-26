@@ -190,10 +190,15 @@ EOF
                 val obj = nodesArr.getJSONObject(i)
                 val path = obj.getString("path")
                 val value = obj.getString("value")
+                if (!(path.startsWith("/sys/") || path.startsWith("/proc/")) || path.contains("..") || path.contains('\n') || value.contains('\n')) {
+                    continue
+                }
+                val qPath = com.noir.lynx.core.shell.ShellEscape.quote(path)
+                val qVal = com.noir.lynx.core.shell.ShellEscape.quote(value)
                 commands.append("""
-                    if [ -e "$path" ]; then
-                        chmod 644 "$path" 2>/dev/null
-                        echo "$value" > "$path" 2>/dev/null
+                    if [ -e $qPath ] && [ ! -L $qPath ]; then
+                        chmod 644 $qPath 2>/dev/null
+                        printf '%s\n' $qVal > $qPath 2>/dev/null
                     fi
                 """).append("\n")
             }
@@ -220,10 +225,22 @@ EOF
         val script = """
             for tz in /sys/class/thermal/thermal_zone*; do
                 [ -d "${'$'}tz" ] || continue
+                ztype=""
+                [ -f "${'$'}tz/type" ] && read -r ztype < "${'$'}tz/type" 2>/dev/null
+                case "${'$'}ztype" in
+                    *batt*|*chg*|*charger*|*bms*|*battery*) continue ;;
+                esac
                 [ -f "${'$'}tz/mode" ] && echo "enabled" > "${'$'}tz/mode" 2>/dev/null
                 [ -f "${'$'}tz/policy" ] && echo "step_wise" > "${'$'}tz/policy" 2>/dev/null
                 for tp in "${'$'}tz"/trip_point_*_temp; do
-                    [ -f "${'$'}tp" ] && echo "85000" > "${'$'}tp" 2>/dev/null
+                    [ -f "${'$'}tp" ] || continue
+                    cur_tp=""
+                    read -r cur_tp < "${'$'}tp" 2>/dev/null
+                    case "${'$'}cur_tp" in
+                        ''|*[!0-9-]*) continue ;;
+                    esac
+                    # Never alter critical/shutdown trip points >= 95°C or invalid negative trips
+                    [ "${'$'}cur_tp" -gt 0 ] && [ "${'$'}cur_tp" -lt 95000 ] && echo "85000" > "${'$'}tp" 2>/dev/null
                 done
             done
             for c in /sys/class/thermal/cooling_device*; do

@@ -252,11 +252,30 @@ function renderUI(state) {
 // 4. Save and Mutate State Atomically
 const LYNXD = "/data/adb/modules/Lynx/system/bin/lynxd";
 
+function shellQuote(val) {
+    return "'" + String(val).replace(/'/g, "'\\''") + "'";
+}
+
+function escapeHtml(val) {
+    return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 async function updateStateKey(key, value, isString = false) {
+    if (key === 'thermal.full_bypass' && (value === true || value === 'true')) {
+        if (!confirm('PERINGATAN: Bypass Termal Ekstrem menurunkan perlindungan suhu. Gunakan hanya dengan pendingin eksternal. Lanjutkan?')) {
+            await syncState();
+            return;
+        }
+    }
     isUpdating = true;
     logToConsole(`Updating ${key} -> ${value}...`);
     const type = typeof value === 'boolean' ? 'bool' : isString ? 'str' : 'val';
-    const cmd = `${LYNXD} state set "${key}" "${value}" ${type}`;
+    const cmd = `${LYNXD} state set ${shellQuote(key)} ${shellQuote(value)} ${shellQuote(type)}`;
     const res = await execCmd(cmd);
     if (res.errno === 0) {
         logToConsole(`Set ${key} = ${value} success`, 'success');
@@ -270,16 +289,19 @@ async function updateStateKey(key, value, isString = false) {
             } else {
                 await execCmd(`${LYNXD} charging apply >/dev/null 2>&1`);
             }
-        } else if (key === 'thermal.full_bypass' || key === 'thermal.custom_temp_limit_c') {
-            const tMode = (key === 'thermal.full_bypass' && (value === true || value === 'true')) ? 'extreme' : 'stable';
-            await execCmd(`${LYNXD} thermal mode ${tMode} >/dev/null 2>&1`);
+        } else if (key === 'thermal.full_bypass') {
+            const tMode = (value === true || value === 'true') ? 'extreme' : 'stable';
+            await execCmd(`${LYNXD} thermal mode ${shellQuote(tMode)} >/dev/null 2>&1`);
+        } else if (key === 'thermal.custom_temp_limit_c') {
+            const safeLimit = Math.max(40, Math.min(85, parseInt(value, 10) || 50));
+            await execCmd(`${LYNXD} thermal set-limit ${shellQuote(safeLimit)} >/dev/null 2>&1`);
         } else if (key === 'memory.swappiness') {
-            await execCmd(`${LYNXD} memory vm-set swappiness "${value}" >/dev/null 2>&1`);
+            await execCmd(`${LYNXD} memory vm-set swappiness ${shellQuote(value)} >/dev/null 2>&1`);
         } else if (key === 'memory.zram_size_mb') {
-            await execCmd(`${LYNXD} memory zram-set "${value}" >/dev/null 2>&1`);
+            await execCmd(`${LYNXD} memory zram-set ${shellQuote('size=' + value)} >/dev/null 2>&1`);
         } else if (key === 'network.wifi_ping_stabilizer') {
             const nMode = (value === true || value === 'true') ? 'gaming' : 'oem';
-            await execCmd(`${LYNXD} network preset ${nMode} >/dev/null 2>&1`);
+            await execCmd(`${LYNXD} network preset ${shellQuote(nMode)} >/dev/null 2>&1`);
         }
     } else {
         logToConsole(`Failed setting ${key}: ${res.stderr}`, 'error');
@@ -1443,11 +1465,13 @@ function renderDeepTunables() {
     const container = document.getElementById('deep-tunables-container');
     if (!container) return;
 
+    const normCat = s => String(s || '').toLowerCase().replace(/&/g, ' ').replace(/\s+/g, ' ').trim();
+    const targetCat = normCat(activeTunableFilter);
     const filtered = activeTunableFilter === 'all' ? discoveredTunables :
-        discoveredTunables.filter(t => t.category && t.category.toLowerCase().includes(activeTunableFilter.toLowerCase().replace('&', '')));
+        discoveredTunables.filter(t => t.category && normCat(t.category).includes(targetCat));
 
     if (filtered.length === 0) {
-        container.innerHTML = `<div style="font-size:12px; color:var(--text-muted); text-align:center; padding:16px 0;">Tidak ada parameter dalam kategori "${activeTunableFilter}".</div>`;
+        container.innerHTML = `<div style="font-size:12px; color:var(--text-muted); text-align:center; padding:16px 0;">Tidak ada parameter dalam kategori "${escapeHtml(activeTunableFilter)}".</div>`;
         return;
     }
 
@@ -1459,7 +1483,7 @@ function renderDeepTunables() {
         // Description & Tips
         let descHtml = '';
         if (t.desc && t.desc.trim()) {
-            descHtml = `<div style="font-size:11px; color:var(--text-secondary); margin-bottom:6px; line-height:1.4;">${t.desc}</div>`;
+            descHtml = `<div style="font-size:11px; color:var(--text-secondary); margin-bottom:6px; line-height:1.4;">${escapeHtml(t.desc)}</div>`;
         }
         let recHtml = '';
         if (t.recommendation && t.recommendation.trim()) {

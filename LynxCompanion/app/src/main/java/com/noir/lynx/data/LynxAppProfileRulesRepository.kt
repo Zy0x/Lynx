@@ -162,40 +162,31 @@ internal object LynxAppProfileRulesRepository {
             }
             val lines = perfPkgs.joinToString("\n")
 
-            // Single atomic batch execution syncing all primary & secondary targets
-            val script = buildString {
-                appendLine("mkdir -p '$primaryRulesDir' /data/adb/lynx /data/adb/modules/Lynx/core 2>/dev/null")
-                appendLine("cat << 'EOF' > '$primaryRulesPath'\n$jsonStr\nEOF")
-                appendLine("chmod 666 '$primaryRulesPath' 2>/dev/null")
-                appendLine("cat << 'EOF' > /data/adb/lynx/app_rules.json\n$jsonStr\nEOF")
-                appendLine("chmod 666 /data/adb/lynx/app_rules.json 2>/dev/null")
-                appendLine("cat << 'EOF' > /data/adb/modules/Lynx/core/app_rules.json\n$jsonStr\nEOF")
-                appendLine("chmod 666 /data/adb/modules/Lynx/core/app_rules.json 2>/dev/null")
-                appendLine("cat << 'EOF' > /data/adb/lynx/app_rules.tsv\n$tsvLines\nEOF")
-                appendLine("chmod 666 /data/adb/lynx/app_rules.tsv 2>/dev/null")
-                appendLine("cat << 'EOF' > /data/adb/modules/Lynx/core/app_rules.tsv\n$tsvLines\nEOF")
-                appendLine("chmod 666 /data/adb/modules/Lynx/core/app_rules.tsv 2>/dev/null")
-                appendLine("cat << 'EOF' > /data/adb/lynx/applist_perf.txt\n$lines\nEOF")
-                appendLine("chmod 666 /data/adb/lynx/applist_perf.txt 2>/dev/null")
-                appendLine("cat << 'EOF' > /data/adb/modules/Lynx/core/applist_perf.txt\n$lines\nEOF")
-                appendLine("chmod 666 /data/adb/modules/Lynx/core/applist_perf.txt 2>/dev/null")
-                appendLine("ts=\$(date +%s%N 2>/dev/null || date +%s)")
-                appendLine("echo \"\$ts\" > /data/adb/lynx/reload_rules 2>/dev/null")
-                appendLine("echo \"\$ts\" > /data/adb/lynx/rules_version 2>/dev/null")
-                appendLine("echo \"\$ts\" > /data/adb/modules/Lynx/core/reload_rules 2>/dev/null")
-                appendLine("chmod 666 /data/adb/lynx/reload_rules /data/adb/lynx/rules_version 2>/dev/null")
-                appendLine("if [ -d '/storage/emulated/0/Lynx' ]; then")
-                appendLine("  cat << 'EOF' > '$LEGACY_APP_RULES_PATH'\n$jsonStr\nEOF")
-                appendLine("  chmod 666 '$LEGACY_APP_RULES_PATH' 2>/dev/null")
-                appendLine("  cat << 'EOF' > '$LEGACY_APPLIST_PERF_PATH'\n$lines\nEOF")
-                appendLine("  chmod 666 '$LEGACY_APPLIST_PERF_PATH' 2>/dev/null")
-                appendLine("fi")
-            }
+            // Write atomically via cache file copy instead of raw EOF heredoc to prevent injection
+            val okPrimary = LynxRepository.writeTextToFileSafely(primaryRulesPath, jsonStr, "644")
+            val okAdbJson = LynxRepository.writeTextToFileSafely("/data/adb/lynx/app_rules.json", jsonStr, "644")
+            val okModJson = LynxRepository.writeTextToFileSafely("/data/adb/modules/Lynx/core/app_rules.json", jsonStr, "644")
+            val okAdbTsv = LynxRepository.writeTextToFileSafely("/data/adb/lynx/app_rules.tsv", tsvLines, "644")
+            val okModTsv = LynxRepository.writeTextToFileSafely("/data/adb/modules/Lynx/core/app_rules.tsv", tsvLines, "644")
+            val okAdbTxt = LynxRepository.writeTextToFileSafely("/data/adb/lynx/applist_perf.txt", lines, "644")
+            val okModTxt = LynxRepository.writeTextToFileSafely("/data/adb/modules/Lynx/core/applist_perf.txt", lines, "644")
+            val script = """
+                ts=${'$'}(date +%s%N 2>/dev/null || date +%s)
+                mkdir -p /data/adb/lynx /data/adb/modules/Lynx/core 2>/dev/null
+                printf '%s\n' "${'$'}ts" > /data/adb/lynx/reload_rules 2>/dev/null
+                printf '%s\n' "${'$'}ts" > /data/adb/lynx/rules_version 2>/dev/null
+                printf '%s\n' "${'$'}ts" > /data/adb/modules/Lynx/core/reload_rules 2>/dev/null
+                chmod 644 /data/adb/lynx/reload_rules /data/adb/lynx/rules_version /data/adb/modules/Lynx/core/reload_rules 2>/dev/null
+            """.trimIndent()
             Shell.cmd(script).exec()
+            if (Shell.cmd("[ -d '/storage/emulated/0/Lynx' ]").exec().isSuccess) {
+                LynxRepository.writeTextToFileSafely(LEGACY_APP_RULES_PATH, jsonStr, "644")
+                LynxRepository.writeTextToFileSafely(LEGACY_APPLIST_PERF_PATH, lines, "644")
+            }
 
             cachedRules = sortedRules
             com.noir.lynx.service.LynxAppAutomationService.reloadRules()
-            true
+            okPrimary && okAdbJson && okModJson && okAdbTsv && okModTsv && okAdbTxt && okModTxt
         } catch (e: Exception) {
             Log.e("LynxRepository", "saveAllAppProfileRules error: ${e.message}")
             false

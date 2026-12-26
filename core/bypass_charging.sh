@@ -75,7 +75,7 @@ enable_bypass() {
     fi
 
     # 0. Prefer native lynxd charging engine whenever available (avoids legacy shell unit/permission drift)
-    for _lynxd_bin in "/data/adb/modules/Lynx/system/bin/lynxd" "/data/local/tmp/lynxd"; do
+    for _lynxd_bin in "/data/adb/modules/Lynx/system/bin/lynxd" "/data/adb/lynx/bin/lynxd"; do
         if [ -x "$_lynxd_bin" ]; then
             "$_lynxd_bin" charging bypass && return 0
         fi
@@ -189,9 +189,25 @@ disable_bypass() {
         return 0
     fi
 
-    # 2. Fallback Legacy: Pastikan izin sysfs terbuka
-    chmod 666 /sys/devices/platform/charger/* 2>/dev/null
-    chmod 666 /proc/mtk_battery_cmd/* 2>/dev/null
+    # Prefer native lynxd engine when available (syncs bypass_enabled=false before reset)
+    for _lynxd_bin in "/data/adb/modules/Lynx/system/bin/lynxd" "/data/adb/lynx/bin/lynxd"; do
+        if [ -x "$_lynxd_bin" ]; then
+            "$_lynxd_bin" state set charging.bypass_enabled false >/dev/null 2>&1 || true
+            "$_lynxd_bin" charging reset && return 0
+        fi
+    done
+
+    # 2. Fallback Legacy: targeted permissions only (no wildcard chmod 666)
+    for _n in /sys/devices/platform/charger/tran_charger_full \
+              /sys/devices/platform/charger/enable_sc \
+              /sys/devices/platform/charger/sc_ibat_limit \
+              /sys/devices/platform/charger/chg1_current \
+              /sys/devices/platform/charger/chg2_current \
+              /sys/devices/platform/charger/input_current \
+              /proc/mtk_battery_cmd/current_cmd \
+              /proc/mtk_battery_cmd/en_power_path; do
+        [ -e "$_n" ] && chmod 644 "$_n" 2>/dev/null
+    done
 
     if command -v kpm >/dev/null 2>&1; then
         kpm ctl0 lynx_bypass_charge 0 2>/dev/null

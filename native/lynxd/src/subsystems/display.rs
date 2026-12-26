@@ -682,6 +682,11 @@ impl DisplayController {
         if !Self::has_multi_hz() {
             return;
         }
+        let prof = crate::state::ConfigStore::get("active_profile").unwrap_or_default();
+        let prof_lc = prof.trim().to_ascii_lowercase();
+        if prof_lc == "powersave" || prof_lc == "dormant" {
+            return;
+        }
         let modes = Self::get_display_modes();
 
         if Self::should_skip_touch_hz_boost(

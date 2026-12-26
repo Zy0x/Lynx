@@ -85,8 +85,7 @@ if (Test-Path $modPropPath) {
     $expectedSuffix = "($($modVer.Trim()) rev=$($modCode.Trim()))"
     $lynxdPaths = @(
         (Join-Path $repoRoot "system\bin\lynxd"),
-        (Join-Path $repoRoot "LynxCompanion\app\src\main\assets\bin\lynxd"),
-        (Join-Path $repoRoot "LynxCompanion\app\src\main\assets\lynxd")
+        (Join-Path $repoRoot "LynxCompanion\app\src\main\assets\bin\lynxd")
     )
     $hashes = @()
     foreach ($lp in $lynxdPaths) {
@@ -96,7 +95,7 @@ if (Test-Path $modPropPath) {
         $hashes += (Get-FileHash $lp -Algorithm SHA256).Hash.ToLower()
     }
     if (($hashes | Select-Object -Unique).Count -ne 1) {
-        throw "[GUARD] Hash SHA-256 biner lynxd tidak identik di 3 lokasi: $($hashes -join ', ')"
+        throw "[GUARD] Hash SHA-256 biner lynxd tidak identik di 2 lokasi: $($hashes -join ', ')"
     }
     $bytes = [System.IO.File]::ReadAllBytes($lynxdPaths[1])
     $ascii = [System.Text.Encoding]::ASCII.GetString($bytes)

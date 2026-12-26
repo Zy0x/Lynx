@@ -70,6 +70,11 @@ BEGIN {
     } else if (line ~ /"Name"[[:space:]]*:[[:space:]]*"FreezerFrozen"/) {
         cur_prof = "FreezerFrozen"
         replacing_join = 0
+    } else if (line ~ /"Name"[[:space:]]*:[[:space:]]*"[^"]+"/ && replacing_join == 0 && line !~ /"JoinCgroup"/) {
+        # Reset cur_prof on entering any unrelated profile/action block
+        if (line !~ /"SetAttribute"/ && line !~ /"FreezerState"/) {
+            cur_prof = ""
+        }
     } else if (line ~ /"Actions"[[:space:]]*:/) {
         # Keep cur_prof while inside its Actions array
     } else if ((cur_prof == "Frozen" || cur_prof == "Unfrozen") && line ~ /"Name"[[:space:]]*:[[:space:]]*"JoinCgroup"/) {

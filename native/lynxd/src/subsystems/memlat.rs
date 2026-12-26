@@ -51,13 +51,23 @@ impl MemlatController {
         Ok(())
     }
 
-    /// Restores memory bus back to dynamic power-saving scaling.
+    /// Restores memory bus back to dynamic scaling (never permanently locks to "powersave").
     pub fn restore_balanced() -> Result<(), String> {
         let nodes = Self::detect_nodes();
         for node in nodes {
             let gov_path = node.join("governor");
             if gov_path.exists() {
-                let _ = SysfsWriter::write(&gov_path, "powersave", WriteMode::ForcePermission);
+                let avail_path = node.join("available_governors");
+                let avail = SysfsReader::read_trimmed(&avail_path).unwrap_or_default();
+                let name = node.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+                if let Some(picked) = crate::hardware::HardwareTranslator::pick_devfreq_governor(
+                    name,
+                    &avail,
+                    false,
+                    false,
+                ) {
+                    let _ = SysfsWriter::write(&gov_path, picked, WriteMode::ForcePermission);
+                }
             }
 
             let min_freq_path = node.join("min_freq");

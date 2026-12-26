@@ -46,13 +46,15 @@ class HudPerGameConfigStoreTest {
         assertEquals("extreme", restoredGenshin.profile)
         assertEquals(60f, restoredGenshin.targetRefreshRate)
         assertTrue(restoredGenshin.bypassChargingEnabled)
-        assertTrue(restoredGenshin.autoSkipEnabled)
+        assertEquals(true, restoredGenshin.autoSkipEnabled)
+        assertEquals(true, restoredGenshin.autoPickupEnabled)
         assertEquals("[{\"id\":\"c1\"}]", restoredGenshin.macroCombosRaw)
 
         assertEquals("performance", restoredMlbb.profile)
         assertEquals(90f, restoredMlbb.targetRefreshRate)
         assertFalse(restoredMlbb.bypassChargingEnabled)
-        assertFalse(restoredMlbb.autoSkipEnabled)
+        assertEquals(false, restoredMlbb.autoSkipEnabled)
+        assertNull(restoredMlbb.autoPickupEnabled)
         assertNull(restoredMlbb.macroCombosRaw)
     }
 

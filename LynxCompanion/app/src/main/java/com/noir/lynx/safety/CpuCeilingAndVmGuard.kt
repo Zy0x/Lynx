@@ -615,8 +615,15 @@ object CpuCeilingAndVmGuard {
                 done
             fi
 
-            # 3. Full MGLRU bitmask upgrade (probes 7 -> 3 -> y -> 1 and caches max supported mask)
-            if [ "${'$'}want_mglru" = "1" ] && [ -e /sys/kernel/mm/lru_gen/enabled ]; then
+            # 3. Full MGLRU bitmask upgrade (probes 7 -> 3 -> y -> 1; honors user opt-out in config.json)
+            mglru_user_off=0
+            for cfgp in /data/adb/modules/Lynx/config.json /data/adb/lynx/config.json; do
+                if [ -r "${'$'}cfgp" ] && grep -qE '"mglru_enabled"[[:space:]]*:[[:space:]]*false' "${'$'}cfgp" 2>/dev/null; then
+                    mglru_user_off=1
+                    break
+                fi
+            done
+            if [ "${'$'}want_mglru" = "1" ] && [ "${'$'}mglru_user_off" = "0" ] && [ -e /sys/kernel/mm/lru_gen/enabled ]; then
                 read -r mg_before < /sys/kernel/mm/lru_gen/enabled 2>/dev/null
                 mg_low=$(printf '%s' "${'$'}mg_before" | tr '[:upper:]' '[:lower:]')
                 mg_val=-1

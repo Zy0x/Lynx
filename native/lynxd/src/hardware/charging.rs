@@ -1621,7 +1621,7 @@ impl ChargingRegulator {
         }
 
         let thermal_ceiling_ma = if batt_temp_c >= 47.0 {
-            1100
+            900
         } else if batt_temp_c >= 45.5 {
             1500
         } else if batt_temp_c >= 43.5 {
@@ -1635,7 +1635,7 @@ impl ChargingRegulator {
             return (current_ma + 200).min(thermal_ceiling_ma);
         }
 
-        if batt_temp_c >= 47.0 && current_ma > 1100 {
+        if batt_temp_c >= 47.0 && current_ma > 900 {
             return current_ma.saturating_sub(200).max(900);
         }
 
@@ -2361,9 +2361,28 @@ impl ChargingRegulator {
             let _ = fs::remove_file(SPOOFED_QUIET_THERM_PATH);
         }
 
-        let qcom_unclamp_active = is_qcom && cur_cap < 100 && !cfg.bypass_enabled;
+        let cur_hour = Self::get_local_hour();
+        let is_night_guard = cfg.night_sleep_guard_enabled && (cur_hour >= 23 || cur_hour < 6);
+        let real_dc_now = Self::read_real_battery_temp_dc();
+        let thermal_guard_active = Path::new("/dev/lynx_charging_guard").exists()
+            || Path::new("/dev/lynx_thermal_taper").exists()
+            || (cfg.emergency_temp_guard_enabled && real_dc_now >= 450);
+        let cold_guard_active = !is_hyper && real_dc_now > 0 && real_dc_now < 150;
+        let game_guard_busy = GAME_CHARGING_CONTEXT.load(Ordering::Acquire)
+            || GAME_GUARD_LAYER.load(Ordering::Relaxed) != 0;
+        let qcom_unclamp_active = is_qcom
+            && !is_hyper
+            && cfg.charging_mode == "standard"
+            && cur_cap < 80
+            && !cfg.bypass_enabled
+            && !is_night_guard
+            && !thermal_guard_active
+            && !cold_guard_active
+            && !game_guard_busy;
         if (is_hyper || qcom_unclamp_active) && is_qcom {
-            Self::apply_qcom_thermal_engine_bind_mount();
+            if is_hyper {
+                Self::apply_qcom_thermal_engine_bind_mount();
+            }
             // Xiaomi & Qualcomm Screen-On & Deep Sleep Hardware Unclamp & HVDCP Protection (non-locking 0666)
             Self::write_node("/sys/class/thermal/thermal_message/boost", "1");
             Self::write_node("/sys/class/thermal/thermal_message/sconfig", "0");
@@ -2375,18 +2394,22 @@ impl ChargingRegulator {
             Self::write_node(&format!("{}/allow_hvdcp3", MAIN_DIR), "1");
             Self::write_node("/sys/class/power_supply/usb/pd_allowed", "1");
             Self::write_node("/sys/class/power_supply/usb/boost_current", "1");
-            Self::write_node(&format!("{}/step_charging_enabled", BATT_DIR), "0");
-            Self::write_node(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
+            if is_hyper {
+                Self::write_node(&format!("{}/step_charging_enabled", BATT_DIR), "0");
+                Self::write_node(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
+            }
             Self::write_node(&format!("{}/temp_state", BATT_DIR), "0");
             Self::write_node(&format!("{}/restricted_charging", QC_DIR), "0");
             Self::write_node(&format!("{}/restricted_charging", BATT_DIR), "0");
             Self::write_node(&format!("{}/system_temp_level", QC_DIR), "0");
             Self::write_node(&format!("{}/system_temp_level", BATT_DIR), "0");
             Self::write_node(&format!("{}/thermal_input_current_limit", BATT_DIR), "-1");
-            let fv_uv_str = Self::probe_hardware_voltage_ceiling_uv().to_string();
-            Self::write_node(&format!("{}/constant_charge_voltage", BATT_DIR), &fv_uv_str);
-            Self::write_node(&format!("{}/constant_charge_voltage_max", BATT_DIR), &fv_uv_str);
-            Self::write_node(&format!("{}/voltage_max", BATT_DIR), &fv_uv_str);
+            if is_hyper {
+                let fv_uv_str = Self::probe_hardware_voltage_ceiling_uv().to_string();
+                Self::write_node(&format!("{}/constant_charge_voltage", BATT_DIR), &fv_uv_str);
+                Self::write_node(&format!("{}/constant_charge_voltage_max", BATT_DIR), &fv_uv_str);
+                Self::write_node(&format!("{}/voltage_max", BATT_DIR), &fv_uv_str);
+            }
         }
 
         if is_hyper || qcom_unclamp_active {
@@ -2545,9 +2568,11 @@ impl ChargingRegulator {
                     Self::write_node(&format!("{}/system_temp_level", BATT_DIR), "0");
                     Self::write_node(&format!("{}/temp_state", BATT_DIR), "0");
                     Self::write_node(&format!("{}/thermal_input_current_limit", BATT_DIR), "-1");
-                    Self::write_node(&format!("{}/step_charging_enabled", BATT_DIR), "0");
-                    Self::write_node(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
-                    Self::write_node(&format!("{}/safety_timer_enabled", BATT_DIR), "0");
+                    if is_hyper {
+                        Self::write_node(&format!("{}/step_charging_enabled", BATT_DIR), "0");
+                        Self::write_node(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
+                        Self::write_node(&format!("{}/safety_timer_enabled", BATT_DIR), "0");
+                    }
                     Self::clear_charge_control_limit(&format!("{}/charge_control_limit", BATT_DIR), &effective_ua_str);
                 }
             }
@@ -3065,6 +3090,25 @@ impl ChargingRegulator {
         }
     }
 
+    /// Safe CC-to-CV taper schedule for non-hyper modes (`standard`, `cool`, `custom`).
+    /// Never returns `("hyper", 12000)` at 80-89% SoC or high cell voltage.
+    pub fn determine_standard_taper_state(soc: u32, vbat_mv: u32, max_mode_ma: u32) -> (&'static str, u32) {
+        let cap = max_mode_ma.max(500);
+        if soc >= 100 {
+            ("bypass_100", 0)
+        } else if soc >= 96 {
+            ("tapering_96", 1200u32.min(cap))
+        } else if soc >= 93 {
+            ("tapering_93", 1800u32.min(cap))
+        } else if soc >= 90 {
+            ("tapering_90", 2400u32.min(cap))
+        } else if soc >= 80 || vbat_mv >= 4470 {
+            ("tapering_80", 3000u32.min(cap))
+        } else {
+            ("standard", cap)
+        }
+    }
+
     /// Authentic battery temperature in Celsius with automatic scale normalization.
     pub fn read_authentic_battery_temp_c() -> f32 {
         if let Some(raw) = Self::read_i64(&format!("{}/temp", BATT_DIR)) {
@@ -3527,7 +3571,11 @@ impl ChargingRegulator {
 
         // Intelligent Two-Phase Adaptive & Thermal Paced Charging Regulation:
         let effective_ma = if target_soc > 0 && target_soc < 100 && cur_cap >= target_soc {
-            let (_, taper_ma) = Self::determine_taper_state(cur_cap, v_clean_mv);
+            let (_, taper_ma) = if persist_as_hyper {
+                Self::determine_taper_state(cur_cap, v_clean_mv)
+            } else {
+                Self::determine_standard_taper_state(cur_cap, v_clean_mv, target_peak_ma)
+            };
             let safe_taper = taper_ma.max(100);
             target_peak_ma.min(safe_taper)
         } else {
@@ -5554,6 +5602,34 @@ impl ChargingRegulator {
 
         let is_hyper = cfg.charging_mode == "hyper" || cfg.extreme_charging_enabled;
 
+        // Tier 0.5: Honor explicit user bypass or active gaming auto-bypass BEFORE thermal current taper
+        // so hot gaming sessions (>=45°C) switch to cool 0 mA bypass instead of pumping 1.5 A heat.
+        let now_pre_ovr = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let pre_manual_override_active = now_pre_ovr < MANUAL_MODE_OVERRIDE_UNTIL.load(Ordering::Relaxed)
+            && real_dc < 440;
+        if cfg.bypass_enabled {
+            Self::clear_game_guard_markers(true);
+            let _ = fs::write("/dev/lynx_charging_state", format!("state=bypass_forced cap={}\n", cur_cap));
+            Self::apply_bypass_charging();
+            return;
+        }
+        let hud_bypass_pct = Self::read_i64("/data/adb/lynx/hud_bypass_threshold")
+            .map(|v| v.clamp(20, 90) as u32);
+        let hit_hud_pct = hud_bypass_pct.map(|pct| cur_cap >= pct).unwrap_or(false);
+        if GAME_CHARGING_CONTEXT.load(Ordering::Acquire)
+            && !pre_manual_override_active
+            && cfg.game_auto_bypass_enabled
+            && Self::has_true_hw_bypass()
+            && (real_dc >= 445 || hit_hud_pct)
+        {
+            if Self::apply_gaming_bypass(cur_cap) {
+                return;
+            }
+        }
+
         // Tier 1: Universal Battery Thermal Taper & Emergency Guard (protects Li-ion cells across all modes).
         // Zero throttling below 45.0°C (Hyper screen-on cap at 44.0°C still applies below).
         // Skip forcing current regulation when user explicitly requested bypass (bypass cools faster).
@@ -5841,7 +5917,18 @@ impl ChargingRegulator {
         let v_clean_mv = if volt_raw.abs() >= 10_000 { volt_raw.abs() / 1000 } else { volt_raw.abs() } as u32;
 
         if !is_hyper && cfg.smart_tapering_enabled && (cur_cap >= 80 || v_clean_mv >= 4470) {
-            let (state_tag, target_ma) = Self::determine_taper_state(cur_cap, v_clean_mv);
+            let mode_ceiling_ma = match cfg.charging_mode.as_str() {
+                "cool" if cfg.limit_current_ma > 0 => cfg.limit_current_ma as u32,
+                "custom" if cfg.custom_limit_current_ma > 0 => cfg.custom_limit_current_ma as u32,
+                _ => {
+                    if cfg.limit_current_ma > 0 {
+                        cfg.limit_current_ma as u32
+                    } else {
+                        Self::probe_hardware_ceiling_ma()
+                    }
+                }
+            };
+            let (state_tag, target_ma) = Self::determine_standard_taper_state(cur_cap, v_clean_mv, mode_ceiling_ma);
             let effective_target = if cfg.charging_mode == "cool" && cfg.limit_current_ma > 0 {
                 (cfg.limit_current_ma as u32).min(target_ma)
             } else {
@@ -6952,11 +7039,32 @@ impl ChargingRegulator {
             &real_type_cold,
         );
 
+        let cfg = ConfigStore::load_charging_config();
+        let is_hyper = cfg.charging_mode == "hyper" || cfg.extreme_charging_enabled;
+        let cur_cap = Self::read_i64(&format!("{}/capacity", BATT_DIR)).unwrap_or(50) as u32;
+        let real_dc_tick = Self::read_real_battery_temp_dc();
+        let cur_hour_tick = Self::get_local_hour();
+        let is_night_tick = cfg.night_sleep_guard_enabled && (cur_hour_tick >= 23 || cur_hour_tick < 6);
+        let is_thermal_taper_tick = Path::new("/dev/lynx_charging_guard").exists()
+            || Path::new("/dev/lynx_thermal_taper").exists()
+            || (cfg.emergency_temp_guard_enabled && real_dc_tick >= 450);
+        let is_cold_guard_tick = !is_hyper && real_dc_tick > 0 && real_dc_tick < 150;
+        let is_regulated_mode_tick = cfg.charging_mode == "cool"
+            || cfg.charging_mode == "custom"
+            || is_night_tick
+            || is_thermal_taper_tick
+            || is_cold_guard_tick;
+
         // Stage 2: Automated Zero-Touch Uncap Post Cold-Plug Negotiation
         // Hold 1.5A only during 0-2s initial APSD (or up to 4s for active HVDCP at 4.7-6.0V)
-        // so `hvdcp_opti` passes `S_OPTI_DP_PULSE` cleanly, then immediately push full 3.15A FCC
-        // and 3.0A SMB2 USB ICL without holding back 5V DCP cold charges or blind `rerun_aicl`.
-        if !hold_coldplug && plugged_elapsed >= 2 && !Path::new("/dev/lynx_cold_plug_kicked").exists() {
+        // so `hvdcp_opti` passes `S_OPTI_DP_PULSE` cleanly, then uncap ONLY when no user/thermal guard is active.
+        if !hold_coldplug
+            && plugged_elapsed >= 2
+            && !is_regulated_mode_tick
+            && !cfg.bypass_enabled
+            && !(cfg.smart_tapering_enabled && !is_hyper && cur_cap >= 80)
+            && !Path::new("/dev/lynx_cold_plug_kicked").exists()
+        {
             let _ = fs::write("/dev/lynx_cold_plug_kicked", "1");
             if Self::is_qualcomm_soc() && !is_pc_cold {
                 let ceiling_ua_val = Self::probe_silicon_charge_ceiling_ua();
@@ -6992,18 +7100,16 @@ impl ChargingRegulator {
                 Self::write_node(&format!("{}/system_temp_level", QC_DIR), "0");
                 Self::write_node(&format!("{}/system_temp_level", BATT_DIR), "0");
                 Self::write_node(&format!("{}/thermal_input_current_limit", BATT_DIR), "-1");
-                Self::write_node(&format!("{}/step_charging_enabled", BATT_DIR), "0");
-                Self::write_node(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
+                if is_hyper {
+                    Self::write_node(&format!("{}/step_charging_enabled", BATT_DIR), "0");
+                    Self::write_node(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
+                }
                 Self::write_node(&format!("{}/allow_hvdcp3", USB_DIR), "1");
                 Self::write_node(&format!("{}/hvdcp_opti_allowed", USB_DIR), "1");
                 Self::write_node("/sys/class/power_supply/allow_hvdcp3", "1");
                 Self::clear_charge_control_limit(&format!("{}/charge_control_limit", BATT_DIR), &ceiling_ua);
             }
         }
-
-        let cfg = ConfigStore::load_charging_config();
-        let is_hyper = cfg.charging_mode == "hyper" || cfg.extreme_charging_enabled;
-        let cur_cap = Self::read_i64(&format!("{}/capacity", BATT_DIR)).unwrap_or(50) as u32;
 
         let reconnect_already_done = Path::new("/dev/lynx_soft_reconnect_done").exists();
         let is_pd_active = is_pd_cold;
@@ -7053,8 +7159,8 @@ impl ChargingRegulator {
         // After cold-plug settle (>= 10s), smoothly un-choke throttled sysfs voters without spamming
         // `rerun_aicl = 1` every 60s or kicking AICL when VBUS has already sagged < 4.6V under load.
         let is_bypass_mode = cfg.bypass_enabled || Path::new("/dev/lynx_bypass_active").exists();
-        let is_regulated_low = cfg.charging_mode == "cool"
-            || (cfg.charging_mode == "custom" && cfg.custom_limit_current_ma < 2000);
+        let is_regulated_low = is_regulated_mode_tick
+            || (cfg.smart_tapering_enabled && !is_hyper && cur_cap >= 80);
         let _ = fs::remove_file("/dev/lynx_qcom_apsd_wait_count");
         if Self::is_qualcomm_soc()
             && !Self::is_laptop_port()
@@ -7158,8 +7264,10 @@ impl ChargingRegulator {
                     Self::write_node(&format!("{}/system_temp_level", BATT_DIR), "0");
                     Self::write_node(&format!("{}/temp_state", BATT_DIR), "0");
                     Self::write_node(&format!("{}/thermal_input_current_limit", BATT_DIR), "-1");
-                    Self::write_node(&format!("{}/step_charging_enabled", BATT_DIR), "0");
-                    Self::write_node(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
+                    if is_hyper {
+                        Self::write_node(&format!("{}/step_charging_enabled", BATT_DIR), "0");
+                        Self::write_node(&format!("{}/sw_jeita_enabled", BATT_DIR), "0");
+                    }
                     Self::write_node(&format!("{}/allow_hvdcp3", USB_DIR), "1");
                     Self::write_node("/sys/class/power_supply/allow_hvdcp3", "1");
                     Self::write_node(&format!("{}/hvdcp_opti_allowed", USB_DIR), "1");
@@ -7766,6 +7874,17 @@ mod tests {
         let ratio = (pump_3300 as f64) / 3300.0;
         assert!(ratio >= 1.85 && ratio <= 2.05);
         assert!((ratio - 1.94).abs() < 0.01);
+    }
+
+    #[test]
+    fn test_standard_taper_never_returns_hyper_12a() {
+        assert_eq!(ChargingRegulator::determine_standard_taper_state(80, 4450, 3000), ("tapering_80", 3000));
+        assert_eq!(ChargingRegulator::determine_standard_taper_state(85, 4455, 2500), ("tapering_80", 2500));
+        assert_eq!(ChargingRegulator::determine_standard_taper_state(89, 4470, 5000), ("tapering_80", 3000));
+        assert_eq!(ChargingRegulator::determine_standard_taper_state(91, 4475, 3000), ("tapering_90", 2400));
+        assert_eq!(ChargingRegulator::determine_standard_taper_state(94, 4480, 3000), ("tapering_93", 1800));
+        assert_eq!(ChargingRegulator::determine_standard_taper_state(97, 4490, 3000), ("tapering_96", 1200));
+        assert_eq!(ChargingRegulator::determine_standard_taper_state(100, 4500, 3000), ("bypass_100", 0));
     }
 
     #[test]

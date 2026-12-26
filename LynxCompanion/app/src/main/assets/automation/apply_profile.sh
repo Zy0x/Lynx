@@ -966,8 +966,21 @@ case "$PROFILE" in
                     has_cp=1
                 fi
 
+                # Helper: write MTK charger current matching kernel unit (mA vs uA)
+                write_chg_ma() {
+                    local ma="$1"
+                    local node="$2"
+                    [ -e "$node" ] || return 0
+                    local cur
+                    cur=$(cat "$node" 2>/dev/null | tr -dc '0-9')
+                    if [ -n "$cur" ] && [ "$cur" -ge 100000 ] 2>/dev/null; then
+                        write_node "$((ma * 1000))" "$node"
+                    else
+                        write_node "$ma" "$node"
+                    fi
+                }
                 write_node "0" "/sys/class/power_supply/battery/input_suspend"
-                write_node "6000" "/sys/devices/platform/charger/input_current"
+                write_chg_ma "6000" "/sys/devices/platform/charger/input_current"
                 write_node "4500000" "/sys/class/power_supply/usb/current_max"
                 write_node "4500000" "/sys/class/power_supply/main/current_max"
                 write_node "1" "/sys/devices/platform/charger/bypass_charger"
@@ -998,9 +1011,9 @@ case "$PROFILE" in
                 write_node "1" "/sys/devices/platform/charger/pe20"
                 write_node "1" "/sys/devices/platform/charger/pe40"
                 write_node "68" "/sys/devices/platform/charger/pdc_max_watt"
-                write_node "6000" "/sys/devices/platform/charger/input_current"
-                write_node "6000" "/sys/devices/platform/charger/chg1_current"
-                write_node "6000" "/sys/devices/platform/charger/chg2_current"
+                write_chg_ma "6000" "/sys/devices/platform/charger/input_current"
+                write_chg_ma "6000" "/sys/devices/platform/charger/chg1_current"
+                write_chg_ma "6000" "/sys/devices/platform/charger/chg2_current"
                 write_node "8000" "/sys/devices/platform/charger/sc_ibat_limit"
                 write_node "0" "/sys/devices/platform/charger/enable_sc"
                 write_node "0" "/sys/devices/platform/charger/BatteryNotify"
@@ -1028,8 +1041,8 @@ case "$PROFILE" in
                 write_node "0" "/sys/devices/platform/charger/enable_sc"
                 write_node "0" "/sys/devices/platform/charger/BatteryNotify"
                 write_node "6000" "/sys/devices/platform/charger/sc_ibat_limit"
-                write_node "5376" "/sys/devices/platform/charger/chg1_current"
-                write_node "5376" "/sys/devices/platform/charger/chg2_current"
+                write_chg_ma "5376" "/sys/devices/platform/charger/chg1_current"
+                write_chg_ma "5376" "/sys/devices/platform/charger/chg2_current"
                 write_node "1" "/sys/class/power_supply/battery/charging_enabled"
                 write_node "0" "/sys/class/power_supply/battery/input_suspend"
             fi

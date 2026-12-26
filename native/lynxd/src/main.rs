@@ -153,6 +153,7 @@ fn print_usage() {
     println!("  tunable set|apply|list|reset      Declarative user kernel tunable store with auto-rollback");
     println!("  daemon run|status|stop            Manage native adaptive background daemon");
     println!("  probe                             Detect SoC hardware vendor via weighted scoring");
+    println!("  diagnose                          Inspect active ownership, overrides, locks & guards (JSON)");
     println!("  sysfs read|write|test-write|benchmark");
     println!("  help                              Display this help message");
     println!("==================================================");
@@ -1265,7 +1266,11 @@ fn main() {
                 "status" | "info" => println!("{}", ThermalController::status_json()),
                 "mode" | "set-mode" => {
                     let mode = args.get(3).map(|s| s.as_str()).unwrap_or("balanced");
-                    println!("{}", ThermalController::set_mode(mode));
+                    let out = ThermalController::set_mode(mode);
+                    println!("{}", out);
+                    if out.starts_with("Error:") {
+                        std::process::exit(1);
+                    }
                 }
                 "limit" | "set-limit" => {
                     let temp = args.get(3).and_then(|s| s.parse::<i32>().ok()).unwrap_or(55);
@@ -1852,6 +1857,64 @@ fn main() {
             }
         }
         "probe" => handle_probe(),
+        "diagnose" | "diag" => {
+            let read_trim = |p: &str| {
+                std::fs::read_to_string(p)
+                    .map(|s| s.trim().replace('"', "'").replace('\n', " "))
+                    .unwrap_or_default()
+            };
+            let active = read_trim("/data/adb/lynx/active_profile");
+            let baseline = read_trim("/data/adb/lynx/baseline_profile");
+            let automation = std::fs::read_to_string("/data/adb/lynx/automation_enabled")
+                .map(|s| s.trim() != "0")
+                .unwrap_or(true);
+            let active_game = read_trim("/dev/lynx_active_game");
+            let hud_ovr = read_trim("/dev/lynx_hud_override");
+            let hud_journal = std::path::Path::new("/dev/lynx_hud_session.json").exists();
+            let hud_bypass_pct = read_trim("/data/adb/lynx/hud_bypass_threshold");
+            let chg_state = read_trim("/dev/lynx_charging_state");
+            let thermal_guard = std::path::Path::new("/dev/lynx_charging_guard").exists();
+            let thermal_taper = std::path::Path::new("/dev/lynx_thermal_taper").exists();
+            let bypass_active = std::path::Path::new("/dev/lynx_bypass_active").exists();
+            let mode_lock = std::path::Path::new("/dev/lynx_mode.lock").exists();
+            let daemon_ver = read_trim("/dev/lynxd_running_ver");
+            let (vendor, _) = crate::hardware::detector::ScoreBoard::evaluate();
+            let cpu = crate::hardware::capability::HardwareCapability::resolve_cpu();
+            let locked_policies: Vec<String> = cpu
+                .policies
+                .iter()
+                .filter(|p| p.is_locked)
+                .map(|p| format!("policy{}", p.index))
+                .collect();
+            let reason = if !hud_ovr.is_empty() {
+                "hud_override"
+            } else if !active_game.is_empty() && automation {
+                "active_game_rule"
+            } else if !automation {
+                "manual_automation_disabled"
+            } else {
+                "baseline_profile"
+            };
+            println!(
+                "{{\"daemon_version\":\"{}\",\"vendor\":\"{}\",\"active_profile\":\"{}\",\"baseline_profile\":\"{}\",\"owner_reason\":\"{}\",\"automation_enabled\":{},\"active_game\":\"{}\",\"hud_override\":\"{}\",\"hud_session_journal_present\":{},\"hud_bypass_threshold\":\"{}\",\"charging_state\":\"{}\",\"thermal_guard_active\":{},\"thermal_taper_active\":{},\"bypass_active\":{},\"mode_lock_present\":{},\"locked_cpu_policies\":\"{}\"}}",
+                daemon_ver,
+                vendor,
+                active,
+                baseline,
+                reason,
+                automation,
+                active_game,
+                hud_ovr,
+                hud_journal,
+                hud_bypass_pct,
+                chg_state,
+                thermal_guard,
+                thermal_taper,
+                bypass_active,
+                mode_lock,
+                locked_policies.join(",")
+            );
+        }
         "sysfs" => {
             if args.len() < 3 {
                 print_usage();
