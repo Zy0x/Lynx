@@ -1,9 +1,9 @@
 package com.noir.lynx.feature.deviceinfo.ui
 
+import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -11,13 +11,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.core.locale.localizeUiText
+import com.noir.lynx.core.locale.localizedUiText
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -25,24 +29,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.noir.lynx.designsystem.theme.LocalLynxSnackbar
 import com.noir.lynx.designsystem.theme.rememberFluidFlingBehavior
 import com.noir.lynx.feature.deviceinfo.data.DeviceExportOptions
-import android.content.ClipData
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.text.style.TextOverflow
+import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
 import com.noir.lynx.feature.deviceinfo.model.ExportPhase
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -50,6 +59,7 @@ fun DeviceInfoHubScreen(
     deviceInfoViewModel: DeviceInfoViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val state by deviceInfoViewModel.uiState.collectAsState()
     val snackbarHost = LocalLynxSnackbar.current
     val scope = rememberCoroutineScope()
@@ -85,21 +95,25 @@ fun DeviceInfoHubScreen(
         deviceInfoViewModel.startBackgroundPrefetch(context)
     }
 
-    // Sync pager swipe -> ViewModel + smoothly bring active tab into view on the top strip
-    LaunchedEffect(pagerState.currentPage) {
-        val targetTab = tabs[pagerState.currentPage]
-        if (state.selectedTab != targetTab) {
-            deviceInfoViewModel.selectTab(context, targetTab)
-        } else {
-            deviceInfoViewModel.ensureTabLoaded(context, targetTab, force = false)
-        }
-        val scrollTarget = (pagerState.currentPage - 1).coerceAtLeast(0)
-        tabStripState.animateScrollToItem(scrollTarget)
+    // Only react to settled page to avoid redundant intermediate loads during fast swipes
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { settled ->
+                val targetTab = tabs[settled]
+                if (state.selectedTab != targetTab) {
+                    deviceInfoViewModel.selectTab(context, targetTab)
+                } else {
+                    deviceInfoViewModel.ensureTabLoaded(context, targetTab, force = false)
+                }
+                val scrollTarget = (settled - 1).coerceAtLeast(0)
+                tabStripState.animateScrollToItem(scrollTarget)
+            }
     }
 
-    // Live auto-refresh (<1ms, zero root shell) while user is actively viewing Tab Baterai
-    LaunchedEffect(pagerState.currentPage) {
-        if (tabs[pagerState.currentPage] == DeviceInfoTab.BATTERY) {
+    // Live auto-refresh (<1ms, zero root shell) while user is actively viewing Tab Baterai & Termal
+    LaunchedEffect(pagerState.settledPage) {
+        if (tabs[pagerState.settledPage] == DeviceInfoTab.BATTERY) {
             while (true) {
                 delay(2000L)
                 deviceInfoViewModel.refreshBatteryLive(context)
@@ -107,8 +121,18 @@ fun DeviceInfoHubScreen(
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose { deviceInfoViewModel.stopLiveSensor() }
+    // Stop live MEMS sensor cleanly on ON_STOP and disposal
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                deviceInfoViewModel.stopLiveSensor()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            deviceInfoViewModel.stopLiveSensor()
+        }
     }
 
     val notifyCopied: (String) -> Unit = remember(snackbarHost, scope) {
@@ -142,13 +166,16 @@ fun DeviceInfoHubScreen(
         { app -> deviceInfoViewModel.openAppDetail(context, app) }
     }
 
+    val activeTab = tabs[pagerState.settledPage]
+    val activeTabRefreshing = activeTab in state.loadingTabs
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
             .statusBarsPadding()
     ) {
-        // ── Calm Single-Line M3 TopAppBar (56.dp) ──
+        // ── Calm Single-Line M3 TopAppBar (56.dp, localized Indonesian title) ──
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -157,48 +184,80 @@ fun DeviceInfoHubScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = "Device Info",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f, fill = false)
+            ) {
+                Text(
+                    text = "Info Perangkat",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (state.privacyShield) {
+                    M3StatusBadge(text = "Mask Aktif", tone = StatusTone.SAFE)
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                IconButton(onClick = { deviceInfoViewModel.toggleSearch() }) {
+                IconButton(
+                    onClick = { deviceInfoViewModel.toggleSearch() },
+                    modifier = Modifier.size(48.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Default.Search,
-                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Cari spesifikasi"),
+                        contentDescription = localizedUiText("Cari spesifikasi"),
                         tint = if (state.isSearchOpen || state.searchQuery.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = {
-                    deviceInfoViewModel.togglePrivacyShield()
-                    notifyCopied(if (!state.privacyShield) "Privacy Shield aktif" else "Privacy Shield nonaktif")
-                }) {
+                IconButton(
+                    onClick = {
+                        val next = !state.privacyShield
+                        deviceInfoViewModel.togglePrivacyShield()
+                        notifyCopied(if (next) "Sensor Layar (Privacy Mask) aktif — data sensitif dikunci" else "Sensor Layar nonaktif — ketuk baris untuk membuka")
+                    },
+                    modifier = Modifier.size(48.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Default.Shield,
-                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Privacy Shield"),
+                        contentDescription = localizedUiText("Sensor Layar (Privacy Mask)"),
                         tint = if (state.privacyShield) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = {
-                    val activeTab = tabs[pagerState.currentPage]
-                    deviceInfoViewModel.ensureTabLoaded(context, activeTab, force = true)
-                    notifyCopied("Memperbarui ${activeTab.label}...")
-                }) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Segarkan"),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                IconButton(
+                    onClick = {
+                        deviceInfoViewModel.ensureTabLoaded(context, activeTab, force = true)
+                        notifyCopied("Memperbarui ${activeTab.label}...")
+                    },
+                    enabled = !activeTabRefreshing,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    if (activeTabRefreshing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = localizedUiText("Segarkan"),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-                IconButton(onClick = {
-                    deviceInfoViewModel.beginExportSheetOpen()
-                    showExportSheet = true
-                }) {
+                IconButton(
+                    onClick = {
+                        deviceInfoViewModel.beginExportSheetOpen()
+                        showExportSheet = true
+                    },
+                    modifier = Modifier.size(48.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Default.Share,
-                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Ekspor laporan"),
+                        contentDescription = localizedUiText("Ekspor laporan"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -215,7 +274,7 @@ fun DeviceInfoHubScreen(
                 trailingIcon = if (state.searchQuery.isNotEmpty()) {
                     {
                         IconButton(onClick = { deviceInfoViewModel.setSearchQuery("", context) }) {
-                            Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus"), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = localizedUiText("Hapus"), modifier = Modifier.size(18.dp))
                         }
                     }
                 } else null,
@@ -233,7 +292,7 @@ fun DeviceInfoHubScreen(
             )
         }
 
-        // ── Calm M3 Secondary Scrollable Tab Strip (Synced with HorizontalPager) ──
+        // ── Calm M3 Secondary Scrollable Tab Strip (>= 48.dp + Role.Tab Semantics) ──
         Column(modifier = Modifier.fillMaxWidth()) {
             LazyRow(
                 state = tabStripState,
@@ -245,17 +304,21 @@ fun DeviceInfoHubScreen(
                     val selected = pagerState.currentPage == idx && state.searchQuery.isBlank()
                     Column(
                         modifier = Modifier
-                            .height(44.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                            .clickable {
-                                if (state.searchQuery.isNotBlank()) deviceInfoViewModel.setSearchQuery("", context)
-                                onSelectTabCb(tab)
-                            }
+                            .selectable(
+                                selected = selected,
+                                role = Role.Tab,
+                                onClick = {
+                                    if (state.searchQuery.isNotBlank()) deviceInfoViewModel.setSearchQuery("", context)
+                                    onSelectTabCb(tab)
+                                }
+                            )
                             .padding(horizontal = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Spacer(Modifier.height(3.dp))
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             text = tab.label,
                             fontSize = 13.sp,
@@ -264,6 +327,7 @@ fun DeviceInfoHubScreen(
                             maxLines = 1,
                             softWrap = false
                         )
+                        Spacer(Modifier.height(6.dp))
                         Box(
                             modifier = Modifier
                                 .width(28.dp)
@@ -285,17 +349,56 @@ fun DeviceInfoHubScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 128.dp)
             ) {
-                identityTabItems(state, context, onSelectTabCb, onRunIntegrityCb, onFetchPublicIpCb, onOpenSheetCb, notifyCopied)
-                systemTabItems(state, onOpenSheetCb, notifyCopied)
-                socGpuTabItems(state, onOpenSheetCb, notifyCopied)
-                memoryTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
-                partitionsTabItems(state, partSubTab, { partSubTab = it }, physicalMountsOnly, { physicalMountsOnly = !physicalMountsOnly }, onOpenSheetCb, notifyCopied)
-                driversTabItems(state, onOpenSheetCb, notifyCopied)
-                displayMediaTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
-                batteryTabItems(state, onOpenSheetCb, notifyCopied)
-                cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, onToggleLiveSensorCb, onOpenSheetCb, onLaunchTestCb, notifyCopied)
-                if (state.installedApps.isNotEmpty()) {
-                    appsInspectorTabItems(state.installedApps, state.searchQuery, appSearchQuery, { appSearchQuery = it }, appFilterMode, { appFilterMode = it }, appSortMode, { appSortMode = it }, onSelectAppCb)
+                var matchedAny = false
+                matchedAny = identityTabItems(state, onSelectTabCb, onOpenSheetCb, notifyCopied) || matchedAny
+                matchedAny = systemTabItems(state, context, onRunIntegrityCb, onOpenSheetCb, notifyCopied) || matchedAny
+                matchedAny = socGpuTabItems(state, onOpenSheetCb, notifyCopied) || matchedAny
+                matchedAny = memoryTabItems(state, onOpenSheetCb, notifyCopied) || matchedAny
+                matchedAny = partitionsTabItems(state, partSubTab, { partSubTab = it }, physicalMountsOnly, { physicalMountsOnly = !physicalMountsOnly }, onOpenSheetCb, onLaunchTestCb, notifyCopied) || matchedAny
+                matchedAny = batteryTabItems(state, onOpenSheetCb, notifyCopied) || matchedAny
+                matchedAny = displayMediaTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied) || matchedAny
+                matchedAny = cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, onToggleLiveSensorCb, onOpenSheetCb, onLaunchTestCb, notifyCopied) || matchedAny
+                matchedAny = driversTabItems(state, onFetchPublicIpCb, onOpenSheetCb, notifyCopied) || matchedAny
+                matchedAny = appsInspectorTabItems(
+                    apps = state.installedApps,
+                    globalQuery = state.searchQuery,
+                    appSearchQuery = appSearchQuery,
+                    onAppSearchChange = { appSearchQuery = it },
+                    filterMode = appFilterMode,
+                    onFilterChange = { appFilterMode = it },
+                    sortMode = appSortMode,
+                    onSortChange = { appSortMode = it },
+                    onSelectApp = onSelectAppCb,
+                    isLoadingApps = DeviceInfoTab.APPS in state.loadingTabs
+                ) || matchedAny
+
+                if (!matchedAny && state.loadingTabs.isEmpty()) {
+                    item(key = "global_search_empty") {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Tidak ada spesifikasi yang cocok",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Coba kata kunci lebih singkat atau periksa ejaan.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
                 }
             }
         } else {
@@ -331,57 +434,62 @@ fun DeviceInfoHubScreen(
                         }
                         LazyColumn(
                             state = pageListState,
-                        flingBehavior = fling,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 6.dp, bottom = 128.dp)
-                    ) {
-                        when (tab) {
-                            DeviceInfoTab.IDENTITY -> identityTabItems(
-                                state = state,
-                                context = context,
-                                onSelectTab = onSelectTabCb,
-                                onRunPlayIntegrity = onRunIntegrityCb,
-                                onFetchPublicIp = onFetchPublicIpCb,
-                                onOpenSheet = onOpenSheetCb,
-                                onCopied = notifyCopied
-                            )
-                            DeviceInfoTab.SYSTEM -> systemTabItems(state, onOpenSheetCb, notifyCopied)
-                            DeviceInfoTab.SOC_GPU -> socGpuTabItems(state, onOpenSheetCb, notifyCopied)
-                            DeviceInfoTab.MEMORY -> memoryTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
-                            DeviceInfoTab.PARTITIONS -> partitionsTabItems(
-                                state = state,
-                                selectedSub = partSubTab,
-                                onSelectSub = { partSubTab = it },
-                                physicalOnly = physicalMountsOnly,
-                                onTogglePhysicalOnly = { physicalMountsOnly = !physicalMountsOnly },
-                                onOpenSheet = onOpenSheetCb,
-                                onCopied = notifyCopied
-                            )
-                            DeviceInfoTab.DRIVERS -> driversTabItems(state, onOpenSheetCb, notifyCopied)
-                            DeviceInfoTab.DISPLAY_MEDIA -> displayMediaTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
-                            DeviceInfoTab.BATTERY -> batteryTabItems(state, onOpenSheetCb, notifyCopied)
-                            DeviceInfoTab.CAMERA_NET -> cameraNetTabItems(
-                                state = state,
-                                selectedSub = camNetSubTab,
-                                onSelectSub = { camNetSubTab = it },
-                                onToggleLiveSensor = onToggleLiveSensorCb,
-                                onOpenSheet = onOpenSheetCb,
-                                onLaunchTest = onLaunchTestCb,
-                                onCopied = notifyCopied
-                            )
-                            DeviceInfoTab.APPS -> appsInspectorTabItems(
-                                apps = state.installedApps,
-                                globalQuery = state.searchQuery,
-                                appSearchQuery = appSearchQuery,
-                                onAppSearchChange = { appSearchQuery = it },
-                                filterMode = appFilterMode,
-                                onFilterChange = { appFilterMode = it },
-                                sortMode = appSortMode,
-                                onSortChange = { appSortMode = it },
-                                onSelectApp = onSelectAppCb
-                            )
+                            flingBehavior = fling,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = 6.dp, bottom = 128.dp)
+                        ) {
+                            when (tab) {
+                                DeviceInfoTab.IDENTITY -> identityTabItems(
+                                    state = state,
+                                    onSelectTab = onSelectTabCb,
+                                    onOpenSheet = onOpenSheetCb,
+                                    onCopied = notifyCopied
+                                )
+                                DeviceInfoTab.SYSTEM -> systemTabItems(
+                                    state = state,
+                                    context = context,
+                                    onRunPlayIntegrity = onRunIntegrityCb,
+                                    onOpenSheet = onOpenSheetCb,
+                                    onCopied = notifyCopied
+                                )
+                                DeviceInfoTab.SOC_GPU -> socGpuTabItems(state, onOpenSheetCb, notifyCopied)
+                                DeviceInfoTab.MEMORY -> memoryTabItems(state, onOpenSheetCb, notifyCopied)
+                                DeviceInfoTab.PARTITIONS -> partitionsTabItems(
+                                    state = state,
+                                    selectedSub = partSubTab,
+                                    onSelectSub = { partSubTab = it },
+                                    physicalOnly = physicalMountsOnly,
+                                    onTogglePhysicalOnly = { physicalMountsOnly = !physicalMountsOnly },
+                                    onOpenSheet = onOpenSheetCb,
+                                    onLaunchTest = onLaunchTestCb,
+                                    onCopied = notifyCopied
+                                )
+                                DeviceInfoTab.BATTERY -> batteryTabItems(state, onOpenSheetCb, notifyCopied)
+                                DeviceInfoTab.DISPLAY_MEDIA -> displayMediaTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
+                                DeviceInfoTab.CAMERA_NET -> cameraNetTabItems(
+                                    state = state,
+                                    selectedSub = camNetSubTab,
+                                    onSelectSub = { camNetSubTab = it },
+                                    onToggleLiveSensor = onToggleLiveSensorCb,
+                                    onOpenSheet = onOpenSheetCb,
+                                    onLaunchTest = onLaunchTestCb,
+                                    onCopied = notifyCopied
+                                )
+                                DeviceInfoTab.DRIVERS -> driversTabItems(state, onFetchPublicIpCb, onOpenSheetCb, notifyCopied)
+                                DeviceInfoTab.APPS -> appsInspectorTabItems(
+                                    apps = state.installedApps,
+                                    globalQuery = state.searchQuery,
+                                    appSearchQuery = appSearchQuery,
+                                    onAppSearchChange = { appSearchQuery = it },
+                                    filterMode = appFilterMode,
+                                    onFilterChange = { appFilterMode = it },
+                                    sortMode = appSortMode,
+                                    onSortChange = { appSortMode = it },
+                                    onSelectApp = onSelectAppCb,
+                                    isLoadingApps = DeviceInfoTab.APPS in state.loadingTabs
+                                )
+                            }
                         }
-                    }
                     }
                 }
             }
@@ -395,6 +503,29 @@ fun DeviceInfoHubScreen(
             onDismiss = { deviceInfoViewModel.closeSheet() },
             onCopied = notifyCopied
         )
+    }
+
+    // ── Loading Indicator when Parsing Large APK Detail ──
+    if (state.isAppDetailLoading) {
+        Dialog(onDismissRequest = { deviceInfoViewModel.closeAppDetail() }) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                    Text(
+                        text = "Memuat detail aplikasi...",
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
     }
 
     // ── App Inspector Deep Detail Sheet ──
@@ -509,7 +640,7 @@ fun DeviceInfoHubScreen(
                                     "Gagal menyiapkan laporan: ${prep.currentLabel}"
                                 prepared != null ->
                                     String.format(
-                                        java.util.Locale.US,
+                                        Locale.getDefault(),
                                         "Siap · %d baris · %.1f KB%s",
                                         prepared.lineCount,
                                         prepared.byteSize / 1024.0,
@@ -522,8 +653,18 @@ fun DeviceInfoHubScreen(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = !exportAsJson, onClick = { exportAsJson = false }, label = { Text("MD", fontSize = 12.sp) })
-                        FilterChip(selected = exportAsJson, onClick = { exportAsJson = true }, label = { Text("JSON", fontSize = 12.sp) })
+                        FilterChip(
+                            selected = !exportAsJson,
+                            onClick = { exportAsJson = false },
+                            label = { Text("MD", fontSize = 12.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                        FilterChip(
+                            selected = exportAsJson,
+                            onClick = { exportAsJson = true },
+                            label = { Text("JSON", fontSize = 12.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
                     }
                 }
 
@@ -543,7 +684,10 @@ fun DeviceInfoHubScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = { deviceInfoViewModel.cancelExportPreparation() }) {
+                        TextButton(
+                            onClick = { deviceInfoViewModel.cancelExportPreparation() },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("Batal")
                         }
                     }
@@ -572,16 +716,22 @@ fun DeviceInfoHubScreen(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (prep.failedTabs.isNotEmpty() || prep.kernelDumpFailed || prep.phase == ExportPhase.FAILED) {
-                                    TextButton(onClick = { exportForceRefreshTick += 1 }) {
+                                    TextButton(
+                                        onClick = { exportForceRefreshTick += 1 },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
                                         Text("Coba Ulang", fontSize = 12.sp)
                                     }
                                 }
                                 if (!state.playIntegrity.isChecked) {
-                                    TextButton(onClick = {
-                                        showExportSheet = false
-                                        onSelectTabCb(DeviceInfoTab.IDENTITY)
-                                        onRunIntegrityCb()
-                                    }) {
+                                    TextButton(
+                                        onClick = {
+                                            showExportSheet = false
+                                            onSelectTabCb(DeviceInfoTab.SYSTEM)
+                                            onRunIntegrityCb()
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
                                         Text("Cek Key Attestation", fontSize = 12.sp)
                                     }
                                 }
@@ -702,7 +852,7 @@ fun DeviceInfoHubScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilledTonalButton(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         enabled = isReady,
                         onClick = {
                             val report = prepared ?: return@FilledTonalButton
@@ -720,7 +870,7 @@ fun DeviceInfoHubScreen(
                         Text("Salin", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     FilledTonalButton(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         enabled = isReady,
                         onClick = {
                             val report = prepared ?: return@FilledTonalButton
@@ -731,7 +881,7 @@ fun DeviceInfoHubScreen(
                                         val ext = if (report.asJson) "json" else "md"
                                         val mime = if (report.asJson) "application/json" else "text/markdown"
                                         val tag = if (report.includeSensitive) "full_sensitive" else "safe"
-                                        val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS", java.util.Locale.US).format(java.util.Date())
+                                        val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(java.util.Date())
                                         val exportDir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
                                         exportDir.listFiles()?.forEach { f ->
                                             if (System.currentTimeMillis() - f.lastModified() > 300_000L) f.delete()
@@ -771,7 +921,7 @@ fun DeviceInfoHubScreen(
                         Text("Bagikan File", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Button(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         enabled = isReady,
                         onClick = {
                             val report = prepared ?: return@Button
@@ -781,7 +931,7 @@ fun DeviceInfoHubScreen(
                                     runCatching {
                                         val ext = if (report.asJson) "json" else "md"
                                         val tag = if (report.includeSensitive) "full_sensitive" else "safe"
-                                        val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS", java.util.Locale.US).format(java.util.Date())
+                                        val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(java.util.Date())
                                         val dir = java.io.File("/sdcard/Lynx")
                                         val saved = runCatching {
                                             if (!dir.exists()) dir.mkdirs()

@@ -2,82 +2,90 @@ package com.noir.lynx.feature.deviceinfo.data
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLSurface
 import android.opengl.GLES20
 import android.opengl.GLES30
 import android.os.Build
 import com.noir.lynx.feature.deviceinfo.model.DetailSheetItem
 import com.noir.lynx.feature.deviceinfo.model.OpenGlDetail
 import com.noir.lynx.feature.deviceinfo.model.VulkanDetail
-import javax.microedition.khronos.egl.EGL10
-import javax.microedition.khronos.egl.EGLConfig
-import javax.microedition.khronos.egl.EGLContext
-import javax.microedition.khronos.egl.EGLDisplay
-import javax.microedition.khronos.egl.EGLSurface
+import java.io.File
+import java.util.Locale
 
 /**
- * Offscreen EGL/OpenGL ES & Vulkan Capability Probe.
+ * Offscreen EGL14/OpenGL ES & Vulkan Capability Probe.
  * Safely creates a 1x1 Pbuffer EGL surface on a background thread to extract exact GPU
  * renderer, vendor, GLSL version, limits, and full GL/EGL extensions without blocking UI startup.
  */
 object GpuGraphicsProbe {
 
-    private const val EGL_CONTEXT_CLIENT_VERSION = 0x3098
-    private const val EGL_OPENGL_ES2_BIT = 4
+    private val OPENGL_ES_VER_REGEX = Regex("OpenGL ES(?:-CM)?\\s+(\\d+)\\.(\\d+)")
 
     fun probeOpenGl(): OpenGlDetail {
-        val egl = EGLContext.getEGL() as? EGL10 ?: return OpenGlDetail()
         var display: EGLDisplay? = null
         var context: EGLContext? = null
         var surface: EGLSurface? = null
+        var initialized = false
+        var madeCurrent = false
         try {
-            display = egl.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY)
-            if (display == null || display == EGL10.EGL_NO_DISPLAY) return OpenGlDetail()
+            display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+            if (display == null || display == EGL14.EGL_NO_DISPLAY) return OpenGlDetail()
             val version = IntArray(2)
-            if (!egl.eglInitialize(display, version)) return OpenGlDetail()
+            if (!EGL14.eglInitialize(display, version, 0, version, 1)) return OpenGlDetail()
+            initialized = true
 
-            val eglVersion = egl.eglQueryString(display, EGL10.EGL_VERSION) ?: "${version[0]}.${version[1]}"
-            val eglVendor = egl.eglQueryString(display, EGL10.EGL_VENDOR).orEmpty()
+            val eglVersion = EGL14.eglQueryString(display, EGL14.EGL_VERSION) ?: "${version[0]}.${version[1]}"
+            val eglVendor = EGL14.eglQueryString(display, EGL14.EGL_VENDOR).orEmpty()
 
             val configAttribs = intArrayOf(
-                EGL10.EGL_SURFACE_TYPE, EGL10.EGL_PBUFFER_BIT,
-                EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
-                EGL10.EGL_RED_SIZE, 8,
-                EGL10.EGL_GREEN_SIZE, 8,
-                EGL10.EGL_BLUE_SIZE, 8,
-                EGL10.EGL_NONE
+                EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+                EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                EGL14.EGL_RED_SIZE, 8,
+                EGL14.EGL_GREEN_SIZE, 8,
+                EGL14.EGL_BLUE_SIZE, 8,
+                EGL14.EGL_NONE
             )
             val configs = arrayOfNulls<EGLConfig>(1)
             val numConfig = IntArray(1)
-            if (!egl.eglChooseConfig(display, configAttribs, configs, 1, numConfig) || numConfig[0] <= 0) {
+            if (!EGL14.eglChooseConfig(display, configAttribs, 0, configs, 0, 1, numConfig, 0) || numConfig[0] <= 0) {
                 return OpenGlDetail(eglVersion = eglVersion, eglVendor = eglVendor)
             }
             val config = configs[0] ?: return OpenGlDetail(eglVersion = eglVersion, eglVendor = eglVendor)
 
-            val ctxAttribs = intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 3, EGL10.EGL_NONE)
-            context = egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, ctxAttribs)
-            if (context == null || context == EGL10.EGL_NO_CONTEXT) {
-                val ctx2 = intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 2, EGL10.EGL_NONE)
-                context = egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, ctx2)
+            val ctxAttribs3 = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE)
+            context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, ctxAttribs3, 0)
+            if (context == null || context == EGL14.EGL_NO_CONTEXT) {
+                val ctxAttribs2 = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
+                context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, ctxAttribs2, 0)
             }
-            if (context == null || context == EGL10.EGL_NO_CONTEXT) {
+            if (context == null || context == EGL14.EGL_NO_CONTEXT) {
                 return OpenGlDetail(eglVersion = eglVersion, eglVendor = eglVendor)
             }
 
-            val surfAttribs = intArrayOf(EGL10.EGL_WIDTH, 1, EGL10.EGL_HEIGHT, 1, EGL10.EGL_NONE)
-            surface = egl.eglCreatePbufferSurface(display, config, surfAttribs)
-            if (surface == null || surface == EGL10.EGL_NO_SURFACE) {
+            val surfAttribs = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
+            surface = EGL14.eglCreatePbufferSurface(display, config, surfAttribs, 0)
+            if (surface == null || surface == EGL14.EGL_NO_SURFACE) {
                 return OpenGlDetail(eglVersion = eglVersion, eglVendor = eglVendor)
             }
-            if (!egl.eglMakeCurrent(display, surface, surface, context)) {
+            if (!EGL14.eglMakeCurrent(display, surface, surface, context)) {
                 return OpenGlDetail(eglVersion = eglVersion, eglVendor = eglVendor)
             }
+            madeCurrent = true
 
             val renderer = GLES20.glGetString(GLES20.GL_RENDERER).orEmpty()
             val vendor = GLES20.glGetString(GLES20.GL_VENDOR).orEmpty()
             val glVersion = GLES20.glGetString(GLES20.GL_VERSION).orEmpty()
             val glsl = GLES20.glGetString(GLES20.GL_SHADING_LANGUAGE_VERSION).orEmpty()
             val extRaw = GLES20.glGetString(GLES20.GL_EXTENSIONS).orEmpty()
-            val eglExtRaw = egl.eglQueryString(display, EGL10.EGL_EXTENSIONS).orEmpty()
+            val eglExtRaw = EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS).orEmpty()
+
+            val esMatch = OPENGL_ES_VER_REGEX.find(glVersion)
+            val esMajor = esMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            val esMinor = esMatch?.groupValues?.get(2)?.toIntOrNull() ?: 0
 
             val glExts = extRaw.split(Regex("\\s+")).filter { it.isNotBlank() }.sorted()
             val eglExts = eglExtRaw.split(Regex("\\s+")).filter { it.isNotBlank() }.sorted()
@@ -89,9 +97,11 @@ object GpuGraphicsProbe {
             val maxTex = if (buf1[0] > 0) "${buf1[0]} × ${buf1[0]} px" else "—"
 
             buf1[0] = 0
-            try {
-                GLES30.glGetIntegerv(GLES30.GL_MAX_3D_TEXTURE_SIZE, buf1, 0)
-            } catch (_: Throwable) {
+            if (esMajor >= 3) {
+                try {
+                    GLES30.glGetIntegerv(GLES30.GL_MAX_3D_TEXTURE_SIZE, buf1, 0)
+                } catch (_: Throwable) {
+                }
             }
             val max3d = if (buf1[0] > 0) "${buf1[0]} px" else "—"
 
@@ -109,10 +119,14 @@ object GpuGraphicsProbe {
             val caps = buildList {
                 if (allExts.any { it.contains("astc", true) }) add("ASTC Textures")
                 if (allExts.any { it.contains("etc1", true) }) add("ETC1")
-                if (glVersion.contains("3.")) add("ETC2 / EAC")
-                if (glVersion.contains("3.1") || glVersion.contains("3.2")) add("Compute Shaders")
-                if (allExts.any { it.contains("geometry_shader", true) } || glVersion.contains("3.2")) add("Geometry Shaders")
-                if (allExts.any { it.contains("tessellation", true) } || glVersion.contains("3.2")) add("Tessellation")
+                if (esMajor >= 3) add("ETC2 / EAC")
+                if (esMajor > 3 || (esMajor == 3 && esMinor >= 1)) add("Compute Shaders")
+                if (allExts.any { it.contains("geometry_shader", true) } || esMajor > 3 || (esMajor == 3 && esMinor >= 2)) {
+                    add("Geometry Shaders")
+                }
+                if (allExts.any { it.contains("tessellation", true) } || esMajor > 3 || (esMajor == 3 && esMinor >= 2)) {
+                    add("Tessellation")
+                }
                 if (allExts.any { it.contains("multiview", true) }) add("Multiview VR")
             }
 
@@ -135,13 +149,20 @@ object GpuGraphicsProbe {
             return OpenGlDetail()
         } finally {
             try {
-                if (display != null && display != EGL10.EGL_NO_DISPLAY) {
-                    egl.eglMakeCurrent(display, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT)
-                    if (surface != null && surface != EGL10.EGL_NO_SURFACE) egl.eglDestroySurface(display, surface)
-                    if (context != null && context != EGL10.EGL_NO_CONTEXT) egl.eglDestroyContext(display, context)
-                    egl.eglTerminate(display)
+                if (initialized && display != null && display != EGL14.EGL_NO_DISPLAY) {
+                    if (madeCurrent) {
+                        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                    }
+                    if (surface != null && surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
+                    if (context != null && context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
+                    EGL14.eglTerminate(display)
                 }
             } catch (_: Throwable) {
+            } finally {
+                try {
+                    EGL14.eglReleaseThread()
+                } catch (_: Throwable) {
+                }
             }
         }
     }
@@ -165,13 +186,13 @@ object GpuGraphicsProbe {
         val minor = (verInt ushr 12) and 0x3FF
         val patch = verInt and 0xFFF
         val apiVersion = "Vulkan $major.$minor.$patch"
-        val hwLevel = vkLvlFeat?.let { "Level ${it.version}" } ?: "Level 0"
+        val hwLevel = vkLvlFeat?.let { "Level ${it.version}" } ?: "—"
         val deqp = vkDeqpFeat?.let {
             val d = it.version
             val y = (d ushr 16) and 0xFFFF
             val m = (d ushr 8) and 0xFF
             val day = d and 0xFF
-            String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m, day)
+            String.format(Locale.US, "%04d-%02d-%02d", y, m, day)
         } ?: "—"
 
         val hints = mutableListOf<DetailSheetItem>()
@@ -184,10 +205,22 @@ object GpuGraphicsProbe {
             hints += DetailSheetItem("Vulkan dEQP Level", deqp, "dEQP")
         }
 
-        // Probe Vulkan ICD / driver libraries on device for real vendor driver info
-        val icdLibs = DeviceInfoShell.execLines("ls /vendor/lib64/hw/vulkan*.so /system/vendor/lib64/hw/vulkan*.so 2>/dev/null")
-        icdLibs.forEach { lib ->
-            hints += DetailSheetItem("Vulkan ICD Driver", lib, "Driver", mono = true)
+        // Probe Vulkan ICD / driver libraries across vendor, odm, and 32-bit paths, deduplicated via canonicalPath
+        val icdLibsRaw = DeviceInfoShell.execLines(
+            "ls /vendor/lib64/hw/vulkan*.so /system/vendor/lib64/hw/vulkan*.so /odm/lib64/hw/vulkan*.so /vendor/lib/hw/vulkan*.so 2>/dev/null"
+        )
+        val seenCanonical = LinkedHashSet<String>()
+        for (lib in icdLibsRaw) {
+            val trimmed = lib.trim()
+            if (trimmed.isEmpty()) continue
+            val canonical = try {
+                File(trimmed).canonicalPath
+            } catch (_: Throwable) {
+                trimmed
+            }
+            if (seenCanonical.add(canonical)) {
+                hints += DetailSheetItem("Vulkan ICD Driver", canonical, "Driver", mono = true)
+            }
         }
         val glDriver = DeviceInfoShell.getProp("ro.hardware.vulkan")
         if (glDriver.isNotBlank()) {

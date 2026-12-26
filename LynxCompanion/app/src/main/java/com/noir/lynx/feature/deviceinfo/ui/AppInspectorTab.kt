@@ -22,10 +22,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
-import com.noir.lynx.core.locale.localizeUiText
+import com.noir.lynx.core.locale.localizedUiText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,12 +109,13 @@ internal fun LazyListScope.appsInspectorTabItems(
     onFilterChange: (Int) -> Unit,
     sortMode: Int, // 0=Name, 1=Updated, 2=Size, 3=SDK
     onSortChange: (Int) -> Unit,
-    onSelectApp: (AppEntrySummary) -> Unit
-) {
+    onSelectApp: (AppEntrySummary) -> Unit,
+    isLoadingApps: Boolean = false
+): Boolean {
     val userCnt = apps.count { !it.isSystem }
     val sysCnt = apps.size - userCnt
     val disCnt = apps.count { !it.isEnabled }
-    val effQuery = (if (globalQuery.isNotBlank()) globalQuery else appSearchQuery).trim().lowercase(Locale.US)
+    val effQuery = (if (globalQuery.isNotBlank()) globalQuery else appSearchQuery).trim()
 
     if (globalQuery.isBlank()) {
         item(key = "apps_search_bar") {
@@ -124,7 +127,7 @@ internal fun LazyListScope.appsInspectorTabItems(
                 trailingIcon = if (appSearchQuery.isNotEmpty()) {
                     {
                         IconButton(onClick = { onAppSearchChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus"), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = localizedUiText("Hapus"), modifier = Modifier.size(18.dp))
                         }
                     }
                 } else null,
@@ -158,7 +161,8 @@ internal fun LazyListScope.appsInspectorTabItems(
                     FilterChip(
                         selected = filterMode == mode,
                         onClick = { onFilterChange(mode) },
-                        label = { Text(lbl, fontSize = 12.sp) }
+                        label = { Text(lbl, fontSize = 12.sp) },
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
             }
@@ -174,9 +178,7 @@ internal fun LazyListScope.appsInspectorTabItems(
                 filterMode == 2 -> !app.isEnabled
                 else -> true
             }
-            val passQuery = effQuery.isEmpty() ||
-                app.appName.lowercase(Locale.US).contains(effQuery) ||
-                app.packageName.lowercase(Locale.US).contains(effQuery)
+            val passQuery = effQuery.isEmpty() || matchesQueryTokens(effQuery, app.appName, app.packageName)
             passFilter && passQuery
         }
         .let { seq ->
@@ -184,17 +186,38 @@ internal fun LazyListScope.appsInspectorTabItems(
                 1 -> seq.sortedByDescending { it.lastUpdateTime }
                 2 -> seq.sortedByDescending { it.apkSizeBytes }
                 3 -> seq.sortedByDescending { it.targetSdk }
-                else -> seq.sortedBy { it.appName.lowercase(Locale.US) }
+                else -> seq.sortedBy { it.appName.lowercase(Locale.getDefault()) }
             }
         }
         .toList()
+
+    if (globalQuery.isNotBlank() && filtered.isEmpty()) {
+        if (isLoadingApps) {
+            item(key = "apps_global_loading") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = "Memuat daftar aplikasi untuk pencarian...",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            return true
+        }
+        return false
+    }
 
     item(key = "apps_hdr") {
         val sortLabels = remember { listOf("A–Z", "Terbaru", "Ukuran", "Target SDK") }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+                .padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -209,30 +232,68 @@ internal fun LazyListScope.appsInspectorTabItems(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .clip(CircleShape)
                         .clickable { onSortChange((sortMode + 1) % sortLabels.size) }
                 ) {
-                    Text(
-                        text = "Urut: ${sortLabels[sortMode.coerceIn(0, sortLabels.lastIndex)]}",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "Urut: ${sortLabels[sortMode.coerceIn(0, sortLabels.lastIndex)]}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
     }
 
+    if (filtered.isEmpty()) {
+        item(key = "apps_empty_state") {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Tidak ada aplikasi yang cocok",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (apps.isEmpty()) {
+                            "Belum ada daftar aplikasi yang tersedia."
+                        } else {
+                            "Coba ubah kata kunci pencarian atau pilih filter tab lain."
+                        },
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+        return true
+    }
+
     items(filtered.size, key = { i -> "app_${filtered[i].packageName}" }) { i ->
         val app = filtered[i]
-        val pos = when {
-            filtered.size == 1 -> M3GroupPosition.SINGLE
-            i == 0 -> M3GroupPosition.FIRST
-            i == filtered.lastIndex -> M3GroupPosition.LAST
-            else -> M3GroupPosition.MIDDLE
-        }
-        val shape = m3RowShape(pos)
+        val shape = m3RowShape(positionForIndex(i, filtered.size))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -244,20 +305,38 @@ internal fun LazyListScope.appsInspectorTabItems(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .defaultMinSize(minHeight = 64.dp)
                     .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                RememberedAppIcon(app.packageName, modifier = Modifier.size(38.dp))
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = app.appName,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                RememberedAppIcon(
+                    app.packageName,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .alpha(if (app.isEnabled) 1f else 0.55f)
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = app.appName,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (app.isEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (!app.isEnabled) {
+                            M3StatusBadge(text = "Nonaktif", tone = StatusTone.NEUTRAL)
+                        }
+                        if (app.isDebuggable) {
+                            M3StatusBadge(text = "Debuggable", tone = StatusTone.WARN)
+                        }
+                    }
                     Text(
                         text = app.packageName,
                         fontSize = 11.5.sp,
@@ -284,6 +363,7 @@ internal fun LazyListScope.appsInspectorTabItems(
             }
         }
     }
+    return true
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -296,7 +376,7 @@ fun AppDetailBottomSheet(
 ) {
     val context = LocalContext.current
     val s = detail.summary
-    val sdf = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.US) }
+    val sdf = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -317,11 +397,34 @@ fun AppDetailBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 RememberedAppIcon(s.packageName, modifier = Modifier.size(46.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(s.appName, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    Text(s.packageName, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            s.appName,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (!s.isEnabled) M3StatusBadge("Nonaktif", StatusTone.NEUTRAL)
+                        if (s.isDebuggable) M3StatusBadge("Debuggable", StatusTone.WARN)
+                    }
+                    Text(
+                        s.packageName,
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                TextButton(onClick = onDismiss) { Text("Tutup") }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Tutup") }
             }
 
             // Quick Actions Row
@@ -332,7 +435,7 @@ fun AppDetailBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilledTonalButton(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     onClick = {
                         runCatching {
                             val launch = context.packageManager.getLaunchIntentForPackage(s.packageName)
@@ -340,16 +443,18 @@ fun AppDetailBottomSheet(
                                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 context.startActivity(launch)
                             } else {
-                                onCopied("Aplikasi ini tidak memiliki Launcher Activity")
+                                onCopied("Aplikasi ini tidak memiliki halaman utama (Launcher Activity)")
                             }
+                        }.onFailure { e ->
+                            onCopied("Gagal membuka aplikasi: ${e.message ?: e.javaClass.simpleName}")
                         }
                     },
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                ) { Text("Buka", fontSize = 12.sp) }
+                ) { Text("Buka", fontSize = 12.sp, maxLines = 1) }
 
                 FilledTonalButton(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     onClick = {
                         runCatching {
                             val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -357,25 +462,36 @@ fun AppDetailBottomSheet(
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             context.startActivity(i)
+                        }.onFailure { e ->
+                            onCopied("Gagal membuka Info OS: ${e.message ?: e.javaClass.simpleName}")
                         }
                     },
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                ) { Text("Info OS", fontSize = 12.sp) }
+                ) { Text("Info OS", fontSize = 12.sp, maxLines = 1) }
 
                 FilledTonalButton(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     onClick = {
                         runCatching {
                             val i = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${s.packageName}")).apply {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             context.startActivity(i)
+                        }.onFailure {
+                            runCatching {
+                                val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${s.packageName}")).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(web)
+                            }.onFailure { e ->
+                                onCopied("Play Store tidak tersedia: ${e.message ?: e.javaClass.simpleName}")
+                            }
                         }
                     },
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                ) { Text("Play Store", fontSize = 12.sp) }
+                ) { Text("Play Store", fontSize = 12.sp, maxLines = 1) }
             }
 
             LazyColumn(
@@ -389,7 +505,21 @@ fun AppDetailBottomSheet(
                     SpecEntry("Min SDK", if (s.minSdk > 0) "API ${s.minSdk}" else "—"),
                     SpecEntry("Arsitektur ABI", s.primaryAbi, mono = true),
                     SpecEntry("Ukuran APK", "${s.apkSizeReadable}${if (s.splitCount > 0) " (+${s.splitCount} split)" else ""}"),
-                    SpecEntry("Tipe & Status", "${if (s.isSystem) "System App" else "User App"} · ${if (s.isEnabled) "Aktif" else "Nonaktif"}${if (s.isDebuggable) " · Debuggable" else ""}"),
+                    SpecEntry(
+                        label = "Tipe & Status",
+                        value = "${if (s.isSystem) "Aplikasi Sistem" else "Aplikasi Pengguna"} · ${if (s.isEnabled) "Aktif" else "Nonaktif"}",
+                        badgeText = when {
+                            s.isDebuggable -> "Debuggable"
+                            !s.isEnabled -> "Nonaktif"
+                            else -> "Aman"
+                        },
+                        badgeTone = when {
+                            s.isDebuggable -> StatusTone.WARN
+                            !s.isEnabled -> StatusTone.NEUTRAL
+                            else -> StatusTone.SAFE
+                        },
+                        hint = if (s.isDebuggable) "Mode debug aktif — normal hanya untuk aplikasi pengembangan." else null
+                    ),
                     SpecEntry("UID Linux", detail.uid.toString(), mono = true),
                     SpecEntry("Sumber Instalasi", s.installerSource),
                     SpecEntry("Pertama Dipasang", if (s.firstInstallTime > 0) sdf.format(Date(s.firstInstallTime)) else "—"),
@@ -406,57 +536,59 @@ fun AppDetailBottomSheet(
                 )
                 renderSpecGroup("appdet_cert", "Sertifikat Tanda Tangan APK", certEntries, "", false, onCopied)
 
-                item(key = "appdet_comp_hdr") { M3SectionHeader("Izin & Komponen Internal APK") }
-                item(key = "appdet_perms") {
-                    val totalPerms = detail.permissionsGranted.size + detail.permissionsDenied.size
-                    M3DrillDownRow(
+                val totalPerms = detail.permissionsGranted.size + detail.permissionsDenied.size
+                val totalBg = detail.services.size + detail.receivers.size + detail.providers.size
+                val drillItems = listOf(
+                    DrillItemSpec(
+                        key = "appdet_perms",
                         title = "Izin Aplikasi (Permissions)",
-                        subtitle = "${detail.permissionsGranted.size} Diizinkan · ${detail.permissionsDenied.size} Ditolak / Belum",
-                        trailingText = "$totalPerms izin",
-                        position = M3GroupPosition.FIRST,
+                        subtitle = "${detail.permissionsGranted.size} Diizinkan · ${detail.permissionsDenied.size} Tidak diizinkan",
+                        trailingText = if (totalPerms > 0) "$totalPerms izin" else "Kosong",
+                        enabled = totalPerms > 0,
                         onClick = {
-                            val items = detail.permissionsGranted.map { DetailSheetItem(it.substringAfterLast('.'), it, "GRANTED", mono = true) } +
-                                detail.permissionsDenied.map { DetailSheetItem(it.substringAfterLast('.'), it, "DENIED", mono = true) }
-                            onOpenSubSheet(DetailSheetPayload("Permissions · ${s.appName}", "$totalPerms izin diminta", true, items))
+                            val items = detail.permissionsGranted.map {
+                                DetailSheetItem(it.substringAfterLast('.'), it, "DIIZINKAN", mono = true)
+                            } + detail.permissionsDenied.map {
+                                DetailSheetItem(it.substringAfterLast('.'), it, "TIDAK DIIZINKAN", mono = true)
+                            }
+                            onOpenSubSheet(DetailSheetPayload("Izin Aplikasi · ${s.appName}", "$totalPerms izin diminta", true, items))
                         }
-                    )
-                }
-                item(key = "appdet_acts") {
-                    M3DrillDownRow(
+                    ),
+                    DrillItemSpec(
+                        key = "appdet_acts",
                         title = "Activities",
-                        subtitle = "Layar UI terdaftar di AndroidManifest",
-                        trailingText = "${detail.activities.size}",
-                        position = M3GroupPosition.MIDDLE,
+                        subtitle = if (detail.activities.isNotEmpty()) "Layar UI terdaftar di AndroidManifest" else "Tidak ada activity diekspos",
+                        trailingText = if (detail.activities.isNotEmpty()) "${detail.activities.size}" else "0",
+                        enabled = detail.activities.isNotEmpty(),
                         onClick = {
                             onOpenSubSheet(DetailSheetPayload("Activities · ${s.appName}", "${detail.activities.size} activity", true, detail.activities.map { DetailSheetItem(it, mono = true) }))
                         }
-                    )
-                }
-                item(key = "appdet_srvs") {
-                    M3DrillDownRow(
+                    ),
+                    DrillItemSpec(
+                        key = "appdet_srvs",
                         title = "Services & Receivers",
-                        subtitle = "${detail.services.size} Services · ${detail.receivers.size} Broadcast Receivers · ${detail.providers.size} Providers",
-                        trailingText = "${detail.services.size + detail.receivers.size + detail.providers.size}",
-                        position = M3GroupPosition.MIDDLE,
+                        subtitle = if (totalBg > 0) "${detail.services.size} Services · ${detail.receivers.size} Receivers · ${detail.providers.size} Providers" else "Tidak ada komponen latar terdaftar",
+                        trailingText = if (totalBg > 0) "$totalBg" else "0",
+                        enabled = totalBg > 0,
                         onClick = {
                             val items = detail.services.map { DetailSheetItem(it, tag = "SERVICE", mono = true) } +
                                 detail.receivers.map { DetailSheetItem(it, tag = "RECEIVER", mono = true) } +
                                 detail.providers.map { DetailSheetItem(it, tag = "PROVIDER", mono = true) }
                             onOpenSubSheet(DetailSheetPayload("Komponen Latar · ${s.appName}", "Services, Receivers & Providers", true, items))
                         }
-                    )
-                }
-                item(key = "appdet_libs") {
-                    M3DrillDownRow(
+                    ),
+                    DrillItemSpec(
+                        key = "appdet_libs",
                         title = "Native Libraries (.so)",
-                        subtitle = "Pustaka C/C++/Rust di dalam APK",
-                        trailingText = "${detail.nativeLibs.size} lib",
-                        position = M3GroupPosition.LAST,
+                        subtitle = if (detail.nativeLibs.isNotEmpty()) "Pustaka C/C++/Rust di dalam APK" else "Tidak ada pustaka native (.so) ditemukan",
+                        trailingText = if (detail.nativeLibs.isNotEmpty()) "${detail.nativeLibs.size} lib" else "0 lib",
+                        enabled = detail.nativeLibs.isNotEmpty(),
                         onClick = {
                             onOpenSubSheet(DetailSheetPayload("Native Libraries · ${s.appName}", "${detail.nativeLibs.size} berkas .so", true, detail.nativeLibs.map { DetailSheetItem(it, mono = true) }))
                         }
                     )
-                }
+                )
+                renderDrillGroup("appdet_comp", "Izin & Komponen Internal APK", drillItems, "")
             }
         }
     }

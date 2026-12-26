@@ -16,6 +16,7 @@ object LynxMemoryShield {
 
     private const val TAG = "LynxMemoryShield"
     private const val CRITICAL_MEM_KB = 150_000L // 150 MB
+    @Volatile
     private var lastTrimTime = 0L
 
     /**
@@ -26,9 +27,12 @@ object LynxMemoryShield {
         try {
             val lynxdPath = com.noir.lynx.data.LynxRepository.getLynxdPath()
             if (com.noir.lynx.data.LynxRepository.isLynxdAvailable()) {
-                Shell.cmd("'$lynxdPath' memory apply 2>/dev/null").exec()
-                Log.i(TAG, "Applied memory and VM optimizations natively via lynxd.")
-                return@withContext
+                val res = Shell.cmd("'$lynxdPath' memory apply 2>/dev/null").exec()
+                if (res.isSuccess) {
+                    Log.i(TAG, "Applied memory and VM optimizations natively via lynxd.")
+                    return@withContext
+                }
+                Log.w(TAG, "lynxd memory apply failed (code=${res.code}); falling back to shell.")
             }
 
             val script = """
@@ -81,8 +85,8 @@ object LynxMemoryShield {
                     wsf=$(( (step_mb * 10000 + ram_mb / 2) / ram_mb ))
                     [ "${'$'}wsf" -gt 85 ] && wsf=85
                     echo "${'$'}mfk_kb" > /proc/sys/vm/min_free_kbytes 2>/dev/null
-                    echo 12288 > /proc/sys/vm/extra_free_kbytes 2>/dev/null
-                    echo 30 > /proc/sys/vm/watermark_scale_factor 2>/dev/null
+                    [ -e /proc/sys/vm/extra_free_kbytes ] && echo "${'$'}efk_kb" > /proc/sys/vm/extra_free_kbytes 2>/dev/null
+                    echo "${'$'}wsf" > /proc/sys/vm/watermark_scale_factor 2>/dev/null
                 fi
                 echo 850 > /proc/sys/vm/extfrag_threshold 2>/dev/null
                 # Enable full MGLRU feature bits (0x0007 = LRU gen + mm_walk + nonleaf_young) when supported
@@ -98,11 +102,6 @@ object LynxMemoryShield {
                     [ -e /proc/sys/vm/page-cluster ] && echo 0 > /proc/sys/vm/page-cluster 2>/dev/null
                     [ -e /sys/block/zram0/queue/read_ahead_kb ] && echo 0 > /sys/block/zram0/queue/read_ahead_kb 2>/dev/null
                     [ -e /sys/class/block/zram0/bdi/read_ahead_kb ] && echo 0 > /sys/class/block/zram0/bdi/read_ahead_kb 2>/dev/null
-                fi
-                cur_sw=$(cat /proc/sys/vm/swappiness 2>/dev/null)
-                if [ -n "${'$'}cur_sw" ] && [ "${'$'}cur_sw" -le 20 ] 2>/dev/null; then
-                    [ -e /proc/sys/vm/direct_swappiness ] && echo 5 > /proc/sys/vm/direct_swappiness 2>/dev/null
-                    [ -e /dev/memcg/apps/memory.swappiness ] && echo 10 > /dev/memcg/apps/memory.swappiness 2>/dev/null
                 fi
 
                 # 2. Dynamic Block Device Queue Tuning (Strict Separation: eMMC vs MicroSD vs UFS)
@@ -122,9 +121,9 @@ object LynxMemoryShield {
                         [ -f "${'$'}blk/device/scr" ] && b_type="sd"
                     fi
                     if [ "${'$'}b_type" = "unknown" ]; then
-                        drv=${'$'}(readlink "${'$'}blk/device/driver" 2>/dev/null)
-                        case "${'$'}drv" in
-                            *ufshcd*|*ufs*) b_type="ufs" ;;
+                        blk_real=${'$'}(readlink -f "${'$'}blk" 2>/dev/null)
+                        case "${'$'}blk_real" in
+                            *ufshc*) b_type="ufs" ;;
                         esac
                     fi
 
@@ -174,14 +173,27 @@ object LynxMemoryShield {
         if (memAvailKb in 1..dynamicThresholdKb) {
             lastTrimTime = now
             Log.w(TAG, "Low RAM threshold detected (${memAvailKb / 1024} MB available). Triggering non-blocking memory relief.")
+            val activeProfile = com.noir.lynx.data.LynxRepository.lastActiveProfile?.lowercase().orEmpty()
+            val isGaming = !LynxAppAutomationService.activeGamePackage.isNullOrBlank() ||
+                activeProfile == "performance" || activeProfile == "extreme" || activeProfile == "gaming"
             try {
-                Shell.cmd(
-                    "[ -f /sys/block/zram0/compact ] && echo 1 > /sys/block/zram0/compact 2>/dev/null",
-                    "ram_mb=$(awk '/^MemTotal:/ {printf \"%d\", \$2/1024}' /proc/meminfo 2>/dev/null); " +
-                        "is_emmc=0; for blk in /sys/block/mmcblk*; do [ -f \"\${'$'}blk/device/ext_csd\" ] && is_emmc=1; done; " +
-                        "if [ \"\${'$'}is_emmc\" = \"0\" ] && [ \"\${'$'}ram_mb\" -gt 4500 ] 2>/dev/null; then " +
-                        "echo 2 > /proc/sys/vm/drop_caches 2>/dev/null; echo 1 > /proc/sys/vm/compact_memory 2>/dev/null; fi"
-                ).submit()
+                if (isGaming) {
+                    Log.i(TAG, "Active gaming session detected; skipping aggressive drop_caches/compact_memory.")
+                    Shell.cmd(
+                        "[ -f /sys/block/zram0/compact ] && echo 1 > /sys/block/zram0/compact 2>/dev/null"
+                    ).submit()
+                } else {
+                    Shell.cmd(
+                        "[ -f /sys/block/zram0/compact ] && echo 1 > /sys/block/zram0/compact 2>/dev/null",
+                        "ram_mb=\$(awk '/^MemTotal:/ {printf \"%d\", \$2/1024}' /proc/meminfo 2>/dev/null); " +
+                            "is_emmc=0; for blk in /sys/block/mmcblk*; do " +
+                            "[ -f \"\$blk/device/ext_csd\" ] && is_emmc=1; " +
+                            "[ \"\$(cat \"\$blk/device/type\" 2>/dev/null | tr '[:lower:]' '[:upper:]')\" = \"MMC\" ] && is_emmc=1; " +
+                            "done; " +
+                            "if [ \"\$is_emmc\" = \"0\" ] && [ \"\$ram_mb\" -gt 4500 ] 2>/dev/null; then " +
+                            "echo 2 > /proc/sys/vm/drop_caches 2>/dev/null; echo 1 > /proc/sys/vm/compact_memory 2>/dev/null; fi"
+                    ).submit()
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Error executing proactive memory relief: ${e.message}")
             }

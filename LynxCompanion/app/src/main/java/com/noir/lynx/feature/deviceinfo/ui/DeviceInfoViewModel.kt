@@ -371,20 +371,23 @@ class DeviceInfoViewModel : ViewModel() {
     fun openAppDetail(context: Context, app: AppEntrySummary) {
         appDetailJob?.cancel()
         val appCtx = context.applicationContext
+        _uiState.update { it.copy(isAppDetailLoading = true) }
         appDetailJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val detail = AppInspectorProbe.loadAppDetail(appCtx, app)
-                _uiState.update { it.copy(activeAppDetail = detail) }
+                _uiState.update { it.copy(activeAppDetail = detail, isAppDetailLoading = false) }
             } catch (ce: CancellationException) {
+                _uiState.update { it.copy(isAppDetailLoading = false) }
                 throw ce
             } catch (_: Throwable) {
+                _uiState.update { it.copy(isAppDetailLoading = false) }
             }
         }
     }
 
     fun closeAppDetail() {
         appDetailJob?.cancel()
-        _uiState.update { it.copy(activeAppDetail = null) }
+        _uiState.update { it.copy(activeAppDetail = null, isAppDetailLoading = false) }
     }
 
     fun toggleSearch() {
@@ -422,10 +425,8 @@ class DeviceInfoViewModel : ViewModel() {
         }
         stopLiveSensor()
         val sm = context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
-        val parts = sensorKey.split("|")
-        val targetType = parts.getOrNull(0)?.toIntOrNull() ?: return
-        val targetName = parts.getOrNull(1).orEmpty()
-        val targetWakeUp = parts.getOrNull(2)?.toBooleanStrictOrNull()
+        val parsedKey = parseSensorKey(sensorKey) ?: return
+        val (targetType, targetName, targetWakeUp) = parsedKey
 
         val allSensors = sm.getSensorList(Sensor.TYPE_ALL)
         val sensor = allSensors.firstOrNull {
@@ -509,6 +510,39 @@ class DeviceInfoViewModel : ViewModel() {
                     activeLiveSensorReading = "Gagal mendaftar (butuh izin sistem / terkunci HAL)"
                 )
             }
+        }
+    }
+
+    private fun parseSensorKey(sensorKey: String): Triple<Int, String, Boolean?>? {
+        val firstPipe = sensorKey.indexOf('|')
+        if (firstPipe <= 0) {
+            val typeOnly = sensorKey.toIntOrNull() ?: return null
+            return Triple(typeOnly, "", null)
+        }
+        val targetType = sensorKey.substring(0, firstPipe).toIntOrNull() ?: return null
+        val rest = sensorKey.substring(firstPipe + 1)
+        val lastPipe = rest.lastIndexOf('|')
+        if (lastPipe < 0) {
+            return Triple(targetType, rest, null)
+        }
+        val tail = rest.substring(lastPipe + 1)
+        // Format from probe: "${type}|${name}|${isWakeUp}|${idx}" (name may safely contain '|')
+        if (tail.toIntOrNull() != null) {
+            val beforeIdx = rest.substring(0, lastPipe)
+            val wakePipe = beforeIdx.lastIndexOf('|')
+            if (wakePipe >= 0) {
+                val wakeFlag = beforeIdx.substring(wakePipe + 1).toBooleanStrictOrNull()
+                if (wakeFlag != null) {
+                    return Triple(targetType, beforeIdx.substring(0, wakePipe), wakeFlag)
+                }
+            }
+            return Triple(targetType, beforeIdx, null)
+        }
+        val wakeFlag = tail.toBooleanStrictOrNull()
+        return if (wakeFlag != null) {
+            Triple(targetType, rest.substring(0, lastPipe), wakeFlag)
+        } else {
+            Triple(targetType, rest, null)
         }
     }
 

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.noir.lynx.feature.deviceinfo.model.AppDetailPayload
 import com.noir.lynx.feature.deviceinfo.model.AppEntrySummary
+import kotlinx.coroutines.CancellationException
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.security.MessageDigest
@@ -14,19 +15,28 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.zip.ZipFile
 
 /**
  * Fast lazy-loaded App Inspector probe for Tab 10 (Aplikasi).
  * Loads all installed packages quickly without heavy flags, and fetches deep
- * signing certificates, permissions (granted/denied), components, & native libs on-tap.
+ * signing certificates (supporting APK v3 key rotation & multi-signer), permissions
+ * (granted/denied), components, & native libs (including extractNativeLibs="false") on-tap.
  */
 object AppInspectorProbe {
 
     fun loadAllApps(context: Context): List<AppEntrySummary> {
         val pm = context.packageManager
         val pkgs = try {
-            pm.getInstalledPackages(0)
-        } catch (_: Throwable) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getInstalledPackages(0)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             return emptyList()
         }
         return pkgs.mapNotNull { pkg ->
@@ -34,7 +44,12 @@ object AppInspectorProbe {
             val isSys = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
             val isDbg = (ai.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
             val label = runCatching { ai.loadLabel(pm).toString() }.getOrDefault(pkg.packageName)
-            val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg.longVersionCode else @Suppress("DEPRECATION") pkg.versionCode.toLong()
+            val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pkg.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                pkg.versionCode.toLong()
+            }
             val minSdk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) ai.minSdkVersion else 0
 
             val apkBytes = runCatching {
@@ -49,28 +64,31 @@ object AppInspectorProbe {
                 f.isAccessible = true
                 (f.get(ai) as? String).orEmpty()
             }.getOrDefault("").ifBlank {
-                val nDir = ai.nativeLibraryDir.orEmpty()
-                when {
-                    nDir.contains("arm64") -> "arm64-v8a"
-                    nDir.contains("arm") -> "armeabi-v7a"
-                    nDir.contains("x86_64") -> "x86_64"
+                val libDirName = ai.nativeLibraryDir?.let { File(it).name.lowercase(Locale.US) }.orEmpty()
+                when (libDirName) {
+                    "arm64", "arm64-v8a" -> "arm64-v8a"
+                    "arm", "armeabi-v7a" -> "armeabi-v7a"
+                    "x86_64" -> "x86_64"
+                    "x86" -> "x86"
+                    "riscv64" -> "riscv64"
                     else -> "No Native Lib"
                 }
             }
 
-            val installer = runCatching {
+            val baseInstaller = try {
                 val src = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     pm.getInstallSourceInfo(pkg.packageName).installingPackageName
                 } else {
                     @Suppress("DEPRECATION")
                     pm.getInstallerPackageName(pkg.packageName)
                 }
-                when (src) {
-                    "com.android.vending" -> "Play Store"
-                    null, "" -> if (isSys) "Pre-installed" else "Sideload"
-                    else -> src.substringAfterLast('.')
-                }
-            }.getOrDefault(if (isSys) "Pre-installed" else "Sideload")
+                mapInstallerLabel(src, isSys)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (isSys) "Pre-installed" else "Sideload"
+            }
+            val installer = if (isDbg) "$baseInstaller · DEBUGGABLE" else baseInstaller
 
             AppEntrySummary(
                 packageName = pkg.packageName,
@@ -95,47 +113,87 @@ object AppInspectorProbe {
 
     fun loadAppDetail(context: Context, summary: AppEntrySummary): AppDetailPayload {
         val pm = context.packageManager
-        val flags = PackageManager.GET_PERMISSIONS or
+        val rawFlags = (PackageManager.GET_PERMISSIONS or
             PackageManager.GET_ACTIVITIES or
             PackageManager.GET_SERVICES or
             PackageManager.GET_RECEIVERS or
             PackageManager.GET_PROVIDERS or
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                @Suppress("DEPRECATION")
+                PackageManager.GET_SIGNATURES
+            }).toLong()
 
-        val pkg = runCatching {
-            @Suppress("DEPRECATION")
-            pm.getPackageInfo(summary.packageName, flags)
-        }.getOrNull()
+        val pkg = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(summary.packageName, PackageManager.PackageInfoFlags.of(rawFlags))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(summary.packageName, rawFlags.toInt())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
 
         val ai = pkg?.applicationInfo
         val uid = ai?.uid ?: -1
         val sourceDir = ai?.sourceDir.orEmpty().ifBlank { "—" }
         val dataDir = ai?.dataDir.orEmpty().ifBlank { "—" }
 
-        // Signing certificate X.509
+        // Signing certificate(s) X.509 — handle APK v3 key rotation (lastOrNull!) & multi-signer APKs
         var sha256 = "—"
         var issuer = "—"
         var validity = "—"
-        runCatching {
-            val sigBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        try {
+            val cf = CertificateFactory.getInstance("X.509")
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val sigList: List<ByteArray>
+            var rotationNote = ""
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val si = pkg?.signingInfo
-                val sigs = if (si?.hasMultipleSigners() == true) si.apkContentsSigners else si?.signingCertificateHistory
-                sigs?.firstOrNull()?.toByteArray()
+                if (si?.hasMultipleSigners() == true) {
+                    sigList = si.apkContentsSigners?.map { it.toByteArray() }.orEmpty()
+                } else {
+                    val history = si?.signingCertificateHistory.orEmpty()
+                    if (history.size > 1) {
+                        rotationNote = " (Rotasi v3: ${history.size} cert, aktif terbaru)"
+                    }
+                    // lastOrNull() is the CURRENT active signing certificate after APK v3 key rotation
+                    sigList = listOfNotNull(history.lastOrNull()?.toByteArray())
+                }
             } else {
                 @Suppress("DEPRECATION")
-                pkg?.signatures?.firstOrNull()?.toByteArray()
+                sigList = pkg?.signatures?.map { it.toByteArray() }.orEmpty()
             }
-            if (sigBytes != null) {
-                val digest = MessageDigest.getInstance("SHA-256").digest(sigBytes)
-                sha256 = digest.joinToString(":") { "%02X".format(it) }
-                val cf = CertificateFactory.getInstance("X.509")
-                val cert = cf.generateCertificate(ByteArrayInputStream(sigBytes)) as? X509Certificate
-                if (cert != null) {
-                    issuer = cert.subjectX500Principal?.name.orEmpty().ifBlank { "—" }
-                    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-                    validity = "${sdf.format(cert.notBefore)} s/d ${sdf.format(cert.notAfter)}"
+
+            if (sigList.isNotEmpty()) {
+                val multi = sigList.size > 1
+                val shaLines = mutableListOf<String>()
+                val issuerLines = mutableListOf<String>()
+                val validityLines = mutableListOf<String>()
+                sigList.forEachIndexed { idx, sigBytes ->
+                    val prefix = if (multi) "[${idx + 1}] " else ""
+                    val digest = MessageDigest.getInstance("SHA-256").digest(sigBytes)
+                    shaLines += prefix + digest.joinToString(":") { "%02X".format(it) }
+                    val cert = cf.generateCertificate(ByteArrayInputStream(sigBytes)) as? X509Certificate
+                    if (cert != null) {
+                        val iss = cert.issuerX500Principal?.name.orEmpty().ifBlank { "—" }
+                        val subj = cert.subjectX500Principal?.name.orEmpty().ifBlank { "—" }
+                        issuerLines += prefix + if (iss == subj) iss else "$iss (Subject: $subj)"
+                        validityLines += prefix + "${sdf.format(cert.notBefore)} s/d ${sdf.format(cert.notAfter)}$rotationNote"
+                    }
                 }
+                sha256 = shaLines.joinToString("\n").ifBlank { "—" }
+                issuer = issuerLines.joinToString("\n").ifBlank { "—" }
+                validity = validityLines.joinToString("\n").ifBlank { "—" }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
         }
 
         // Permissions granted vs denied
@@ -155,12 +213,55 @@ object AppInspectorProbe {
         val rcvs = pkg?.receivers?.map { it.name.removePrefix(summary.packageName) }.orEmpty()
         val prvs = pkg?.providers?.map { it.name.removePrefix(summary.packageName) }.orEmpty()
 
-        val nativeLibs = runCatching {
+        // Enumerate native libs from nativeLibraryDir, falling back to ZipFile scan of base + split APKs
+        // when extractNativeLibs="false" leaves nativeLibraryDir empty.
+        val nativeLibs = try {
             val dir = ai?.nativeLibraryDir?.let { File(it) }
-            if (dir != null && dir.exists() && dir.isDirectory) {
-                dir.listFiles()?.map { "${it.name} (${DeviceInfoShell.formatBytes(it.length())})" }?.sorted().orEmpty()
+            val extracted = if (dir != null && dir.exists() && dir.isDirectory) {
+                dir.listFiles()
+                    ?.filter { it.isFile && it.name.endsWith(".so", ignoreCase = true) }
+                    ?.map { "${it.name} (${DeviceInfoShell.formatBytes(it.length())})" }
+                    ?.sorted()
+                    .orEmpty()
             } else emptyList()
-        }.getOrDefault(emptyList())
+
+            if (extracted.isNotEmpty()) {
+                extracted
+            } else {
+                val apkPaths = buildList {
+                    ai?.sourceDir?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    ai?.splitSourceDirs?.forEach { if (!it.isNullOrBlank()) add(it) }
+                }
+                val fromZip = linkedSetOf<String>()
+                for (apkPath in apkPaths) {
+                    val apkFile = File(apkPath)
+                    if (!apkFile.isFile || !apkFile.canRead()) continue
+                    try {
+                        ZipFile(apkFile).use { zip ->
+                            val entries = zip.entries()
+                            while (entries.hasMoreElements()) {
+                                val entry = entries.nextElement()
+                                val name = entry.name
+                                if (name.startsWith("lib/") && name.endsWith(".so", ignoreCase = true) && !entry.isDirectory) {
+                                    val rel = name.removePrefix("lib/")
+                                    val sizeBytes = if (entry.size >= 0L) entry.size else entry.compressedSize
+                                    val sizeText = if (sizeBytes >= 0L) DeviceInfoShell.formatBytes(sizeBytes) else "ukuran ?"
+                                    fromZip += "$rel ($sizeText)"
+                                }
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                    }
+                }
+                fromZip.sorted()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
 
         return AppDetailPayload(
             summary = summary,
@@ -178,5 +279,30 @@ object AppInspectorProbe {
             providers = prvs,
             nativeLibs = nativeLibs
         )
+    }
+
+    private fun mapInstallerLabel(pkgName: String?, isSystem: Boolean): String = when (pkgName) {
+        null, "" -> if (isSystem) "Pre-installed" else "Sideload"
+        "com.android.vending" -> "Google Play Store"
+        "com.aurora.store" -> "Aurora Store"
+        "org.fdroid.fdroid" -> "F-Droid"
+        "com.looker.droidify", "com.machiav3lli.fdroid" -> "Droid-ify / Neo Store"
+        "com.android.shell" -> "ADB Shell"
+        "com.google.android.packageinstaller" -> "Google Package Installer"
+        "com.android.packageinstaller" -> "Android Package Installer"
+        "com.xiaomi.mipicks", "com.xiaomi.discover" -> "Xiaomi GetApps"
+        "com.miui.packageinstaller" -> "MIUI Package Installer"
+        "com.sec.android.app.samsungapps" -> "Samsung Galaxy Store"
+        "com.samsung.android.packageinstaller" -> "Samsung Package Installer"
+        "com.huawei.appmarket" -> "Huawei AppGallery"
+        "com.heytap.market", "com.oppo.market" -> "OPPO / HeyTap Market"
+        "com.bbk.appstore", "com.vivo.appstore" -> "Vivo App Store"
+        "com.transsion.palm.store" -> "Palm Store (Transsion)"
+        "com.apkpure.aegon" -> "APKPure"
+        "com.amazon.venezia" -> "Amazon Appstore"
+        "com.github.android" -> "GitHub"
+        "org.telegram.messenger", "org.telegram.messenger.web" -> "Telegram"
+        "dev.imranr.obtainium", "dev.imranr.obtainium.fdroid" -> "Obtainium"
+        else -> pkgName
     }
 }

@@ -7,9 +7,11 @@ import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -35,15 +37,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.feature.deviceinfo.model.DetailSheetItem
 import com.noir.lynx.feature.deviceinfo.model.DetailSheetPayload
+import java.util.Locale
 
 enum class M3GroupPosition { SINGLE, FIRST, MIDDLE, LAST }
+
+enum class StatusTone { SAFE, WARN, DANGER, NEUTRAL }
 
 private val SHAPE_SINGLE = RoundedCornerShape(20.dp)
 private val SHAPE_FIRST = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
@@ -55,6 +64,24 @@ fun m3RowShape(pos: M3GroupPosition): Shape = when (pos) {
     M3GroupPosition.FIRST -> SHAPE_FIRST
     M3GroupPosition.MIDDLE -> SHAPE_MIDDLE
     M3GroupPosition.LAST -> SHAPE_LAST
+}
+
+fun positionForIndex(index: Int, total: Int): M3GroupPosition = when {
+    total <= 1 -> M3GroupPosition.SINGLE
+    index == 0 -> M3GroupPosition.FIRST
+    index == total - 1 -> M3GroupPosition.LAST
+    else -> M3GroupPosition.MIDDLE
+}
+
+/**
+ * Tokenized keyword matcher: every whitespace-separated keyword must appear in at least
+ * one of the supplied fields (order-independent).
+ */
+internal fun matchesQueryTokens(query: String, vararg fields: String): Boolean {
+    val tokens = query.trim().lowercase(Locale.ROOT).split(Regex("\\s+")).filter { it.isNotBlank() }
+    if (tokens.isEmpty()) return true
+    val combined = fields.joinToString(" ") { it.lowercase(Locale.ROOT) }
+    return tokens.all { combined.contains(it) }
 }
 
 private const val MAX_CLIPBOARD_BYTES = 512 * 1024
@@ -90,36 +117,83 @@ fun copyToClipboard(
 }
 
 @Composable
+fun M3StatusBadge(
+    text: String,
+    tone: StatusTone,
+    modifier: Modifier = Modifier
+) {
+    val semantic = LocalLynxSemanticColors.current
+    val bg = when (tone) {
+        StatusTone.SAFE -> semantic.safeContainer
+        StatusTone.WARN -> semantic.warnContainer
+        StatusTone.DANGER -> semantic.dangerContainer
+        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val fg = when (tone) {
+        StatusTone.SAFE -> semantic.onSafeContainer
+        StatusTone.WARN -> semantic.onWarnContainer
+        StatusTone.DANGER -> semantic.onDangerContainer
+        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Text(
+        text = text,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = fg,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .background(bg, CircleShape)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+    )
+}
+
+@Composable
 fun M3SectionHeader(
     title: String,
     badge: String? = null,
+    hint: String? = null,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(
-            text = title,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            letterSpacing = 0.2.sp,
-            modifier = Modifier.weight(1f, fill = false)
-        )
-        if (!badge.isNullOrBlank()) {
-            Spacer(Modifier.width(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Text(
-                text = badge,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                text = title,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                letterSpacing = 0.2.sp,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (!badge.isNullOrBlank()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = badge,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
+        }
+        if (!hint.isNullOrBlank()) {
+            Text(
+                text = hint,
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -128,6 +202,7 @@ fun M3SectionHeader(
 /**
  * Atomic Material 3 Expressive Spec Row (1 Metric = 1 Clean Row, Zero Truncation).
  * - Copy to clipboard is strictly HOLD (long-press) to prevent accidental copies while scrolling/tapping.
+ * - Non-interactive rows omit tap ripple so users clearly see which rows can be tapped.
  * - Sensitive fields are masked/blurred by default; tap once to reveal, tap again to hide.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -141,6 +216,9 @@ fun M3AtomicSpecRow(
     forceStacked: Boolean = false,
     sensitive: Boolean = false,
     globalPrivacyShield: Boolean = false,
+    badgeText: String? = null,
+    badgeTone: StatusTone = StatusTone.NEUTRAL,
+    hint: String? = null,
     onCopied: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -150,12 +228,13 @@ fun M3AtomicSpecRow(
     var revealed by remember(label, globalPrivacyShield) { mutableStateOf(false) }
     val isMasked = isSensitiveValue && (globalPrivacyShield || !revealed)
     val displayVal = if (isMasked) "••••••••••••" else safeVal
-    val stacked = forceStacked || displayVal.length > 24 || (label.length + displayVal.length) > 40 || displayVal.contains('\n')
+    val stacked = forceStacked || displayVal.length > 24 || (label.length + displayVal.length) > 38 || displayVal.contains('\n')
 
     val shape = m3RowShape(position)
     val valueModifier = if (isMasked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         Modifier.blur(5.dp)
     } else Modifier
+    val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = Modifier
@@ -163,12 +242,17 @@ fun M3AtomicSpecRow(
             .padding(horizontal = 16.dp, vertical = 1.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer, shape)
+            .semantics {
+                if (isMasked) contentDescription = "$label, disembunyikan"
+            }
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = if (isSensitiveValue) LocalIndication.current else null,
                 onClick = {
                     if (isSensitiveValue) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (globalPrivacyShield) {
-                            onCopied(localizeUiText(context, "Nonaktifkan Privacy Shield (ikon perisai) untuk melihat"))
+                            onCopied(localizeUiText(context, "Nonaktifkan Sensor Layar (ikon perisai) untuk melihat"))
                         } else {
                             revealed = !revealed
                         }
@@ -179,52 +263,68 @@ fun M3AtomicSpecRow(
                     if (isMasked) {
                         onCopied(localizeUiText(context, "Ketuk dulu untuk membuka data sebelum menyalin"))
                     } else {
-                        copyToClipboard(context, label, safeVal, onCopied)
+                        copyToClipboard(context, label, safeVal, onCopied, sensitive = isSensitiveValue)
                     }
                 }
             )
     ) {
         if (!stacked) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
-                    .padding(horizontal = 16.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = label,
-                    fontSize = 12.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 12.dp)
-                )
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = displayVal,
-                        fontSize = if (mono) 12.5.sp else 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = if (mono || isMasked) FontFamily.Monospace else FontFamily.Default,
-                        color = when {
-                            isMasked -> MaterialTheme.colorScheme.onSurfaceVariant
-                            safeVal == "—" -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f)
-                            isDanger -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
-                        textAlign = TextAlign.End,
-                        modifier = valueModifier
+                        text = label,
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f, fill = false).padding(end = 10.dp)
                     )
-                    if (isSensitiveValue) {
-                        Icon(
-                            imageVector = if (isMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = if (isMasked) "Tampilkan" else "Sembunyikan",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = displayVal,
+                            fontSize = if (mono) 12.5.sp else 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = if (mono || isMasked) FontFamily.Monospace else FontFamily.Default,
+                            color = when {
+                                isMasked -> MaterialTheme.colorScheme.onSurfaceVariant
+                                safeVal == "—" -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f)
+                                isDanger -> MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                            textAlign = TextAlign.End,
+                            modifier = valueModifier
                         )
+                        if (!badgeText.isNullOrBlank()) {
+                            M3StatusBadge(text = badgeText, tone = badgeTone)
+                        }
+                        if (isSensitiveValue) {
+                            Icon(
+                                imageVector = if (isMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (isMasked) "Tampilkan" else "Sembunyikan",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
+                }
+                if (!hint.isNullOrBlank()) {
+                    Text(
+                        text = hint,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                    )
                 }
             }
         } else {
@@ -232,7 +332,7 @@ fun M3AtomicSpecRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 52.dp)
-                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
@@ -243,15 +343,24 @@ fun M3AtomicSpecRow(
                     Text(
                         text = label,
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
-                    if (isSensitiveValue) {
-                        Icon(
-                            imageVector = if (isMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = if (isMasked) "Tampilkan" else "Sembunyikan",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (!badgeText.isNullOrBlank()) {
+                            M3StatusBadge(text = badgeText, tone = badgeTone)
+                        }
+                        if (isSensitiveValue) {
+                            Icon(
+                                imageVector = if (isMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (isMasked) "Tampilkan" else "Sembunyikan",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
                 Text(
@@ -269,6 +378,14 @@ fun M3AtomicSpecRow(
                     softWrap = true,
                     modifier = valueModifier
                 )
+                if (!hint.isNullOrBlank()) {
+                    Text(
+                        text = hint,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                    )
+                }
             }
         }
     }
@@ -334,6 +451,9 @@ fun M3DrillDownRow(
     subtitle: String,
     trailingText: String,
     position: M3GroupPosition,
+    enabled: Boolean = true,
+    badgeText: String? = null,
+    badgeTone: StatusTone = StatusTone.NEUTRAL,
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -344,10 +464,16 @@ fun M3DrillDownRow(
             .padding(horizontal = 16.dp, vertical = 1.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer, shape)
-            .clickable {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
+            .then(
+                if (enabled) {
+                    Modifier.clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClick()
+                    }
+                } else {
+                    Modifier
+                }
+            )
     ) {
         Row(
             modifier = Modifier
@@ -361,20 +487,29 @@ fun M3DrillDownRow(
                 modifier = Modifier
                     .weight(1f)
                     .padding(end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Text(
-                    text = title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (!badgeText.isNullOrBlank()) {
+                        M3StatusBadge(text = badgeText, tone = badgeTone)
+                    }
+                }
                 if (subtitle.isNotBlank()) {
                     Text(
                         text = subtitle,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.72f),
                         softWrap = true
                     )
                 }
@@ -388,15 +523,17 @@ fun M3DrillDownRow(
                         text = trailingText,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
                     )
                 }
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
+                if (enabled) {
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
@@ -413,6 +550,7 @@ fun M3BentoQuickTile(
 ) {
     Surface(
         modifier = modifier
+            .defaultMinSize(minHeight = 92.dp)
             .clip(shape)
             .clickable(onClick = onClick),
         shape = shape,
@@ -421,7 +559,7 @@ fun M3BentoQuickTile(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -458,12 +596,10 @@ fun M3DetailBottomSheet(
     val context = LocalContext.current
     var query by remember(payload) { mutableStateOf("") }
     val filtered = remember(payload, query) {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) payload.items
-        else payload.items.filter {
-            it.label.lowercase().contains(q) || it.value.lowercase().contains(q) || it.tag.lowercase().contains(q)
-        }
+        if (query.isBlank()) payload.items
+        else payload.items.filter { matchesQueryTokens(query, it.label, it.value, it.tag) }
     }
+    val semantic = LocalLynxSemanticColors.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -499,12 +635,15 @@ fun M3DetailBottomSheet(
                         )
                     }
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Tutup")
                 }
             }
 
-            if (payload.searchable) {
+            if (payload.searchable && payload.items.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = query,
@@ -538,9 +677,14 @@ fun M3DetailBottomSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Tidak ada data yang cocok.",
+                        text = if (payload.items.isEmpty()) {
+                            "Data tidak tersedia atau tidak diekspos oleh sistem perangkat ini."
+                        } else {
+                            "Tidak ada data yang cocok."
+                        },
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
             } else {
@@ -549,21 +693,27 @@ fun M3DetailBottomSheet(
                     contentPadding = PaddingValues(bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    itemsIndexed(filtered) { idx, item ->
-                        val pos = when {
-                            filtered.size == 1 -> M3GroupPosition.SINGLE
-                            idx == 0 -> M3GroupPosition.FIRST
-                            idx == filtered.lastIndex -> M3GroupPosition.LAST
-                            else -> M3GroupPosition.MIDDLE
-                        }
-                        val rowShape = m3RowShape(pos)
+                    itemsIndexed(
+                        items = filtered,
+                        key = { idx, item -> "${idx}_${item.label}_${item.tag}_${item.value.hashCode()}" }
+                    ) { idx, item ->
+                        val rowShape = m3RowShape(positionForIndex(idx, filtered.size))
                         val sheetHaptic = LocalHapticFeedback.current
+                        val rowInteraction = remember { MutableInteractionSource() }
+                        val tagColor = when (item.tag.uppercase(Locale.ROOT)) {
+                            "PANAS", "DANGER", "KRITIS", "TIDAK DIIZINKAN" -> MaterialTheme.colorScheme.error
+                            "WASPADA", "WARN", "SEDANG" -> semantic.warn
+                            "AMAN", "NORMAL", "DIIZINKAN", "OK" -> semantic.safe
+                            else -> MaterialTheme.colorScheme.primary
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(rowShape)
                                 .background(MaterialTheme.colorScheme.surfaceContainer, rowShape)
                                 .combinedClickable(
+                                    interactionSource = rowInteraction,
+                                    indication = null,
                                     onClick = {},
                                     onLongClick = {
                                         sheetHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -596,7 +746,7 @@ fun M3DetailBottomSheet(
                                             text = item.tag,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = tagColor
                                         )
                                     }
                                 }

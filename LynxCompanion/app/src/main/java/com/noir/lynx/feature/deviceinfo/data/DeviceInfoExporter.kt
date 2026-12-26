@@ -19,11 +19,12 @@ data class DeviceExportOptions(
 
 /**
  * Exhaustive, hardware-accurate 10-tab Device Passport exporter (Markdown & JSON)
- * with explicit opt-in control for sensitive personal/device identifiers.
+ * with explicit opt-in control for sensitive personal/device identifiers and consistent redaction.
  */
 object DeviceInfoExporter {
 
-    private const val REDACTED = "[DISENSOR]"
+    private const val REDACTED_ID = "[DISENSOR]"
+    private const val REDACTED_EN = "[REDACTED]"
 
     private val SENSITIVE_CMDLINE_REGEX = Regex(
         """\b(androidboot\.serialno|androidboot\.em\.did|androidboot\.chipid|androidboot\.wifimac|androidboot\.btmac|serialno|chipid|macaddr|btaddr|wifiaddr|imei|imsi|iccid)=([^\s]+)""",
@@ -70,7 +71,7 @@ object DeviceInfoExporter {
         options: DeviceExportOptions,
         warnings: List<String> = emptyList()
     ): String {
-        val redacted = if (options.english) "[REDACTED]" else REDACTED
+        val redacted = if (options.english) REDACTED_EN else REDACTED_ID
         val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(Date())
         val sens: (String) -> String = { v ->
             val trimmed = v.trim()
@@ -107,6 +108,7 @@ object DeviceInfoExporter {
             put("meta", JSONObject().apply {
                 put("generator", "Lynx Device Passport (Full 10-Tab Audit)")
                 put("exportedAt", ts)
+                put("language", if (opt.english) "en" else "id")
                 put("redactionMode", if (opt.includeSensitive) "full_sensitive" else "redacted_safe")
                 put("includeSensitive", opt.includeSensitive)
                 put("includeApps", opt.includeApps)
@@ -176,7 +178,12 @@ object DeviceInfoExporter {
                     put("verifiedBootState", ig.verifiedBootState)
                     put("environment", "${ig.environmentState}: ${ig.environmentLabel}")
                     put("environmentSignals", JSONArray(if (opt.includeSensitive) ig.environmentSignals else emptyList<String>()))
-                    put("diagnosis", if (opt.includeSensitive) ig.diagnosis else "Ringkasan forensik disembunyikan pada mode aman ($redacted).")
+                    put(
+                        "diagnosis",
+                        if (opt.includeSensitive) ig.diagnosis
+                        else if (opt.english) "Forensic summary hidden in safe mode ($redacted)."
+                        else "Ringkasan forensik disembunyikan pada mode aman ($redacted)."
+                    )
                     put("forensics", JSONArray().apply {
                         ig.forensicItems.forEach { fi ->
                             val outVal = if (!opt.includeSensitive && SENSITIVE_FORENSIC_LABEL_REGEX.containsMatchIn(fi.label)) redacted else fi.value
@@ -206,14 +213,14 @@ object DeviceInfoExporter {
                 put("selinuxMode", sy.selinuxMode)
                 put("verifiedBootState", sy.verifiedBootState)
                 put("dmVerityMode", sy.dmVerityMode)
-                put("vbmetaDigest", sy.vbmetaDigest)
+                put("vbmetaDigest", sens(sy.vbmetaDigest))
                 put("bootloaderFrpStatus", sy.bootloaderFrpStatus)
                 put("debuggingRisk", sy.debuggingRiskSummary)
                 put("gkiKmiStatus", sy.gkiKmiStatus)
                 put("kernelPageSize", sy.kernelPageSize)
                 put("kernelMitigations", sy.kernelMitigations)
                 put("schedulerAndTcp", sy.schedulerAndTcp)
-                put("rootEnvironment", sy.rootEnvironment)
+                put("rootEnvironment", if (opt.includeSensitive) sy.rootEnvironment else redacted)
                 put("busybox", sy.busyboxInfo)
                 put("javaVm", sy.javaVm)
                 put("gmsVersion", sy.gmsVersion)
@@ -533,7 +540,7 @@ object DeviceInfoExporter {
                     put("radioDetail", cn.cellRadioDetail)
                     put("volteVowifi", cn.volteVowifiStatus)
                     put("signalStrength", cn.cellSignalStrength)
-                    put("simSlots", JSONArray(cn.simSlotsDetail.map { sens(it) }))
+                    put("simSlots", JSONArray(cn.simSlotsDetail.map { sanitizeSimSlotEntry(it, opt, redacted) }))
                 })
                 put("bluetooth", JSONObject().apply {
                     put("state", cn.bluetoothState)
@@ -604,6 +611,10 @@ object DeviceInfoExporter {
         sens: (String) -> String,
         warnings: List<String>
     ): String = buildString(16384) {
+        val en = opt.english
+        fun t(idText: String, enText: String) = if (en) enText else idText
+        fun codeSafe(v: String): String = if (v.isBlank() || v == "—" || v == redacted) v else "`$v`"
+
         val id = s.identity
         val sy = s.system
         val sg = s.socGpu
@@ -623,57 +634,62 @@ object DeviceInfoExporter {
             append('\n')
         }
 
-        appendLine("# Lynx Device Passport (Audit Lengkap 10-Tab)")
-        appendLine("> Diekspor: `$ts` · Data Sensitif: **${if (opt.includeSensitive) "DISERTAKAN (LENGKAP)" else "DISENSOR (AMAN)"}**")
+        appendLine(t("# Lynx Device Passport (Audit Lengkap 10-Tab)", "# Lynx Device Passport (Full 10-Tab Audit)"))
+        val modeLbl = if (opt.includeSensitive) t("DISERTAKAN (LENGKAP)", "INCLUDED (FULL)") else t("DISENSOR (AMAN)", "REDACTED (SAFE)")
+        appendLine("> ${t("Diekspor", "Exported")}: `$ts` · ${t("Data Sensitif", "Sensitive Data")}: **$modeLbl**")
         if (warnings.isNotEmpty()) {
-            appendLine("> Catatan Kelengkapan: " + warnings.joinToString(" | "))
+            appendLine("> ${t("Catatan Kelengkapan", "Completeness Notes")}: " + warnings.joinToString(" | "))
         }
         appendLine()
 
         // 1. IDENTITAS
-        appendLine("## 1. Identitas & Integritas Perangkat")
-        kv("Pabrikan / Merek", "${id.manufacturer} / ${id.brand}")
-        kv("Model & Kode Perangkat", "${id.model} (`${id.deviceCodename}` · `${id.product}`)")
+        appendLine(t("## 1. Ringkasan & Identitas Perangkat", "## 1. Device Summary & Identity"))
+        kv(t("Pabrikan / Merek", "Manufacturer / Brand"), "${id.manufacturer} / ${id.brand}")
+        kv(t("Model & Kode Perangkat", "Model & Codename"), "${id.model} (`${id.deviceCodename}` · `${id.product}`)")
         kv("Board / Hardware", "${id.board} / ${id.hardware}")
-        kv("Versi Kernel", id.kernelVersion, mono = true)
-        kv("SoC Ground Truth", "${id.socGroundTruth}${if (id.isSpoofed) " ⚠️ SPOOF TERDETEKSI" else ""}", mono = true)
-        kv("Node Verifikasi Kernel", id.socGroundTruthPath, mono = true)
-        kv("SoC Properti Sistem", id.socReportedProp)
+        kv(t("Versi Kernel", "Kernel Version"), id.kernelVersion, mono = true)
+        kv("SoC Ground Truth", "${id.socGroundTruth}${if (id.isSpoofed) t(" ⚠️ SPOOF TERDETEKSI", " ⚠️ SPOOF DETECTED") else ""}", mono = true)
+        kv(t("Node Verifikasi Kernel", "Kernel Verification Node"), id.socGroundTruthPath, mono = true)
+        kv(t("SoC Properti Sistem", "System Prop SoC"), id.socReportedProp)
         if (id.isSpoofed) {
-            kv("Alasan Spoof", id.spoofReason)
-            kv("Modul Terduga", id.spoofSuspectModules)
+            kv(t("Alasan Spoof", "Spoof Reason"), id.spoofReason)
+            kv(t("Modul Terduga", "Suspect Modules"), if (opt.includeSensitive) id.spoofSuspectModules else redacted)
         }
-        kv("Rilis Android Awal", id.firstApiLevel)
-        kv("Lingkungan Root", id.rootEnvironment)
+        kv(t("Rilis Android Awal", "Initial Android Release"), id.firstApiLevel)
+        kv(t("Lingkungan Root", "Root Environment"), if (opt.includeSensitive) id.rootEnvironment else redacted)
         kv("SELinux Mode", id.selinuxMode)
         kv("Build Fingerprint", id.buildFingerprint, mono = true)
 
-        appendLine("\n### Data Pribadi & Identitas Sensitif")
+        appendLine(t("\n### Identitas Pribadi & Telekomunikasi", "\n### Personal & Telecom Identifiers"))
         kv("IMEI 1", sens(id.imei1), mono = true)
         kv("IMEI 2", sens(id.imei2), mono = true)
         kv("IMSI", sens(id.imsi), mono = true)
-        kv("ICCID (Serial SIM)", sens(id.iccid), mono = true)
-        kv("Nomor Telepon (MSISDN)", sens(id.phoneNumber), mono = true)
+        kv(t("ICCID (Serial SIM)", "ICCID (SIM Serial)"), sens(id.iccid), mono = true)
+        kv(t("Nomor Telepon (MSISDN)", "Phone Number (MSISDN)"), sens(id.phoneNumber), mono = true)
         kv("Android ID (SSAID)", sens(id.androidIdSsaid), mono = true)
         kv("GSF ID", sens(id.gsfIdReal), mono = true)
         kv("Hardware Serial", sens(id.hardwareSerial), mono = true)
         kv("SoC Chip Die ID", sens(id.chipDieId), mono = true)
         kv("Bluetooth MAC", sens(id.bluetoothMac), mono = true)
         kv("Widevine Unique ID", sens(id.widevineDeviceId), mono = true)
-        if (isPublicIpValid(id.publicIpInfo)) kv("IP Publik (WAN) & ISP", sens(id.publicIpInfo), mono = true)
+        if (isPublicIpValid(id.publicIpInfo)) kv(t("IP Publik (WAN) & ISP", "Public IP (WAN) & ISP"), sens(id.publicIpInfo), mono = true)
 
         if (s.playIntegrity.isChecked) {
             val ig = s.playIntegrity
             appendLine("\n### Key Attestation & Google CRL")
             kv("Security Level", ig.securityLevel)
             kv("Keybox / CRL", "${ig.keyboxState} (${ig.keyboxLabel}) · ${ig.crlStatus}")
-            if (ig.crlRevokedSerial.isNotBlank()) kv("Serial CRL Dicabut", sens(ig.crlRevokedSerial), mono = true)
+            if (ig.crlRevokedSerial.isNotBlank()) kv(t("Serial CRL Dicabut", "Revoked CRL Serial"), sens(ig.crlRevokedSerial), mono = true)
             kv("Root of Trust", "${ig.rootOfTrustState} (${ig.rootOfTrustLabel}) · locked=${ig.deviceLocked ?: "—"} · ${ig.verifiedBootState}")
-            kv("Lingkungan", "${ig.environmentState} (${ig.environmentLabel})")
-            if (opt.includeSensitive && ig.environmentSignals.isNotEmpty()) kv("Sinyal Stealth", ig.environmentSignals.joinToString(", "))
-            kv("Diagnosis", if (opt.includeSensitive) ig.diagnosis else "Ringkasan forensik disembunyikan pada mode aman ($redacted).")
+            kv(t("Lingkungan", "Environment"), "${ig.environmentState} (${ig.environmentLabel})")
+            if (opt.includeSensitive && ig.environmentSignals.isNotEmpty()) kv(t("Sinyal Stealth", "Stealth Signals"), ig.environmentSignals.joinToString(", "))
+            kv(
+                t("Diagnosis", "Diagnosis"),
+                if (opt.includeSensitive) ig.diagnosis
+                else t("Ringkasan forensik disembunyikan pada mode aman ($redacted).", "Forensic summary hidden in safe mode ($redacted).")
+            )
             if (ig.forensicItems.isNotEmpty()) {
-                appendLine("\n#### Detail Forensik Key Attestation")
+                appendLine(t("\n#### Detail Forensik Key Attestation", "\n#### Key Attestation Forensic Details"))
                 ig.forensicItems.forEach { fi ->
                     val outVal = if (!opt.includeSensitive && SENSITIVE_FORENSIC_LABEL_REGEX.containsMatchIn(fi.label)) redacted else fi.value
                     kv(fi.label, outVal)
@@ -681,12 +697,12 @@ object DeviceInfoExporter {
             }
         } else {
             appendLine("\n### Key Attestation & Google CRL")
-            kv("Status", "Belum dijalankan (on-demand)")
+            kv("Status", t("Belum dijalankan (on-demand)", "Not run yet (on-demand)"))
         }
 
-        // 2. SISTEM
+        // 2. SISTEM & KEAMANAN
         if (sy.androidVersion.isNotBlank()) {
-            appendLine("\n## 2. Sistem Operasi, Kernel & Runtime")
+            appendLine(t("\n## 2. Sistem Operasi, Keamanan & Kernel", "\n## 2. OS, Security & Kernel"))
             kv("Android / API", "${sy.androidVersion} (${sy.apiLevel})")
             kv("Security Patch", sy.securityPatch)
             kv("Build", "${sy.buildId} · ${sy.buildType} · ${sy.buildTags} · ${sy.buildIncremental} (${sy.buildDate})")
@@ -694,22 +710,22 @@ object DeviceInfoExporter {
             kv("Bootloader", sy.bootloader, mono = true)
             kv("Active Slot & Dynamic Partitions", "${sy.activeSlot} · ${sy.dynamicPartitions}")
             kv("Project Treble / GSI", "${sy.trebleVndk} · ${sy.trebleGsiRecommendation}")
-            kv("Enkripsi Storage", sy.encryptionState)
-            kv("Bahasa & Zona Waktu", sy.languageTimezone)
+            kv(t("Enkripsi Storage", "Storage Encryption"), sy.encryptionState)
+            kv(t("Bahasa & Zona Waktu", "Language & Timezone"), sy.languageTimezone)
             kv("Kernel Linux", sy.kernelVersionFull, mono = true)
             kv("Verified Boot / DM-Verity", "${sy.verifiedBootState} · ${sy.dmVerityMode}")
-            kv("AVB VBMeta Digest", sy.vbmetaDigest, mono = true)
+            kv("AVB VBMeta Digest", sens(sy.vbmetaDigest), mono = true)
             kv("Bootloader & FRP", sy.bootloaderFrpStatus, mono = true)
-            kv("Audit Debugging", sy.debuggingRiskSummary)
+            kv(t("Audit Debugging", "Debugging Audit"), sy.debuggingRiskSummary)
             kv("GKI / KMI & Page Size", "${sy.gkiKmiStatus} · ${sy.kernelPageSize}")
-            kv("Mitigasi Kernel", sy.kernelMitigations, mono = true)
+            kv(t("Mitigasi Kernel", "Kernel Mitigations"), sy.kernelMitigations, mono = true)
             kv("Scheduler & TCP", sy.schedulerAndTcp, mono = true)
             kv("BusyBox / Java VM", "${sy.busyboxInfo} · ${sy.javaVm}")
             kv("GMS / WebView", "${sy.gmsVersion} · ${sy.webviewVersion}")
             kv("Mainline & APEX", sy.mainlineAndApex)
             kv("SSL / CA Certs", "${sy.sslVersion} · ${sy.caCertificatesSummary}")
             kv("Uptime & Deep Sleep", sy.uptimeAndDeepSleep)
-            kv("tzdata & Font Sistem", sy.tzdataAndFonts)
+            kv(t("tzdata & Font Sistem", "tzdata & System Fonts"), sy.tzdataAndFonts)
             kv("Kernel Command Line", sanitizeCmdline(sy.kernelCmdline, opt, redacted), mono = true)
             if (sy.modulePropOverrides.isNotEmpty()) {
                 appendLine("\n### Root Module system.prop Overrides (${sy.modulePropOverrides.size})")
@@ -727,14 +743,14 @@ object DeviceInfoExporter {
 
         // 3. SoC & GPU
         if (sg.socName.isNotBlank() || sg.clusters.isNotEmpty()) {
-            appendLine("\n## 3. SoC, CPU OPP & GPU Stack")
-            kv("Chipset / Vendor / Board", "${sg.socName} · ${sg.socVendor} · ${sg.boardPlatform}")
-            kv("Total Core & ABI", "${sg.cpuCoresTotal} Core · ${sg.supportedAbis.joinToString(", ")}")
+            appendLine(t("\n## 3. SoC, CPU OPP & GPU Stack", "\n## 3. SoC, CPU OPP & GPU Stack"))
+            kv(t("Chipset / Vendor / Board", "Chipset / Vendor / Board"), "${sg.socName} · ${sg.socVendor} · ${sg.boardPlatform}")
+            kv(t("Total Core & ABI", "Total Cores & ABIs"), "${sg.cpuCoresTotal} Core · ${sg.supportedAbis.joinToString(", ")}")
             if (sg.isaExtensions.isNotEmpty()) kv("ISA Extensions", sg.isaExtensions.joinToString(", "), mono = true)
             sg.clusters.forEach { cl ->
                 appendLine("\n### ${cl.name} (${cl.coreArchitecture} · Core ${cl.affectedCpus})")
-                kv("Rentang & Governor", "${cl.minMhz}–${cl.maxMhz} MHz · Gov `${cl.governor}` · Cache: ${cl.cacheSummary}")
-                kv("Sumber Voltase", cl.voltageSource, mono = true)
+                kv(t("Rentang & Governor", "Range & Governor"), "${cl.minMhz}–${cl.maxMhz} MHz · Gov `${cl.governor}` · Cache: ${cl.cacheSummary}")
+                kv(t("Sumber Voltase", "Voltage Source"), cl.voltageSource, mono = true)
                 if (cl.steps.isNotEmpty()) {
                     appendLine("- **OPP Steps**: " + cl.steps.joinToString(" | ") { st ->
                         val v = if (st.voltageMv != "—") " @ ${st.voltageMv}" else ""
@@ -745,7 +761,7 @@ object DeviceInfoExporter {
             if (sg.cciSteps.isNotEmpty()) {
                 kv("CCI Interconnect OPP", sg.cciSteps.joinToString(" | ") { "${it.freqMhz}MHz @ ${it.voltageMv}" }, mono = true)
             }
-            appendLine("\n### GPU & Grafis")
+            appendLine(t("\n### GPU & Grafis", "\n### GPU & Graphics"))
             kv("GPU Renderer & Vendor", "${sg.openGl.renderer} (${sg.openGl.vendor}) · Platform: ${sg.gpuPlatform}")
             kv("OpenGL ES / GLSL / EGL", "${sg.openGl.version} · ${sg.openGl.glslVersion} · ${sg.openGl.eglVersion}")
             kv("GL Limits", "MaxTex=${sg.openGl.maxTextureSize} · 3D=${sg.openGl.max3dTextureSize} · Viewport=${sg.openGl.maxViewportDims} · Ext=${sg.openGl.extensions.size}")
@@ -758,32 +774,32 @@ object DeviceInfoExporter {
             kv("Regulators & Cooling", "${sg.regulators.size} regulator rails · ${sg.coolingDevices.size} cooling devices")
         }
 
-        // 4. MEMORI & STORAGE
+        // 4. RAM & MEMORI
         if (m.totalRamReadable.isNotBlank()) {
-            appendLine("\n## 4. Memori (DRAM/ZRAM) & Penyimpanan (UFS/eMMC/SD)")
-            kv("RAM", "Kernel ${m.totalRamReadable} · Usable ${m.usableRamReadable} · Tersedia ${m.availableRamReadable}")
+            appendLine(t("\n## 4. RAM, Memori & Penyimpanan", "\n## 4. RAM, Memory & Storage"))
+            kv("RAM", "Kernel ${m.totalRamReadable} · Usable ${m.usableRamReadable} · ${t("Tersedia", "Available")} ${m.availableRamReadable}")
             kv("DRAM Chip", "${m.dramTypeInfo} (${m.dramProbeNode})")
-            kv("ZRAM & Swappiness", "${m.zramDisksize} · Algo ${m.zramAlgorithm} · Rasio ${m.zramCompressionRatio} · swappiness=${m.swappiness}")
-            kv("Storage Internal (/data)", "Total ${m.storageTotalReadable} · Terpakai ${m.storageUsedReadable} · Bebas ${m.storageFreeReadable}")
+            kv("ZRAM & Swappiness", "${m.zramDisksize} · Algo ${m.zramAlgorithm} · ${t("Rasio", "Ratio")} ${m.zramCompressionRatio} · swappiness=${m.swappiness}")
+            kv(t("Storage Internal (/data)", "Internal Storage (/data)"), "Total ${m.storageTotalReadable} · ${t("Terpakai", "Used")} ${m.storageUsedReadable} · ${t("Bebas", "Free")} ${m.storageFreeReadable}")
             kv("Flash IC & Interface", "${m.flashInterface} · ${m.flashVendorModel} · Flash ID: ${m.flashId}")
             kv("SCSI Info", m.scsiInfo)
             kv("I/O & Read-Ahead", "${m.ioScheduler} · Read-Ahead ${m.readAheadKb}")
             kv("UFS/eMMC Health", "LifeTime A: ${m.storageLifeA} · LifeTime B: ${m.storageLifeB} · Pre-EOL: ${m.storagePreEol}")
             kv("PSI & VM Tuning", "${m.psiSummary} · ${m.vmTuningSummary}", mono = true)
-            kv("Enkripsi / TRIM / Inodes", "${m.storageEncryptionDetail} · ${m.dataInodesSummary}")
-            kv("Kartu MicroSD Eksternal", m.externalSdCard)
+            kv(t("Enkripsi / TRIM / Inodes", "Encryption / TRIM / Inodes"), "${m.storageEncryptionDetail} · ${m.dataInodesSummary}")
+            kv(t("Kartu MicroSD Eksternal", "External MicroSD Card"), m.externalSdCard)
         }
 
         // 5. PARTISI & MOUNT
         if (pm.partitions.isNotEmpty() || pm.mounts.isNotEmpty()) {
-            appendLine("\n## 5. Partisi Blok & Mount Points")
-            kv("Ringkasan", "${pm.partitions.size} partisi blok · ${pm.mounts.size} mount points")
+            appendLine(t("\n## 5. Partisi Blok & Mount Points", "\n## 5. Block Partitions & Mount Points"))
+            kv(t("Ringkasan", "Summary"), "${pm.partitions.size} ${t("partisi blok", "block partitions")} · ${pm.mounts.size} mount points")
             if (pm.superBreakdown.isNotEmpty()) {
                 appendLine("\n### Dynamic super Breakdown")
                 pm.superBreakdown.forEach { appendLine("- `${it.label}`: ${it.value} (${it.tag})") }
             }
             if (pm.partitions.isNotEmpty()) {
-                appendLine("\n### Partisi Blok (${pm.partitions.size})")
+                appendLine(t("\n### Partisi Blok (${pm.partitions.size})", "\n### Block Partitions (${pm.partitions.size})"))
                 pm.partitions.forEach { pt ->
                     appendLine("- `${pt.name}` (${pt.sizeReadable}) · `${pt.blockDevice}` → `${pt.byNamePath}`")
                 }
@@ -798,26 +814,27 @@ object DeviceInfoExporter {
             if (primaryMounts.isNotEmpty()) {
                 val extraOverlay = (allPhys.size - primaryMounts.size).coerceAtLeast(0)
                 val suffix = if (extraOverlay > 0) " · +$extraOverlay bind/overlay library" else ""
-                appendLine("\n### Mount Points Fisik (${primaryMounts.size}$suffix)")
+                appendLine(t("\n### Mount Points Fisik (${primaryMounts.size}$suffix)", "\n### Physical Mount Points (${primaryMounts.size}$suffix)"))
                 primaryMounts.forEach { mt ->
-                    appendLine("- `${mt.mountPoint}` (${mt.fsType.uppercase()}, ${mt.accessMode}) ← `${mt.source}`")
+                    appendLine("- `${mt.mountPoint}` (${mt.fsType.uppercase(Locale.ROOT)}, ${mt.accessMode}) ← `${mt.source}`")
                 }
             }
         }
 
         // 6. DRIVERS & CHIP
         if (dr.touchChip.isNotBlank() || dr.i2cDevices.isNotEmpty() || dr.spiDevices.isNotEmpty() || dr.platformDrivers.isNotEmpty() || dr.kernelModules.isNotEmpty()) {
-            appendLine("\n## 6. Drivers & Chip Hardware")
+            appendLine(t("\n## 6. Drivers & Chip Hardware", "\n## 6. Hardware Drivers & Chips"))
             kv("Touchscreen IC", "${dr.touchChip} (${dr.touchNode})")
             kv("Audio Card & Smart Amp", "${dr.audioSoundCard} · ${dr.audioAmpChip}")
             kv("Fingerprint / Haptic / RTC", "${dr.fingerprintChip} · ${dr.hapticChip} · ${dr.rtcChip}")
-            kv("WLAN / BT / NFC / UWB / IR", "${dr.wlanBtChip} · NFC: ${dr.nfcChip} · UWB: ${if (dr.hasUwb) "Ya" else "Tidak"} · IR: ${if (dr.hasIrBlaster) "Ya" else "Tidak"}")
-            kv("Security HAL & Biometrik", "${dr.securityHalSummary} · ${dr.biometricDetail}")
+            val yesNo = { v: Boolean -> if (v) t("Ya", "Yes") else t("Tidak", "No") }
+            kv("WLAN / BT / NFC / UWB / IR", "${dr.wlanBtChip} · NFC: ${dr.nfcChip} · UWB: ${yesNo(dr.hasUwb)} · IR: ${yesNo(dr.hasIrBlaster)}")
+            kv(t("Security HAL & Biometrik", "Security HAL & Biometrics"), "${dr.securityHalSummary} · ${dr.biometricDetail}")
             kv("USB-C & HID", "${dr.usbTypeCPortInfo} · ${dr.externalPeripherals} · OEM: ${dr.oemProjectInfo}")
             kv("PMIC & Sub-PMIC", dr.pmicChip)
             kv("Charger / Charge Pump / PD", dr.chargerChip)
             kv("Fuel Gauge & USB", "${dr.fuelGaugeChip} · ${dr.usbSummary}")
-            kv("Ringkasan Bus", "I2C=${dr.i2cDevices.size} · SPI=${dr.spiDevices.size} · IIO=${dr.iioDevices.size} · Platform=${dr.platformDrivers.size} · Input=${dr.inputDevices.size} · USB=${dr.usbConnectedDevices.size} · PCIe/SDIO=${dr.pcieSdioDevices.size} · Modules=${dr.kernelModules.size}")
+            kv(t("Ringkasan Bus", "Bus Summary"), "I2C=${dr.i2cDevices.size} · SPI=${dr.spiDevices.size} · IIO=${dr.iioDevices.size} · Platform=${dr.platformDrivers.size} · Input=${dr.inputDevices.size} · USB=${dr.usbConnectedDevices.size} · PCIe/SDIO=${dr.pcieSdioDevices.size} · Modules=${dr.kernelModules.size}")
             if (dr.i2cDevices.isNotEmpty()) {
                 appendLine("\n### I2C Bus Devices (${dr.i2cDevices.size})")
                 dr.i2cDevices.forEach { appendLine("- `${it.busAddress}` **${it.name}** — ${it.detail}") }
@@ -835,7 +852,7 @@ object DeviceInfoExporter {
                 dr.inputDevices.forEach { appendLine("- **${it.name}** — ${it.detail}") }
             }
             if (dr.usbConnectedDevices.isNotEmpty()) {
-                appendLine("\n### Perangkat USB Tersambung (${dr.usbConnectedDevices.size})")
+                appendLine(t("\n### Perangkat USB Tersambung (${dr.usbConnectedDevices.size})", "\n### Connected USB Devices (${dr.usbConnectedDevices.size})"))
                 dr.usbConnectedDevices.forEach { appendLine("- **${it.name}** — ${it.detail}") }
             }
             if (dr.pcieSdioDevices.isNotEmpty()) {
@@ -848,19 +865,19 @@ object DeviceInfoExporter {
             }
         }
 
-        // 7. LAYAR & MEDIA
+        // 7. LAYAR, AUDIO & MEDIA
         if (dm.panelName.isNotBlank() || dm.resolutionPx.isNotBlank() || dm.codecs.isNotEmpty()) {
-            appendLine("\n## 7. Layar, Audio, DRM & Media Codecs")
+            appendLine(t("\n## 7. Layar, Audio, DRM & Media Codecs", "\n## 7. Display, Audio, DRM & Media Codecs"))
             kv("Panel LCM", "${dm.panelName} (`${dm.panelNode}`)")
-            kv("Resolusi & Dimensi", "${dm.resolutionPx} (${dm.resolutionDp}) · ${dm.diagonalAndMm} · ${dm.densityInfo} · ${dm.aspectRatio}")
-            kv("Refresh Rate", "${dm.currentRefreshHz} · Didukung: ${dm.supportedRefreshChips.joinToString(", ")}")
-            kv("HDR & Gamut Warna", "${dm.hdrAndColorChips.joinToString(", ")} · Luminance: ${dm.luminanceRange}")
+            kv(t("Resolusi & Dimensi", "Resolution & Dimensions"), "${dm.resolutionPx} (${dm.resolutionDp}) · ${dm.diagonalAndMm} · ${dm.densityInfo} · ${dm.aspectRatio}")
+            kv("Refresh Rate", "${dm.currentRefreshHz} · ${t("Didukung", "Supported")}: ${dm.supportedRefreshChips.joinToString(", ")}")
+            kv(t("HDR & Gamut Warna", "HDR & Color Gamut"), "${dm.hdrAndColorChips.joinToString(", ")} · Luminance: ${dm.luminanceRange}")
             kv("Cutout / Backlight / HWC", "${dm.cutoutInfo} · `${dm.backlightAndColorMode}` · ${dm.displayPipelineHwc}")
             kv("Audio ALSA & Latency", "${dm.soundCard} · ${dm.audioHardwareLatency}")
             if (dm.audioOutputRoutes.isNotEmpty()) kv("Audio Routes", dm.audioOutputRoutes.joinToString(", "))
             if (dm.audioCapabilities.isNotEmpty()) kv("Audio Caps", dm.audioCapabilities.joinToString(", "))
-            kv("Widevine DRM", "${dm.widevineLevel} · ${dm.widevineVendorVersion} · HDCP ${dm.widevineHdcp} · SysID `${sens(dm.widevineSystemId)}`")
-            kv("ClearKey & DRM Lain", "${dm.clearKeySupported} · ${dm.extraDrmSupport}")
+            kv("Widevine DRM", "${dm.widevineLevel} · ${dm.widevineVendorVersion} · HDCP ${dm.widevineHdcp} · SysID ${codeSafe(sens(dm.widevineSystemId))}")
+            kv(t("ClearKey & DRM Lain", "ClearKey & Other DRM"), "${dm.clearKeySupported} · ${dm.extraDrmSupport}")
             if (dm.videoDecodeMatrix.isNotEmpty()) kv("Hardware Decode Matrix", dm.videoDecodeMatrix.joinToString(", "))
             val hwCodecs = dm.codecs.filter { it.isHardware }
             kv("Total MediaCodecs", "${dm.codecs.size} total (${hwCodecs.size} Hardware Accelerated)")
@@ -872,14 +889,14 @@ object DeviceInfoExporter {
             }
         }
 
-        // 8. BATERAI
+        // 8. BATERAI & TERMAL
         if (b.status.isNotBlank() || b.levelPercent > 0 || b.powerSupplyNodes.isNotEmpty()) {
-            appendLine("\n## 8. Baterai & Telemetri Daya")
-            kv("Status & Level", "${b.levelPercent}% · ${b.status} · Kesehatan API: ${b.health}")
-            kv("Telemetri Live", "Suhu ${b.tempC} · Tegangan ${b.voltageMv} · Arus ${b.currentMa} · Daya ${b.livePowerWatts}")
-            kv("Pengisian & VBUS", "Sumber: ${b.chargeSource} · Protokol: ${b.fastChargeProtocol} · VBUS/IBUS: `${b.vbusIbusReading}`")
-            kv("Kapasitas", "Desain Kernel ${b.designCapacityKernel} · PowerProfile ${b.powerProfileCapacity} · Penuh Aktual ${b.actualFullCapacity} · Est. Health ${b.estimatedHealthPct}")
-            kv("Siklus & Teknologi", "${b.cycleCount} · ${b.technology}")
+            appendLine(t("\n## 8. Baterai & Telemetri Daya", "\n## 8. Battery & Power Telemetry"))
+            kv(t("Status & Level", "Level & Status"), "${b.levelPercent}% · ${b.status} · ${t("Kesehatan API", "API Health")}: ${b.health}")
+            kv(t("Telemetri Live", "Live Telemetry"), "${t("Suhu", "Temp")} ${b.tempC} · ${t("Tegangan", "Voltage")} ${b.voltageMv} · ${t("Arus", "Current")} ${b.currentMa} · ${t("Daya", "Power")} ${b.livePowerWatts}")
+            kv(t("Pengisian & VBUS", "Charging & VBUS"), "${t("Sumber", "Source")}: ${b.chargeSource} · ${t("Protokol", "Protocol")}: ${b.fastChargeProtocol} · VBUS/IBUS: ${codeSafe(b.vbusIbusReading)}")
+            kv(t("Kapasitas", "Capacity"), "${t("Desain Kernel", "Kernel Design")} ${b.designCapacityKernel} · PowerProfile ${b.powerProfileCapacity} · ${t("Penuh Aktual", "Actual Full")} ${b.actualFullCapacity} · Est. Health ${b.estimatedHealthPct}")
+            kv(t("Siklus & Teknologi", "Cycles & Technology"), "${b.cycleCount} · ${b.technology}")
             if (b.powerSupplyNodes.isNotEmpty()) {
                 kv("Power Supply Nodes", b.powerSupplyNodes.joinToString(", ") { "${it.name}(${it.attributes.size})" }, mono = true)
             }
@@ -891,31 +908,31 @@ object DeviceInfoExporter {
 
         // 9. KAMERA, SENSOR & KONEKSI
         if (csc.cameras.isNotEmpty() || csc.sensors.isNotEmpty() || cn.wifiStatus.isNotBlank()) {
-            appendLine("\n## 9. Kamera, Sensor MEMS, Termal & Koneksi")
+            appendLine(t("\n## 9. Kamera, Sensor MEMS, Termal & Koneksi", "\n## 9. Cameras, MEMS Sensors, Thermal & Connectivity"))
             if (csc.cameras.isNotEmpty()) {
-                appendLine("\n### Kamera (${csc.cameras.size} modul)")
+                appendLine(t("\n### Kamera (${csc.cameras.size} modul)", "\n### Cameras (${csc.cameras.size} modules)"))
                 csc.cameras.forEach { cam ->
                     appendLine("- **${cam.title}** (`${cam.kernelSensorIc}`): ${cam.aperture}, ${cam.focalLength} (${cam.focal35mm}), FOV ${cam.fovDegrees}, ${cam.opticalFormat} (${cam.sensorSizeMm}), ${cam.pixelArray} (${cam.pixelPitchUm}), ${cam.hardwareLevel}, ISO ${cam.isoRange}, MaxVideo ${cam.maxVideoResolution}")
                 }
             }
             if (csc.sensors.isNotEmpty()) {
-                appendLine("\n### Sensor MEMS (${csc.sensors.size} sensor)")
+                appendLine(t("\n### Sensor MEMS (${csc.sensors.size} sensor)", "\n### MEMS Sensors (${csc.sensors.size} sensors)"))
                 csc.sensors.forEach { sn ->
                     appendLine("- **${sn.name}** (${sn.vendor}) · ${sn.reportingMode}${if (sn.isWakeUp) " · Wake-up" else ""} · ${sn.powerMa} · Max ${sn.maxRange}")
                 }
             }
             if (csc.thermalZones.isNotEmpty()) {
-                appendLine("\n### Thermal Zones (${csc.thermalZones.size} zona)")
+                appendLine(t("\n### Thermal Zones (${csc.thermalZones.size} zona)", "\n### Thermal Zones (${csc.thermalZones.size} zones)"))
                 appendLine(csc.thermalZones.joinToString(" | ") { "`${it.label}`=${it.value}" })
             }
-            appendLine("\n### Wi-Fi, Seluler, Bluetooth & GNSS")
+            appendLine(t("\n### Wi-Fi, Seluler, Bluetooth & GNSS", "\n### Wi-Fi, Cellular, Bluetooth & GNSS"))
             kv("Wi-Fi", "${cn.wifiStatus} · ${cn.wifiStandard} · ${cn.wifiLinkSpeed} · ${cn.wifiChannelDetail} · ${cn.wifiRssi} · VPN: ${cn.wifiVpnStatus}")
-            kv("Identitas Wi-Fi", "SSID=${sens(cn.wifiSsid)} · BSSID=${sens(cn.wifiBssid)} · IPv4=${sens(cn.wifiIpV4)} · IPv6=${sens(cn.wifiIpV6)} · GW=${sens(cn.wifiGateway)} · DNS=${sens(cn.wifiDns)} · MAC=${sens(cn.wifiMac)}", mono = true)
-            if (cn.wifiFeatures.isNotEmpty()) kv("Fitur Wi-Fi", cn.wifiFeatures.joinToString(", "))
-            kv("Seluler & SIM", "${cn.simSummary} · Operator: ${sens(cn.cellOperator)} · ISO: ${cn.cellCountryIso} · Data: ${cn.cellNetworkType} · Radio: ${cn.cellRadioDetail} · IMS: ${cn.volteVowifiStatus} · Sinyal: ${cn.cellSignalStrength}")
-            if (cn.simSlotsDetail.isNotEmpty()) kv("Slot SIM", cn.simSlotsDetail.joinToString(" | ") { sanitizeSimSlotEntry(it, opt, redacted) })
-            kv("Bluetooth", "${cn.bluetoothState} · Fitur: ${cn.bluetoothFeatures.joinToString(", ")} · Codecs: ${cn.bluetoothAudioCodecs.joinToString(", ")}")
-            if (cn.gnssFeatures.isNotEmpty()) kv("GNSS / Lokasi", cn.gnssFeatures.joinToString(", "))
+            kv(t("Identitas Wi-Fi", "Wi-Fi Identity"), "SSID=${codeSafe(sens(cn.wifiSsid))} · BSSID=${codeSafe(sens(cn.wifiBssid))} · IPv4=${codeSafe(sens(cn.wifiIpV4))} · IPv6=${codeSafe(sens(cn.wifiIpV6))} · GW=${codeSafe(sens(cn.wifiGateway))} · DNS=${codeSafe(sens(cn.wifiDns))} · MAC=${codeSafe(sens(cn.wifiMac))}")
+            if (cn.wifiFeatures.isNotEmpty()) kv(t("Fitur Wi-Fi", "Wi-Fi Features"), cn.wifiFeatures.joinToString(", "))
+            kv(t("Seluler & SIM", "Cellular & SIM"), "${cn.simSummary} · Operator: ${sens(cn.cellOperator)} · ISO: ${cn.cellCountryIso} · Data: ${cn.cellNetworkType} · Radio: ${cn.cellRadioDetail} · IMS: ${cn.volteVowifiStatus} · ${t("Sinyal", "Signal")}: ${cn.cellSignalStrength}")
+            if (cn.simSlotsDetail.isNotEmpty()) kv(t("Slot SIM", "SIM Slots"), cn.simSlotsDetail.joinToString(" | ") { sanitizeSimSlotEntry(it, opt, redacted) })
+            kv("Bluetooth", "${cn.bluetoothState} · ${t("Fitur", "Features")}: ${cn.bluetoothFeatures.joinToString(", ")} · Codecs: ${cn.bluetoothAudioCodecs.joinToString(", ")}")
+            if (cn.gnssFeatures.isNotEmpty()) kv(t("GNSS / Lokasi", "GNSS / Location"), cn.gnssFeatures.joinToString(", "))
             if (cn.nfcCapabilities.isNotEmpty()) kv("NFC", cn.nfcCapabilities.joinToString(", "))
             if (cn.networkInterfaces.isNotEmpty()) {
                 kv("Network Interfaces", cn.networkInterfaces.joinToString(" | ") { "${it.label}(${it.tag}): ${it.value}" }, mono = true)
@@ -924,10 +941,10 @@ object DeviceInfoExporter {
 
         // 10. APLIKASI
         val appsLoaded = s.sectionStatuses[DeviceInfoTab.APPS] in setOf(SectionLoadStatus.OK, SectionLoadStatus.EMPTY) || DeviceInfoTab.APPS in s.loadedTabs
-        appendLine("\n## 10. Aplikasi Terpasang")
+        appendLine(t("\n## 10. Aplikasi Terpasang", "\n## 10. Installed Apps"))
         if (appsLoaded) {
             val userCnt = s.installedApps.count { !it.isSystem }
-            kv("Ringkasan Paket", "${s.installedApps.size} total ($userCnt Pengguna · ${s.installedApps.size - userCnt} Sistem)")
+            kv(t("Ringkasan Paket", "Package Summary"), "${s.installedApps.size} total ($userCnt ${t("Pengguna", "User")} · ${s.installedApps.size - userCnt} ${t("Sistem", "System")})")
             if (opt.includeApps && s.installedApps.isNotEmpty()) {
                 s.installedApps.forEach { a ->
                     val kind = if (a.isSystem) "SYS" else "USR"
@@ -935,22 +952,22 @@ object DeviceInfoExporter {
                 }
             }
         } else {
-            kv("Ringkasan Paket", "Belum dimuat / gagal dipindai")
+            kv(t("Ringkasan Paket", "Package Summary"), t("Belum dimuat / gagal dipindai", "Not loaded / scan failed"))
         }
 
         // 11. KERNEL TUNING PATHS & SYSFS DUMP (LYNX DEV REFERENCE)
         if (opt.includeKernelTuningDump && s.kernelTuningDump.isNotEmpty()) {
             val totalNodes = s.kernelTuningDump.sumOf { it.entries.size }
-            appendLine("\n## 11. Kernel Tuning Paths & Sysfs Dump ($totalNodes node aktif)")
+            appendLine(t("\n## 11. Kernel Tuning Paths & Sysfs Dump ($totalNodes node aktif)", "\n## 11. Kernel Tuning Paths & Sysfs Dump ($totalNodes active nodes)"))
             s.kernelTuningDump.forEach { sec ->
                 if (!opt.includeSensitive && sec.key.equals("active_root_modules", ignoreCase = true)) {
-                    appendLine("\n### ${sec.title} ($redacted pada mode aman)")
+                    appendLine("\n### ${sec.title} (${t("$redacted pada mode aman", "$redacted in safe mode")})")
                     return@forEach
                 }
                 appendLine("\n### ${sec.title} (${sec.entries.size})")
                 sec.entries.forEach { e ->
                     val outVal = if (!opt.includeSensitive && isSensitiveKv(e.path)) redacted else e.value
-                    appendLine("- `[${e.mode}]` `${e.path}` = `$outVal`")
+                    appendLine("- `[${e.mode}]` `${e.path}` = ${codeSafe(outVal)}")
                 }
             }
         }

@@ -4,15 +4,15 @@ import com.noir.lynx.feature.deviceinfo.data.KernelTuningSection
 import androidx.compose.runtime.Immutable
 
 enum class DeviceInfoTab(val id: String, val label: String) {
-    IDENTITY("identity", "Identitas"),
-    SYSTEM("system", "Sistem"),
+    IDENTITY("identity", "Ringkasan"),
+    SYSTEM("system", "Sistem & Keamanan"),
     SOC_GPU("soc_gpu", "SoC & GPU"),
-    MEMORY("memory", "Memori"),
-    PARTITIONS("partitions", "Partisi & Mount"),
-    DRIVERS("drivers", "Drivers & Chip"),
-    DISPLAY_MEDIA("display_media", "Layar & Media"),
-    BATTERY("battery", "Baterai"),
-    CAMERA_NET("camera_net", "Kamera & Koneksi"),
+    MEMORY("memory", "RAM & Memori"),
+    PARTITIONS("partitions", "Penyimpanan"),
+    BATTERY("battery", "Baterai & Termal"),
+    DISPLAY_MEDIA("display_media", "Layar, Audio & Media"),
+    CAMERA_NET("camera_net", "Kamera & Sensor"),
+    DRIVERS("drivers", "Konektivitas & Hardware"),
     APPS("apps", "Aplikasi")
 }
 
@@ -601,6 +601,7 @@ data class DeviceInfoUiState(
     val kernelDumpLoadedAtMs: Long = 0L,
     val exportPrep: ExportPrepState = ExportPrepState(),
     val activeAppDetail: AppDetailPayload? = null,
+    val isAppDetailLoading: Boolean = false,
     val activeLiveSensorKey: String? = null,
     val activeLiveSensorReading: String = "",
     val activeSheet: DetailSheetPayload? = null
