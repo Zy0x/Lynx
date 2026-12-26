@@ -2,8 +2,10 @@ package com.noir.lynx.feature.deviceinfo.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -26,10 +28,14 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 import android.view.KeyEvent
+import android.view.Surface
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,21 +63,27 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -105,6 +117,23 @@ enum class HardwareTestType {
     GNSS_SATELLITES
 }
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private fun currentDisplayRotation(context: Context): Int {
+    return runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.display?.rotation
+        } else {
+            @Suppress("DEPRECATION")
+            (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay?.rotation
+        }
+    }.getOrNull() ?: Surface.ROTATION_0
+}
+
 @Composable
 fun DeadPixelTestDialog(onDismiss: () -> Unit) {
     val swatches = remember {
@@ -115,7 +144,7 @@ fun DeadPixelTestDialog(onDismiss: () -> Unit) {
             "Putih (White)" to Color(0xFFFFFFFF),
             "Hitam (OLED Black)" to Color(0xFF000000),
             "Abu-abu 50% (Uniformity)" to Color(0xFF808080),
-            "Gradien RGB" to Color.Transparent
+            "Gradien Pelangi" to Color.Transparent
         )
     }
     var index by remember { mutableIntStateOf(0) }
@@ -126,6 +155,20 @@ fun DeadPixelTestDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        val view = LocalView.current
+        val context = LocalContext.current
+        DisposableEffect(view, context) {
+            val targetWindow = (view.parent as? DialogWindowProvider)?.window ?: context.findActivity()?.window
+            val wasKeepOn = targetWindow?.let {
+                (it.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0
+            } ?: false
+            targetWindow?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            onDispose {
+                if (!wasKeepOn) {
+                    targetWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -149,12 +192,15 @@ fun DeadPixelTestDialog(onDismiss: () -> Unit) {
                 visible = showHint,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
+                    .displayCutoutPadding()
                     .statusBarsPadding()
+                    .navigationBarsPadding()
                     .padding(top = 16.dp, start = 16.dp, end = 68.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f)
+                    color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
                 ) {
                     Text(
                         text = "$label · Ketuk layar untuk ganti warna (${index + 1}/${swatches.size}). Petunjuk akan tersembunyi setelah ketukan pertama.",
@@ -170,11 +216,14 @@ fun DeadPixelTestDialog(onDismiss: () -> Unit) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .displayCutoutPadding()
                     .statusBarsPadding()
+                    .navigationBarsPadding()
                     .padding(top = 12.dp, end = 12.dp)
                     .size(48.dp),
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)
+                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
             ) {
                 IconButton(
                     onClick = onDismiss,
@@ -197,12 +246,21 @@ fun DeadPixelTestDialog(onDismiss: () -> Unit) {
 fun MultiTouchTestDialog(onDismiss: () -> Unit) {
     val activePointers = remember { mutableStateMapOf<Long, Offset>() }
     var maxSimultaneous by remember { mutableIntStateOf(0) }
-    val palette = remember {
-        listOf(
-            Color(0xFF38BDF8), Color(0xFF4ADE80), Color(0xFFFBBF24),
-            Color(0xFFF472B6), Color(0xFFA78BFA), Color(0xFFFB7185),
-            Color(0xFF2DD4BF), Color(0xFFF97316), Color(0xFFE879F9), Color(0xFF60A5FA)
-        )
+    val isLightTheme = MaterialTheme.colorScheme.surfaceContainerLowest.luminance() > 0.5f
+    val palette = remember(isLightTheme) {
+        if (isLightTheme) {
+            listOf(
+                Color(0xFF0284C7), Color(0xFF15803D), Color(0xFFB45309),
+                Color(0xFFBE185D), Color(0xFF6D28D9), Color(0xFFBE123C),
+                Color(0xFF0F766E), Color(0xFFC2410C), Color(0xFFA21CAF), Color(0xFF1D4ED8)
+            )
+        } else {
+            listOf(
+                Color(0xFF38BDF8), Color(0xFF4ADE80), Color(0xFFFBBF24),
+                Color(0xFFF472B6), Color(0xFFA78BFA), Color(0xFFFB7185),
+                Color(0xFF2DD4BF), Color(0xFFF97316), Color(0xFFE879F9), Color(0xFF60A5FA)
+            )
+        }
     }
     val density = LocalDensity.current
     val outerRadiusPx = remember(density) { with(density) { 32.dp.toPx() } }
@@ -250,6 +308,7 @@ fun MultiTouchTestDialog(onDismiss: () -> Unit) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
+                    .displayCutoutPadding()
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 shape = RoundedCornerShape(20.dp),
@@ -260,15 +319,18 @@ fun MultiTouchTestDialog(onDismiss: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = "Multi-Touch Tester",
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Aktif: ${activePointers.size} jari · Rekor Maks: $maxSimultaneous jari",
@@ -277,14 +339,6 @@ fun MultiTouchTestDialog(onDismiss: () -> Unit) {
                                 fontFamily = FontFamily.Monospace
                             )
                         }
-                        if (maxSimultaneous > 0) {
-                            TextButton(
-                                onClick = { maxSimultaneous = 0 },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text("Reset Maks", fontSize = 12.sp)
-                            }
-                        }
                         TextButton(
                             onClick = onDismiss,
                             modifier = Modifier.heightIn(min = 48.dp)
@@ -292,12 +346,29 @@ fun MultiTouchTestDialog(onDismiss: () -> Unit) {
                             Text("Tutup", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    Text(
-                        text = "Tempelkan beberapa jari sekaligus di layar. Warna terkunci per jari agar tidak berpindah saat satu jari diangkat.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Tempelkan beberapa jari sekaligus di layar. Warna terkunci per jari agar tidak berpindah saat satu jari diangkat.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (maxSimultaneous > 0) {
+                            FilledTonalButton(
+                                onClick = { maxSimultaneous = 0 },
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Reset Maks", fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -305,6 +376,7 @@ fun MultiTouchTestDialog(onDismiss: () -> Unit) {
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .displayCutoutPadding()
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 20.dp),
                     shape = RoundedCornerShape(16.dp),
@@ -336,6 +408,8 @@ fun MultiTouchTestDialog(onDismiss: () -> Unit) {
 fun HapticAudioTestSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val semantic = LocalLynxSemanticColors.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var playingChannel by remember { mutableStateOf<String?>(null) }
     var audioError by remember { mutableStateOf<String?>(null) }
     var playJob by remember { mutableStateOf<Job?>(null) }
@@ -370,6 +444,7 @@ fun HapticAudioTestSheet(onDismiss: () -> Unit) {
             playJob?.cancel()
             onDismiss()
         },
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
@@ -406,23 +481,26 @@ fun HapticAudioTestSheet(onDismiss: () -> Unit) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     onClick = { triggerVibration(context, longArrayOf(0, 80)) }
                 ) {
                     Icon(Icons.Default.Vibration, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Single", fontSize = 12.sp)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Tunggal", fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
                 FilledTonalButton(
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     onClick = { triggerVibration(context, longArrayOf(0, 70, 90, 70)) }
                 ) {
-                    Text("Double", fontSize = 12.sp)
+                    Text("Ganda", fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
                 FilledTonalButton(
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     onClick = { triggerVibration(context, longArrayOf(0, 260)) }
                 ) {
-                    Text("Panjang", fontSize = 12.sp)
+                    Text("Panjang", fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
 
@@ -430,13 +508,13 @@ fun HapticAudioTestSheet(onDismiss: () -> Unit) {
             if (isMediaMuted) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
+                    color = semantic.warnContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "Volume media sedang 0 (bisu). Naikkan volume agar nada uji terdengar.",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        color = semantic.onWarnContainer,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
@@ -460,6 +538,7 @@ fun HapticAudioTestSheet(onDismiss: () -> Unit) {
                     val busy = playingChannel != null
                     FilledTonalButton(
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         enabled = !busy,
                         onClick = {
                             audioError = null
@@ -479,7 +558,13 @@ fun HapticAudioTestSheet(onDismiss: () -> Unit) {
                     ) {
                         Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(if (playingChannel == label) "..." else label, fontSize = 12.sp)
+                        Text(
+                            if (playingChannel == label) "..." else label,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -581,6 +666,7 @@ private fun interpretStorageSpeed(writeVal: Double?, readVal: Double?): String {
 fun StorageSpeedTestSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var running by remember { mutableStateOf(false) }
     var benchJob by remember { mutableStateOf<Job?>(null) }
     var phase by remember { mutableStateOf("Siap menguji 32 MB Sequential Write & Read dengan pola data acak di folder cache aplikasi.") }
@@ -597,6 +683,7 @@ fun StorageSpeedTestSheet(onDismiss: () -> Unit) {
             benchJob?.cancel()
             onDismiss()
         },
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
@@ -632,8 +719,16 @@ fun StorageSpeedTestSheet(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Sequential Write", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(writeMbps, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                        Text("Sequential Write", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            writeMbps,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
                 Surface(
@@ -642,8 +737,16 @@ fun StorageSpeedTestSheet(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Sequential Read", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(readMbps, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                        Text("Sequential Read", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            readMbps,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -763,9 +866,19 @@ private const val LEGACY_CONSTELLATION_IRNSS = 7
 @Composable
 fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var hasLocPerm by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var isGpsEnabled by remember {
+        mutableStateOf(
+            runCatching {
+                (context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager)
+                    ?.isProviderEnabled(LocationManager.GPS_PROVIDER) ?: false
+            }.getOrDefault(false)
         )
     }
     var inViewCount by remember { mutableIntStateOf(0) }
@@ -778,14 +891,34 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
         if (!granted) statusText = "Izin lokasi diperlukan Android untuk membaca status satelit GNSS."
     }
 
-    DisposableEffect(hasLocPerm) {
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isGpsEnabled = runCatching {
+                    (context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager)
+                        ?.isProviderEnabled(LocationManager.GPS_PROVIDER) ?: false
+                }.getOrDefault(false)
+                hasLocPerm = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    DisposableEffect(hasLocPerm, isGpsEnabled) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         if (!hasLocPerm || lm == null) {
             onDispose { }
         } else {
             val gnssEnabled = runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
+            isGpsEnabled = gnssEnabled
             if (!gnssEnabled) {
-                statusText = "GPS/Lokasi perangkat sedang nonaktif. Aktifkan Lokasi di Quick Settings untuk memindai satelit."
+                statusText = "GPS/Lokasi perangkat sedang nonaktif. Aktifkan Lokasi untuk memindai satelit."
+            } else {
+                statusText = "Menunggu sinyal satelit GNSS (uji di dekat jendela / luar ruangan)..."
             }
             val cb = object : GnssStatus.Callback() {
                 override fun onStarted() {
@@ -859,6 +992,7 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
@@ -876,7 +1010,7 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("GNSS / GPS Live Satellites", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("GPS · GLONASS · Galileo · BeiDou · QZSS", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("GPS · GLONASS · Galileo · BeiDou · QZSS · NavIC", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(
                     onClick = onDismiss,
@@ -898,6 +1032,24 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
                     Text("Berikan Izin Lokasi")
                 }
             } else {
+                if (!isGpsEnabled) {
+                    FilledTonalButton(
+                        onClick = {
+                            runCatching {
+                                val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            }.onFailure { e ->
+                                statusText = "Gagal membuka pengaturan Lokasi: ${e.message ?: e.javaClass.simpleName}"
+                            }
+                        },
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Text("Buka Lokasi", fontSize = 13.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         modifier = Modifier.weight(1f),
@@ -943,11 +1095,26 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(name, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    name,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
                                 val cn0Str = if (stats.third > 0f) String.format(Locale.US, " · %.0f dB-Hz", stats.third) else ""
-                                Text("${stats.first} terlihat · ${stats.second} fix$cn0Str", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    "${stats.first} terlihat · ${stats.second} fix$cn0Str",
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                     }
@@ -1043,6 +1210,7 @@ fun TouchSamplingRateDialog(onDismiss: () -> Unit) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
+                    .displayCutoutPadding()
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 shape = RoundedCornerShape(22.dp),
@@ -1077,6 +1245,7 @@ fun TouchSamplingRateDialog(onDismiss: () -> Unit) {
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .displayCutoutPadding()
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1110,6 +1279,7 @@ fun TouchSamplingRateDialog(onDismiss: () -> Unit) {
 @Composable
 fun CompassLevelTestSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var azimuthDeg by remember { mutableFloatStateOf(0f) }
     var rawUpX by remember { mutableFloatStateOf(0f) }
     var rawUpY by remember { mutableFloatStateOf(0f) }
@@ -1146,9 +1316,38 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
         val gravity = FloatArray(3)
         val geomag = FloatArray(3)
         val rot = FloatArray(9)
+        val remappedRot = FloatArray(9)
         val orient = FloatArray(3)
         var hasAcc = false
         var hasMag = false
+
+        fun updateOrientationAndTilt(srcRot: FloatArray?, dispRotation: Int, ux: Float, uy: Float, uz: Float) {
+            if (srcRot != null) {
+                val (axisX, axisY) = when (dispRotation) {
+                    Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+                    Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+                    Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+                    else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+                }
+                if (SensorManager.remapCoordinateSystem(srcRot, axisX, axisY, remappedRot)) {
+                    SensorManager.getOrientation(remappedRot, orient)
+                } else {
+                    SensorManager.getOrientation(srcRot, orient)
+                }
+                azimuthDeg = ((Math.toDegrees(orient[0].toDouble()) + 360.0) % 360.0).toFloat()
+            }
+            val (dx, dy) = when (dispRotation) {
+                Surface.ROTATION_90 -> -uy to ux
+                Surface.ROTATION_180 -> -ux to -uy
+                Surface.ROTATION_270 -> uy to -ux
+                else -> ux to uy
+            }
+            rawUpX = dx.coerceIn(-1f, 1f)
+            rawUpY = dy.coerceIn(-1f, 1f)
+            val gZ = uz.coerceAtLeast(0.01f)
+            rawRollDeg = Math.toDegrees(atan2(rawUpX.toDouble(), gZ.toDouble())).toFloat()
+            rawPitchDeg = Math.toDegrees(atan2(rawUpY.toDouble(), gZ.toDouble())).toFloat()
+        }
 
         hasCompassSensor = rotVec != null || (acc != null && mag != null)
         hasAccelSensor = rotVec != null || acc != null
@@ -1161,19 +1360,12 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
+                val dispRotation = currentDisplayRotation(context)
                 when (event.sensor.type) {
                     Sensor.TYPE_ROTATION_VECTOR -> {
                         SensorManager.getRotationMatrixFromVector(rot, event.values)
-                        SensorManager.getOrientation(rot, orient)
-                        azimuthDeg = ((Math.toDegrees(orient[0].toDouble()) + 360.0) % 360.0).toFloat()
-                        // Row 3 of R (rot[6..8]) is world UP (0,0,1) in device coordinates.
-                        // Right side UP -> +rot[6] -> bubble shifts RIGHT (+x)
-                        // Top edge UP   -> +rot[7] -> bubble shifts UP (-y on canvas)
-                        rawUpX = rot[6].coerceIn(-1f, 1f)
-                        rawUpY = rot[7].coerceIn(-1f, 1f)
-                        val gZ = rot[8].coerceAtLeast(0.01f)
-                        rawRollDeg = Math.toDegrees(atan2(rawUpX.toDouble(), gZ.toDouble())).toFloat()
-                        rawPitchDeg = Math.toDegrees(atan2(rawUpY.toDouble(), gZ.toDouble())).toFloat()
+                        // Row 3 of R (rot[6..8]) is world UP (0,0,1) in natural device coordinates.
+                        updateOrientationAndTilt(rot, dispRotation, rot[6], rot[7], rot[8])
                     }
                     Sensor.TYPE_ACCELEROMETER -> {
                         val alpha = 0.25f
@@ -1185,12 +1377,11 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
                         }
                         if (rotVec == null) {
                             val norm = sqrt(gravity[0] * gravity[0] + gravity[1] * gravity[1] + gravity[2] * gravity[2]).coerceAtLeast(0.01f)
-                            // Accelerometer reads reaction force pointing UP (+Z world)
-                            rawUpX = (gravity[0] / norm).coerceIn(-1f, 1f)
-                            rawUpY = (gravity[1] / norm).coerceIn(-1f, 1f)
-                            val gZ = gravity[2].coerceAtLeast(0.01f)
-                            rawRollDeg = Math.toDegrees(atan2(gravity[0].toDouble(), gZ.toDouble())).toFloat()
-                            rawPitchDeg = Math.toDegrees(atan2(gravity[1].toDouble(), gZ.toDouble())).toFloat()
+                            val ux = gravity[0] / norm
+                            val uy = gravity[1] / norm
+                            val uz = gravity[2] / norm
+                            val hasRotMat = hasMag && SensorManager.getRotationMatrix(rot, null, gravity, geomag)
+                            updateOrientationAndTilt(if (hasRotMat) rot else null, dispRotation, ux, uy, uz)
                         }
                     }
                     Sensor.TYPE_MAGNETIC_FIELD -> {
@@ -1201,11 +1392,11 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
                         } else {
                             for (i in 0..2) geomag[i] += alpha * (event.values[i] - geomag[i])
                         }
+                        if (rotVec == null && hasAcc && SensorManager.getRotationMatrix(rot, null, gravity, geomag)) {
+                            val norm = sqrt(gravity[0] * gravity[0] + gravity[1] * gravity[1] + gravity[2] * gravity[2]).coerceAtLeast(0.01f)
+                            updateOrientationAndTilt(rot, dispRotation, gravity[0] / norm, gravity[1] / norm, gravity[2] / norm)
+                        }
                     }
-                }
-                if (rotVec == null && hasAcc && hasMag && SensorManager.getRotationMatrix(rot, null, gravity, geomag)) {
-                    SensorManager.getOrientation(rot, orient)
-                    azimuthDeg = ((Math.toDegrees(orient[0].toDouble()) + 360.0) % 360.0).toFloat()
                 }
             }
 
@@ -1232,14 +1423,19 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
 
     val pitchDeg = rawPitchDeg - pitchOffset
     val rollDeg = rawRollDeg - rollOffset
-    val cardinal = remember(azimuthDeg) {
-        val dirs = arrayOf("U (N)", "TL (NE)", "T (E)", "TG (SE)", "S (S)", "BD (SW)", "B (W)", "BL (NW)")
+    val cardinal = remember(azimuthDeg, isIndonesian) {
+        val dirs = if (isIndonesian) {
+            arrayOf("U", "TL", "T", "TG", "S", "BD", "B", "BL")
+        } else {
+            arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        }
         dirs[((azimuthDeg + 22.5f) / 45f).toInt() % 8]
     }
     val isLevel = abs(pitchDeg) <= 2.0f && abs(rollDeg) <= 2.0f
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
@@ -1291,37 +1487,52 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Arah Kompas", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Arah Kompas",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         if (hasCompassSensor) {
                             Canvas(modifier = Modifier.size(116.dp)) {
                                 val cx = size.width / 2f
                                 val cy = size.height / 2f
-                                val r = size.minDimension / 2f - 18f
-                                drawCircle(outlineCol, radius = r, center = Offset(cx, cy), style = Stroke(width = 2.5f))
-                                // Draw cardinal labels around the dial
+                                val outerPad = 22.dp.toPx()
+                                val r = (size.minDimension / 2f - outerPad).coerceAtLeast(16.dp.toPx())
+                                val ringStroke = 1.5.dp.toPx()
+                                val northInset = 5.dp.toPx()
+                                val southInset = 9.dp.toPx()
+                                val northStroke = 3.dp.toPx()
+                                val southStroke = 2.dp.toPx()
+                                val centerDotRadius = 3.dp.toPx()
+                                drawCircle(outlineCol, radius = r, center = Offset(cx, cy), style = Stroke(width = ringStroke))
+                                // Draw cardinal labels cleanly inside the reserved 22.dp canvas margin
                                 val paint = android.graphics.Paint().apply {
                                     color = labelColorInt
                                     textAlign = android.graphics.Paint.Align.CENTER
-                                    textSize = 12.sp.toPx()
+                                    textSize = 11.sp.toPx()
                                     isAntiAlias = true
                                     isFakeBoldText = true
                                 }
                                 val fm = paint.fontMetrics
                                 val vOffset = -(fm.ascent + fm.descent) / 2f
-                                val labelDist = r + 11.dp.toPx()
+                                val labelDist = r + 12.dp.toPx()
                                 drawContext.canvas.nativeCanvas.drawText(cardinals[0], cx, cy - labelDist + vOffset, paint) // N/U
                                 drawContext.canvas.nativeCanvas.drawText(cardinals[1], cx + labelDist, cy + vOffset, paint) // E/T
                                 drawContext.canvas.nativeCanvas.drawText(cardinals[2], cx, cy + labelDist + vOffset, paint) // S/S
                                 drawContext.canvas.nativeCanvas.drawText(cardinals[3], cx - labelDist, cy + vOffset, paint) // W/B
 
                                 val rad = Math.toRadians((-azimuthDeg).toDouble())
-                                val nx = cx + (sin(rad) * (r - 10f)).toFloat()
-                                val ny = cy - (cos(rad) * (r - 10f)).toFloat()
-                                val sx = cx - (sin(rad) * (r - 16f)).toFloat()
-                                val sy = cy + (cos(rad) * (r - 16f)).toFloat()
-                                drawLine(errCol, Offset(cx, cy), Offset(nx, ny), strokeWidth = 6f, cap = StrokeCap.Round)
-                                drawLine(outlineCol, Offset(cx, cy), Offset(sx, sy), strokeWidth = 4f, cap = StrokeCap.Round)
-                                drawCircle(primaryCol, radius = 6f, center = Offset(cx, cy))
+                                val northLen = (r - northInset).coerceAtLeast(4.dp.toPx())
+                                val southLen = (r - southInset).coerceAtLeast(4.dp.toPx())
+                                val nx = cx + (sin(rad) * northLen).toFloat()
+                                val ny = cy - (cos(rad) * northLen).toFloat()
+                                val sx = cx - (sin(rad) * southLen).toFloat()
+                                val sy = cy + (cos(rad) * southLen).toFloat()
+                                drawLine(errCol, Offset(cx, cy), Offset(nx, ny), strokeWidth = northStroke, cap = StrokeCap.Round)
+                                drawLine(outlineCol, Offset(cx, cy), Offset(sx, sy), strokeWidth = southStroke, cap = StrokeCap.Round)
+                                drawCircle(primaryCol, radius = centerDotRadius, center = Offset(cx, cy))
                             }
                             Text(
                                 text = "${azimuthDeg.roundToInt()}° $cardinal",
@@ -1358,23 +1569,31 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
                         Text(
                             if (isLevel) "Waterpass (Datar)" else "Kemiringan (P / R)",
                             fontSize = 11.5.sp,
-                            color = if (isLevel) safeCol else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (isLevel) safeCol else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (hasAccelSensor) {
                             Canvas(modifier = Modifier.size(116.dp)) {
                                 val cx = size.width / 2f
                                 val cy = size.height / 2f
-                                val r = size.minDimension / 2f - 10f
-                                drawCircle(outlineCol, radius = r, center = Offset(cx, cy), style = Stroke(width = 2.5f))
-                                drawCircle(outlineCol.copy(alpha = 0.5f), radius = r * 0.35f, center = Offset(cx, cy), style = Stroke(width = 1.5f))
-                                // Physical bubble floats UP (toward raised edge):
+                                val outerPad = 8.dp.toPx()
+                                val r = (size.minDimension / 2f - outerPad).coerceAtLeast(16.dp.toPx())
+                                val outerStroke = 1.5.dp.toPx()
+                                val innerStroke = 1.dp.toPx()
+                                val bubbleTravel = (r - 8.dp.toPx()).coerceAtLeast(0f)
+                                val bubbleHaloRadius = 9.dp.toPx()
+                                val bubbleCoreRadius = 5.5.dp.toPx()
+                                drawCircle(outlineCol, radius = r, center = Offset(cx, cy), style = Stroke(width = outerStroke))
+                                drawCircle(outlineCol.copy(alpha = 0.5f), radius = r * 0.35f, center = Offset(cx, cy), style = Stroke(width = innerStroke))
+                                // Physical bubble floats UP (toward raised edge), remapped to active display rotation:
                                 // Right edge raised -> +rollDeg -> bubble right (+x)
                                 // Top edge raised   -> +pitchDeg -> bubble up (-y)
-                                val bx = (cx + (rollDeg / 45f).coerceIn(-1f, 1f) * (r - 12f))
-                                val by = (cy - (pitchDeg / 45f).coerceIn(-1f, 1f) * (r - 12f))
+                                val bx = (cx + (rollDeg / 45f).coerceIn(-1f, 1f) * bubbleTravel)
+                                val by = (cy - (pitchDeg / 45f).coerceIn(-1f, 1f) * bubbleTravel)
                                 val bCol = if (isLevel) safeCol else primaryCol
-                                drawCircle(bCol.copy(alpha = 0.32f), radius = 14f, center = Offset(bx, by))
-                                drawCircle(bCol, radius = 9f, center = Offset(bx, by))
+                                drawCircle(bCol.copy(alpha = 0.32f), radius = bubbleHaloRadius, center = Offset(bx, by))
+                                drawCircle(bCol, radius = bubbleCoreRadius, center = Offset(bx, by))
                             }
                             Text(
                                 String.format(Locale.US, "%.1f° / %.1f°", pitchDeg, rollDeg),
@@ -1408,9 +1627,10 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
                             rollOffset = rawRollDeg
                         },
                         shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
-                        Text("Set Titik Nol", fontSize = 12.sp)
+                        Text("Set Titik Nol", fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     if (pitchOffset != 0f || rollOffset != 0f) {
                         OutlinedButton(
@@ -1419,9 +1639,10 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
                                 rollOffset = 0f
                             },
                             shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
-                            Text("Reset Nol", fontSize = 12.sp)
+                            Text("Reset Nol", fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -1439,6 +1660,7 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     val semantic = LocalLynxSemanticColors.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var hasMicPerm by remember {
         mutableStateOf(
@@ -1547,16 +1769,17 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
 
     val handleKey: (KeyEvent) -> Boolean = { keyEvent ->
         if (keyEvent.action == KeyEvent.ACTION_DOWN) {
+            val allowSystemVolume = isVoiceCallMuted || earpiecePlaying
             when (keyEvent.keyCode) {
                 KeyEvent.KEYCODE_VOLUME_UP -> {
                     volUpCount++
                     lastKeyPressed = "Terdeteksi: Volume Up ✓"
-                    true
+                    !allowSystemVolume
                 }
                 KeyEvent.KEYCODE_VOLUME_DOWN -> {
                     volDownCount++
                     lastKeyPressed = "Terdeteksi: Volume Down ✓"
-                    true
+                    !allowSystemVolume
                 }
                 else -> false
             }
@@ -1569,6 +1792,7 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
             earpieceJob?.cancel()
             onDismiss()
         },
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
@@ -1579,7 +1803,6 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
                 .focusRequester(focusRequester)
                 .focusable()
                 .onPreviewKeyEvent { ev -> handleKey(ev.nativeKeyEvent) }
-                .onKeyEvent { ev -> handleKey(ev.nativeKeyEvent) }
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -1616,9 +1839,23 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
-                            Text("Level Mikrofon Live (relatif)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(micDbfs, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                "Level Mikrofon Live (relatif)",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                micDbfs,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         Button(
                             onClick = {
@@ -1673,6 +1910,7 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
 
             FilledTonalButton(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 enabled = !earpiecePlaying,
                 onClick = {
                     earpieceError = null
@@ -1691,7 +1929,10 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
                     }
                 }
             ) {
-                Text(if (earpiecePlaying) "Memutar nada di Earpiece (dekatkan ke telinga)..." else "Uji Speaker Telinga (Earpiece · 660 Hz)")
+                Text(
+                    if (earpiecePlaying) "Memutar nada di Earpiece (dekatkan ke telinga)..." else "Uji Speaker Telinga (Earpiece · 660 Hz)",
+                    textAlign = TextAlign.Center
+                )
             }
 
             Surface(

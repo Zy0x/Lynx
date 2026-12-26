@@ -5,14 +5,14 @@ import androidx.compose.runtime.Immutable
 
 enum class DeviceInfoTab(val id: String, val label: String) {
     IDENTITY("identity", "Ringkasan"),
-    SYSTEM("system", "Sistem & Keamanan"),
+    SYSTEM("system", "Sistem"),
     SOC_GPU("soc_gpu", "SoC & GPU"),
-    MEMORY("memory", "RAM & Memori"),
+    MEMORY("memory", "RAM"),
     PARTITIONS("partitions", "Penyimpanan"),
-    BATTERY("battery", "Baterai & Termal"),
-    DISPLAY_MEDIA("display_media", "Layar, Audio & Media"),
+    BATTERY("battery", "Baterai"),
+    DISPLAY_MEDIA("display_media", "Layar & Media"),
     CAMERA_NET("camera_net", "Kamera & Sensor"),
-    DRIVERS("drivers", "Konektivitas & Hardware"),
+    DRIVERS("drivers", "Jaringan & HW"),
     APPS("apps", "Aplikasi")
 }
 

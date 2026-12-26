@@ -7473,4 +7473,482 @@
     <string name="display_scale_system">Ikuti Sistem (Terbatas Aman)</string>
     <string name="display_scale_system_desc">Mengikuti DPI perangkat dengan batas aman agar elemen tidak terpotong</string>
     <string name="dyn_eta_mins_approx">~%1$s mnt</string>
+
+    <string name="rc639_s_9e7ae763a66e" formatted="false">Kamera &amp; Sensor</string>
+    <string name="rc639_s_713dd5273cf6" formatted="false">Jaringan &amp; HW</string>
+    <string name="rc639_s_a8a85a5e4cd1" formatted="false">Memuat daftar aplikasi untuk pencarian...</string>
+    <string name="rc639_s_2ab4c8ac154d" formatted="false">Terbaru</string>
+    <string name="rc639_s_20ec7e3ddab7" formatted="false">A–Z</string>
+    <string name="rc639_s_9c9e5d035a10" formatted="false">Target SDK</string>
+    <string name="rc639_s_19acad69303f" formatted="false">Belum ada daftar aplikasi yang tersedia.</string>
+    <string name="rc639_s_ee8665a3a781" formatted="false">Coba ubah kata kunci pencarian atau pilih filter tab lain.</string>
+    <string name="rc639_s_7fc21664ec9f" formatted="false">Aplikasi ini tidak memiliki halaman utama (Launcher Activity)</string>
+    <string name="rc639_s_3fcdc1c4886d" formatted="false">Pengaturan</string>
+    <string name="rc639_s_7db0bfcb2e67" formatted="false">Aplikasi Sistem</string>
+    <string name="rc639_s_e44f34e4a633" formatted="false">Aplikasi Pengguna</string>
+    <string name="rc639_s_dc0c9aa90d2a" formatted="false">Mode debug aktif — normal hanya untuk aplikasi pengembangan.</string>
+    <string name="rc639_s_d2e8432d189a" formatted="false">Ringkasan &amp; Status</string>
+    <string name="rc639_s_099d4b86b4b6" formatted="false">Tahan baris untuk menyalin.</string>
+    <string name="rc639_s_85e27d7dbf87" formatted="false">Tahan baris untuk menyalin</string>
+    <string name="rc639_s_55b5f04a9c3d" formatted="false">DIIZINKAN</string>
+    <string name="rc639_s_2d2619f062fe" formatted="false">TIDAK DIIZINKAN</string>
+    <string name="rc639_s_f311dca780b2" formatted="false">Izin Aplikasi</string>
+    <string name="rc639_s_bdcdd0784dae" formatted="false">Min SDK</string>
+    <string name="rc639_s_e2919e0af1ea" formatted="false">Data Directory</string>
+    <string name="rc639_s_cfe06922e2eb" formatted="false">Identitas Teknis &amp; Path</string>
+    <string name="rc639_s_5d5b0626feef" formatted="false">Sertifikat Tanda Tangan APK</string>
+    <string name="rc639_s_e58f7f889902" formatted="false">Activities</string>
+    <string name="rc639_s_776edda9ca67" formatted="false">Tidak ada activity diekspos</string>
+    <string name="rc639_s_ea180e6fd573" formatted="false">Services &amp; Receivers</string>
+    <string name="rc639_s_8bcfa2454a2c" formatted="false">Native Libraries (.so)</string>
+    <string name="rc639_s_e7470d92ed9f" formatted="false">Tidak ada pustaka native (.so) ditemukan</string>
+    <string name="rc639_s_b4e8167ea510" formatted="false">Komponen Internal APK</string>
+    <string name="rc639_s_31da91acdc1f" formatted="false">Gagal menyalin ke clipboard (data terlalu besar atau ditolak sistem). Gunakan Bagikan File atau Simpan.</string>
+    <string name="rc639_s_cda6f3fe5def" formatted="false">Nonaktifkan Kunci Privasi (ikon perisai) untuk melihat</string>
+    <string name="rc639_s_6ac8c3cb578b" formatted="false">Data tidak tersedia atau tidak diekspos oleh sistem perangkat ini.</string>
+    <string name="rc639_s_b626997de497" formatted="false">PANAS</string>
+    <string name="rc639_s_55dd08ea9532" formatted="false">WASPADA</string>
+    <string name="rc639_s_8d0e225f0e3e" formatted="false">SEDANG</string>
+    <string name="rc639_s_74993c86d574" formatted="false">AMAN</string>
+    <string name="rc639_s_21b3708ac898" formatted="false">NORMAL</string>
+    <string name="rc639_s_1cd6c62b6b19" formatted="false">Waspada</string>
+    <string name="rc639_s_bc56c832e6bc" formatted="false">tidak aktif</string>
+    <string name="rc639_s_23c8a3f5aedf" formatted="false">TRIM aktif</string>
+    <string name="rc639_s_c9e009556559" formatted="false">Info Perangkat</string>
+    <string name="rc639_s_79457cd1b91b" formatted="false">Kunci Privasi</string>
+    <string name="rc639_s_6c5276f09f6f" formatted="false">Kunci Privasi aktif — data pribadi disembunyikan &amp; tap-to-reveal dikunci</string>
+    <string name="rc639_s_8c694855c0f2" formatted="false">Kunci Privasi nonaktif — ketuk baris sensitif untuk membuka</string>
+    <string name="rc639_s_85dd1ae95db6" formatted="false">Cari: baterai, layar, RAM, kamera, Wi-Fi, IMEI...</string>
+    <string name="rc639_s_49ed836eadc6" formatted="false">Tutup pencarian</string>
+    <string name="rc639_s_20f375de2641" formatted="false">Memindai tab lainnya...</string>
+    <string name="rc639_s_ae4f727ac6dd" formatted="false">Tidak ada spesifikasi yang cocok</string>
+    <string name="rc639_s_6f77a9060c99" formatted="false">Coba kata kunci lebih singkat atau periksa ejaan.</string>
+    <string name="rc639_s_666ea9e81de9" formatted="false">Memuat detail aplikasi...</string>
+    <string name="rc639_s_703a909b343c" formatted="false">Sertakan Data Sensitif?</string>
+    <string name="rc639_s_9baaeff5043a" formatted="false">Mode ini menyertakan IMEI, IMSI, ICCID, Serial, MAC, IP Publik, detail Key Attestation, dan daftar modul root aktif. Hanya gunakan untuk cadangan pribadi — jangan dibagikan ke publik.</string>
+    <string name="rc639_s_3182a275cf71" formatted="false">Ya, Sertakan</string>
+    <string name="rc639_s_b18d7123a2ec" formatted="false">Menyusun laporan lengkap...</string>
+    <string name="rc639_s_b6ac38736fc4" formatted="false">Menyiapkan pemindaian lengkap...</string>
+    <string name="rc639_s_b223b1eaf6cf" formatted="false">Memindai seluruh bagian sebelum menyusun pratinjau...</string>
+    <string name="rc639_s_8f750528f5a5" formatted="false">Tombol ekspor dikunci hingga seluruh data selesai dimuat.</string>
+    <string name="rc639_s_488bb9fcb427" formatted="false">Catatan Kelengkapan Data:</string>
+    <string name="rc639_s_8ac3ad2a5b4e" formatted="false">Coba Ulang</string>
+    <string name="rc639_s_c3427703ac38" formatted="false">Cek Key Attestation</string>
+    <string name="rc639_s_b5a22e252bb2" formatted="false">Aktif — IMEI, IMSI, ICCID, Serial, MAC, IP, cmdline &amp; detail root asli disertakan.</string>
+    <string name="rc639_s_3bf05a464a30" formatted="false">Aman (Disensor) — IMEI, Serial, MAC, IP, cmdline, serial keybox &amp; modul root disamarkan.</string>
+    <string name="rc639_s_8a7fbc303d17" formatted="false">Data Teknis Kernel (Developer)</string>
+    <string name="rc639_s_3e10061d5f23" formatted="false">Menyertakan nilai pengaturan teknis kernel — sedang memindai...</string>
+    <string name="rc639_s_ee45eba7eba9" formatted="false">Nonaktif — hanya ringkasan spesifikasi perangkat.</string>
+    <string name="rc639_s_defbda039c71" formatted="false">Hanya ringkasan jumlah aplikasi (tetap dipindai agar akurat)</string>
+    <string name="rc639_s_932c47cef377" formatted="false"> · Ada catatan</string>
+    <string name="rc639_s_d4e82b3bbc85" formatted="false">Tutup daftar</string>
+    <string name="rc639_s_29bcb52db013" formatted="false">Lihat daftar</string>
+    <string name="rc639_s_c4fa010da5ac" formatted="false">Memindai perangkat...</string>
+    <string name="rc639_s_27ac37092ea3" formatted="false">Membaca hardware asli...</string>
+    <string name="rc639_s_57269c7aa449" formatted="false">Status Kesehatan Cepat</string>
+    <string name="rc639_s_104e3760443f" formatted="false">Ketuk kartu untuk membuka detail lengkap.</string>
+    <string name="rc639_s_d235aedd677a" formatted="false">Health Baterai</string>
+    <string name="rc639_s_6d658e56bb44" formatted="false">Flash Pre-EOL</string>
+    <string name="rc639_s_82d53ca7d961" formatted="false">Integritas &amp; Key Attestation</string>
+    <string name="rc639_s_fe330fc2e7cc" formatted="false">Ketuk untuk uji di tab Sistem</string>
+    <string name="rc639_s_1e1ecda48416" formatted="false">Akses Cepat</string>
+    <string name="rc639_s_5431bc56ac11" formatted="false">Identitas Model &amp; Hardware</string>
+    <string name="rc639_s_781848ec2ef7" formatted="false">Tahan baris spesifikasi mana pun untuk menyalin.</string>
+    <string name="rc639_s_309d410f64bf" formatted="false">Board / Hardware</string>
+    <string name="rc639_s_67cd4a860a87" formatted="false">SoC Ground Truth</string>
+    <string name="rc639_s_a60cd210ec2c" formatted="false">Terbaca langsung dari hardware kernel (tahan spoofer)</string>
+    <string name="rc639_s_d9c81d5593c6" formatted="false">Identitas Pribadi &amp; Telekomunikasi</string>
+    <string name="rc639_s_ed19c123c372" formatted="false">Ketuk untuk melihat sementara, tahan untuk menyalin. Aktifkan ikon Perisai di atas untuk mengunci semua.</string>
+    <string name="rc639_s_72f7793034f3" formatted="false">Hardware Serial</string>
+    <string name="rc639_s_24b51d62becc" formatted="false">Data ringkasan belum tersedia</string>
+    <string name="rc639_s_a7c404096093" formatted="false">Tarik atau tekan tombol Segarkan di atas untuk memuat ulang identitas perangkat.</string>
+    <string name="rc639_s_953050feb68d" formatted="false">OS &amp; Firmware</string>
+    <string name="rc639_s_34eca0973415" formatted="false">Key Attestation &amp; Integritas</string>
+    <string name="rc639_s_e627749d3648" formatted="false">Memeriksa apakah sertifikat keamanan perangkat asli dan belum dicabut (hanya dijalankan saat diminta).</string>
+    <string name="rc639_s_9378eeeeae47" formatted="false">Pemeriksaan Keamanan Sertifikat</string>
+    <string name="rc639_s_6446725eab9b" formatted="false">Tekan Cek Sekarang untuk memverifikasi status kunci keamanan &amp; daftar pencabutan Google.</string>
+    <string name="rc639_s_11dc9e195292" formatted="false">Status:</string>
+    <string name="rc639_s_3d37514ce30e" formatted="false">Artinya untuk Anda</string>
+    <string name="rc639_s_d1fb40e0803a" formatted="false">Langkah disarankan</string>
+    <string name="rc639_s_7a3f6c8cc352" formatted="false">Sembunyikan Detail</string>
+    <string name="rc639_s_ac24286c18e6" formatted="false">Detail Teknis</string>
+    <string name="rc639_s_64f579a09f5b" formatted="false">Play Store tidak ditemukan di perangkat ini</string>
+    <string name="rc639_s_08e1f459d8a6" formatted="false">Forensik X.509 &amp; Google CRL</string>
+    <string name="rc639_s_5f7371749b81" formatted="false">AndroidKeyStore attestation &amp; status revokasi (serial pribadi disensor)</string>
+    <string name="rc639_s_3c256845ea0b" formatted="false">SELinux Mode</string>
+    <string name="rc639_s_f05879dc2ec9" formatted="false">Enforcing = Proteksi sistem aktif penuh.</string>
+    <string name="rc639_s_d83cc5d0fea6" formatted="false">Verified Boot State</string>
+    <string name="rc639_s_d56872ba2c58" formatted="false">Green = Sistem terverifikasi asli pabrikan.</string>
+    <string name="rc639_s_10a9a9576fc1" formatted="false">Matikan saat tidak dipakai untuk keamanan perbankan.</string>
+    <string name="rc639_s_37fd629a9833" formatted="false">DM-Verity Mode</string>
+    <string name="rc639_s_748a2ff435f1" formatted="false">Enkripsi Penyimpanan</string>
+    <string name="rc639_s_7d27710d02d8" formatted="false">Hardware Security HAL</string>
+    <string name="rc639_s_8e616ed35bce" formatted="false">Sertifikat CA (System / User)</string>
+    <string name="rc639_s_869a0077d307" formatted="false">Keamanan Hardware &amp; Boot</string>
+    <string name="rc639_s_66a3b1aab0af" formatted="false">Proteksi berlapis dari proses startup hingga sensor kunci layar.</string>
+    <string name="rc639_s_880f990059f6" formatted="false">Status Kunci Bootloader</string>
+    <string name="rc639_s_440fc1162861" formatted="false">Terkunci (Locked)</string>
+    <string name="rc639_s_fb6710d5553b" formatted="false">Terbuka (Unlocked)</string>
+    <string name="rc639_s_8827e76f8235" formatted="false">Tidak diketahui</string>
+    <string name="rc639_s_f9e63b908ae5" formatted="false">Izin Buka Bootloader (OEM)</string>
+    <string name="rc639_s_fac1196d21f0" formatted="false">Diizinkan</string>
+    <string name="rc639_s_26e9dc3fabe3" formatted="false">Lokasi Partisi FRP</string>
+    <string name="rc639_s_ce1ffcc8b3b2" formatted="false">Kernel KASLR</string>
+    <string name="rc639_s_96f2cba36c2a" formatted="false">Mengacak alamat memori kernel agar sulit dieksploitasi.</string>
+    <string name="rc639_s_041a9e63fe4b" formatted="false">Userspace ASLR</string>
+    <string name="rc639_s_01b58ff34b4a" formatted="false">Mengacak alamat memori aplikasi saat berjalan.</string>
+    <string name="rc639_s_ba0340c1018c" formatted="false">Proteksi Alamat Kernel (kptr_restrict)</string>
+    <string name="rc639_s_e1597ffd1010" formatted="false">Disembunyikan penuh (2)</string>
+    <string name="rc639_s_e47ae9a9a22a" formatted="false">Terbatas (1)</string>
+    <string name="rc639_s_2456a95c4600" formatted="false">Terbuka (0)</string>
+    <string name="rc639_s_e57007ab5a77" formatted="false">Kernel Linux</string>
+    <string name="rc639_s_07b7c107899b" formatted="false">KMI = standar kompatibilitas kernel Android modern.</string>
+    <string name="rc639_s_05aff5dbec98" formatted="false">Non-GKI / Vendor Kernel</string>
+    <string name="rc639_s_bf465b2ec834" formatted="false">Non-GKI / Kernel Vendor</string>
+    <string name="rc639_s_5a6effa20263" formatted="false">Page Size Kernel</string>
+    <string name="rc639_s_3b5f43430f31" formatted="false">(Standar)</string>
+    <string name="rc639_s_82ddda9b2dfe" formatted="false">Scheduler Kernel</string>
+    <string name="rc639_s_71ec59659391" formatted="false">EAS (Hemat &amp; Responsif)</string>
+    <string name="rc639_s_8f944ce17b6d" formatted="false">HMP / Non-EAS</string>
+    <string name="rc639_s_77e50bc9c891" formatted="false">Parameter boot kernel (serial, IMEI &amp; ID pribadi otomatis disensor)</string>
+    <string name="rc639_s_87dfc3f00ee3" formatted="false">Tidak dapat dibaca di perangkat ini (butuh root)</string>
+    <string name="rc639_s_da0cdfbe2452" formatted="false">Fitur kernel aktif (HZ, PREEMPT, LTO, BPF, EROFS)</string>
+    <string name="rc639_s_e4129fd60fcb" formatted="false">Config kernel tidak diekspos (/proc/config.gz kosong)</string>
+    <string name="rc639_s_286490be2cc7" formatted="false">Kernel Modules (.ko)</string>
+    <string name="rc639_s_bb9f547d68a3" formatted="false">Daftar modul driver .ko yang sedang dimuat (/proc/modules)</string>
+    <string name="rc639_s_e58882da61ed" formatted="false">0 modul terpisah (driver menyatu di kernel)</string>
+    <string name="rc639_s_3f5c7f8ee903" formatted="false">Module system.prop Overrides</string>
+    <string name="rc639_s_1c6d609ca388" formatted="false">Properti yang diubah oleh modul root aktif (nilai pribadi disensor)</string>
+    <string name="rc639_s_e152767ec718" formatted="false">Tidak ada override system.prop terdeteksi</string>
+    <string name="rc639_s_a653d1210e30" formatted="false">Seluruh properti ro.*, persist.*, vendor.* (nilai pribadi disensor)</string>
+    <string name="rc639_s_9bc66c8cf0a9" formatted="false">Tidak ada properti terbaca</string>
+    <string name="rc639_s_90a103796db0" formatted="false">Seluruh properti sistem terbaca (serial/IMEI/IMSI/ICCID disensor)</string>
+    <string name="rc639_s_3db598253d03" formatted="false">Daftar fitur android.hardware.* &amp; android.software.*</string>
+    <string name="rc639_s_91b73630fd0a" formatted="false">Tidak ada daftar fitur tersedia</string>
+    <string name="rc639_s_36954df7d8ec" formatted="false">Inspeksi Kernel &amp; Properti Sistem</string>
+    <string name="rc639_s_6d56bcb39a4e" formatted="false">Runtime &amp; Ekosistem Android</string>
+    <string name="rc639_s_47d3f9eb0e17" formatted="false">Database Zona Waktu</string>
+    <string name="rc639_s_db03a0233994" formatted="false">Jumlah Font Sistem</string>
+    <string name="rc639_s_a1d6a0a5e505" formatted="false">Zona Waktu &amp; Font</string>
+    <string name="rc639_s_38a82aa5bcf5" formatted="false">Modul Root</string>
+    <string name="rc639_s_055719e6a240" formatted="false">Data sistem belum tersedia</string>
+    <string name="rc639_s_efe4acc6633c" formatted="false">Tekan Segarkan di atas atau pastikan perangkat mengizinkan pembacaan informasi sistem.</string>
+    <string name="rc639_s_47fa8a994602" formatted="false">Sertifikat keamanan hardware perangkat valid dan tidak terdeteksi masalah pada proses boot maupun lingkungan sistem.</string>
+    <string name="rc639_s_131cd3ad3bdb" formatted="false">Tidak perlu tindakan khusus. Anda dapat memeriksa status resmi Play Store lewat tombol di bawah jika diperlukan.</string>
+    <string name="rc639_s_b438b5bcd2fb" formatted="false">Kunci sertifikat keamanan perangkat tercatat sudah dicabut oleh Google. Beberapa aplikasi bank atau streaming mungkin menolak berjalan.</string>
+    <string name="rc639_s_694017b536e4" formatted="false">Hal ini umum terjadi jika bootloader terbuka atau kunci kustom telah dinonaktifkan. Cek status perangkat resmi di Play Store.</string>
+    <string name="rc639_s_2a64f2be85ee" formatted="false">Status penguncian boot perangkat tidak dalam kondisi terkunci pabrikan. Ini normal untuk perangkat yang dimodifikasi, tetapi beberapa aplikasi sensitif dapat membatasi akses.</string>
+    <string name="rc639_s_f280bc5be207" formatted="false">Jika Anda pengguna harian yang membutuhkan aplikasi perbankan, pertimbangkan menggunakan konfigurasi sistem standar tanpa modifikasi boot.</string>
+    <string name="rc639_s_fc4a643304f2" formatted="false">Pemeriksaan keamanan menemukan kondisi yang tidak sesuai standar pabrik pada sertifikat atau lingkungan sistem.</string>
+    <string name="rc639_s_319e1c83173f" formatted="false">Buka Detail Teknis di bawah untuk melihat ringkasan, lalu cocokkan dengan hasil pemeriksaan resmi di Play Store.</string>
+    <string name="rc639_s_2d25a3673e89" formatted="false">Perangkat dapat digunakan normal, namun ada beberapa catatan teknis (misalnya fitur kunci tidak lengkap atau hasil cek parsial).</string>
+    <string name="rc639_s_08005a1e238d" formatted="false">Anda dapat mencoba cek ulang saat terhubung internet stabil atau memeriksa status resmi di Play Store.</string>
+    <string name="rc639_s_2c64a031cb0c" formatted="false">[Disembunyikan]</string>
+    <string name="rc639_s_83db2b98a76d" formatted="false">Total Core CPU</string>
+    <string name="rc639_s_6129ace454d0" formatted="false">Verifikasi Anti-Spoof</string>
+    <string name="rc639_s_60ae6127874e" formatted="false">CPU Pressure (PSI)</string>
+    <string name="rc639_s_fbe40a32e53f" formatted="false">Persentase waktu tugas menunggu giliran inti CPU.</string>
+    <string name="rc639_s_2373bc20ac83" formatted="false">SoC Chip Die ID</string>
+    <string name="rc639_s_4bae38fde393" formatted="false">Hierarki Cache</string>
+    <string name="rc639_s_651772f9731c" formatted="false">MediaTek Cache Coherent Interconnect</string>
+    <string name="rc639_s_75f6d3827567" formatted="false">CPU Clusters (Kecepatan &amp; Core)</string>
+    <string name="rc639_s_4a13a03d0a4b" formatted="false">OPP = daftar tingkat kecepatan &amp; tegangan kerja inti prosesor.</string>
+    <string name="rc639_s_cfaeb520ad2f" formatted="false">Detail Rendah CPU &amp; Daya Idle</string>
+    <string name="rc639_s_94da7a4c1f2c" formatted="false">BogoMIPS &amp; CPU Revision</string>
+    <string name="rc639_s_941f489c5395" formatted="false">BogoMIPS = perkiraan kecepatan dasar loop CPU (bukan skor benchmark nyata).</string>
+    <string name="rc639_s_4a1eee20e308" formatted="false">CPU Idle States (C-States)</string>
+    <string name="rc639_s_01a0de82ef30" formatted="false">C-States = mode tidur hemat daya inti CPU saat sedang idle.</string>
+    <string name="rc639_s_e6416c6dcca6" formatted="false">ABI = arsitektur instruksi aplikasi · ISA = ekstensi hardware (mis. NEON/crypto).</string>
+    <string name="rc639_s_7b5876444e65" formatted="false">ABI Didukung (Arsitektur Aplikasi)</string>
+    <string name="rc639_s_0c45a454a270" formatted="false">ISA Extensions (Ekstensi Instruksi CPU)</string>
+    <string name="rc639_s_529fab2f3f37" formatted="false">GPU &amp; Graphics Stack</string>
+    <string name="rc639_s_0563e55dbb2f" formatted="false">Driver Platform</string>
+    <string name="rc639_s_efd99fa14fb3" formatted="false">Node tabel OPP GPU tidak diekspos kernel (atau butuh akses root)</string>
+    <string name="rc639_s_68bc1ceb0b20" formatted="false">Detail OPP GPU &amp; Ekstensi Grafis</string>
+    <string name="rc639_s_f8817135eb8c" formatted="false">NPU, DSP &amp; AI Runtime</string>
+    <string name="rc639_s_14089bdc3f3e" formatted="false">NPU / APU / DSP Hardware</string>
+    <string name="rc639_s_6d379eff3dec" formatted="false">AI Runtime (NNAPI)</string>
+    <string name="rc639_s_24fca788747d" formatted="false">Data SoC &amp; GPU belum tersedia</string>
+    <string name="rc639_s_e4b362ba1b6b" formatted="false">Tekan Segarkan di atas untuk membaca ulang arsitektur chipset dan grafis.</string>
+    <string name="rc639_s_41f4221a95bb" formatted="false">Penggunaan RAM Saat Ini</string>
+    <string name="rc639_s_dcdb3eb4985b" formatted="false">Kapasitas &amp; Chip DRAM</string>
+    <string name="rc639_s_97fb84bebf6a" formatted="false">Total RAM (Kernel)</string>
+    <string name="rc639_s_9250e612a4e6" formatted="false">Usable RAM (OS)</string>
+    <string name="rc639_s_d4d0ec0ee384" formatted="false">Sebagian RAM dicadangkan GPU &amp; modem.</string>
+    <string name="rc639_s_69b60eed8e84" formatted="false">Info Chip DRAM</string>
+    <string name="rc639_s_704367cc297a" formatted="false">Node Probe DRAM</string>
+    <string name="rc639_s_839476724e89" formatted="false">Agresivitas ZRAM (swappiness)</string>
+    <string name="rc639_s_1b5f9b345833" formatted="false">Nilai tinggi = kernel lebih agresif memakai ZRAM/swap.</string>
+    <string name="rc639_s_f3bcdbcde342" formatted="false">Tekanan Cache VFS</string>
+    <string name="rc639_s_fa3c8b81063f" formatted="false">Makin tinggi = cache berkas lebih cepat dibebaskan untuk RAM.</string>
+    <string name="rc639_s_37a0fc43ba0e" formatted="false">Batas Dirty Ratio</string>
+    <string name="rc639_s_15bd241e2ad2" formatted="false">Batas data tertunda di RAM sebelum wajib ditulis ke penyimpanan.</string>
+    <string name="rc639_s_02e96c3f87d7" formatted="false">Cadangan Memori Min</string>
+    <string name="rc639_s_9c1401c9bec6" formatted="false">Ruang RAM minimum yang selalu dijaga tetap kosong oleh kernel.</string>
+    <string name="rc639_s_584b697b4550" formatted="false">Memory Pressure (PSI)</string>
+    <string name="rc639_s_7e2e4dfb33f7" formatted="false">Persentase waktu sistem menunggu memori tersedia.</string>
+    <string name="rc639_s_82884074420c" formatted="false">ZRAM &amp; Virtual Memory</string>
+    <string name="rc639_s_872943817f96" formatted="false">ZRAM mengompres sebagian RAM agar aplikasi tidak cepat tertutup di latar belakang.</string>
+    <string name="rc639_s_891e5c08edf2" formatted="false">Statistik Kernel Lengkap</string>
+    <string name="rc639_s_bee80d4f9ff9" formatted="false">Tidak dapat membaca /proc/meminfo</string>
+    <string name="rc639_s_705a465fab03" formatted="false">Data RAM belum tersedia</string>
+    <string name="rc639_s_f7439186430d" formatted="false">Tekan Segarkan di atas untuk membaca kapasitas dan konfigurasi memori.</string>
+    <string name="rc639_s_d1df6c936e47" formatted="false">Penggunaan Penyimpanan (/data)</string>
+    <string name="rc639_s_ef38f48ef17a" formatted="false">SCSI Info</string>
+    <string name="rc639_s_abe135edd09b" formatted="false">I/O Pressure (PSI)</string>
+    <string name="rc639_s_48e6b961179e" formatted="false">Persentase waktu sistem menunggu baca/tulis penyimpanan.</string>
+    <string name="rc639_s_89cd42e4660c" formatted="false">Inodes (/data)</string>
+    <string name="rc639_s_3d593b6a70fb" formatted="false">Inodes = batas jumlah berkas kecil yang dapat disimpan.</string>
+    <string name="rc639_s_d67192013ae8" formatted="false">Internal Flash (UFS / eMMC)</string>
+    <string name="rc639_s_1039579534a8" formatted="false">Kesehatan Flash</string>
+    <string name="rc639_s_5438630c9e3d" formatted="false">Estimasi umur pakai chip memori internal (Normal = masih sehat).</string>
+    <string name="rc639_s_ef774d6d08fe" formatted="false">Pre-EOL Health</string>
+    <string name="rc639_s_1de1b2a8c5a0" formatted="false">Status umum sisa umur chip flash.</string>
+    <string name="rc639_s_f6cb8935d22e" formatted="false">LifeTime A (SLC)</string>
+    <string name="rc639_s_eae5846e718b" formatted="false">SLC = cache cepat untuk penulisan sementara.</string>
+    <string name="rc639_s_ec95fc3c1486" formatted="false">LifeTime B (MLC/TLC)</string>
+    <string name="rc639_s_ac5cc1d139ac" formatted="false">MLC/TLC = area simpan utama data &amp; aplikasi.</string>
+    <string name="rc639_s_f19d879a3b96" formatted="false">Tipe Enkripsi</string>
+    <string name="rc639_s_a0f36b238a27" formatted="false">Enkripsi Berkas (FBE)</string>
+    <string name="rc639_s_78eaba30f934" formatted="false">Enkripsi Blok (FDE)</string>
+    <string name="rc639_s_4ed33ced1d73" formatted="false">Tidak terenkripsi</string>
+    <string name="rc639_s_a77487221164" formatted="false">Akselerasi Enkripsi</string>
+    <string name="rc639_s_329de6f7f951" formatted="false">Inline Crypto (hardware)</string>
+    <string name="rc639_s_c6c771944840" formatted="false">Mode Nama File</string>
+    <string name="rc639_s_e5a988a3ef9c" formatted="false">TRIM / Discard</string>
+    <string name="rc639_s_5d6d2b49c23d" formatted="false">Membantu menjaga kecepatan tulis flash jangka panjang.</string>
+    <string name="rc639_s_1d8681e37d82" formatted="false">Uji Kecepatan Penyimpanan</string>
+    <string name="rc639_s_911579384249" formatted="false">Uji Sequential Write &amp; Read dengan interpretasi kelas eMMC / UFS (bisa dibatalkan)</string>
+    <string name="rc639_s_1e97d0828437" formatted="false">Partisi &amp; Mount Points</string>
+    <string name="rc639_s_9af32809bc9c" formatted="false">Dynamic super Breakdown</string>
+    <string name="rc639_s_8d6b0b4c7d92" formatted="false">Daftar partisi dibatasi</string>
+    <string name="rc639_s_1823017e91d9" formatted="false">Tidak ada mount point ditampilkan</string>
+    <string name="rc639_s_bf6bd86e6c50" formatted="false">Baca-Tulis · TRIM aktif</string>
+    <string name="rc639_s_2b581036b0e1" formatted="false">Hanya Baca</string>
+    <string name="rc639_s_ebd2fee3d341" formatted="false">Akses cepat</string>
+    <string name="rc639_s_a0d5e6ba8cf8" formatted="false">(ketuk detail flags)</string>
+    <string name="rc639_s_0b71761ad37a" formatted="false">  (ketuk detail flags)</string>
+    <string name="rc639_s_9bb916c79685" formatted="false">Baterai, Pengisian &amp; Standby</string>
+    <string name="rc639_s_5ba84981642f" formatted="false">Level, suhu baterai, tegangan &amp; arus diperbarui otomatis tiap 2 detik.</string>
+    <string name="rc639_s_16f63d944e19" formatted="false">Suhu sel baterai (berbeda dari suhu chip/bodi); ideal harian &lt; 38 °C.</string>
+    <string name="rc639_s_967241610758" formatted="false">Kesehatan (API Android)</string>
+    <string name="rc639_s_69e53e843ce2" formatted="false">Kategori kondisi resmi dari sistem Android.</string>
+    <string name="rc639_s_fb7f3bfa7c9d" formatted="false">Estimasi Health (Aktual / Desain)</string>
+    <string name="rc639_s_4f917b82bdf4" formatted="false">Rasio kapasitas penuh aktual dibanding kapasitas desain baru.</string>
+    <string name="rc639_s_824e45f138d5" formatted="false">Dilaporkan langsung oleh driver baterai kernel.</string>
+    <string name="rc639_s_d5c826e9486c" formatted="false">Power Profile (Framework)</string>
+    <string name="rc639_s_14cdb63a5273" formatted="false">Nilai referensi pabrik pada konfigurasi Android.</string>
+    <string name="rc639_s_da977d3733a6" formatted="false">Uptime (Sejak Boot)</string>
+    <string name="rc639_s_3864ea60d0b7" formatted="false">Persentase waktu ponsel tidur hemat daya saat layar mati.</string>
+    <string name="rc639_s_cf18f7ee0475" formatted="false">Top Kernel Wakelocks</string>
+    <string name="rc639_s_bdd220025626" formatted="false">Aktivitas kernel yang menahan perangkat tetap terjaga</string>
+    <string name="rc639_s_79bd6a288aea" formatted="false">Tidak ada wakelock terbaca (butuh akses root/debugfs)</string>
+    <string name="rc639_s_a2d69f21f0f5" formatted="false">Arsitektur Daya &amp; USB Type-C</string>
+    <string name="rc639_s_194c49a92341" formatted="false">Belum terdeteksi</string>
+    <string name="rc639_s_5c1370d3d67a" formatted="false">Orientasi Kabel USB-C</string>
+    <string name="rc639_s_19e31418cc6e" formatted="false">Penerima Daya (Sink)</string>
+    <string name="rc639_s_90fef188f365" formatted="false">Pemasok Daya (Source)</string>
+    <string name="rc639_s_d99e37d55602" formatted="false">Peran Daya (Power Role)</string>
+    <string name="rc639_s_ead58f3ed8bd" formatted="false">Perangkat (Device)</string>
+    <string name="rc639_s_c5bf63b62217" formatted="false">Host (OTG)</string>
+    <string name="rc639_s_d8490168d9df" formatted="false">Peran Data (Data Role)</string>
+    <string name="rc639_s_120aaa6befc8" formatted="false">Status &amp; tegangan rail /sys/class/regulator/*</string>
+    <string name="rc639_s_d496b10da482" formatted="false">Tidak diekspos kernel / butuh akses root</string>
+    <string name="rc639_s_10dcf7e506d9" formatted="false">Termal &amp; Pendinginan</string>
+    <string name="rc639_s_7f99c050a816" formatted="false">Suhu chip/bodi saat pemindaian (berbeda dari suhu baterai live). &lt;45 °C Aman · 45–65 °C Waspada · &gt;65 °C Panas.</string>
+    <string name="rc639_s_2457c47f66bb" formatted="false">Titik Terpanas (Saat Pemindaian)</string>
+    <string name="rc639_s_1004f1f5a60c" formatted="false">Thermal Zones Kernel</string>
+    <string name="rc639_s_cf24cb24036f" formatted="false">Seluruh sensor suhu chip/bodi /sys/class/thermal/thermal_zone*</string>
+    <string name="rc639_s_8ac8abfb7122" formatted="false">Tidak ada sensor thermal zone terbaca</string>
+    <string name="rc639_s_7c051728d286" formatted="false">Data baterai belum tersedia</string>
+    <string name="rc639_s_4810d8f557e1" formatted="false">Tekan Segarkan di atas untuk membaca telemetri daya dan suhu.</string>
+    <string name="rc639_s_eb01e74fdcec" formatted="false">Layar &amp; Panel</string>
+    <string name="rc639_s_e6dfb6dd3cce" formatted="false">Panel &amp; Driver LCM</string>
+    <string name="rc639_s_26a32354d426" formatted="false">LCM = panel layar LCD/OLED.</string>
+    <string name="rc639_s_a325f3087194" formatted="false">Kecerahan Backlight (Raw)</string>
+    <string name="rc639_s_0f797a3d50d0" formatted="false">Node Driver Touch</string>
+    <string name="rc639_s_b71e21ba505b" formatted="false">Audio &amp; Speaker</string>
+    <string name="rc639_s_dcac565a19ea" formatted="false">Sample Rate</string>
+    <string name="rc639_s_232f1ca5157f" formatted="false">Buffer Latensi</string>
+    <string name="rc639_s_908d8d7cae7c" formatted="false">Jumlah Mikrofon</string>
+    <string name="rc639_s_7b24e205d707" formatted="false">Fitur Latensi Audio</string>
+    <string name="rc639_s_871d85cd6a03" formatted="false">DRM &amp; Proteksi Streaming</string>
+    <string name="rc639_s_f77ed1477b3d" formatted="false">Widevine Security Level</string>
+    <string name="rc639_s_1f4b4a515f55" formatted="false">L1 = streaming HD/4K resmi (Netflix/Prime); L3 = terbatas kualitas SD.</string>
+    <string name="rc639_s_a47f453ad06b" formatted="false">Video Decode &amp; Media Codecs</string>
+    <string name="rc639_s_6c64663ba966" formatted="false">Hardware Decode Quick Matrix</string>
+    <string name="rc639_s_5214f25d8e49" formatted="false">Multi-Touch Tester</string>
+    <string name="rc639_s_cbb0a99e11f1" formatted="false">Touch Sampling Rate Tester (Hz)</string>
+    <string name="rc639_s_ece91f874c63" formatted="false">Ukur kecepatan baca sentuhan layar (berbeda dari refresh rate tampilan Hz).</string>
+    <string name="rc639_s_ddb8279720f7" formatted="false">Ukur kecepatan baca sentuhan layar (berbeda dari refresh rate tampilan Hz)</string>
+    <string name="rc639_s_db8c16b06e3b" formatted="false">Tes Haptic &amp; Speaker Stereo</string>
+    <string name="rc639_s_ace01dd8c257" formatted="false">Tes Mikrofon (dBFS), Earpiece &amp; Tombol Volume</string>
+    <string name="rc639_s_e18a27ce0072" formatted="false">Uji VU meter mikrofon (relatif), speaker telinga 660 Hz &amp; tombol Vol+/Vol-</string>
+    <string name="rc639_s_3d41eeed6fdb" formatted="false">Hub Uji Fisik</string>
+    <string name="rc639_s_e6670f7660cf" formatted="false">Alat uji mandiri untuk layar, sentuhan, speaker, mikrofon, getaran &amp; tombol volume.</string>
+    <string name="rc639_s_9c81f0fd43ad" formatted="false">Data layar &amp; media belum tersedia</string>
+    <string name="rc639_s_e2436f645ef9" formatted="false">Tekan Segarkan di atas untuk membaca informasi panel, audio, DRM dan codec.</string>
+    <string name="rc639_s_71e71b8c6f4f" formatted="false">Sensor &amp; Lokasi</string>
+    <string name="rc639_s_a2b5cbe3bb31" formatted="false">Sensor Hardware IC</string>
+    <string name="rc639_s_74808d3df030" formatted="false">Kernel</string>
+    <string name="rc639_s_db85e599f70f" formatted="false">Bukaan Lensa (Aperture)</string>
+    <string name="rc639_s_d75737cd5eb2" formatted="false">Panjang Fokal</string>
+    <string name="rc639_s_b22895a4728e" formatted="false">Sudut Pandang (FOV)</string>
+    <string name="rc639_s_3c82fd972786" formatted="false">Format Optik</string>
+    <string name="rc639_s_91426a05f395" formatted="false">Ukuran Fisik Sensor</string>
+    <string name="rc639_s_143f688bdf1c" formatted="false">Susunan Piksel</string>
+    <string name="rc639_s_c59f78cd9d82" formatted="false">Ukuran Piksel (Pixel Pitch)</string>
+    <string name="rc639_s_ff51053c1899" formatted="false">Faktor Crop</string>
+    <string name="rc639_s_9d8726f0316d" formatted="false">Zoom Digital Maks</string>
+    <string name="rc639_s_409ccf098ddd" formatted="false">Susunan Filter Warna</string>
+    <string name="rc639_s_e8fcb94541d5" formatted="false">Tingkat Dukungan Camera2</string>
+    <string name="rc639_s_983c6a744c01" formatted="false">Rentang Rana (Exposure)</string>
+    <string name="rc639_s_56fddb9b6bc6" formatted="false">Video Gerak Lambat (Slow-Mo)</string>
+    <string name="rc639_s_47fe87f6ad43" formatted="false">Rentang FPS Target</string>
+    <string name="rc639_s_73215a01eb74" formatted="false">Mode Fokus Otomatis (AF)</string>
+    <string name="rc639_s_3875f4a68c23" formatted="false">Spesifikasi lengkap Camera2 &amp; ukuran keluaran</string>
+    <string name="rc639_s_aecf09e425e6" formatted="false">LEVEL_3/FULL = mendukung kontrol manual &amp; RAW (terbaik untuk GCam).</string>
+    <string name="rc639_s_6780a20c2129" formatted="false">Kontrol pro penuh + RAW &amp; YUV bersamaan</string>
+    <string name="rc639_s_85f2b2dc7ad5" formatted="false">Kontrol manual penuh &amp; RAW (dukungan GCam terbaik)</string>
+    <string name="rc639_s_d37b667df125" formatted="false">Sebagian fitur manual didukung</string>
+    <string name="rc639_s_9bc8ad2599cf" formatted="false">Mode dasar tanpa kontrol manual Camera2</string>
+    <string name="rc639_s_92a028017cff" formatted="false">Data kamera tidak tersedia</string>
+    <string name="rc639_s_f30aef854e14" formatted="false">Tidak ada kamera yang dilaporkan oleh Camera2 API pada perangkat ini.</string>
+    <string name="rc639_s_2f5f66cdc0c3" formatted="false">Orientasi &amp; Lokasi GNSS</string>
+    <string name="rc639_s_7ec6267b8210" formatted="false">Dial kompas U/T/S/B &amp; waterpass kemiringan dengan kalibrasi nol</string>
+    <string name="rc639_s_7baa47cba783" formatted="false">Pantau satelit terlihat, used-in-fix &amp; kekuatan sinyal (dB-Hz)</string>
+    <string name="rc639_s_2972dfe53aea" formatted="false">Fitur GNSS / Lokasi</string>
+    <string name="rc639_s_ce787de1b93b" formatted="false">Sensor MEMS tidak tersedia</string>
+    <string name="rc639_s_37cc354258cb" formatted="false">Tidak ada sensor hardware yang dilaporkan SensorManager.</string>
+    <string name="rc639_s_f4447f54936c" formatted="false">Nama jaringan Wi-Fi yang terhubung.</string>
+    <string name="rc639_s_e6791915fbcc" formatted="false">Alamat MAC router Wi-Fi.</string>
+    <string name="rc639_s_5986e9715552" formatted="false">RSSI — makin mendekati 0 dBm makin kuat.</string>
+    <string name="rc639_s_f6509e826e58" formatted="false">TCP Congestion</string>
+    <string name="rc639_s_2d717aed3823" formatted="false">Algoritma aliran data jaringan kernel.</string>
+    <string name="rc639_s_c7523a9cfffa" formatted="false">Interface Jaringan</string>
+    <string name="rc639_s_09366d1da9c2" formatted="false">Network Interfaces (/sys/class/net)</string>
+    <string name="rc639_s_d80c555dcff9" formatted="false">Tidak dapat membaca /sys/class/net</string>
+    <string name="rc639_s_545783f57f18" formatted="false">Seluler &amp; SIM</string>
+    <string name="rc639_s_b8a558fa21ff" formatted="false">SIM &amp; eSIM</string>
+    <string name="rc639_s_d0e687b079fb" formatted="false">Operator</string>
+    <string name="rc639_s_1b50aa41a3d7" formatted="false">Status Slot SIM</string>
+    <string name="rc639_s_41a9a4d3b8fc" formatted="false">Bluetooth, NFC, UWB &amp; IR</string>
+    <string name="rc639_s_d729afa8d14e" formatted="false">WLAN / Bluetooth Chip</string>
+    <string name="rc639_s_f0dff40c9600" formatted="false">Codec Audio Bluetooth</string>
+    <string name="rc639_s_88eb83fcaa94" formatted="false">Lihat dukungan LDAC, aptX, AAC, SBC &amp; LC3 di tab Layar &amp; Media</string>
+    <string name="rc639_s_eee3fa769876" formatted="false">Perangkat Pendukung &amp; OEM</string>
+    <string name="rc639_s_23ba3b300f61" formatted="false">Info Proyek OEM</string>
+    <string name="rc639_s_988fad44ef0f" formatted="false">USB &amp; OTG</string>
+    <string name="rc639_s_d706349acb81" formatted="false">Aksesori Input (HID)</string>
+    <string name="rc639_s_3afbd8b6f5e1" formatted="false">UsbManager device descriptors</string>
+    <string name="rc639_s_b1a1a56087b6" formatted="false">I2C Bus Devices</string>
+    <string name="rc639_s_2f10eb3ee216" formatted="false">Sensor, kamera, PMIC, audio PA &amp; touch di jalur I2C</string>
+    <string name="rc639_s_06e3f80a02f1" formatted="false">Tidak terbaca / butuh akses root</string>
+    <string name="rc639_s_401df10d3360" formatted="false">SPI Bus Devices</string>
+    <string name="rc639_s_0c4196f0b2cf" formatted="false">Perangkat jalur SPI di /sys/bus/spi/devices</string>
+    <string name="rc639_s_18dcc6f3c64e" formatted="false">Tidak ada perangkat SPI terbaca</string>
+    <string name="rc639_s_0b30c8790904" formatted="false">IIO Sensor &amp; ADC Devices</string>
+    <string name="rc639_s_648980efca6c" formatted="false">Tidak ada perangkat IIO terbaca</string>
+    <string name="rc639_s_84eae17cd631" formatted="false">Platform Drivers</string>
+    <string name="rc639_s_9d5eccbda584" formatted="false">Tidak dapat membaca /sys/bus/platform/drivers</string>
+    <string name="rc639_s_d3b2bf0d7440" formatted="false">Input Devices (/proc/bus/input/devices)</string>
+    <string name="rc639_s_bad26bdc3266" formatted="false">PCIe &amp; SDIO Bus Devices</string>
+    <string name="rc639_s_ee7a6cf95675" formatted="false">Modem 5G / Wi-Fi / peripheral di /sys/bus/pci &amp; /sys/bus/sdio</string>
+    <string name="rc639_s_6c793946c77a" formatted="false">Tidak ada perangkat PCIe/SDIO terbaca</string>
+    <string name="rc639_s_6319259a5384" formatted="false">Jalur Bus Hardware Internal</string>
+    <string name="rc639_s_10ea0261846b" formatted="false">Daftar jalur komunikasi hardware internal (I2C, SPI, IIO, Platform, PCIe/SDIO).</string>
+    <string name="rc639_s_1f885fcb88c7" formatted="false">Data konektivitas &amp; hardware belum tersedia</string>
+    <string name="rc639_s_b143762a7d4b" formatted="false">Tekan Segarkan di atas untuk memuat ulang informasi jaringan dan bus driver.</string>
+    <string name="rc639_s_1ed2b478dc44" formatted="false">Dibatalkan</string>
+    <string name="rc639_s_517b35bb9dc7" formatted="false">Menyusun ulang format...</string>
+    <string name="rc639_s_0a96b8084197" formatted="false">Siap dengan catatan</string>
+    <string name="rc639_s_6649a8b0f481" formatted="false">Laporan lengkap siap</string>
+    <string name="rc639_s_7e8183c55d5b" formatted="false">Memulai pemindaian...</string>
+    <string name="rc639_s_69cafd82ee92" formatted="false">Gagal memuat</string>
+    <string name="rc639_s_20a60dcc3450" formatted="false">Kernel Tuning Dump</string>
+    <string name="rc639_s_e1bdbe3c39a6" formatted="false">Kernel Tuning Dump: kosong (butuh akses root atau tidak diekspos)</string>
+    <string name="rc639_s_baf3674be9b1" formatted="false">Key Attestation &amp; Play Integrity: belum dijalankan (on-demand)</string>
+    <string name="rc639_s_615b49d0573a" formatted="false">IP Publik (WAN): belum dijalankan / offline (on-demand)</string>
+    <string name="rc639_s_3fdd0728dc26" formatted="false">Menyusun laporan...</string>
+    <string name="rc639_s_f253410e328b" formatted="false">Gradien Pelangi</string>
+    <string name="rc639_s_df9f31d8cdaa" formatted="false">Tempelkan beberapa jari sekaligus di layar. Warna terkunci per jari agar tidak berpindah saat satu jari diangkat.</string>
+    <string name="rc639_s_a9f98d005914" formatted="false">Reset Maks</string>
+    <string name="rc639_s_390dd2483f31" formatted="false">Tes Haptic &amp; Speaker</string>
+    <string name="rc639_s_5273501a093d" formatted="false">Tunggal</string>
+    <string name="rc639_s_80eb30c5668d" formatted="false">Ganda</string>
+    <string name="rc639_s_22e0a4ab1933" formatted="false">AudioTrack gagal diinisialisasi</string>
+    <string name="rc639_s_d996d47c4f43" formatted="false">Kelas UFS 4.0 (Flagship sangat cepat)</string>
+    <string name="rc639_s_613b2ab32a13" formatted="false">Kelas UFS 3.0 / 3.1 (Sangat cepat)</string>
+    <string name="rc639_s_7412723f1a4b" formatted="false">Kelas UFS 2.1 / 2.2 (Cepat)</string>
+    <string name="rc639_s_c257dc2493c5" formatted="false">Kelas eMMC 5.1 atas / UFS awal (Cukup)</string>
+    <string name="rc639_s_017565c27af9" formatted="false">Kelas eMMC dasar atau cache terbatas (Standar)</string>
+    <string name="rc639_s_59ef167085a7" formatted="false"> · Tulis agak lambat (mungkin penyimpanan hampir penuh).</string>
+    <string name="rc639_s_ddf7cc652ea7" formatted="false">Siap menguji 32 MB Sequential Write &amp; Read dengan pola data acak di folder cache aplikasi.</string>
+    <string name="rc639_s_ac4b0532587f" formatted="false">Storage Quick Speed Test</string>
+    <string name="rc639_s_1f453956febd" formatted="false">32 MB data acak (aman untuk sistem)</string>
+    <string name="rc639_s_1056c7fafbbe" formatted="false">Sequential Write</string>
+    <string name="rc639_s_aca04fa84df2" formatted="false">Sequential Read</string>
+    <string name="rc639_s_a79bc806c68a" formatted="false">Menyiapkan 32 MB pola data acak &amp; menulis (fsync) ke flash internal...</string>
+    <string name="rc639_s_f458241b3430" formatted="false">Membaca ulang 32 MB dari penyimpanan...</string>
+    <string name="rc639_s_8bcfb15065e3" formatted="false">Selesai. File sementara 32 MB telah dihapus.</string>
+    <string name="rc639_s_e2ae444cac3e" formatted="false">Uji dibatalkan. File sementara dibersihkan.</string>
+    <string name="rc639_s_94838aefe246" formatted="false">GPS/Lokasi perangkat sedang nonaktif. Aktifkan Lokasi untuk memindai satelit.</string>
+    <string name="rc639_s_25cf6c296da2" formatted="false">GNSS / GPS Live Satellites</string>
+    <string name="rc639_s_a692504e4e4d" formatted="false">Buka Lokasi</string>
+    <string name="rc639_s_09ac96b916ed" formatted="false">Used in Fix</string>
+    <string name="rc639_s_f06d26258a9d" formatted="false">Panduan kekuatan sinyal (dB-Hz): di bawah 20 = lemah · 20–30 = sedang · di atas 30 = kuat. Pindah ke ruang terbuka jika belum terkunci.</string>
+    <string name="rc639_s_8dcd37ebb4cb" formatted="false">Gesek jari cepat &amp; memutar di tengah layar. Sampling rate adalah kecepatan layar membaca sentuhan (berbeda dari refresh rate tampilan Hz).</string>
+    <string name="rc639_s_3dd93a0d8cf0" formatted="false">Magnetometer tidak tersedia — hanya Waterpass yang aktif</string>
+    <string name="rc639_s_9b87d9e32ca1" formatted="false">Akurasi tidak stabil — jauhkan dari magnet &amp; putar ponsel membentuk angka 8</string>
+    <string name="rc639_s_4968634b5e35" formatted="false">Akurasi rendah — putar ponsel membentuk angka 8 untuk kalibrasi</string>
+    <string name="rc639_s_0fd14ca89884" formatted="false">Akurasi sedang</string>
+    <string name="rc639_s_a957db995865" formatted="false">Akurasi tinggi</string>
+    <string name="rc639_s_281a02781b27" formatted="false">Sensor kompas (magnetometer) tidak tersedia.</string>
+    <string name="rc639_s_4415727e376a" formatted="false">Sensor kemiringan tidak tersedia.</string>
+    <string name="rc639_s_978aa2965daa" formatted="false">Set Titik Nol</string>
+    <string name="rc639_s_6da8e06b3294" formatted="false">Reset Nol</string>
+    <string name="rc639_s_8d232a07e603" formatted="false">Uji level dBFS relatif, speaker telinga &amp; Vol+/Vol-</string>
+    <string name="rc639_s_79a125df43c2" formatted="false">Level Mikrofon Live (relatif)</string>
+    <string name="rc639_s_9e253470c876" formatted="false">Stop</string>
+    <string name="rc639_s_229cb1f401a0" formatted="false">Skala dBFS (relatif digital, bukan SPL terkalibrasi): 0 dBFS = sangat keras · −60 dBFS = hening.</string>
+    <string name="rc639_s_68e113a7ca9a" formatted="false">Volume panggilan (STREAM_VOICE_CALL) sedang 0. Naikkan volume panggilan agar nada Earpiece terdengar.</string>
+    <string name="rc639_s_0ff79817e5b5" formatted="false">AudioTrack earpiece gagal diinisialisasi</string>
+    <string name="rc639_s_861b9e39506d" formatted="false">Sisa</string>
+    <string name="rc639_s_1ee20e62f1aa" formatted="false">partisi block</string>
+    <string name="rc639_dyn_touch_active_max">Aktif: %1$s jari · Rekor Maks: %2$s jari</string>
+    <string name="rc639_dyn_export_ready_line">Siap · %1$s baris · %2$s KB%3$s</string>
+    <string name="rc639_dyn_export_scanning">Memindai lengkap (%1$s/%2$s): %3$s</string>
+    <string name="rc639_dyn_export_failed">Gagal menyiapkan laporan: %1$s</string>
+    <string name="rc639_dyn_kernel_nodes_desc">Menyertakan nilai pengaturan teknis kernel untuk troubleshooting (%1$s node).</string>
+    <string name="rc639_dyn_unexposed_items">Tidak diekspos kernel (%1$s item)</string>
+    <string name="rc639_dyn_used_pct">Terpakai %1$s%%</string>
+    <string name="rc639_dyn_used_val">Terpakai: %1$s</string>
+    <string name="rc639_dyn_free_of_total">Sisa: %1$s / %2$s</string>
+    <string name="rc639_dyn_files_count">%1$s berkas</string>
+    <string name="rc639_dyn_apps_count_short">%1$s app</string>
+    <string name="rc639_dyn_open_forensics">Buka Forensik Lengkap (%1$s)</string>
+    <string name="rc639_dyn_spoof_locked">Terdeteksi spoofer — dikunci ke hardware asli %1$s</string>
+    <string name="rc639_dyn_antispoof_ok">Terverifikasi anti-spoof dari kernel (%1$s)</string>
+    <string name="rc639_dyn_block_parts">Partisi Blok (%1$s)</string>
+    <string name="rc639_dyn_attr_count">%1$s atribut</string>
+    <string name="rc639_dyn_sys_filter">Sistem (%1$s)</string>
+    <string name="rc639_dyn_dis_filter">Nonaktif (%1$s)</string>
+    <string name="rc639_dyn_app_list_hdr">Daftar Aplikasi (%1$s)</string>
+    <string name="rc639_dyn_perms_split">%1$s Diizinkan · %2$s Tidak diizinkan</string>
+    <string name="rc639_dyn_perms_title">Izin Aplikasi · %1$s</string>
+    <string name="rc639_dyn_native_libs_cnt">%1$s berkas .so</string>
+    <string name="rc639_dyn_clip_too_big">Laporan terlalu besar untuk clipboard (%1$s KB). Gunakan Bagikan File atau Simpan.</string>
+    <string name="rc639_dyn_fail_open_app">Gagal membuka aplikasi: %1$s</string>
+    <string name="rc639_dyn_fail_open_set">Gagal membuka Pengaturan: %1$s</string>
+    <string name="rc639_dyn_fail_playstore">Play Store tidak tersedia: %1$s</string>
+    <string name="rc639_dyn_fail_open_ps">Gagal membuka Play Store: %1$s</string>
+    <string name="rc639_dyn_fail_prep_file">Gagal menyiapkan file: %1$s</string>
+    <string name="rc639_dyn_fail_save_file">Gagal menyimpan file: %1$s</string>
+    <string name="rc639_dyn_fail_test_tone">Gagal memutar nada uji: %1$s</string>
+    <string name="rc639_dyn_fail_open_loc">Gagal membuka pengaturan Lokasi: %1$s</string>
+    <string name="rc639_dyn_fail_earpiece">Gagal memutar Earpiece: %1$s</string>
+    <string name="rc639_dyn_deadpixel_hint">%1$s · Ketuk layar untuk ganti warna (%2$s/%3$s). Petunjuk akan tersembunyi setelah ketukan pertama.</string>
+    <string name="rc639_dyn_tab_empty_data">%1$s: data kosong / tidak diekspos perangkat</string>
+    <string name="rc639_dyn_dump_msg">Kernel Tuning Dump: %1$s</string>
+    <string name="rc639_dyn_preview_trunc">\n\n... (Pratinjau %1$s karakter pertama — Salin/Bagikan File/Simpan mengekspor 100%% isi penuh)</string>
 </resources>

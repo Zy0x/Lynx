@@ -7449,4 +7449,482 @@
     <string name="display_scale_system">Follow System (Safe Clamp)</string>
     <string name="display_scale_system_desc">Follows device DPI with safety bounds to prevent clipped elements</string>
     <string name="dyn_eta_mins_approx">~%1$s min</string>
+
+    <string name="rc639_s_9e7ae763a66e" formatted="false">Camera &amp; Sensors</string>
+    <string name="rc639_s_713dd5273cf6" formatted="false">Network &amp; HW</string>
+    <string name="rc639_s_a8a85a5e4cd1" formatted="false">Loading app list for search...</string>
+    <string name="rc639_s_2ab4c8ac154d" formatted="false">Newest</string>
+    <string name="rc639_s_20ec7e3ddab7" formatted="false">A–Z</string>
+    <string name="rc639_s_9c9e5d035a10" formatted="false">Target SDK</string>
+    <string name="rc639_s_19acad69303f" formatted="false">No app list available yet.</string>
+    <string name="rc639_s_ee8665a3a781" formatted="false">Try changing your search keyword or selecting another filter tab.</string>
+    <string name="rc639_s_7fc21664ec9f" formatted="false">This app does not have a main launcher activity</string>
+    <string name="rc639_s_3fcdc1c4886d" formatted="false">Settings</string>
+    <string name="rc639_s_7db0bfcb2e67" formatted="false">System App</string>
+    <string name="rc639_s_e44f34e4a633" formatted="false">User App</string>
+    <string name="rc639_s_dc0c9aa90d2a" formatted="false">Debug mode enabled — normal only for development apps.</string>
+    <string name="rc639_s_d2e8432d189a" formatted="false">Summary &amp; Status</string>
+    <string name="rc639_s_099d4b86b4b6" formatted="false">Long-press a row to copy.</string>
+    <string name="rc639_s_85e27d7dbf87" formatted="false">Long-press a row to copy</string>
+    <string name="rc639_s_55b5f04a9c3d" formatted="false">GRANTED</string>
+    <string name="rc639_s_2d2619f062fe" formatted="false">DENIED</string>
+    <string name="rc639_s_f311dca780b2" formatted="false">App Permissions</string>
+    <string name="rc639_s_bdcdd0784dae" formatted="false">Min SDK</string>
+    <string name="rc639_s_e2919e0af1ea" formatted="false">Data Directory</string>
+    <string name="rc639_s_cfe06922e2eb" formatted="false">Technical Identity &amp; Paths</string>
+    <string name="rc639_s_5d5b0626feef" formatted="false">APK Signing Certificate</string>
+    <string name="rc639_s_e58f7f889902" formatted="false">Activities</string>
+    <string name="rc639_s_776edda9ca67" formatted="false">No activities exposed</string>
+    <string name="rc639_s_ea180e6fd573" formatted="false">Services &amp; Receivers</string>
+    <string name="rc639_s_8bcfa2454a2c" formatted="false">Native Libraries (.so)</string>
+    <string name="rc639_s_e7470d92ed9f" formatted="false">No native libraries (.so) found</string>
+    <string name="rc639_s_b4e8167ea510" formatted="false">APK Internal Components</string>
+    <string name="rc639_s_31da91acdc1f" formatted="false">Failed to copy to clipboard (data too large or rejected by the system). Use Share File or Save.</string>
+    <string name="rc639_s_cda6f3fe5def" formatted="false">Turn off Privacy Lock (shield icon) to view</string>
+    <string name="rc639_s_6ac8c3cb578b" formatted="false">Data is unavailable or not exposed by this device.</string>
+    <string name="rc639_s_b626997de497" formatted="false">HOT</string>
+    <string name="rc639_s_55dd08ea9532" formatted="false">WARM</string>
+    <string name="rc639_s_8d0e225f0e3e" formatted="false">MEDIUM</string>
+    <string name="rc639_s_74993c86d574" formatted="false">SAFE</string>
+    <string name="rc639_s_21b3708ac898" formatted="false">NORMAL</string>
+    <string name="rc639_s_1cd6c62b6b19" formatted="false">Warm</string>
+    <string name="rc639_s_bc56c832e6bc" formatted="false">inactive</string>
+    <string name="rc639_s_23c8a3f5aedf" formatted="false">TRIM active</string>
+    <string name="rc639_s_c9e009556559" formatted="false">Device Info</string>
+    <string name="rc639_s_79457cd1b91b" formatted="false">Privacy Lock</string>
+    <string name="rc639_s_6c5276f09f6f" formatted="false">Privacy Lock active — personal data is hidden &amp; tap-to-reveal is locked</string>
+    <string name="rc639_s_8c694855c0f2" formatted="false">Privacy Lock off — tap sensitive rows to reveal</string>
+    <string name="rc639_s_85dd1ae95db6" formatted="false">Search: battery, display, RAM, camera, Wi-Fi, IMEI...</string>
+    <string name="rc639_s_49ed836eadc6" formatted="false">Close search</string>
+    <string name="rc639_s_20f375de2641" formatted="false">Scanning other tabs...</string>
+    <string name="rc639_s_ae4f727ac6dd" formatted="false">No matching specifications</string>
+    <string name="rc639_s_6f77a9060c99" formatted="false">Try a shorter keyword or check your spelling.</string>
+    <string name="rc639_s_666ea9e81de9" formatted="false">Loading app details...</string>
+    <string name="rc639_s_703a909b343c" formatted="false">Include Sensitive Data?</string>
+    <string name="rc639_s_9baaeff5043a" formatted="false">This mode includes IMEI, IMSI, ICCID, Serial, MAC, Public IP, Key Attestation details, and active root module list. Use for personal backups only — do not share publicly.</string>
+    <string name="rc639_s_3182a275cf71" formatted="false">Yes, Include</string>
+    <string name="rc639_s_b18d7123a2ec" formatted="false">Building full report...</string>
+    <string name="rc639_s_b6ac38736fc4" formatted="false">Preparing full scan...</string>
+    <string name="rc639_s_b223b1eaf6cf" formatted="false">Scanning all sections before generating preview...</string>
+    <string name="rc639_s_8f750528f5a5" formatted="false">Export buttons stay locked until all data finishes loading.</string>
+    <string name="rc639_s_488bb9fcb427" formatted="false">Data Completeness Notes:</string>
+    <string name="rc639_s_8ac3ad2a5b4e" formatted="false">Retry</string>
+    <string name="rc639_s_c3427703ac38" formatted="false">Check Key Attestation</string>
+    <string name="rc639_s_b5a22e252bb2" formatted="false">Enabled — raw IMEI, IMSI, ICCID, Serial, MAC, IP, cmdline &amp; root details are included.</string>
+    <string name="rc639_s_3bf05a464a30" formatted="false">Safe (Redacted) — IMEI, Serial, MAC, IP, cmdline, keybox serial &amp; root modules are masked.</string>
+    <string name="rc639_s_8a7fbc303d17" formatted="false">Technical Kernel Data (Developer)</string>
+    <string name="rc639_s_3e10061d5f23" formatted="false">Includes technical kernel tuning values — scanning...</string>
+    <string name="rc639_s_ee45eba7eba9" formatted="false">Disabled — device specifications summary only.</string>
+    <string name="rc639_s_defbda039c71" formatted="false">App count summary only (still scanned for accuracy)</string>
+    <string name="rc639_s_932c47cef377" formatted="false"> · Has notes</string>
+    <string name="rc639_s_d4e82b3bbc85" formatted="false">Hide list</string>
+    <string name="rc639_s_29bcb52db013" formatted="false">View list</string>
+    <string name="rc639_s_c4fa010da5ac" formatted="false">Scanning device...</string>
+    <string name="rc639_s_27ac37092ea3" formatted="false">Reading raw hardware...</string>
+    <string name="rc639_s_57269c7aa449" formatted="false">Quick Health Status</string>
+    <string name="rc639_s_104e3760443f" formatted="false">Tap a card to open full details.</string>
+    <string name="rc639_s_d235aedd677a" formatted="false">Battery Health</string>
+    <string name="rc639_s_6d658e56bb44" formatted="false">Flash Pre-EOL</string>
+    <string name="rc639_s_82d53ca7d961" formatted="false">Integrity &amp; Key Attestation</string>
+    <string name="rc639_s_fe330fc2e7cc" formatted="false">Tap to test in System tab</string>
+    <string name="rc639_s_1e1ecda48416" formatted="false">Quick Access</string>
+    <string name="rc639_s_5431bc56ac11" formatted="false">Model &amp; Hardware Identity</string>
+    <string name="rc639_s_781848ec2ef7" formatted="false">Long-press any spec row to copy.</string>
+    <string name="rc639_s_309d410f64bf" formatted="false">Board / Hardware</string>
+    <string name="rc639_s_67cd4a860a87" formatted="false">SoC Ground Truth</string>
+    <string name="rc639_s_a60cd210ec2c" formatted="false">Read directly from kernel hardware (spoof-proof)</string>
+    <string name="rc639_s_d9c81d5593c6" formatted="false">Personal &amp; Telecom Identity</string>
+    <string name="rc639_s_ed19c123c372" formatted="false">Tap to briefly reveal, long-press to copy. Enable the Shield icon above to lock all.</string>
+    <string name="rc639_s_72f7793034f3" formatted="false">Hardware Serial</string>
+    <string name="rc639_s_24b51d62becc" formatted="false">Overview data not available yet</string>
+    <string name="rc639_s_a7c404096093" formatted="false">Pull down or tap Refresh above to reload device identity.</string>
+    <string name="rc639_s_953050feb68d" formatted="false">OS &amp; Firmware</string>
+    <string name="rc639_s_34eca0973415" formatted="false">Key Attestation &amp; Integrity</string>
+    <string name="rc639_s_e627749d3648" formatted="false">Checks whether device security certificates are genuine and unrevoked (only runs on demand).</string>
+    <string name="rc639_s_9378eeeeae47" formatted="false">Certificate Security Check</string>
+    <string name="rc639_s_6446725eab9b" formatted="false">Tap Check Now to verify hardware key status &amp; Google\'s revocation list.</string>
+    <string name="rc639_s_11dc9e195292" formatted="false">Status:</string>
+    <string name="rc639_s_3d37514ce30e" formatted="false">What this means for you</string>
+    <string name="rc639_s_d1fb40e0803a" formatted="false">Recommended action</string>
+    <string name="rc639_s_7a3f6c8cc352" formatted="false">Hide Details</string>
+    <string name="rc639_s_ac24286c18e6" formatted="false">Technical Details</string>
+    <string name="rc639_s_64f579a09f5b" formatted="false">Play Store not found on this device</string>
+    <string name="rc639_s_08e1f459d8a6" formatted="false">X.509 &amp; Google CRL Forensics</string>
+    <string name="rc639_s_5f7371749b81" formatted="false">AndroidKeyStore attestation &amp; revocation status (personal serials redacted)</string>
+    <string name="rc639_s_3c256845ea0b" formatted="false">SELinux Mode</string>
+    <string name="rc639_s_f05879dc2ec9" formatted="false">Enforcing = Full system protection is active.</string>
+    <string name="rc639_s_d83cc5d0fea6" formatted="false">Verified Boot State</string>
+    <string name="rc639_s_d56872ba2c58" formatted="false">Green = System verified genuine by manufacturer.</string>
+    <string name="rc639_s_10a9a9576fc1" formatted="false">Turn off when unused for banking security.</string>
+    <string name="rc639_s_37fd629a9833" formatted="false">DM-Verity Mode</string>
+    <string name="rc639_s_748a2ff435f1" formatted="false">Storage Encryption</string>
+    <string name="rc639_s_7d27710d02d8" formatted="false">Hardware Security HAL</string>
+    <string name="rc639_s_8e616ed35bce" formatted="false">CA Certificates (System / User)</string>
+    <string name="rc639_s_869a0077d307" formatted="false">Hardware &amp; Boot Security</string>
+    <string name="rc639_s_66a3b1aab0af" formatted="false">Layered protection from startup through lockscreen sensors.</string>
+    <string name="rc639_s_880f990059f6" formatted="false">Bootloader Lock State</string>
+    <string name="rc639_s_440fc1162861" formatted="false">Locked</string>
+    <string name="rc639_s_fb6710d5553b" formatted="false">Unlocked</string>
+    <string name="rc639_s_8827e76f8235" formatted="false">Unknown</string>
+    <string name="rc639_s_f9e63b908ae5" formatted="false">OEM Bootloader Unlock Allowed</string>
+    <string name="rc639_s_fac1196d21f0" formatted="false">Allowed</string>
+    <string name="rc639_s_26e9dc3fabe3" formatted="false">FRP Partition Path</string>
+    <string name="rc639_s_ce1ffcc8b3b2" formatted="false">Kernel KASLR</string>
+    <string name="rc639_s_96f2cba36c2a" formatted="false">Randomizes kernel memory addresses to deter exploits.</string>
+    <string name="rc639_s_041a9e63fe4b" formatted="false">Userspace ASLR</string>
+    <string name="rc639_s_01b58ff34b4a" formatted="false">Randomizes app memory addresses at runtime.</string>
+    <string name="rc639_s_ba0340c1018c" formatted="false">Kernel Address Guard (kptr_restrict)</string>
+    <string name="rc639_s_e1597ffd1010" formatted="false">Fully hidden (2)</string>
+    <string name="rc639_s_e47ae9a9a22a" formatted="false">Restricted (1)</string>
+    <string name="rc639_s_2456a95c4600" formatted="false">Exposed (0)</string>
+    <string name="rc639_s_e57007ab5a77" formatted="false">Linux Kernel</string>
+    <string name="rc639_s_07b7c107899b" formatted="false">KMI = modern Android kernel compatibility standard.</string>
+    <string name="rc639_s_05aff5dbec98" formatted="false">Non-GKI / Vendor Kernel</string>
+    <string name="rc639_s_bf465b2ec834" formatted="false">Non-GKI / Vendor Kernel</string>
+    <string name="rc639_s_5a6effa20263" formatted="false">Kernel Page Size</string>
+    <string name="rc639_s_3b5f43430f31" formatted="false">(Standard)</string>
+    <string name="rc639_s_82ddda9b2dfe" formatted="false">Kernel Scheduler</string>
+    <string name="rc639_s_71ec59659391" formatted="false">EAS (Efficient &amp; Responsive)</string>
+    <string name="rc639_s_8f944ce17b6d" formatted="false">HMP / Non-EAS</string>
+    <string name="rc639_s_77e50bc9c891" formatted="false">Kernel boot parameters (serial, IMEI &amp; personal IDs auto-redacted)</string>
+    <string name="rc639_s_87dfc3f00ee3" formatted="false">Unreadable on this device (requires root)</string>
+    <string name="rc639_s_da0cdfbe2452" formatted="false">Active kernel features (HZ, PREEMPT, LTO, BPF, EROFS)</string>
+    <string name="rc639_s_e4129fd60fcb" formatted="false">Kernel config not exposed (/proc/config.gz empty)</string>
+    <string name="rc639_s_286490be2cc7" formatted="false">Kernel Modules (.ko)</string>
+    <string name="rc639_s_bb9f547d68a3" formatted="false">Loaded .ko driver modules (/proc/modules)</string>
+    <string name="rc639_s_e58882da61ed" formatted="false">0 loadable modules (drivers built into kernel)</string>
+    <string name="rc639_s_3f5c7f8ee903" formatted="false">Module system.prop Overrides</string>
+    <string name="rc639_s_1c6d609ca388" formatted="false">Properties overridden by active root modules (personal values redacted)</string>
+    <string name="rc639_s_e152767ec718" formatted="false">No system.prop overrides detected</string>
+    <string name="rc639_s_a653d1210e30" formatted="false">All ro.*, persist.*, vendor.* properties (personal values redacted)</string>
+    <string name="rc639_s_9bc66c8cf0a9" formatted="false">No properties readable</string>
+    <string name="rc639_s_90a103796db0" formatted="false">All readable system properties (serial/IMEI/IMSI/ICCID redacted)</string>
+    <string name="rc639_s_3db598253d03" formatted="false">android.hardware.* &amp; android.software.* feature list</string>
+    <string name="rc639_s_91b73630fd0a" formatted="false">No feature list available</string>
+    <string name="rc639_s_36954df7d8ec" formatted="false">Kernel &amp; System Properties Inspection</string>
+    <string name="rc639_s_6d56bcb39a4e" formatted="false">Android Runtime &amp; Ecosystem</string>
+    <string name="rc639_s_47d3f9eb0e17" formatted="false">Time Zone Database</string>
+    <string name="rc639_s_db03a0233994" formatted="false">System Font Count</string>
+    <string name="rc639_s_a1d6a0a5e505" formatted="false">Time Zone &amp; Fonts</string>
+    <string name="rc639_s_38a82aa5bcf5" formatted="false">Root Modules</string>
+    <string name="rc639_s_055719e6a240" formatted="false">System data not available yet</string>
+    <string name="rc639_s_efe4acc6633c" formatted="false">Tap Refresh above or verify the device permits reading system info.</string>
+    <string name="rc639_s_47fa8a994602" formatted="false">Hardware security certificates are valid and no boot or system environment issues were detected.</string>
+    <string name="rc639_s_131cd3ad3bdb" formatted="false">No action needed. You can check official Play Store certification via the button below if desired.</string>
+    <string name="rc639_s_b438b5bcd2fb" formatted="false">Device security certificate keys have been revoked by Google. Some banking or streaming apps may refuse to run.</string>
+    <string name="rc639_s_694017b536e4" formatted="false">This is common when the bootloader is unlocked or a custom key is disabled. Check official status in Play Store.</string>
+    <string name="rc639_s_2a64f2be85ee" formatted="false">Boot lock state is not factory-locked. This is normal on modified devices, though sensitive apps may restrict access.</string>
+    <string name="rc639_s_f280bc5be207" formatted="false">If you rely on banking apps daily, consider using a stock configuration without boot modifications.</string>
+    <string name="rc639_s_fc4a643304f2" formatted="false">Security check found non-stock conditions in certificates or the system environment.</string>
+    <string name="rc639_s_319e1c83173f" formatted="false">Open Technical Details below for a summary, then compare with the official Play Store check.</string>
+    <string name="rc639_s_2d25a3673e89" formatted="false">The device works normally, with some technical notes (e.g., incomplete key features or partial check).</string>
+    <string name="rc639_s_08005a1e238d" formatted="false">Retry on a stable internet connection or check official certification in Play Store.</string>
+    <string name="rc639_s_2c64a031cb0c" formatted="false">[Hidden]</string>
+    <string name="rc639_s_83db2b98a76d" formatted="false">Total CPU Cores</string>
+    <string name="rc639_s_6129ace454d0" formatted="false">Anti-Spoof Verification</string>
+    <string name="rc639_s_60ae6127874e" formatted="false">CPU Pressure (PSI)</string>
+    <string name="rc639_s_fbe40a32e53f" formatted="false">Percentage of time tasks wait for CPU core time.</string>
+    <string name="rc639_s_2373bc20ac83" formatted="false">SoC Chip Die ID</string>
+    <string name="rc639_s_4bae38fde393" formatted="false">Cache Hierarchy</string>
+    <string name="rc639_s_651772f9731c" formatted="false">MediaTek Cache Coherent Interconnect</string>
+    <string name="rc639_s_75f6d3827567" formatted="false">CPU Clusters (Clocks &amp; Cores)</string>
+    <string name="rc639_s_4a13a03d0a4b" formatted="false">OPP = list of CPU core frequency &amp; voltage steps.</string>
+    <string name="rc639_s_cfaeb520ad2f" formatted="false">Low-Level CPU &amp; Idle Details</string>
+    <string name="rc639_s_94da7a4c1f2c" formatted="false">BogoMIPS &amp; CPU Revision</string>
+    <string name="rc639_s_941f489c5395" formatted="false">BogoMIPS = rough CPU loop baseline estimate (not a real benchmark score).</string>
+    <string name="rc639_s_4a1eee20e308" formatted="false">CPU Idle States (C-States)</string>
+    <string name="rc639_s_01a0de82ef30" formatted="false">C-States = power-saving CPU core sleep states when idle.</string>
+    <string name="rc639_s_e6416c6dcca6" formatted="false">ABI = app instruction architecture · ISA = hardware extensions (e.g., NEON/crypto).</string>
+    <string name="rc639_s_7b5876444e65" formatted="false">Supported ABIs (App Architecture)</string>
+    <string name="rc639_s_0c45a454a270" formatted="false">ISA Extensions (CPU Instruction Extensions)</string>
+    <string name="rc639_s_529fab2f3f37" formatted="false">GPU &amp; Graphics Stack</string>
+    <string name="rc639_s_0563e55dbb2f" formatted="false">Platform Driver</string>
+    <string name="rc639_s_efd99fa14fb3" formatted="false">GPU OPP table node not exposed by kernel (or requires root)</string>
+    <string name="rc639_s_68bc1ceb0b20" formatted="false">GPU OPP &amp; Graphics Extensions Details</string>
+    <string name="rc639_s_f8817135eb8c" formatted="false">NPU, DSP &amp; AI Runtime</string>
+    <string name="rc639_s_14089bdc3f3e" formatted="false">NPU / APU / DSP Hardware</string>
+    <string name="rc639_s_6d379eff3dec" formatted="false">AI Runtime (NNAPI)</string>
+    <string name="rc639_s_24fca788747d" formatted="false">SoC &amp; GPU data not available yet</string>
+    <string name="rc639_s_e4b362ba1b6b" formatted="false">Tap Refresh above to reload chipset and graphics architecture.</string>
+    <string name="rc639_s_41f4221a95bb" formatted="false">Current RAM Usage</string>
+    <string name="rc639_s_dcdb3eb4985b" formatted="false">DRAM Capacity &amp; Chip</string>
+    <string name="rc639_s_97fb84bebf6a" formatted="false">Total RAM (Kernel)</string>
+    <string name="rc639_s_9250e612a4e6" formatted="false">Usable RAM (OS)</string>
+    <string name="rc639_s_d4d0ec0ee384" formatted="false">Part of RAM is reserved by GPU &amp; modem.</string>
+    <string name="rc639_s_69b60eed8e84" formatted="false">DRAM Chip Info</string>
+    <string name="rc639_s_704367cc297a" formatted="false">DRAM Probe Node</string>
+    <string name="rc639_s_839476724e89" formatted="false">ZRAM Aggressiveness (swappiness)</string>
+    <string name="rc639_s_1b5f9b345833" formatted="false">Higher values = kernel uses ZRAM/swap more aggressively.</string>
+    <string name="rc639_s_f3bcdbcde342" formatted="false">VFS Cache Pressure</string>
+    <string name="rc639_s_fa3c8b81063f" formatted="false">Higher = file caches are reclaimed sooner for RAM.</string>
+    <string name="rc639_s_37a0fc43ba0e" formatted="false">Dirty Ratio Limit</string>
+    <string name="rc639_s_15bd241e2ad2" formatted="false">Pending dirty data cap in RAM before flushing to storage.</string>
+    <string name="rc639_s_02e96c3f87d7" formatted="false">Min Memory Reserve</string>
+    <string name="rc639_s_9c1401c9bec6" formatted="false">Minimum RAM headroom always kept free by the kernel.</string>
+    <string name="rc639_s_584b697b4550" formatted="false">Memory Pressure (PSI)</string>
+    <string name="rc639_s_7e2e4dfb33f7" formatted="false">Percentage of time the system stalls waiting for memory.</string>
+    <string name="rc639_s_82884074420c" formatted="false">ZRAM &amp; Virtual Memory</string>
+    <string name="rc639_s_872943817f96" formatted="false">ZRAM compresses part of RAM so background apps stay open longer.</string>
+    <string name="rc639_s_891e5c08edf2" formatted="false">Full Kernel Statistics</string>
+    <string name="rc639_s_bee80d4f9ff9" formatted="false">Unable to read /proc/meminfo</string>
+    <string name="rc639_s_705a465fab03" formatted="false">RAM data not available yet</string>
+    <string name="rc639_s_f7439186430d" formatted="false">Tap Refresh above to read memory capacity and configuration.</string>
+    <string name="rc639_s_d1df6c936e47" formatted="false">Storage Usage (/data)</string>
+    <string name="rc639_s_ef38f48ef17a" formatted="false">SCSI Info</string>
+    <string name="rc639_s_abe135edd09b" formatted="false">I/O Pressure (PSI)</string>
+    <string name="rc639_s_48e6b961179e" formatted="false">Percentage of time the system stalls waiting for storage I/O.</string>
+    <string name="rc639_s_89cd42e4660c" formatted="false">Inodes (/data)</string>
+    <string name="rc639_s_3d593b6a70fb" formatted="false">Inodes = limit on the number of small files that can be stored.</string>
+    <string name="rc639_s_d67192013ae8" formatted="false">Internal Flash (UFS / eMMC)</string>
+    <string name="rc639_s_1039579534a8" formatted="false">Flash Health</string>
+    <string name="rc639_s_5438630c9e3d" formatted="false">Estimated wear level of internal flash memory (Normal = healthy).</string>
+    <string name="rc639_s_ef774d6d08fe" formatted="false">Pre-EOL Health</string>
+    <string name="rc639_s_1de1b2a8c5a0" formatted="false">Overall remaining life status of flash chip.</string>
+    <string name="rc639_s_f6cb8935d22e" formatted="false">LifeTime A (SLC)</string>
+    <string name="rc639_s_eae5846e718b" formatted="false">SLC = fast cache for temporary writes.</string>
+    <string name="rc639_s_ec95fc3c1486" formatted="false">LifeTime B (MLC/TLC)</string>
+    <string name="rc639_s_ac5cc1d139ac" formatted="false">MLC/TLC = main storage area for data &amp; apps.</string>
+    <string name="rc639_s_f19d879a3b96" formatted="false">Encryption Type</string>
+    <string name="rc639_s_a0f36b238a27" formatted="false">File-Based Encryption (FBE)</string>
+    <string name="rc639_s_78eaba30f934" formatted="false">Full-Disk Encryption (FDE)</string>
+    <string name="rc639_s_4ed33ced1d73" formatted="false">Unencrypted</string>
+    <string name="rc639_s_a77487221164" formatted="false">Encryption Acceleration</string>
+    <string name="rc639_s_329de6f7f951" formatted="false">Inline Crypto (hardware)</string>
+    <string name="rc639_s_c6c771944840" formatted="false">Filename Mode</string>
+    <string name="rc639_s_e5a988a3ef9c" formatted="false">TRIM / Discard</string>
+    <string name="rc639_s_5d6d2b49c23d" formatted="false">Helps preserve flash write speeds over time.</string>
+    <string name="rc639_s_1d8681e37d82" formatted="false">Storage Speed Test</string>
+    <string name="rc639_s_911579384249" formatted="false">Test Sequential Write &amp; Read with eMMC / UFS class interpretation (cancellable)</string>
+    <string name="rc639_s_1e97d0828437" formatted="false">Partitions &amp; Mount Points</string>
+    <string name="rc639_s_9af32809bc9c" formatted="false">Dynamic super Breakdown</string>
+    <string name="rc639_s_8d6b0b4c7d92" formatted="false">Partition list capped</string>
+    <string name="rc639_s_1823017e91d9" formatted="false">No mount points displayed</string>
+    <string name="rc639_s_bf6bd86e6c50" formatted="false">Read-Write · TRIM active</string>
+    <string name="rc639_s_2b581036b0e1" formatted="false">Read-Only</string>
+    <string name="rc639_s_ebd2fee3d341" formatted="false">Fast access</string>
+    <string name="rc639_s_a0d5e6ba8cf8" formatted="false">(tap for flag details)</string>
+    <string name="rc639_s_0b71761ad37a" formatted="false">  (tap for flag details)</string>
+    <string name="rc639_s_9bb916c79685" formatted="false">Battery, Charging &amp; Standby</string>
+    <string name="rc639_s_5ba84981642f" formatted="false">Level, battery temperature, voltage &amp; current refresh every 2s.</string>
+    <string name="rc639_s_16f63d944e19" formatted="false">Battery cell temperature (separate from chip/body temp); ideal daily &lt; 38 °C.</string>
+    <string name="rc639_s_967241610758" formatted="false">Health (Android API)</string>
+    <string name="rc639_s_69e53e843ce2" formatted="false">Official condition category reported by Android.</string>
+    <string name="rc639_s_fb7f3bfa7c9d" formatted="false">Est. Health (Actual / Design)</string>
+    <string name="rc639_s_4f917b82bdf4" formatted="false">Ratio of current full capacity to factory design capacity.</string>
+    <string name="rc639_s_824e45f138d5" formatted="false">Reported directly by the kernel battery driver.</string>
+    <string name="rc639_s_d5c826e9486c" formatted="false">Power Profile (Framework)</string>
+    <string name="rc639_s_14cdb63a5273" formatted="false">Factory reference value from Android configuration.</string>
+    <string name="rc639_s_da977d3733a6" formatted="false">Uptime (Since Boot)</string>
+    <string name="rc639_s_3864ea60d0b7" formatted="false">Percentage of time the phone stays in deep power-saving sleep with screen off.</string>
+    <string name="rc639_s_cf18f7ee0475" formatted="false">Top Kernel Wakelocks</string>
+    <string name="rc639_s_bdd220025626" formatted="false">Kernel activity keeping the device awake</string>
+    <string name="rc639_s_79bd6a288aea" formatted="false">No wakelocks readable (requires root/debugfs)</string>
+    <string name="rc639_s_a2d69f21f0f5" formatted="false">Power &amp; USB Type-C Architecture</string>
+    <string name="rc639_s_194c49a92341" formatted="false">Not detected yet</string>
+    <string name="rc639_s_5c1370d3d67a" formatted="false">USB-C Cable Orientation</string>
+    <string name="rc639_s_19e31418cc6e" formatted="false">Power Sink</string>
+    <string name="rc639_s_90fef188f365" formatted="false">Power Source</string>
+    <string name="rc639_s_d99e37d55602" formatted="false">Power Role</string>
+    <string name="rc639_s_ead58f3ed8bd" formatted="false">Device</string>
+    <string name="rc639_s_c5bf63b62217" formatted="false">Host (OTG)</string>
+    <string name="rc639_s_d8490168d9df" formatted="false">Data Role</string>
+    <string name="rc639_s_120aaa6befc8" formatted="false">Status &amp; voltage rails /sys/class/regulator/*</string>
+    <string name="rc639_s_d496b10da482" formatted="false">Not exposed by kernel / requires root</string>
+    <string name="rc639_s_10dcf7e506d9" formatted="false">Thermal &amp; Cooling</string>
+    <string name="rc639_s_7f99c050a816" formatted="false">Chip/body temperature at scan time (separate from live battery temp). &lt;45 °C Safe · 45–65 °C Warm · &gt;65 °C Hot.</string>
+    <string name="rc639_s_2457c47f66bb" formatted="false">Hottest Point (At Scan Time)</string>
+    <string name="rc639_s_1004f1f5a60c" formatted="false">Kernel Thermal Zones</string>
+    <string name="rc639_s_cf24cb24036f" formatted="false">All chip/body temperature sensors /sys/class/thermal/thermal_zone*</string>
+    <string name="rc639_s_8ac8abfb7122" formatted="false">No thermal zone sensors readable</string>
+    <string name="rc639_s_7c051728d286" formatted="false">Battery data not available yet</string>
+    <string name="rc639_s_4810d8f557e1" formatted="false">Tap Refresh above to read power and thermal telemetry.</string>
+    <string name="rc639_s_eb01e74fdcec" formatted="false">Display &amp; Panel</string>
+    <string name="rc639_s_e6dfb6dd3cce" formatted="false">Panel &amp; LCM Driver</string>
+    <string name="rc639_s_26a32354d426" formatted="false">LCM = LCD/OLED display panel.</string>
+    <string name="rc639_s_a325f3087194" formatted="false">Backlight Brightness (Raw)</string>
+    <string name="rc639_s_0f797a3d50d0" formatted="false">Touch Driver Node</string>
+    <string name="rc639_s_b71e21ba505b" formatted="false">Audio &amp; Speaker</string>
+    <string name="rc639_s_dcac565a19ea" formatted="false">Sample Rate</string>
+    <string name="rc639_s_232f1ca5157f" formatted="false">Latency Buffer</string>
+    <string name="rc639_s_908d8d7cae7c" formatted="false">Microphone Count</string>
+    <string name="rc639_s_7b24e205d707" formatted="false">Audio Latency Features</string>
+    <string name="rc639_s_871d85cd6a03" formatted="false">DRM &amp; Streaming Protection</string>
+    <string name="rc639_s_f77ed1477b3d" formatted="false">Widevine Security Level</string>
+    <string name="rc639_s_1f4b4a515f55" formatted="false">L1 = official HD/4K streaming (Netflix/Prime); L3 = limited to SD.</string>
+    <string name="rc639_s_a47f453ad06b" formatted="false">Video Decode &amp; Media Codecs</string>
+    <string name="rc639_s_6c64663ba966" formatted="false">Hardware Decode Quick Matrix</string>
+    <string name="rc639_s_5214f25d8e49" formatted="false">Multi-Touch Tester</string>
+    <string name="rc639_s_cbb0a99e11f1" formatted="false">Touch Sampling Rate Tester (Hz)</string>
+    <string name="rc639_s_ece91f874c63" formatted="false">Measure touch scan rate (separate from display refresh rate Hz).</string>
+    <string name="rc639_s_ddb8279720f7" formatted="false">Measure touch scan rate (separate from display refresh rate Hz)</string>
+    <string name="rc639_s_db8c16b06e3b" formatted="false">Haptic &amp; Stereo Speaker Test</string>
+    <string name="rc639_s_ace01dd8c257" formatted="false">Microphone (dBFS), Earpiece &amp; Volume Keys Test</string>
+    <string name="rc639_s_e18a27ce0072" formatted="false">Test mic VU meter (relative), 660 Hz earpiece tone &amp; Vol+/Vol- keys</string>
+    <string name="rc639_s_3d41eeed6fdb" formatted="false">Physical Test Hub</string>
+    <string name="rc639_s_e6670f7660cf" formatted="false">Built-in self-tests for display, touch, speakers, mic, haptics &amp; volume keys.</string>
+    <string name="rc639_s_9c81f0fd43ad" formatted="false">Display &amp; media data not available yet</string>
+    <string name="rc639_s_e2436f645ef9" formatted="false">Tap Refresh above to read panel, audio, DRM &amp; codec info.</string>
+    <string name="rc639_s_71e71b8c6f4f" formatted="false">Sensors &amp; Location</string>
+    <string name="rc639_s_a2b5cbe3bb31" formatted="false">Hardware IC Sensor</string>
+    <string name="rc639_s_74808d3df030" formatted="false">Kernel</string>
+    <string name="rc639_s_db85e599f70f" formatted="false">Aperture</string>
+    <string name="rc639_s_d75737cd5eb2" formatted="false">Focal Length</string>
+    <string name="rc639_s_b22895a4728e" formatted="false">Field of View (FOV)</string>
+    <string name="rc639_s_3c82fd972786" formatted="false">Optical Format</string>
+    <string name="rc639_s_91426a05f395" formatted="false">Physical Sensor Size</string>
+    <string name="rc639_s_143f688bdf1c" formatted="false">Pixel Array</string>
+    <string name="rc639_s_c59f78cd9d82" formatted="false">Pixel Pitch</string>
+    <string name="rc639_s_ff51053c1899" formatted="false">Crop Factor</string>
+    <string name="rc639_s_9d8726f0316d" formatted="false">Max Digital Zoom</string>
+    <string name="rc639_s_409ccf098ddd" formatted="false">Color Filter Array</string>
+    <string name="rc639_s_e8fcb94541d5" formatted="false">Camera2 Support Level</string>
+    <string name="rc639_s_983c6a744c01" formatted="false">Exposure Range</string>
+    <string name="rc639_s_56fddb9b6bc6" formatted="false">Slow-Mo Video</string>
+    <string name="rc639_s_47fe87f6ad43" formatted="false">Target FPS Range</string>
+    <string name="rc639_s_73215a01eb74" formatted="false">Autofocus (AF) Modes</string>
+    <string name="rc639_s_3875f4a68c23" formatted="false">Full Camera2 specs &amp; output sizes</string>
+    <string name="rc639_s_aecf09e425e6" formatted="false">LEVEL_3/FULL = supports manual controls &amp; RAW (best for GCam).</string>
+    <string name="rc639_s_6780a20c2129" formatted="false">Full pro controls + simultaneous RAW &amp; YUV</string>
+    <string name="rc639_s_85f2b2dc7ad5" formatted="false">Full manual controls &amp; RAW (best GCam support)</string>
+    <string name="rc639_s_d37b667df125" formatted="false">Some manual features supported</string>
+    <string name="rc639_s_9bc8ad2599cf" formatted="false">Basic mode without Camera2 manual controls</string>
+    <string name="rc639_s_92a028017cff" formatted="false">Camera data unavailable</string>
+    <string name="rc639_s_f30aef854e14" formatted="false">No cameras reported by Camera2 API on this device.</string>
+    <string name="rc639_s_2f5f66cdc0c3" formatted="false">Orientation &amp; GNSS Location</string>
+    <string name="rc639_s_7ec6267b8210" formatted="false">Compass dial N/E/S/W &amp; tilt spirit level with zero calibration</string>
+    <string name="rc639_s_7baa47cba783" formatted="false">Monitor visible satellites, used-in-fix &amp; signal strength (dB-Hz)</string>
+    <string name="rc639_s_2972dfe53aea" formatted="false">GNSS / Location Features</string>
+    <string name="rc639_s_ce787de1b93b" formatted="false">MEMS sensors unavailable</string>
+    <string name="rc639_s_37cc354258cb" formatted="false">No hardware sensors reported by SensorManager.</string>
+    <string name="rc639_s_f4447f54936c" formatted="false">Connected Wi-Fi network name.</string>
+    <string name="rc639_s_e6791915fbcc" formatted="false">Wi-Fi router MAC address.</string>
+    <string name="rc639_s_5986e9715552" formatted="false">RSSI — closer to 0 dBm means stronger signal.</string>
+    <string name="rc639_s_f6509e826e58" formatted="false">TCP Congestion</string>
+    <string name="rc639_s_2d717aed3823" formatted="false">Kernel network congestion-control algorithm.</string>
+    <string name="rc639_s_c7523a9cfffa" formatted="false">Network Interfaces</string>
+    <string name="rc639_s_09366d1da9c2" formatted="false">Network Interfaces (/sys/class/net)</string>
+    <string name="rc639_s_d80c555dcff9" formatted="false">Unable to read /sys/class/net</string>
+    <string name="rc639_s_545783f57f18" formatted="false">Cellular &amp; SIM</string>
+    <string name="rc639_s_b8a558fa21ff" formatted="false">SIM &amp; eSIM</string>
+    <string name="rc639_s_d0e687b079fb" formatted="false">Carrier</string>
+    <string name="rc639_s_1b50aa41a3d7" formatted="false">SIM Slot Status</string>
+    <string name="rc639_s_41a9a4d3b8fc" formatted="false">Bluetooth, NFC, UWB &amp; IR</string>
+    <string name="rc639_s_d729afa8d14e" formatted="false">WLAN / Bluetooth Chip</string>
+    <string name="rc639_s_f0dff40c9600" formatted="false">Bluetooth Audio Codecs</string>
+    <string name="rc639_s_88eb83fcaa94" formatted="false">View LDAC, aptX, AAC, SBC &amp; LC3 support in Display &amp; Media</string>
+    <string name="rc639_s_eee3fa769876" formatted="false">Companion &amp; OEM Hardware</string>
+    <string name="rc639_s_23ba3b300f61" formatted="false">OEM Project Info</string>
+    <string name="rc639_s_988fad44ef0f" formatted="false">USB &amp; OTG</string>
+    <string name="rc639_s_d706349acb81" formatted="false">Input Accessories (HID)</string>
+    <string name="rc639_s_3afbd8b6f5e1" formatted="false">UsbManager device descriptors</string>
+    <string name="rc639_s_b1a1a56087b6" formatted="false">I2C Bus Devices</string>
+    <string name="rc639_s_2f10eb3ee216" formatted="false">Sensors, cameras, PMIC, audio PA &amp; touch on I2C bus</string>
+    <string name="rc639_s_06e3f80a02f1" formatted="false">Unreadable / requires root</string>
+    <string name="rc639_s_401df10d3360" formatted="false">SPI Bus Devices</string>
+    <string name="rc639_s_0c4196f0b2cf" formatted="false">SPI bus devices in /sys/bus/spi/devices</string>
+    <string name="rc639_s_18dcc6f3c64e" formatted="false">No SPI devices readable</string>
+    <string name="rc639_s_0b30c8790904" formatted="false">IIO Sensor &amp; ADC Devices</string>
+    <string name="rc639_s_648980efca6c" formatted="false">No IIO devices readable</string>
+    <string name="rc639_s_84eae17cd631" formatted="false">Platform Drivers</string>
+    <string name="rc639_s_9d5eccbda584" formatted="false">Unable to read /sys/bus/platform/drivers</string>
+    <string name="rc639_s_d3b2bf0d7440" formatted="false">Input Devices (/proc/bus/input/devices)</string>
+    <string name="rc639_s_bad26bdc3266" formatted="false">PCIe &amp; SDIO Bus Devices</string>
+    <string name="rc639_s_ee7a6cf95675" formatted="false">5G modem / Wi-Fi / peripherals on /sys/bus/pci &amp; /sys/bus/sdio</string>
+    <string name="rc639_s_6c793946c77a" formatted="false">No PCIe/SDIO devices readable</string>
+    <string name="rc639_s_6319259a5384" formatted="false">Internal Hardware Buses</string>
+    <string name="rc639_s_10ea0261846b" formatted="false">Internal hardware communication buses (I2C, SPI, IIO, Platform, PCIe/SDIO).</string>
+    <string name="rc639_s_1f885fcb88c7" formatted="false">Connectivity &amp; hardware data not available yet</string>
+    <string name="rc639_s_b143762a7d4b" formatted="false">Tap Refresh above to reload network and bus driver info.</string>
+    <string name="rc639_s_1ed2b478dc44" formatted="false">Cancelled</string>
+    <string name="rc639_s_517b35bb9dc7" formatted="false">Reformatting report...</string>
+    <string name="rc639_s_0a96b8084197" formatted="false">Ready with notes</string>
+    <string name="rc639_s_6649a8b0f481" formatted="false">Full report ready</string>
+    <string name="rc639_s_7e8183c55d5b" formatted="false">Starting scan...</string>
+    <string name="rc639_s_69cafd82ee92" formatted="false">Failed to load</string>
+    <string name="rc639_s_20a60dcc3450" formatted="false">Kernel Tuning Dump</string>
+    <string name="rc639_s_e1bdbe3c39a6" formatted="false">Kernel Tuning Dump: empty (requires root or not exposed)</string>
+    <string name="rc639_s_baf3674be9b1" formatted="false">Key Attestation &amp; Play Integrity: not run yet (on-demand)</string>
+    <string name="rc639_s_615b49d0573a" formatted="false">Public IP (WAN): not run yet / offline (on-demand)</string>
+    <string name="rc639_s_3fdd0728dc26" formatted="false">Building report...</string>
+    <string name="rc639_s_f253410e328b" formatted="false">Rainbow Gradient</string>
+    <string name="rc639_s_df9f31d8cdaa" formatted="false">Place multiple fingers on screen at once. Colors stay locked per finger when one lifts.</string>
+    <string name="rc639_s_a9f98d005914" formatted="false">Reset Max</string>
+    <string name="rc639_s_390dd2483f31" formatted="false">Haptic &amp; Speaker Test</string>
+    <string name="rc639_s_5273501a093d" formatted="false">Single</string>
+    <string name="rc639_s_80eb30c5668d" formatted="false">Double</string>
+    <string name="rc639_s_22e0a4ab1933" formatted="false">Failed to initialize AudioTrack</string>
+    <string name="rc639_s_d996d47c4f43" formatted="false">UFS 4.0 class (ultra-fast flagship)</string>
+    <string name="rc639_s_613b2ab32a13" formatted="false">UFS 3.0 / 3.1 class (very fast)</string>
+    <string name="rc639_s_7412723f1a4b" formatted="false">UFS 2.1 / 2.2 class (fast)</string>
+    <string name="rc639_s_c257dc2493c5" formatted="false">High eMMC 5.1 / early UFS class (decent)</string>
+    <string name="rc639_s_017565c27af9" formatted="false">Basic eMMC or limited cache class (standard)</string>
+    <string name="rc639_s_59ef167085a7" formatted="false"> · Write is somewhat slow (storage may be nearly full).</string>
+    <string name="rc639_s_ddf7cc652ea7" formatted="false">Ready to test 32 MB Sequential Write &amp; Read with random data in the app cache folder.</string>
+    <string name="rc639_s_ac4b0532587f" formatted="false">Storage Quick Speed Test</string>
+    <string name="rc639_s_1f453956febd" formatted="false">32 MB random data (safe for system)</string>
+    <string name="rc639_s_1056c7fafbbe" formatted="false">Sequential Write</string>
+    <string name="rc639_s_aca04fa84df2" formatted="false">Sequential Read</string>
+    <string name="rc639_s_a79bc806c68a" formatted="false">Preparing 32 MB random data &amp; writing (fsync) to internal flash...</string>
+    <string name="rc639_s_f458241b3430" formatted="false">Reading back 32 MB from storage...</string>
+    <string name="rc639_s_8bcfb15065e3" formatted="false">Done. Temporary 32 MB file removed.</string>
+    <string name="rc639_s_e2ae444cac3e" formatted="false">Test cancelled. Temporary file cleaned up.</string>
+    <string name="rc639_s_94838aefe246" formatted="false">Device GPS/Location is off. Enable Location to scan satellites.</string>
+    <string name="rc639_s_25cf6c296da2" formatted="false">GNSS / GPS Live Satellites</string>
+    <string name="rc639_s_a692504e4e4d" formatted="false">Open Location</string>
+    <string name="rc639_s_09ac96b916ed" formatted="false">Used in Fix</string>
+    <string name="rc639_s_f06d26258a9d" formatted="false">Signal strength guide (dB-Hz): below 20 = weak · 20–30 = moderate · above 30 = strong. Move outdoors if unlocked.</string>
+    <string name="rc639_s_8dcd37ebb4cb" formatted="false">Swipe quickly in circles at screen center. Sampling rate measures touch polling speed (separate from display refresh rate Hz).</string>
+    <string name="rc639_s_3dd93a0d8cf0" formatted="false">Magnetometer unavailable — only Spirit Level is active</string>
+    <string name="rc639_s_9b87d9e32ca1" formatted="false">Unreliable accuracy — move away from magnets &amp; move phone in a figure-8</string>
+    <string name="rc639_s_4968634b5e35" formatted="false">Low accuracy — move phone in a figure-8 to calibrate</string>
+    <string name="rc639_s_0fd14ca89884" formatted="false">Medium accuracy</string>
+    <string name="rc639_s_a957db995865" formatted="false">High accuracy</string>
+    <string name="rc639_s_281a02781b27" formatted="false">Compass sensor (magnetometer) unavailable.</string>
+    <string name="rc639_s_4415727e376a" formatted="false">Tilt sensor unavailable.</string>
+    <string name="rc639_s_978aa2965daa" formatted="false">Set Zero</string>
+    <string name="rc639_s_6da8e06b3294" formatted="false">Reset Zero</string>
+    <string name="rc639_s_8d232a07e603" formatted="false">Test relative dBFS level, earpiece speaker &amp; Vol+/Vol-</string>
+    <string name="rc639_s_79a125df43c2" formatted="false">Live Microphone Level (relative)</string>
+    <string name="rc639_s_9e253470c876" formatted="false">Stop</string>
+    <string name="rc639_s_229cb1f401a0" formatted="false">dBFS scale (digital relative, not calibrated SPL): 0 dBFS = very loud · −60 dBFS = silent.</string>
+    <string name="rc639_s_68e113a7ca9a" formatted="false">Call volume (STREAM_VOICE_CALL) is 0. Raise call volume to hear the earpiece tone.</string>
+    <string name="rc639_s_0ff79817e5b5" formatted="false">Failed to initialize earpiece AudioTrack</string>
+    <string name="rc639_s_861b9e39506d" formatted="false">Free</string>
+    <string name="rc639_s_1ee20e62f1aa" formatted="false">block partitions</string>
+    <string name="rc639_dyn_touch_active_max">Active: %1$s fingers · Max: %2$s fingers</string>
+    <string name="rc639_dyn_export_ready_line">Ready · %1$s lines · %2$s KB%3$s</string>
+    <string name="rc639_dyn_export_scanning">Full scan (%1$s/%2$s): %3$s</string>
+    <string name="rc639_dyn_export_failed">Failed to prepare report: %1$s</string>
+    <string name="rc639_dyn_kernel_nodes_desc">Includes technical kernel tuning values for troubleshooting (%1$s nodes).</string>
+    <string name="rc639_dyn_unexposed_items">Not exposed by kernel (%1$s items)</string>
+    <string name="rc639_dyn_used_pct">Used %1$s%%</string>
+    <string name="rc639_dyn_used_val">Used: %1$s</string>
+    <string name="rc639_dyn_free_of_total">Free: %1$s / %2$s</string>
+    <string name="rc639_dyn_files_count">%1$s files</string>
+    <string name="rc639_dyn_apps_count_short">%1$s apps</string>
+    <string name="rc639_dyn_open_forensics">Open Full Forensics (%1$s)</string>
+    <string name="rc639_dyn_spoof_locked">Spoofer detected — locked to real %1$s hardware</string>
+    <string name="rc639_dyn_antispoof_ok">Anti-spoof verified from kernel (%1$s)</string>
+    <string name="rc639_dyn_block_parts">Block Partitions (%1$s)</string>
+    <string name="rc639_dyn_attr_count">%1$s attributes</string>
+    <string name="rc639_dyn_sys_filter">System (%1$s)</string>
+    <string name="rc639_dyn_dis_filter">Disabled (%1$s)</string>
+    <string name="rc639_dyn_app_list_hdr">App List (%1$s)</string>
+    <string name="rc639_dyn_perms_split">%1$s Granted · %2$s Denied</string>
+    <string name="rc639_dyn_perms_title">App Permissions · %1$s</string>
+    <string name="rc639_dyn_native_libs_cnt">%1$s .so files</string>
+    <string name="rc639_dyn_clip_too_big">Report too large for clipboard (%1$s KB). Use Share File or Save.</string>
+    <string name="rc639_dyn_fail_open_app">Failed to open app: %1$s</string>
+    <string name="rc639_dyn_fail_open_set">Failed to open Settings: %1$s</string>
+    <string name="rc639_dyn_fail_playstore">Play Store unavailable: %1$s</string>
+    <string name="rc639_dyn_fail_open_ps">Failed to open Play Store: %1$s</string>
+    <string name="rc639_dyn_fail_prep_file">Failed to prepare file: %1$s</string>
+    <string name="rc639_dyn_fail_save_file">Failed to save file: %1$s</string>
+    <string name="rc639_dyn_fail_test_tone">Failed to play test tone: %1$s</string>
+    <string name="rc639_dyn_fail_open_loc">Failed to open Location settings: %1$s</string>
+    <string name="rc639_dyn_fail_earpiece">Failed to play earpiece tone: %1$s</string>
+    <string name="rc639_dyn_deadpixel_hint">%1$s · Tap screen to change color (%2$s/%3$s). Hint hides after first tap.</string>
+    <string name="rc639_dyn_tab_empty_data">%1$s: empty / not exposed by device</string>
+    <string name="rc639_dyn_dump_msg">Kernel Tuning Dump: %1$s</string>
+    <string name="rc639_dyn_preview_trunc">\n\n... (First %1$s chars preview — Copy/Share File/Save exports 100%% full content)</string>
 </resources>

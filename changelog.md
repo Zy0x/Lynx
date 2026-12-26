@@ -1,3 +1,23 @@
+# Lynx [Device Info Layout, Novice Copy, Export Schema v2 & NUL-Safe Dump Speedup] 7.0.0-RC639
+Released on: 2026-12-26
+> Bundled `lynxd v0.5.0 (7.0.0-RC639 rev=1331)` — V7 Locked (`SHA-256: af442d30c286de45d703da4c683d52462e79ffa17c42e3980d2af1df753dd198`)
+
+### Perbaikan & Optimasi Terbaru
+- **Tata Letak, Klasifikasi & Bahasa Pengguna Awam Info Perangkat (`DeviceInfoModels.kt`, `DeviceInfoHubScreen.kt`, `DeviceInfoComponents.kt`, `DeviceInfoTabContents.kt`)**:
+  - Memendekkan label 10 tab agar 5 tab tampil utuh di layar 360dp, memindahkan status `Kunci Privasi` ke banner tipis di bawah TopBar, mengganti dinding Bento menjadi grid `Akses Cepat` **3×3** seimbang, dan merapikan 4 chip Hero serta kartu kesehatan cepat tanpa pill `—` saat memindai.
+  - Menyatukan pengelompokan lintas tab (`Bootloader`, `FRP`, `Audit Risiko Debugging`, `Build Fingerprint`, `Lingkungan Root`, `Enkripsi Penyimpanan`, `CPU Clusters` & verifikasi anti-spoof, `UsageMeterCard` RAM/Storage, `I/O Pressure PSI` di Penyimpanan, `Arsitektur Daya & USB Type-C`, `Layar & Panel`, arti `LEVEL_3/FULL/LIMITED/LEGACY` kamera, serta `USB & OTG`).
+  - Menambahkan `skipPartiallyExpanded = true` pada seluruh modal sheet (Ekspor, Detail Aplikasi, dan Uji Hardware) agar tombol `Salin` / `Bagikan File` / `Simpan` selalu tampil utuh tanpa terpotong, memperbaiki z-order rotasi, serta menghilangkan `blur()` mahal pada teks tersensor.
+  - Menghilangkan over-masking pada `AVB VBMeta Digest`, `Gateway`, `DNS`, dan `Operator`, sementara data pribadi (`IMEI/IMSI/ICCID/Serial/MAC/cmdline`) tetap disensor secara default.
+- **Peningkatan Aplikasi, Uji Hardware & Toggle Cepat Ekspor (`DeviceInfoViewModel.kt`, `AppInspectorTab.kt`, `HardwareTestsModal.kt`)**:
+  - Menambahkan `tabDependencies()` agar refresh & muat malas sinkron lintas tab, serta toggle cepat `MD` ↔ `JSON` tanpa memindai ulang hardware.
+  - Memperbarui pengurutan aplikasi menjadi `DropdownMenu`, resolusi ikon `144 px`, mengganti `"Info OS"` → `"Pengaturan"`, menambahkan `FLAG_KEEP_SCREEN_ON` & border kontras pada `DeadPixelTestDialog`, kontras mode terang pada `MultiTouchTestDialog`, remap rotasi layar + satuan `dp` pada `CompassLevelTestSheet`, tombol `"Buka Lokasi"` pada `GnssSatelliteTestSheet`, dan pass-through tombol volume saat earpiece aktif / muted.
+- **Percepatan & Keamanan `KernelTuningDumpProbe` + Ekspor Skema `v2` (`KernelTuningDumpProbe.kt`, `DeviceInfoShell.kt`, `DeviceInfoExporter.kt`)**:
+  - Mengubah helper pembacaan sysfs menjadi bebas-fork (`_SR_VAL`, `${x##*/}`, `typeset -l`, single-`awk` untuk `getprop`/`settings list`/VINTF, SoC gating) dan menggunakan `timeout -k` (`SIGKILL` fallback).
+  - Mengatasi bug universal infinite-loop 100% CPU pada `/proc/sys/kernel/sched_lib_name` (stream byte `\0` tanpa newline) sehingga waktu dump di SDM660 turun lebih dari **2×** (`~35 dtk` → `~17 dtk`, **846 node aktif**, **0 timeout**).
+  - Memperbarui ekspor `schemaVersion = 2` dengan Ringkasan Eksekutif (`TL;DR`), Daftar Isi, urutan §§1–11 selaras 1:1 terhadap 10 tab UI, sanitasi inline/backtick dinamis, dan perbaikan prefix ganda `Android / API` pada `TL;DR`.
+- **Paritas i18n EN/ID (`LegacyUiTextResources.kt`, `LynxText.kt`, `values*/strings.xml`)**:
+  - Menambahkan `441` exact key, `36` dynamic regex, dan mengetatkan `5` regex greedy agar bebas franken-string; `tools/audit_i18n.py` lulus **13/13** (`7872/7872/7872`).
+
 # Lynx [Adreno PMQoS/MinFreq Reset Fix, gpubw simple_ondemand & 277/277 Rust Tests] 7.0.0-RC635
 Released on: 2026-12-26
 > Bundled `lynxd v0.5.0 (7.0.0-RC635 rev=1327)` — V7 Locked (`SHA-256: c0dbea8257a2d470839b6c9d3f0ad4809c4ccde41f3f2dc5917864f1bb91f1d0`)

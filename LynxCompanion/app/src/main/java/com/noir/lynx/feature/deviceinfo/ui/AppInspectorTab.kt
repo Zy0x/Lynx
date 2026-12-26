@@ -16,7 +16,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -32,6 +35,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,7 +68,7 @@ private fun RememberedAppIcon(packageName: String, modifier: Modifier = Modifier
             val loaded = withContext(Dispatchers.IO) {
                 runCatching {
                     val d = context.packageManager.getApplicationIcon(packageName)
-                    val sz = 96
+                    val sz = 144
                     val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
                     val canvas = Canvas(bmp)
                     d.setBounds(0, 0, sz, sz)
@@ -122,7 +128,14 @@ internal fun LazyListScope.appsInspectorTabItems(
             OutlinedTextField(
                 value = appSearchQuery,
                 onValueChange = onAppSearchChange,
-                placeholder = { Text("Cari nama aplikasi atau package name...", fontSize = 13.sp) },
+                placeholder = {
+                    Text(
+                        "Cari nama atau paket aplikasi...",
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 trailingIcon = if (appSearchQuery.isNotEmpty()) {
                     {
@@ -150,12 +163,21 @@ internal fun LazyListScope.appsInspectorTabItems(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                val filters = listOf(
-                    "Pengguna ($userCnt)" to 0,
-                    "Sistem ($sysCnt)" to 1,
-                    "Nonaktif ($disCnt)" to 2,
-                    "Semua (${apps.size})" to 3
-                )
+                val filters = if (apps.isEmpty()) {
+                    listOf(
+                        "Pengguna" to 0,
+                        "Sistem" to 1,
+                        "Nonaktif" to 2,
+                        "Semua" to 3
+                    )
+                } else {
+                    listOf(
+                        "Pengguna ($userCnt)" to 0,
+                        "Sistem ($sysCnt)" to 1,
+                        "Nonaktif ($disCnt)" to 2,
+                        "Semua (${apps.size})" to 3
+                    )
+                }
                 items(filters.size) { idx ->
                     val (lbl, mode) = filters[idx]
                     FilterChip(
@@ -214,6 +236,8 @@ internal fun LazyListScope.appsInspectorTabItems(
 
     item(key = "apps_hdr") {
         val sortLabels = remember { listOf("A–Z", "Terbaru", "Ukuran", "Target SDK") }
+        var sortMenuExpanded by remember { mutableStateOf(false) }
+        val activeSortIdx = sortMode.coerceIn(0, sortLabels.lastIndex)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -225,28 +249,80 @@ internal fun LazyListScope.appsInspectorTabItems(
                 text = "Daftar Aplikasi (${filtered.size})",
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
             )
             if (globalQuery.isBlank()) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clip(CircleShape)
-                        .clickable { onSortChange((sortMode + 1) % sortLabels.size) }
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                Box {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(CircleShape)
+                            .semantics { role = Role.Button }
+                            .clickable { sortMenuExpanded = true }
                     ) {
-                        Text(
-                            text = "Urut: ${sortLabels[sortMode.coerceIn(0, sortLabels.lastIndex)]}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = sortLabels[activeSortIdx],
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = sortMenuExpanded,
+                        onDismissRequest = { sortMenuExpanded = false }
+                    ) {
+                        sortLabels.forEachIndexed { idx, label ->
+                            val isSelected = idx == activeSortIdx
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = label,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                trailingIcon = if (isSelected) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                } else null,
+                                onClick = {
+                                    sortMenuExpanded = false
+                                    onSortChange(idx)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -345,14 +421,32 @@ internal fun LazyListScope.appsInspectorTabItems(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val meta = "v${app.versionName} · API ${app.targetSdk} · ${app.primaryAbi} · ${app.apkSizeReadable}"
-                    Text(
-                        text = meta,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    val verText = app.versionName.takeIf { it.isNotBlank() }?.let { "v$it" } ?: "—"
+                    val metaLeft = "$verText · API ${app.targetSdk} · ${app.primaryAbi}"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = metaLeft,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (app.apkSizeReadable.isNotBlank()) {
+                            Text(
+                                text = app.apkSizeReadable,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
                 Icon(
                     imageVector = Icons.Default.ChevronRight,
@@ -377,9 +471,11 @@ fun AppDetailBottomSheet(
     val context = LocalContext.current
     val s = detail.summary
     val sdf = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
@@ -418,7 +514,9 @@ fun AppDetailBottomSheet(
                         s.packageName,
                         fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 TextButton(
@@ -450,8 +548,16 @@ fun AppDetailBottomSheet(
                         }
                     },
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                ) { Text("Buka", fontSize = 12.sp, maxLines = 1) }
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
+                    Text(
+                        "Buka",
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
                 FilledTonalButton(
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -463,12 +569,20 @@ fun AppDetailBottomSheet(
                             }
                             context.startActivity(i)
                         }.onFailure { e ->
-                            onCopied("Gagal membuka Info OS: ${e.message ?: e.javaClass.simpleName}")
+                            onCopied("Gagal membuka Pengaturan: ${e.message ?: e.javaClass.simpleName}")
                         }
                     },
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                ) { Text("Info OS", fontSize = 12.sp, maxLines = 1) }
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
+                    Text(
+                        "Pengaturan",
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
                 FilledTonalButton(
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -490,28 +604,34 @@ fun AppDetailBottomSheet(
                         }
                     },
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                ) { Text("Play Store", fontSize = 12.sp, maxLines = 1) }
+                    contentPadding = PaddingValues(horizontal = 6.dp)
+                ) {
+                    Text(
+                        "Play Store",
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp)
             ) {
-                val baseEntries = listOf(
-                    SpecEntry("Package Name", s.packageName, mono = true),
-                    SpecEntry("Versi", "${s.versionName} (Code ${s.versionCode})"),
-                    SpecEntry("Target SDK", "API ${s.targetSdk}"),
-                    SpecEntry("Min SDK", if (s.minSdk > 0) "API ${s.minSdk}" else "—"),
-                    SpecEntry("Arsitektur ABI", s.primaryAbi, mono = true),
-                    SpecEntry("Ukuran APK", "${s.apkSizeReadable}${if (s.splitCount > 0) " (+${s.splitCount} split)" else ""}"),
+                val versionLabel = s.versionName.takeIf { it.isNotBlank() }?.let { "v$it (Code ${s.versionCode})" } ?: "—"
+                val apkSizeLabel = "${s.apkSizeReadable}${if (s.splitCount > 0) " (+${s.splitCount} split)" else ""}"
+
+                // 1) Ringkasan & Status (user-first)
+                val summaryEntries = listOf(
                     SpecEntry(
                         label = "Tipe & Status",
                         value = "${if (s.isSystem) "Aplikasi Sistem" else "Aplikasi Pengguna"} · ${if (s.isEnabled) "Aktif" else "Nonaktif"}",
                         badgeText = when {
                             s.isDebuggable -> "Debuggable"
                             !s.isEnabled -> "Nonaktif"
-                            else -> "Aman"
+                            else -> "Normal"
                         },
                         badgeTone = when {
                             s.isDebuggable -> StatusTone.WARN
@@ -520,25 +640,25 @@ fun AppDetailBottomSheet(
                         },
                         hint = if (s.isDebuggable) "Mode debug aktif — normal hanya untuk aplikasi pengembangan." else null
                     ),
-                    SpecEntry("UID Linux", detail.uid.toString(), mono = true),
+                    SpecEntry("Versi", versionLabel),
+                    SpecEntry("Ukuran APK", apkSizeLabel, forceStacked = apkSizeLabel.length > 20),
                     SpecEntry("Sumber Instalasi", s.installerSource),
                     SpecEntry("Pertama Dipasang", if (s.firstInstallTime > 0) sdf.format(Date(s.firstInstallTime)) else "—"),
-                    SpecEntry("Terakhir Diperbarui", if (s.lastUpdateTime > 0) sdf.format(Date(s.lastUpdateTime)) else "—"),
-                    SpecEntry("APK Path", detail.sourceDir, mono = true),
-                    SpecEntry("Data Directory", detail.dataDir, mono = true)
+                    SpecEntry("Terakhir Diperbarui", if (s.lastUpdateTime > 0) sdf.format(Date(s.lastUpdateTime)) else "—")
                 )
-                renderSpecGroup("appdet_base", "Identitas, SDK & Penyimpanan (Tahan untuk Salin)", baseEntries, "", false, onCopied)
-
-                val certEntries = listOf(
-                    SpecEntry("Signing SHA-256", detail.signingSha256, mono = true),
-                    SpecEntry("Subject / Issuer", detail.signingIssuer, mono = true),
-                    SpecEntry("Masa Berlaku Sertifikat", detail.signingValidity)
+                renderSpecGroup(
+                    keyPrefix = "appdet_summary",
+                    sectionTitle = "Ringkasan & Status",
+                    entries = summaryEntries,
+                    query = "",
+                    privacyShield = false,
+                    onCopied = onCopied,
+                    sectionHint = "Tahan baris untuk menyalin."
                 )
-                renderSpecGroup("appdet_cert", "Sertifikat Tanda Tangan APK", certEntries, "", false, onCopied)
 
+                // 2) Izin Aplikasi drill-down
                 val totalPerms = detail.permissionsGranted.size + detail.permissionsDenied.size
-                val totalBg = detail.services.size + detail.receivers.size + detail.providers.size
-                val drillItems = listOf(
+                val permsItems = listOf(
                     DrillItemSpec(
                         key = "appdet_perms",
                         title = "Izin Aplikasi (Permissions)",
@@ -553,7 +673,49 @@ fun AppDetailBottomSheet(
                             }
                             onOpenSubSheet(DetailSheetPayload("Izin Aplikasi · ${s.appName}", "$totalPerms izin diminta", true, items))
                         }
-                    ),
+                    )
+                )
+                renderDrillGroup("appdet_perms_grp", "Izin Aplikasi", permsItems, "")
+
+                // 3) Identitas Teknis & Path
+                val techEntries = listOf(
+                    SpecEntry("Package Name", s.packageName, mono = true),
+                    SpecEntry("Target SDK", "API ${s.targetSdk}"),
+                    SpecEntry("Min SDK", if (s.minSdk > 0) "API ${s.minSdk}" else "—"),
+                    SpecEntry("Arsitektur ABI", s.primaryAbi, mono = true),
+                    SpecEntry("UID Linux", detail.uid.toString(), mono = true),
+                    SpecEntry("APK Path", detail.sourceDir, mono = true),
+                    SpecEntry("Data Directory", detail.dataDir, mono = true)
+                )
+                renderSpecGroup(
+                    keyPrefix = "appdet_tech",
+                    sectionTitle = "Identitas Teknis & Path",
+                    entries = techEntries,
+                    query = "",
+                    privacyShield = false,
+                    onCopied = onCopied,
+                    sectionHint = "Tahan baris untuk menyalin."
+                )
+
+                // 4) Sertifikat Tanda Tangan APK
+                val certEntries = listOf(
+                    SpecEntry("Signing SHA-256", detail.signingSha256, mono = true),
+                    SpecEntry("Subject / Issuer", detail.signingIssuer, mono = true),
+                    SpecEntry("Masa Berlaku Sertifikat", detail.signingValidity)
+                )
+                renderSpecGroup(
+                    keyPrefix = "appdet_cert",
+                    sectionTitle = "Sertifikat Tanda Tangan APK",
+                    entries = certEntries,
+                    query = "",
+                    privacyShield = false,
+                    onCopied = onCopied,
+                    sectionHint = "Tahan baris untuk menyalin."
+                )
+
+                // 5) Komponen Internal APK
+                val totalBg = detail.services.size + detail.receivers.size + detail.providers.size
+                val compItems = listOf(
                     DrillItemSpec(
                         key = "appdet_acts",
                         title = "Activities",
@@ -588,7 +750,7 @@ fun AppDetailBottomSheet(
                         }
                     )
                 )
-                renderDrillGroup("appdet_comp", "Izin & Komponen Internal APK", drillItems, "")
+                renderDrillGroup("appdet_comp", "Komponen Internal APK", compItems, "")
             }
         }
     }

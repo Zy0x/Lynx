@@ -68,7 +68,8 @@ object DeviceInfoShell {
         val t = timeoutSec.coerceIn(1, 120)
         val quoted = shellQuote(cmd)
         return "if command -v timeout >/dev/null 2>&1; then " +
-            "if timeout 1 true >/dev/null 2>&1; then timeout $t sh -c $quoted; " +
+            "if timeout -k 1 1 true >/dev/null 2>&1; then timeout -k 2 $t sh -c $quoted; " +
+            "elif timeout 1 true >/dev/null 2>&1; then timeout $t sh -c $quoted; " +
             "elif timeout -t 1 true >/dev/null 2>&1; then timeout -t $t sh -c $quoted; " +
             "else sh -c $quoted; fi; " +
             "else sh -c $quoted; fi"
@@ -107,7 +108,9 @@ object DeviceInfoShell {
             if (clampedTimeout > 0) {
                 append("_lynx_to=''\n")
                 append("if command -v timeout >/dev/null 2>&1; then ")
-                append("if timeout 1 true >/dev/null 2>&1; then _lynx_to='timeout ")
+                append("if timeout -k 1 1 true >/dev/null 2>&1; then _lynx_to='timeout -k 2 ")
+                append(clampedTimeout)
+                append("'; elif timeout 1 true >/dev/null 2>&1; then _lynx_to='timeout ")
                 append(clampedTimeout)
                 append("'; elif timeout -t 1 true >/dev/null 2>&1; then _lynx_to='timeout -t ")
                 append(clampedTimeout)

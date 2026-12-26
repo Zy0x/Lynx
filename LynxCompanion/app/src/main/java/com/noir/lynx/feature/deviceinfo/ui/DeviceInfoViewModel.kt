@@ -56,6 +56,7 @@ class DeviceInfoViewModel : ViewModel() {
     private var fastPrefetchJob: Job? = null
     private var appDetailJob: Job? = null
     private var exportJob: Job? = null
+    private var lastExportEnglish: Boolean = false
     private val tabJobs = ConcurrentHashMap<DeviceInfoTab, Job>()
     private val tabGenerations = ConcurrentHashMap<DeviceInfoTab, Long>()
     private val rootShellMutex = Mutex()
@@ -141,22 +142,75 @@ class DeviceInfoViewModel : ViewModel() {
         ensureTabLoaded(context, tab, force = false)
     }
 
+    private fun tabDependencies(tab: DeviceInfoTab): List<DeviceInfoTab> = when (tab) {
+        DeviceInfoTab.IDENTITY -> listOf(
+            DeviceInfoTab.IDENTITY,
+            DeviceInfoTab.BATTERY,
+            DeviceInfoTab.MEMORY,
+            DeviceInfoTab.SYSTEM
+        )
+        DeviceInfoTab.SYSTEM -> listOf(
+            DeviceInfoTab.SYSTEM,
+            DeviceInfoTab.DRIVERS
+        )
+        DeviceInfoTab.SOC_GPU -> listOf(
+            DeviceInfoTab.SOC_GPU,
+            DeviceInfoTab.IDENTITY,
+            DeviceInfoTab.MEMORY
+        )
+        DeviceInfoTab.MEMORY -> listOf(DeviceInfoTab.MEMORY)
+        DeviceInfoTab.PARTITIONS -> listOf(
+            DeviceInfoTab.PARTITIONS,
+            DeviceInfoTab.MEMORY
+        )
+        DeviceInfoTab.BATTERY -> listOf(
+            DeviceInfoTab.BATTERY,
+            DeviceInfoTab.DRIVERS,
+            DeviceInfoTab.SOC_GPU,
+            DeviceInfoTab.CAMERA_NET,
+            DeviceInfoTab.SYSTEM
+        )
+        DeviceInfoTab.DISPLAY_MEDIA -> listOf(
+            DeviceInfoTab.DISPLAY_MEDIA,
+            DeviceInfoTab.DRIVERS,
+            DeviceInfoTab.CAMERA_NET,
+            DeviceInfoTab.IDENTITY
+        )
+        DeviceInfoTab.CAMERA_NET -> listOf(DeviceInfoTab.CAMERA_NET)
+        DeviceInfoTab.DRIVERS -> listOf(
+            DeviceInfoTab.DRIVERS,
+            DeviceInfoTab.CAMERA_NET,
+            DeviceInfoTab.SYSTEM,
+            DeviceInfoTab.IDENTITY
+        )
+        DeviceInfoTab.APPS -> listOf(DeviceInfoTab.APPS)
+    }
+
     fun ensureTabLoaded(context: Context, tab: DeviceInfoTab, force: Boolean = false) {
-        val snap = _uiState.value
-        val curStatus = snap.sectionStatuses[tab] ?: SectionLoadStatus.IDLE
-        if (!force && (curStatus == SectionLoadStatus.OK || tab in snap.loadingTabs)) return
-
         val appCtx = context.applicationContext
-        if (force) {
-            tabJobs[tab]?.cancel()
-        } else if (tabJobs[tab]?.isActive == true) {
-            return
-        }
+        val targets = tabDependencies(tab).distinct()
+        for (target in targets) {
+            val snap = _uiState.value
+            val curStatus = snap.sectionStatuses[target] ?: SectionLoadStatus.IDLE
+            if (!force) {
+                if (target == tab) {
+                    if (curStatus == SectionLoadStatus.OK || target in snap.loadingTabs) continue
+                } else {
+                    if (curStatus != SectionLoadStatus.IDLE || target in snap.loadingTabs) continue
+                }
+            }
 
-        val job = viewModelScope.launch(Dispatchers.IO) {
-            loadTabSuspend(appCtx, tab, force = force)
+            if (force) {
+                tabJobs[target]?.cancel()
+            } else if (tabJobs[target]?.isActive == true) {
+                continue
+            }
+
+            val job = viewModelScope.launch(Dispatchers.IO) {
+                loadTabSuspend(appCtx, target, force = force)
+            }
+            tabJobs[target] = job
         }
-        tabJobs[tab] = job
     }
 
     private suspend fun loadTabSuspend(appCtx: Context, tab: DeviceInfoTab, force: Boolean): SectionLoadStatus {
@@ -661,6 +715,7 @@ class DeviceInfoViewModel : ViewModel() {
     /**
      * Guarantees all 10 tabs (+ optional Kernel Tuning Dump) are loaded/refreshed cleanly
      * with per-section timeout guards, serialized root probing, and off-thread serialization.
+     * Format-only toggles (MD ↔ JSON) bypass hardware probing when all required data is fresh.
      */
     fun prepareFullExport(
         context: Context,
@@ -671,6 +726,87 @@ class DeviceInfoViewModel : ViewModel() {
         val appCtx = context.applicationContext
         val allTabs = DeviceInfoTab.values().toList()
         val totalSteps = allTabs.size + if (options.includeKernelTuningDump) 1 else 0
+
+        val prevState = _uiState.value
+        val prevExport = prevState.exportPrep
+        val prevPrepared = prevExport.prepared
+        val nowCheck = System.currentTimeMillis()
+        val allTabsReadyAndFresh = allTabs.all { t ->
+            val st = prevState.sectionStatuses[t] ?: SectionLoadStatus.IDLE
+            val loadedAt = prevState.sectionLoadedAtMs[t] ?: 0L
+            val isStale = t in VOLATILE_TABS && (nowCheck - loadedAt > VOLATILE_TTL_MS)
+            (st == SectionLoadStatus.OK || st == SectionLoadStatus.EMPTY) && !isStale
+        }
+        val dumpReadyAndFresh = if (options.includeKernelTuningDump) {
+            val st = prevState.kernelDumpStatus
+            val dumpStale = (nowCheck - prevState.kernelDumpLoadedAtMs > KERNEL_DUMP_TTL_MS)
+            (st == SectionLoadStatus.OK || st == SectionLoadStatus.EMPTY) &&
+                !dumpStale &&
+                (st != SectionLoadStatus.OK || prevState.kernelTuningDump.isNotEmpty())
+        } else {
+            true
+        }
+        val isFormatOnlyToggle = !forceRefresh &&
+            allTabsReadyAndFresh &&
+            dumpReadyAndFresh &&
+            prevPrepared != null &&
+            prevPrepared.asJson != options.asJson &&
+            prevPrepared.includeSensitive == options.includeSensitive &&
+            prevPrepared.includeApps == options.includeApps &&
+            prevPrepared.includeKernelTuningDump == options.includeKernelTuningDump &&
+            lastExportEnglish == options.english
+
+        if (isFormatOnlyToggle) {
+            val keptWarnings = prevExport.warnings
+            val keptFailedTabs = prevExport.failedTabs
+            val keptKernelFailed = prevExport.kernelDumpFailed
+            _uiState.update { st ->
+                st.copy(
+                    exportPrep = prevExport.copy(
+                        phase = ExportPhase.SERIALIZING,
+                        completedCount = totalSteps,
+                        totalCount = totalSteps,
+                        currentLabel = "Menyusun ulang format..."
+                    )
+                )
+            }
+            exportJob = viewModelScope.launch(Dispatchers.Default) {
+                try {
+                    val prepared = buildPreparedExport(prevState, options, keptWarnings)
+                    val hasHardWarning = keptFailedTabs.isNotEmpty() || keptKernelFailed || keptWarnings.any {
+                        it.contains("kosong", ignoreCase = true) || it.contains("Timeout", ignoreCase = true)
+                    }
+                    lastExportEnglish = options.english
+                    _uiState.update { st ->
+                        st.copy(
+                            exportPrep = ExportPrepState(
+                                phase = if (hasHardWarning) ExportPhase.READY_WITH_WARNINGS else ExportPhase.READY,
+                                completedCount = totalSteps,
+                                totalCount = totalSteps,
+                                currentLabel = if (hasHardWarning) "Siap dengan catatan" else "Laporan lengkap siap",
+                                warnings = keptWarnings,
+                                failedTabs = keptFailedTabs,
+                                kernelDumpFailed = keptKernelFailed,
+                                prepared = prepared
+                            )
+                        )
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    _uiState.update { st ->
+                        st.copy(
+                            exportPrep = st.exportPrep.copy(
+                                phase = ExportPhase.FAILED,
+                                currentLabel = t.message ?: t.javaClass.simpleName,
+                                prepared = null
+                            )
+                        )
+                    }
+                }
+            }
+            return
+        }
 
         _uiState.update {
             it.copy(
@@ -853,33 +989,14 @@ class DeviceInfoViewModel : ViewModel() {
                     )
                 }
 
-                val reportText = withContext(Dispatchers.Default) {
-                    DeviceInfoExporter.build(finalSnap, options, warnings)
-                }
-                val bytes = reportText.toByteArray(Charsets.UTF_8).size
-                val lines = reportText.count { it == '\n' } + 1
-                val preview = if (reportText.length > EXPORT_PREVIEW_CHARS) {
-                    reportText.take(EXPORT_PREVIEW_CHARS) +
-                        "\n\n... (Pratinjau ${EXPORT_PREVIEW_CHARS} karakter pertama — Salin/Bagikan File/Simpan mengekspor 100% isi penuh)"
-                } else {
-                    reportText
+                val prepared = withContext(Dispatchers.Default) {
+                    buildPreparedExport(finalSnap, options, warnings)
                 }
 
                 val hasHardWarning = failedTabs.isNotEmpty() || kernelFailed || warnings.any {
                     it.contains("kosong", ignoreCase = true) || it.contains("Timeout", ignoreCase = true)
                 }
-                val prepared = PreparedDeviceExport(
-                    content = reportText,
-                    previewText = preview,
-                    byteSize = bytes,
-                    lineCount = lines,
-                    asJson = options.asJson,
-                    includeSensitive = options.includeSensitive,
-                    includeApps = options.includeApps,
-                    includeKernelTuningDump = options.includeKernelTuningDump,
-                    generatedAtMs = System.currentTimeMillis(),
-                    warnings = warnings.toList()
-                )
+                lastExportEnglish = options.english
 
                 _uiState.update { st ->
                     st.copy(
@@ -910,6 +1027,34 @@ class DeviceInfoViewModel : ViewModel() {
                 }
             }
         }
+    }
+
+    private fun buildPreparedExport(
+        state: DeviceInfoUiState,
+        options: DeviceExportOptions,
+        warnings: List<String>
+    ): PreparedDeviceExport {
+        val reportText = DeviceInfoExporter.build(state, options, warnings)
+        val bytes = reportText.toByteArray(Charsets.UTF_8).size
+        val lines = reportText.count { it == '\n' } + 1
+        val preview = if (reportText.length > EXPORT_PREVIEW_CHARS) {
+            reportText.take(EXPORT_PREVIEW_CHARS) +
+                "\n\n... (Pratinjau ${EXPORT_PREVIEW_CHARS} karakter pertama — Salin/Bagikan File/Simpan mengekspor 100% isi penuh)"
+        } else {
+            reportText
+        }
+        return PreparedDeviceExport(
+            content = reportText,
+            previewText = preview,
+            byteSize = bytes,
+            lineCount = lines,
+            asJson = options.asJson,
+            includeSensitive = options.includeSensitive,
+            includeApps = options.includeApps,
+            includeKernelTuningDump = options.includeKernelTuningDump,
+            generatedAtMs = System.currentTimeMillis(),
+            warnings = warnings.toList()
+        )
     }
 
     fun buildExportReport(options: DeviceExportOptions): String {

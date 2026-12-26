@@ -29,7 +29,6 @@ import com.noir.lynx.core.locale.localizeUiText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -83,6 +82,11 @@ internal fun matchesQueryTokens(query: String, vararg fields: String): Boolean {
     val combined = fields.joinToString(" ") { it.lowercase(Locale.ROOT) }
     return tokens.all { combined.contains(it) }
 }
+
+internal val SENSITIVE_LABEL_REGEX = Regex(
+    """(^|[._\-\s])(serialno|serial|imei\d*|imsi\d*|iccid\d*|msisdn|nomor telepon|android[_\s]?id|ssaid|gsf[_\s]?id|bssid|ssid|mac|wifi[_\s]?mac|bt[_\s]?mac|bluetooth[_\s]?mac|uuid|keybox|auth[_\s]?token|private[_\s]?key|attest[_\s]?key|em\.did|chip[_\s]?id|die[_\s]?id|widevine.*id|ip publik|wan)($|[._\-\s=:])""",
+    RegexOption.IGNORE_CASE
+)
 
 private const val MAX_CLIPBOARD_BYTES = 512 * 1024
 
@@ -228,12 +232,13 @@ fun M3AtomicSpecRow(
     var revealed by remember(label, globalPrivacyShield) { mutableStateOf(false) }
     val isMasked = isSensitiveValue && (globalPrivacyShield || !revealed)
     val displayVal = if (isMasked) "••••••••••••" else safeVal
-    val stacked = forceStacked || displayVal.length > 24 || (label.length + displayVal.length) > 38 || displayVal.contains('\n')
+    val badgeExtra = if (!badgeText.isNullOrBlank()) badgeText.length + 14 else 0
+    val sensExtra = if (isSensitiveValue) 4 else 0
+    val monoFactor = if (mono || isMasked) 1.2f else 1.0f
+    val valCost = displayVal.length * monoFactor + badgeExtra + sensExtra
+    val stacked = forceStacked || displayVal.contains('\n') || valCost > 28f || (label.length + valCost) > 38f
 
     val shape = m3RowShape(position)
-    val valueModifier = if (isMasked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Modifier.blur(5.dp)
-    } else Modifier
     val interactionSource = remember { MutableInteractionSource() }
 
     Box(
@@ -252,7 +257,7 @@ fun M3AtomicSpecRow(
                     if (isSensitiveValue) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (globalPrivacyShield) {
-                            onCopied(localizeUiText(context, "Nonaktifkan Sensor Layar (ikon perisai) untuk melihat"))
+                            onCopied(localizeUiText(context, "Nonaktifkan Kunci Privasi (ikon perisai) untuk melihat"))
                         } else {
                             revealed = !revealed
                         }
@@ -302,8 +307,7 @@ fun M3AtomicSpecRow(
                                 isDanger -> MaterialTheme.colorScheme.error
                                 else -> MaterialTheme.colorScheme.onSurface
                             },
-                            textAlign = TextAlign.End,
-                            modifier = valueModifier
+                            textAlign = TextAlign.End
                         )
                         if (!badgeText.isNullOrBlank()) {
                             M3StatusBadge(text = badgeText, tone = badgeTone)
@@ -375,8 +379,7 @@ fun M3AtomicSpecRow(
                         isDanger -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.onSurface
                     },
-                    softWrap = true,
-                    modifier = valueModifier
+                    softWrap = true
                 )
                 if (!hint.isNullOrBlank()) {
                     Text(
@@ -634,6 +637,14 @@ fun M3DetailBottomSheet(
                             softWrap = true
                         )
                     }
+                    if (payload.items.isNotEmpty()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Tahan baris untuk menyalin",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+                        )
+                    }
                 }
                 TextButton(
                     onClick = onDismiss,
@@ -717,7 +728,13 @@ fun M3DetailBottomSheet(
                                     onClick = {},
                                     onLongClick = {
                                         sheetHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        copyToClipboard(context, item.label, item.value.ifBlank { item.label }, onCopied)
+                                        copyToClipboard(
+                                            context = context,
+                                            label = item.label,
+                                            value = item.value.ifBlank { item.label },
+                                            onCopied = onCopied,
+                                            sensitive = SENSITIVE_LABEL_REGEX.containsMatchIn(item.label)
+                                        )
                                     }
                                 )
                         ) {

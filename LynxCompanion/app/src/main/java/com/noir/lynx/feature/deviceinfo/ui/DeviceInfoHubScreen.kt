@@ -6,6 +6,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -72,6 +73,8 @@ fun DeviceInfoHubScreen(
     )
     val tabStripState = rememberLazyListState()
     val searchListState = rememberLazyListState()
+    val pageListStates = remember(tabs) { tabs.associateWith { LazyListState() } }
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     var partSubTab by rememberSaveable { mutableIntStateOf(0) }
     var physicalMountsOnly by rememberSaveable { mutableStateOf(true) }
@@ -197,9 +200,6 @@ fun DeviceInfoHubScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (state.privacyShield) {
-                    M3StatusBadge(text = "Mask Aktif", tone = StatusTone.SAFE)
-                }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 IconButton(
@@ -216,13 +216,13 @@ fun DeviceInfoHubScreen(
                     onClick = {
                         val next = !state.privacyShield
                         deviceInfoViewModel.togglePrivacyShield()
-                        notifyCopied(if (next) "Sensor Layar (Privacy Mask) aktif — data sensitif dikunci" else "Sensor Layar nonaktif — ketuk baris untuk membuka")
+                        notifyCopied(if (next) "Kunci Privasi aktif — data pribadi disembunyikan & tap-to-reveal dikunci" else "Kunci Privasi nonaktif — ketuk baris sensitif untuk membuka")
                     },
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Shield,
-                        contentDescription = localizedUiText("Sensor Layar (Privacy Mask)"),
+                        contentDescription = localizedUiText("Kunci Privasi"),
                         tint = if (state.privacyShield) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -264,17 +264,58 @@ fun DeviceInfoHubScreen(
             }
         }
 
+        // ── Slim Neutral/PrimaryContainer Privacy Banner (moved out of TopBar for 360dp fit) ──
+        AnimatedVisibility(visible = state.privacyShield) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = "Kunci Privasi aktif — data pribadi disembunyikan & tap-to-reveal dikunci",
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+        }
+
         // ── Expandable M3 Search Pill ──
         AnimatedVisibility(visible = state.isSearchOpen || state.searchQuery.isNotBlank()) {
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = { deviceInfoViewModel.setSearchQuery(it, context) },
-                placeholder = { Text("Cari spek: Vulkan, f2fs, I2C, PMIC, OPP...", fontSize = 13.sp) },
+                placeholder = { Text("Cari: baterai, layar, RAM, kamera, Wi-Fi, IMEI...", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                trailingIcon = if (state.searchQuery.isNotEmpty()) {
+                trailingIcon = if (state.isSearchOpen || state.searchQuery.isNotEmpty()) {
                     {
-                        IconButton(onClick = { deviceInfoViewModel.setSearchQuery("", context) }) {
-                            Icon(Icons.Default.Close, contentDescription = localizedUiText("Hapus"), modifier = Modifier.size(18.dp))
+                        IconButton(
+                            onClick = {
+                                if (state.searchQuery.isNotEmpty()) {
+                                    deviceInfoViewModel.setSearchQuery("", context)
+                                } else {
+                                    deviceInfoViewModel.toggleSearch()
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = localizedUiText(if (state.searchQuery.isNotEmpty()) "Hapus" else "Tutup pencarian"),
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 } else null,
@@ -347,8 +388,30 @@ fun DeviceInfoHubScreen(
                 state = searchListState,
                 flingBehavior = fling,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 6.dp, bottom = 128.dp)
+                contentPadding = PaddingValues(top = 6.dp, bottom = navBarBottom + 120.dp)
             ) {
+                if (state.loadingTabs.isNotEmpty()) {
+                    item(key = "global_search_loading") {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Text(
+                                    text = "Memindai tab lainnya...",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
                 var matchedAny = false
                 matchedAny = identityTabItems(state, onSelectTabCb, onOpenSheetCb, notifyCopied) || matchedAny
                 matchedAny = systemTabItems(state, context, onRunIntegrityCb, onOpenSheetCb, notifyCopied) || matchedAny
@@ -358,7 +421,7 @@ fun DeviceInfoHubScreen(
                 matchedAny = batteryTabItems(state, onOpenSheetCb, notifyCopied) || matchedAny
                 matchedAny = displayMediaTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied) || matchedAny
                 matchedAny = cameraNetTabItems(state, camNetSubTab, { camNetSubTab = it }, onToggleLiveSensorCb, onOpenSheetCb, onLaunchTestCb, notifyCopied) || matchedAny
-                matchedAny = driversTabItems(state, onFetchPublicIpCb, onOpenSheetCb, notifyCopied) || matchedAny
+                matchedAny = driversTabItems(state, onFetchPublicIpCb, onOpenSheetCb, notifyCopied, onSelectTabCb) || matchedAny
                 matchedAny = appsInspectorTabItems(
                     apps = state.installedApps,
                     globalQuery = state.searchQuery,
@@ -411,7 +474,7 @@ fun DeviceInfoHubScreen(
                 val tab = tabs[pageIndex]
                 val isPageLoading = tab in state.loadingTabs && tab !in state.loadedTabs
                 val isPageRefreshing = tab in state.loadingTabs && tab in state.loadedTabs
-                val pageListState = rememberLazyListState()
+                val pageListState = pageListStates.getValue(tab)
 
                 if (isPageLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -436,7 +499,7 @@ fun DeviceInfoHubScreen(
                             state = pageListState,
                             flingBehavior = fling,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(top = 6.dp, bottom = 128.dp)
+                            contentPadding = PaddingValues(top = 6.dp, bottom = navBarBottom + 120.dp)
                         ) {
                             when (tab) {
                                 DeviceInfoTab.IDENTITY -> identityTabItems(
@@ -475,7 +538,7 @@ fun DeviceInfoHubScreen(
                                     onLaunchTest = onLaunchTestCb,
                                     onCopied = notifyCopied
                                 )
-                                DeviceInfoTab.DRIVERS -> driversTabItems(state, onFetchPublicIpCb, onOpenSheetCb, notifyCopied)
+                                DeviceInfoTab.DRIVERS -> driversTabItems(state, onFetchPublicIpCb, onOpenSheetCb, notifyCopied, onSelectTabCb)
                                 DeviceInfoTab.APPS -> appsInspectorTabItems(
                                     apps = state.installedApps,
                                     globalQuery = state.searchQuery,
@@ -494,15 +557,6 @@ fun DeviceInfoHubScreen(
                 }
             }
         }
-    }
-
-    // ── Drill-Down Detail ModalBottomSheet ──
-    state.activeSheet?.let { payload ->
-        M3DetailBottomSheet(
-            payload = payload,
-            onDismiss = { deviceInfoViewModel.closeSheet() },
-            onCopied = notifyCopied
-        )
     }
 
     // ── Loading Indicator when Parsing Large APK Detail ──
@@ -534,6 +588,15 @@ fun DeviceInfoHubScreen(
             detail = detail,
             onDismiss = { deviceInfoViewModel.closeAppDetail() },
             onOpenSubSheet = onOpenSheetCb,
+            onCopied = notifyCopied
+        )
+    }
+
+    // ── Drill-Down Detail ModalBottomSheet (AFTER AppDetailBottomSheet so z-order survives rotation!) ──
+    state.activeSheet?.let { payload ->
+        M3DetailBottomSheet(
+            payload = payload,
+            onDismiss = { deviceInfoViewModel.closeSheet() },
             onCopied = notifyCopied
         )
     }
@@ -607,12 +670,15 @@ fun DeviceInfoHubScreen(
         val kernelNodeCount = remember(state.kernelTuningDump) { state.kernelTuningDump.sumOf { it.entries.size } }
         val progressFraction = if (prep.totalCount > 0) (prep.completedCount.toFloat() / prep.totalCount.toFloat()).coerceIn(0f, 1f) else 0f
 
+        val exportSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
         ModalBottomSheet(
             onDismissRequest = {
                 if (isBusy) deviceInfoViewModel.cancelExportPreparation()
                 exportForceRefreshTick = 0
                 showExportSheet = false
             },
+            sheetState = exportSheetState,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
@@ -620,8 +686,8 @@ fun DeviceInfoHubScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 18.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -655,12 +721,14 @@ fun DeviceInfoHubScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
                             selected = !exportAsJson,
+                            enabled = !isBusy && !exportIoBusy,
                             onClick = { exportAsJson = false },
                             label = { Text("MD", fontSize = 12.sp) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                         FilterChip(
                             selected = exportAsJson,
+                            enabled = !isBusy && !exportIoBusy,
                             onClick = { exportAsJson = true },
                             label = { Text("JSON", fontSize = 12.sp) },
                             modifier = Modifier.heightIn(min = 48.dp)
@@ -747,7 +815,7 @@ fun DeviceInfoHubScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -771,6 +839,7 @@ fun DeviceInfoHubScreen(
                         }
                         Switch(
                             checked = exportIncludeSensitive,
+                            enabled = !isBusy,
                             onCheckedChange = { checked ->
                                 if (checked) showSensitiveConfirm = true else exportIncludeSensitive = false
                             }
@@ -778,30 +847,33 @@ fun DeviceInfoHubScreen(
                     }
                 }
 
-                // Kernel Tuning Paths & Sysfs Dump Switch
+                // Data Teknis Kernel (Developer) Switch
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Kernel Tuning Paths & Sysfs Dump",
+                                text = "Data Teknis Kernel (Developer)",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = if (exportIncludeKernelDump) {
-                                    if (state.isKernelDumpLoading) "Memindai path MGLRU, VM, CPU/GPU, MTK/QCOM, I/O, TCP & Thermal..."
-                                    else "Aktif ($kernelNodeCount node + nilai + RW/RO)"
+                                    if (state.isKernelDumpLoading || (prep.phase == ExportPhase.PROBING && kernelNodeCount == 0)) {
+                                        "Menyertakan nilai pengaturan teknis kernel — sedang memindai..."
+                                    } else {
+                                        "Menyertakan nilai pengaturan teknis kernel untuk troubleshooting ($kernelNodeCount node)."
+                                    }
                                 } else {
-                                    "Nonaktif — hanya ringkasan spesifikasi perangkat"
+                                    "Nonaktif — hanya ringkasan spesifikasi perangkat."
                                 },
                                 fontSize = 11.5.sp,
                                 lineHeight = 15.sp,
@@ -810,6 +882,7 @@ fun DeviceInfoHubScreen(
                         }
                         Switch(
                             checked = exportIncludeKernelDump,
+                            enabled = !isBusy,
                             onCheckedChange = { exportIncludeKernelDump = it }
                         )
                     }
@@ -822,7 +895,7 @@ fun DeviceInfoHubScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -842,6 +915,7 @@ fun DeviceInfoHubScreen(
                         }
                         Switch(
                             checked = exportIncludeApps,
+                            enabled = !isBusy,
                             onCheckedChange = { exportIncludeApps = it }
                         )
                     }
@@ -964,9 +1038,9 @@ fun DeviceInfoHubScreen(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 180.dp)
                 ) {
-                    LazyColumn(modifier = Modifier.padding(14.dp)) {
+                    LazyColumn(modifier = Modifier.padding(12.dp)) {
                         item {
                             Text(
                                 text = prepared?.previewText ?: "Memindai seluruh bagian sebelum menyusun pratinjau...",
@@ -978,7 +1052,7 @@ fun DeviceInfoHubScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(navBarBottom + 8.dp))
             }
         }
     }
