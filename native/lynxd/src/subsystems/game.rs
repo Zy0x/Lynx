@@ -418,6 +418,33 @@ impl GameController {
         Self::write_opt("/sys/kernel/ged/hal/dvfs_margin_value", "100");
         Self::write_opt("/sys/kernel/ged/hal/timer_base_dvfs_margin", "100");
         Self::write_opt("/sys/kernel/ged/hal/loading_base_dvfs_step", "4");
+        // Virtues/Lynx RC645: disable WQ_POWER_EFFICIENT & enable GED boost_extra during active game
+        let wq_pe_node = Path::new("/sys/module/workqueue/parameters/power_efficient");
+        if wq_pe_node.exists() {
+            let save_wq = Path::new("/dev/lynx_orig_wq_power_efficient");
+            if !save_wq.exists() {
+                if let Ok(orig) = fs::read_to_string(wq_pe_node) {
+                    let t = orig.trim();
+                    if !t.is_empty() {
+                        let _ = fs::write(save_wq, t);
+                    }
+                }
+            }
+            Self::write_opt(wq_pe_node, "N");
+        }
+        let ged_be_node = Path::new("/sys/module/ged/parameters/boost_extra");
+        if ged_be_node.exists() {
+            let save_be = Path::new("/dev/lynx_orig_ged_boost_extra");
+            if !save_be.exists() {
+                if let Ok(orig) = fs::read_to_string(ged_be_node) {
+                    let t = orig.trim();
+                    if !t.is_empty() {
+                        let _ = fs::write(save_be, t);
+                    }
+                }
+            }
+            Self::write_opt(ged_be_node, "1");
+        }
         Self::write_opt(MtkHardware::LYNX_THERMAL_SILENCER, "1");
         MtkHardware::capture_and_disable_imax();
         Self::write_opt(MtkHardware::CPUFREQ_IMAX_THERMAL_PROTECT, "0");
@@ -1126,6 +1153,26 @@ impl GameController {
         Self::write_opt("/sys/kernel/ged/hal/dvfs_margin_value", "25");
         Self::write_opt("/sys/kernel/ged/hal/timer_base_dvfs_margin", "0");
         Self::write_opt("/sys/kernel/ged/hal/loading_base_dvfs_step", "5");
+        let save_wq = Path::new("/dev/lynx_orig_wq_power_efficient");
+        if save_wq.exists() {
+            if let Ok(orig) = fs::read_to_string(save_wq) {
+                let t = orig.trim();
+                if !t.is_empty() {
+                    Self::write_opt("/sys/module/workqueue/parameters/power_efficient", t);
+                }
+            }
+            let _ = fs::remove_file(save_wq);
+        }
+        let save_be = Path::new("/dev/lynx_orig_ged_boost_extra");
+        if save_be.exists() {
+            if let Ok(orig) = fs::read_to_string(save_be) {
+                let t = orig.trim();
+                if !t.is_empty() {
+                    Self::write_opt("/sys/module/ged/parameters/boost_extra", t);
+                }
+            }
+            let _ = fs::remove_file(save_be);
+        }
         Self::write_opt(MtkHardware::LYNX_THERMAL_SILENCER, "0");
         MtkHardware::restore_orig_imax();
         Self::write_opt(MtkHardware::CPUFREQ_IMAX_THERMAL_PROTECT, "1");
@@ -3101,11 +3148,11 @@ pub(crate) fn resolve_shader_compiler_policy(topo: &TopologyMasks, reserved_mask
         (topo.big_plus_prime_mask(), -12)
     } else {
         // 6+2 / symmetric topologies where every Big core is reserved for Render+Main:
-        // Confine shader compiler to non-reserved worker cores (e.g. CPU 0-5) at nice -10
-        // (above nice -8 workers) so NI -20 GameThread/RHIThread on CPU 6-7 never preempt it.
+        // Confine shader compiler to non-reserved worker cores (e.g. CPU 0-5) at nice -9
+        // (above nice -8 workers, strictly below AudioRealtime -12 so shader bursts never starve audio).
         let non_reserved = topo.all_mask & !reserved_mask;
         let mask = if non_reserved != 0 { non_reserved } else { topo.all_mask };
-        (mask, -10)
+        (mask, -9)
     }
 }
 
@@ -3216,9 +3263,10 @@ pub(crate) fn resolve_thread_target_nice(
 ) -> i32 {
     match role {
         ThreadRole::RenderBackend | ThreadRole::MainGameLoop => -10,
+        ThreadRole::AudioRealtime => -12,
         ThreadRole::GpuShaderCompiler => shader_compiler_nice,
         ThreadRole::AssetStreamLoader => -7,
-        ThreadRole::EngineHeavyWorker | ThreadRole::GpuDriverWorker | ThreadRole::AudioRealtime => -8,
+        ThreadRole::EngineHeavyWorker | ThreadRole::GpuDriverWorker => -8,
         ThreadRole::AntiCheatSafe => -2,
         ThreadRole::QuarantineLow => 2,
         ThreadRole::ActiveGeneric | ThreadRole::BackgroundHelper => {
@@ -3464,7 +3512,7 @@ mod tests {
         assert_eq!(topo_6_2.little_mask, 0b0011_1111);
         assert_eq!(topo_6_2.big_plus_prime_mask(), 0b1100_0000);
         assert!(topo_6_2.has_asymmetric_worker_pool());
-        assert_eq!(resolve_shader_compiler_policy(&topo_6_2, 0b1100_0000), (0b0011_1111, -10));
+        assert_eq!(resolve_shader_compiler_policy(&topo_6_2, 0b1100_0000), (0b0011_1111, -9));
 
         // 1+3+4 SoC (e.g. Snapdragon flagship)
         let topo_1_3_4 = TopologyMasks::from_policies(
@@ -3942,9 +3990,18 @@ mod tests {
         assert_eq!(resolve_thread_target_nice(ThreadRole::MainGameLoop, false, 0, -8), -10);
         assert_eq!(resolve_thread_target_nice(ThreadRole::GpuShaderCompiler, false, 0, -6), -6);
         assert_eq!(resolve_thread_target_nice(ThreadRole::AssetStreamLoader, false, 0, -8), -7);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::EngineHeavyWorker, false, 0, -8), -8);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::GpuDriverWorker, false, 0, -8), -8);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::AudioRealtime, false, 0, -8), -8);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::EngineHeavyWorker, false, 0, -9), -8);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::GpuDriverWorker, false, 0, -9), -8);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::AudioRealtime, false, 0, -9), -12);
+        // AudioRealtime strictly outranks shader compiler (-9) and engine workers (-8)
+        assert!(
+            resolve_thread_target_nice(ThreadRole::AudioRealtime, false, 0, -9)
+                < resolve_thread_target_nice(ThreadRole::GpuShaderCompiler, false, 0, -9)
+        );
+        assert!(
+            resolve_thread_target_nice(ThreadRole::GpuShaderCompiler, false, 0, -9)
+                < resolve_thread_target_nice(ThreadRole::EngineHeavyWorker, false, 0, -9)
+        );
         // Compressed intra-process floor prevents mm->mmap_sem write-lock starvation (ANR)
         assert_eq!(resolve_thread_target_nice(ThreadRole::AntiCheatSafe, true, 500, -8), -2);
         assert_eq!(resolve_thread_target_nice(ThreadRole::QuarantineLow, true, 500, -8), 2);

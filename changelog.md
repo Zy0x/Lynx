@@ -1,3 +1,16 @@
+# Lynx [AudioRealtime NI -12 Anti-Starvation, mali-compiler NI -9, Dynamic WQ_POWER_EFFICIENT=N & GED boost_extra=1] 7.0.0-RC645
+Released on: 2026-12-27
+> Bundled `lynxd v0.5.0 (7.0.0-RC645 rev=1337)` — V7 Locked (SHA-256: `87dd321f0e7951e42a64bf461417174e71a886f8f893e724ad77ca40f8ab415c`) | `LynxCompanion v3.4.231` (`versionCode: 20261677`, `12,145,284 B`, SHA-256: `54238acc882aa2b587fbafe360dcff8fe09fbf49b5f265d8479452e85c2f1d10`)
+
+### Perbaikan & Optimasi Terbaru
+- **Anti-Starvation Audio Game (`native/lynxd/src/subsystems/game.rs`, `resolve_thread_target_nice`, `resolve_shader_compiler_policy`)**:
+  - Memisahkan `ThreadRole::AudioRealtime` ke **`NI -12`** (`AK::IOThread`, `AAudio`, `AudioThread`, `AudioTrack`, `Wwise`, `FMOD`) sehingga tidak lagi kalah bersaing dari `mali-compiler` maupun `UnityMain` sekunder saat *burst* skill/ganti karakter.
+  - Menurunkan `mali-compiler` pada topologi `6+2` dari `NI -10 → -9` (`CPU 0–5`), tetap di atas worker `-8` dan latar `-2`, namun selalu di bawah `AudioRealtime -12`.
+- **Dynamic `WQ_POWER_EFFICIENT=N` & `GED boost_extra=1` (`game_on` / `game_off`)**:
+  - Menyimpan & menonaktifkan `/sys/module/workqueue/parameters/power_efficient` → `N` saat game aktif (menjaga workqueue tetap lokal di cache core pemanggil) dan memulihkannya saat `game_off()`.
+  - Menyimpan & mengaktifkan `/sys/module/ged/parameters/boost_extra` → `1` saat `game_on()` (`dvfs_margin_value=100` tetap dipertahankan) dan memulihkannya saat `game_off()`.
+- **Verifikasi Nyata**: `27/27` ARM64 on-device unit tests (`game::tests` `24/24` + `zram::tests` `3/3`) lulus (`0.01s`); terpasang live bersama **`Sol-Kernel-Virtues R1.250 #320`** (`Enforcing`, `compact_stall=0`, `compact_daemon_wake=0`, `job_irq_throttle=0`, ART `speed` compile OK pada Genshin & WuWa).
+
 # Lynx [UE4 RHIThread Anti-Eviction, Mali Compiler De-Starvation, pm_poweroff/DDR Re-Assert & Safe ZRAM Writeback] 7.0.0-RC644
 Released on: 2026-12-27
 > Bundled `lynxd v0.5.0 (7.0.0-RC644 rev=1336)` — V7 Locked (SHA-256: `316eb725f0ce2039d45f6e3e84468e799a4fe2e7b646d15683f5b9c4e0ecb81a`) | `LynxCompanion v3.4.230` (`versionCode: 20261676`, `12,142,018 B`, SHA-256: `73ad0f96df81882420ec750785043e66776be7fd6989d8975e04199c6aac81d9`)

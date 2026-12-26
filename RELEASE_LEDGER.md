@@ -18,6 +18,20 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC645` (`versionCode: 1337`) & `LynxCompanion v3.4.231` — *2026-12-27*
+- **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,928,824 B`, `SHA256: 87dd321f0e7951e42a64bf461417174e71a886f8f893e724ad77ca40f8ab415c`, `lynxd v0.5.0 (7.0.0-RC645 rev=1337)`)
+- **APK Companion**: `LynxCompanion v3.4.231` (`versionCode: 20261677`, `LynxKernelManager.apk` `12,145,284 B`, `SHA256: 54238acc882aa2b587fbafe360dcff8fe09fbf49b5f265d8479452e85c2f1d10`)
+- **Commit Induk**: Branch `main` (`16303cd2`, `7.0.0-RC644` / `v3.4.230`)
+- **Ringkasan Perubahan (Fix *Audio Priority Inversion* `NI -12`, `mali-compiler NI -9`, `WQ_PE=N` & `GED boost_extra=1`)**:
+  - **`native/lynxd/src/subsystems/game.rs`**:
+    1. `resolve_thread_target_nice()`: `ThreadRole::AudioRealtime` dipisah ke **`NI -12`** (sebelumnya `-8`), berada tepat di bawah `audioserver` (`-16`) & primary Big-core (`-20`) serta di atas `mali-compiler` (`-9`) dan secondary `UnityMain`/`RenderBackend` (`-10`).
+    2. `resolve_shader_compiler_policy()`: Pada `6+2` mengembalikan `(0b0011_1111, -9)` (sebelumnya `-10`).
+    3. `game_on()` / `game_off()`: Simpan/pulihkan `/sys/module/workqueue/parameters/power_efficient` (`N` saat game) dan `/sys/module/ged/parameters/boost_extra` (`1` saat game); `dvfs_margin_value=100` tetap dipertahankan.
+- **Verifikasi Nyata**:
+  - **Build APK & `lynxd`**: `0` error (`lynxd` `1,928,824 B`, `APK` `12,145,284 B`, `assets/bin/lynxd` & `system/bin/lynxd` identik `87dd321f...`).
+  - **Rust ARM64 On-Device Unit Tests (`H812X69801234567`, root)**: `subsystems::game::tests` **`24/24`** (`0.01s`) + `subsystems::zram::tests` **`3/3`** (`0.00s`) = **`27 passed; 0 failed`**.
+  - **Live Verification (`Sol-Kernel-Virtues R1.250 #320`, `Enforcing`, `PID 4710/4846`)**: `THP_DIR=ABSENT_OK`, `compact_stall=0`, `compact_daemon_wake=0`, `allocstall=0`, `job_irq_throttle=0`, `pm_poweroff=1000000 25 0`, `lp_mem_pool_size` Group 6 = `48` (`96 MB`), `zram0/backing_dev=/dev/block/loop36` (`limit_en=1`, `writeback_limit=65536`), `SuSFS` aktif, `SD 182 MHz`, ART `speed` compile OK (Genshin & WuWa), `0` Oops/display/GPU fault.
+
 ### `7.0.0-RC644` (`versionCode: 1336`) & `LynxCompanion v3.4.230` — *2026-12-27*
 - **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,923,952 B`, `SHA256: 316eb725f0ce2039d45f6e3e84468e799a4fe2e7b646d15683f5b9c4e0ecb81a`, `lynxd v0.5.0 (7.0.0-RC644 rev=1336)` — dibangun ulang otomatis oleh `:app:buildHudCollector` dengan metadata `module.prop` `RC644/1336` final)
 - **APK Companion**: `LynxCompanion v3.4.230` (`versionCode: 20261676`, `LynxKernelManager.apk` `12,142,018 B`, `SHA256: 73ad0f96df81882420ec750785043e66776be7fd6989d8975e04199c6aac81d9`) — membundel `assets/bin/lynxd` `316eb725...` & `assets/module/module.prop` `7.0.0-RC644/1336` sehingga tidak lagi menimpa daemon balik ke `RC642` (`137c8be9...`) saat aplikasi dibuka.
