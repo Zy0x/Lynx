@@ -92,9 +92,10 @@ val syncModuleAssets = tasks.register("syncModuleAssets") {
         }
         val lynxdSource = if (assetBinLynxd.isFile) assetBinLynxd else repoRootDir.resolve("system/bin/lynxd")
         if (lynxdSource.isFile) {
-            trackedEntries["system/bin/lynxd"] = sha256HexFile(lynxdSource)
+            val srcHash = sha256HexFile(lynxdSource)
+            trackedEntries["system/bin/lynxd"] = srcHash
             val hudSo = layout.buildDirectory.file("generated/hudJni/arm64-v8a/liblynxhud.so").get().asFile
-            if (!hudSo.exists()) {
+            if (!hudSo.exists() || sha256HexFile(hudSo) != srcHash) {
                 hudSo.parentFile?.mkdirs()
                 lynxdSource.copyTo(hudSo, overwrite = true)
             }

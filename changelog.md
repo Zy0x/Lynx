@@ -1,3 +1,36 @@
+# Lynx [Adreno PMQoS/MinFreq Reset Fix, gpubw simple_ondemand & 277/277 Rust Tests] 7.0.0-RC635
+Released on: 2026-12-26
+> Bundled `lynxd v0.5.0 (7.0.0-RC635 rev=1327)` — V7 Locked (`SHA-256: c0dbea8257a2d470839b6c9d3f0ad4809c4ccde41f3f2dc5917864f1bb91f1d0`)
+
+### Perbaikan & Optimasi Terbaru
+- **Perbaikan `pmqos_active_latency` & Reset `devfreq/min_freq` (`translator.rs`)**:
+  - Mengembalikan `KGSL_PMQOS_ACTIVE_LATENCY` ke `100` pada `balance`/`powersave` (menjaga `50` di `performance` dan `0` di `extreme`).
+  - Menulis frekuensi terendah eksplisit (`160 MHz` pada SD660) saat reset `KGSL_DEVFREQ_MIN` di `balance`/`powersave` agar tidak tertahan di floor sebelumnya.
+- **Zero-Warning Devfreq & Deduplikasi Canonical (`translator.rs`)**:
+  - Mengutamakan `simple_ondemand` pada `*gpubw*` (mengatasi penolakan `gpubw_mon` `ENOMEM/EINVAL` di SDM660 `4.19`) dan melakukan deduplikasi `fs::canonicalize()` antara `/sys/class/devfreq/*` dan alias platform.
+- **Perbaikan Sinkronisasi `liblynxhud.so` & Restore `MediaSafeguard` (`LynxCompanion/app/build.gradle.kts`, `LynxMediaSafeguardManager.kt`)**:
+  - Memperbaiki task `syncModuleAssets` agar menyalin ulang `liblynxhud.so` setiap kali hash SHA-256 `lynxd` berubah (sebelumnya hanya menyalin saat file belum ada, sehingga `liblynxhud.so` tertahan di versi lama saat `-SkipRust`).
+  - Memastikan restore GPU/KGSL pada `LynxMediaSafeguardManager` membersihkan whitespace (`tr -d '[:space:]'`) sebelum menulis kembali ke sysfs.
+- **Ketahanan Uji Konkuren (`utils/mod.rs`)**:
+  - Menambahkan retry terkontrol untuk `config_busy` pada stress test 8 thread penulis `module.prop` agar **277/277** unit test Rust ARM64 lulus deterministik di perangkat nyata.
+
+# Lynx [Performance vs Balance Tuning, Notification-Safe Powersave, Devfreq/WBT Cleanups, AppRule GPU Wiring & 277/277 Tests] 7.0.0-RC634
+Released on: 2026-12-26
+> Bundled `lynxd v0.5.0 (7.0.0-RC634 rev=1326)` — V7 Locked (`SHA-256: 443a4c90913219cfe7fd02dc36c11c1e880c9f94ef1d557af0e83a999a80f7cc`)
+
+### Perbaikan & Optimasi Terbaru
+- **Kalibrasi Performa vs Balance & Powersave Aman Notifikasi (`device_tier.rs`, `translator.rs`, `cpuset.rs`, `game.rs`)**:
+  - Mode `performance`: menaikkan floor klaster Big (`25%` di perangkat RAM rendah/eMMC = `1.40 GHz` pada SD660, `35%` di flagship), mengatur `schedutil` `up=0 / down=20ms (Little) & 25ms (Big)` (sebelumnya `15ms` lebih pendek dari `balance` `16ms`), menerapkan `devfreq/min_freq` fisik sesuai OPP floor (`370 MHz` pada SD660), dan `pmqos_active_latency=50` agar `performance` konsisten melampaui `balance`.
+  - Mode `powersave`: menaikkan plafon Little menjadi `65%` (`1.40 GHz` pada SD660), mengganti `schedutil` `2000/2000` → `1000/6000 µs`, menyetel latensi CFS `12/3/2 ms`, dan membuka `foreground_window` ke semua inti (terbatas plafon daya) agar notifikasi heads-up, IME, dan tugas kecil tetap responsif tanpa lag.
+  - Mengembalikan `schedtune.boost` pada `game_off()` sesuai `tier.stune_targets(active_profile)` (bukan hardcode `18`).
+- **Pembersihan Warning Devfreq/WBT & Sinkronisasi Profil (`translator.rs`, `profile_state.rs`, `config_store.rs`)**:
+  - Menambahkan `pick_devfreq_governor()` sesuai peran node (`*-latfloor` → `compute`, `*-lat` → `mem_latency`, `*gpubw*` → `gpubw_mon`, `*ddr-bw*` → `bw_hwmon`) dan memvalidasi `available_governors` agar bebas warning `os error 19/22`.
+  - Melewati penulisan `wbt_lat_usec` jika node membaca nilai kosong.
+  - Menormalisasi `"balanced"`/`"default"` → `"balance"` dan memanggil `ConfigStore::sync_profile_markers()` dari `ProfileStateManager::sync_config_json()` agar `lynxd profile apply` langsung menyinkronkan `/data/adb/lynx/active_profile` dan `lynx.mode`.
+- **Wiring `AppProfileRule` & Isolasi Unit Test (`LynxAppAutomationService.kt`, `rules.rs`, `cooldown.rs`, `decision.rs`)**:
+  - Menghubungkan `gpuMinFreqKhz`, `gpuMaxFreqKhz`, `gpuBoostLevel` (dengan pemulihan saat keluar aplikasi) serta `adaptiveAuthority` (`0` = telemetry only) di `LynxAppAutomationService.kt`.
+  - Mengisolasi mock `hw_plugged` (`rules.rs`) dan `process_alive` (`cooldown.rs`) khusus `#[cfg(test)]` agar seluruh unit test Rust berjalan deterministik bahkan saat perangkat tercolok USB tanpa game terbuka.
+
 # Lynx [Race/Baseline Hardening, Unify uclamp.min, Overlay Guards, Media Safeguard & HUD Cleanup] 7.0.0-RC633
 Released on: 2026-12-26
 > Bundled `lynxd v0.5.0 (7.0.0-RC633 rev=1325)` — V7 Locked (`SHA-256: 932ff86c78d5b0f77b41b6766f37b1516d5010cbd9edbc25a1457dcf57381fd9`)

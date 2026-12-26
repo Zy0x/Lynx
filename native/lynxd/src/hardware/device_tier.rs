@@ -516,11 +516,16 @@ impl DeviceTier {
                 // Allow Little cluster to scale freely from min to 100% without floor drag or cap
                 (0, default_max_pct.max(100))
             } else if self.is_low_end_ram || self.is_emmc_primary {
-                // Keep Big cluster dynamic floor modest on 14nm/low-end silicon while respecting thermal modifiers
-                (default_min_pct.min(15), default_max_pct)
-            } else {
+                // Keep Big cluster warm enough (~25% -> 1.40 GHz on SD660) so performance strictly
+                // beats balance without redlining 14nm/low-end silicon.
                 (default_min_pct.min(25), default_max_pct)
+            } else {
+                (default_min_pct.min(35), default_max_pct)
             }
+        } else if profile_name == "powersave" && is_little {
+            // Keep Little cluster slightly above 60% (~65% -> 1.40 GHz on SD660) so incoming
+            // notifications, IME, and light tasks stay responsive while Big stays capped at 60%.
+            (default_min_pct, default_max_pct.max(65))
         } else {
             (default_min_pct, default_max_pct)
         }
@@ -779,7 +784,9 @@ mod tests {
     fn performance_cpu_bounds_never_cap_little_and_keep_cool_floor() {
         let rn7 = DeviceTier::classify(3663, Some(BlockDeviceType::Emmc), false, false);
         assert_eq!(rn7.cpu_bounds("performance", true, 35, 100), (0, 100));
-        assert_eq!(rn7.cpu_bounds("performance", false, 35, 100), (15, 100));
+        assert_eq!(rn7.cpu_bounds("performance", false, 35, 100), (25, 100));
+        assert_eq!(rn7.cpu_bounds("powersave", true, 0, 60), (0, 65));
+        assert_eq!(rn7.cpu_bounds("powersave", false, 0, 60), (0, 60));
         assert_eq!(rn7.gpu_high_floor_percent(), 40);
     }
 

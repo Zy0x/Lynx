@@ -20,7 +20,16 @@ pub struct CooldownManager {
     state: CooldownState,
 }
 
+#[cfg(test)]
+thread_local! {
+    static MOCK_PROCESS_ALIVE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
 impl CooldownManager {
+    #[cfg(test)]
+    pub(crate) fn set_mock_process_alive(val: Option<bool>) {
+        MOCK_PROCESS_ALIVE.with(|c| c.set(val));
+    }
     pub fn new(buffer_duration_secs: u64) -> Self {
         Self {
             buffer_duration_secs,
@@ -113,6 +122,9 @@ impl CooldownManager {
         {
             if package_name.starts_with("non.existent") {
                 return false;
+            }
+            if let Some(mock) = MOCK_PROCESS_ALIVE.with(|c| c.get()) {
+                return mock;
             }
             if !std::path::Path::new("/proc").exists() {
                 return true;

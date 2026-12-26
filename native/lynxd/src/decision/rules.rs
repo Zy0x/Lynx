@@ -16,7 +16,25 @@ impl Default for SwitchingPolicy {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    static MOCK_HW_PLUGGED: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
 impl SwitchingPolicy {
+    #[cfg(test)]
+    pub(crate) fn set_mock_hw_plugged(val: Option<bool>) {
+        MOCK_HW_PLUGGED.with(|c| c.set(val));
+    }
+
+    fn is_hw_plugged_live() -> bool {
+        #[cfg(test)]
+        if let Some(mock) = MOCK_HW_PLUGGED.with(|c| c.get()) {
+            return mock;
+        }
+        crate::hardware::ChargingRegulator::is_hardware_plugged()
+    }
+
     /// Validates hardware envelope safety before allowing a boost transition to performance/extreme.
     pub fn can_boost_profile(&self, target_profile: &str, telemetry: &DeviceState) -> Result<(), &'static str> {
         // Mode Performance & Extreme: Unrestricted bypass of normal 48°C thermal throttling!
@@ -25,7 +43,7 @@ impl SwitchingPolicy {
             let is_plugged = matches!(
                 telemetry.raw.battery.status.as_str(),
                 "Charging" | "Full" | "Not charging"
-            ) || crate::hardware::ChargingRegulator::is_hardware_plugged();
+            ) || Self::is_hw_plugged_live();
             if !is_plugged && telemetry.raw.battery.capacity <= 5 {
                 return Err("Battery level <= 5% (Emergency critical battery protection)");
             }
@@ -40,7 +58,7 @@ impl SwitchingPolicy {
         let is_plugged = matches!(
             telemetry.raw.battery.status.as_str(),
             "Charging" | "Full" | "Not charging"
-        ) || crate::hardware::ChargingRegulator::is_hardware_plugged();
+        ) || Self::is_hw_plugged_live();
 
         if !is_plugged && telemetry.raw.battery.capacity <= self.min_battery_percent {
             return Err("Battery level <= 15% (Low battery guard prevents performance boost)");
@@ -89,6 +107,11 @@ mod tests {
 
     #[test]
     fn test_can_boost_guardrails() {
+        SwitchingPolicy::set_mock_hw_plugged(Some(false));
+        struct Reset;
+        impl Drop for Reset { fn drop(&mut self) { SwitchingPolicy::set_mock_hw_plugged(None); } }
+        let _reset = Reset;
+
         let policy = SwitchingPolicy::default();
 
         // Safe case

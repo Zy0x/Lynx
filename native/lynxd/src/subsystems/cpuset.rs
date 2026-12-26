@@ -168,17 +168,18 @@ impl CpusetController {
             }
 
             "battery" | "powersave" => {
-                // Keep top-app able to schedule across all online cores (bounded by 60% scaling_max_freq ceiling)
-                // so low-end devices don't suffer severe UI jank while background stays confined to Little cores.
+                // Keep top-app and foreground_window (heads-up notifications, PiP, split-screen) able to
+                // schedule across all online cores bounded by the powersave frequency ceiling so alerts
+                // and light tasks never stutter, while background stays confined to Little cores.
                 let all_mask = format!("0-{}", max_core);
                 Self::write_cpuset_group("top-app", &all_mask);
                 Self::write_cpuset_group("foreground", &little_mask);
-                Self::write_cpuset_group("foreground_window", &little_mask);
+                Self::write_cpuset_group("foreground_window", &all_mask);
                 Self::write_cpuset_group("background", &min_bg_mask);
                 Self::write_cpuset_group("system-background", &min_bg_mask);
                 Self::write_cpuset_group("restricted", &min_bg_mask);
                 Self::write_cpuset_group("dex2oat", &solo_bg_mask);
-                format!("Cpuset Battery preset applied (top-app: {}, fg: {}).", all_mask, little_mask)
+                format!("Cpuset Battery preset applied (top-app/win: {}, fg: {}).", all_mask, little_mask)
             }
 
             "balanced" | "default" => {

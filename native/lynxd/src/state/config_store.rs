@@ -464,10 +464,14 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"{
     /// Synchronizes active profile state files only when their content differs from `profile`,
     /// eliminating redundant flash/eMMC writes while keeping CLI, daemon, and HUD aligned.
     pub fn sync_profile_markers(profile: &str, update_prop: bool) {
-        let clean_p = profile.trim().trim_matches('"');
-        if clean_p.is_empty() {
+        let raw_p = profile.trim().trim_matches('"');
+        if raw_p.is_empty() {
             return;
         }
+        let clean_p = match raw_p {
+            "balanced" | "default" => "balance",
+            other => other,
+        };
         Self::write_marker_if_changed(Path::new("/data/adb/lynx/active_profile"), clean_p);
         Self::write_marker_if_changed(Path::new("/data/local/tmp/lynxd_profile"), clean_p);
         Self::update_status_snapshot_profile(clean_p);

@@ -33,6 +33,8 @@ class LynxAppAutomationService : Service() {
     private var baselineRefreshRate: Int? = null
     private var baselineIsAutoRefreshRate: Boolean = true
     private var appliedGameHzOverride: Boolean = false
+    private var appliedGameGpuOverride: Boolean = false
+    private var appliedGameGpuBoostOverride: Boolean = false
     private var activeCustomPkg: String? = null
     private var activeCustomPid: Int? = null
     @Volatile
@@ -50,6 +52,28 @@ class LynxAppAutomationService : Service() {
     private suspend fun captureDisplayBaseline() {
         baselineIsAutoRefreshRate = LynxRepository.readIsAutoRefreshRate()
         baselineRefreshRate = LynxRepository.readDisplayRefreshRate()
+    }
+
+    private fun restoreSessionGpu() {
+        val hadFreq = appliedGameGpuOverride
+        val hadBoost = appliedGameGpuBoostOverride
+        appliedGameGpuOverride = false
+        appliedGameGpuBoostOverride = false
+        if (!hadFreq && !hadBoost) return
+        serviceScope.launch(Dispatchers.IO) {
+            if (hadFreq) {
+                LynxRepository.setGpuFreq(null, null)
+            }
+            if (hadBoost) {
+                val baseBoost = when (baselineProfile.lowercase()) {
+                    "extreme" -> 2
+                    "performance" -> 2
+                    "powersave" -> 0
+                    else -> 1
+                }
+                LynxRepository.setGpuBoostLevel(baseBoost)
+            }
+        }
     }
 
     private fun restoreSessionDisplay() {
@@ -137,6 +161,7 @@ class LynxAppAutomationService : Service() {
                     if (activeCustomPkg != null) {
                         restoreOrStopAutoHud()
                         restoreSessionDisplay()
+                        restoreSessionGpu()
                         activeCustomPkg = null
                         activeCustomPid = null
                         val base = if (baselineProfile.isBlank() || baselineProfile == "dormant") "balance" else baselineProfile
@@ -757,6 +782,7 @@ class LynxAppAutomationService : Service() {
                 sessionOverrideProfile = null
                 restoreOrStopAutoHud()
                 restoreSessionDisplay()
+                restoreSessionGpu()
                 if (!isNativeDaemonHandlingProfiles() && restoreTarget != "dormant") {
                     serviceScope.launch(Dispatchers.IO) {
                         Shell.cmd("rm -f /dev/lynx_hud_override /data/adb/lynx/hud_override 2>/dev/null").exec()
@@ -880,7 +906,29 @@ class LynxAppAutomationService : Service() {
                     }
                 }
 
-                if (!isNativeDaemonHandlingProfiles()) {
+                // Honor optional per-app GPU clock & boost rules (restored cleanly on exit).
+                val ruleMinGpu = matchingRule.gpuMinFreqKhz?.takeIf { it > 0 }?.toLong()
+                val ruleMaxGpu = matchingRule.gpuMaxFreqKhz?.takeIf { it > 0 }?.toLong()
+                val ruleGpuBoost = matchingRule.gpuBoostLevel?.takeIf { it in 0..3 }
+                if (matchingRule.adaptiveAuthority > 0 && (ruleMinGpu != null || ruleMaxGpu != null || ruleGpuBoost != null)) {
+                    if (ruleMinGpu != null || ruleMaxGpu != null) {
+                        appliedGameGpuOverride = true
+                    }
+                    if (ruleGpuBoost != null) {
+                        appliedGameGpuBoostOverride = true
+                    }
+                    serviceScope.launch(Dispatchers.IO) {
+                        if (ruleMinGpu != null || ruleMaxGpu != null) {
+                            LynxRepository.setGpuFreq(ruleMinGpu, ruleMaxGpu)
+                        }
+                        if (ruleGpuBoost != null) {
+                            LynxRepository.setGpuBoostLevel(ruleGpuBoost)
+                        }
+                    }
+                }
+
+                // adaptiveAuthority == 0 means Telemetry Only (do not force profile switch for this app).
+                if (matchingRule.adaptiveAuthority > 0 && !isNativeDaemonHandlingProfiles()) {
                     serviceScope.launch(Dispatchers.IO) {
                         LynxRepository.setProfile(target, caller = "watcher")
                     }
@@ -931,6 +979,7 @@ class LynxAppAutomationService : Service() {
 
                     restoreOrStopAutoHud()
                     restoreSessionDisplay()
+                    restoreSessionGpu()
                     val baseDisplayName = notificationHelper.getProfileDisplayName(restoreTarget)
                     if (!isNativeDaemonHandlingProfiles()) {
                         serviceScope.launch(Dispatchers.IO) {
@@ -969,6 +1018,7 @@ class LynxAppAutomationService : Service() {
 
                         restoreOrStopAutoHud()
                         restoreSessionDisplay()
+                        restoreSessionGpu()
                         val baseDisplayName = notificationHelper.getProfileDisplayName(restoreTarget)
                         if (!isNativeDaemonHandlingProfiles()) {
                             serviceScope.launch(Dispatchers.IO) {

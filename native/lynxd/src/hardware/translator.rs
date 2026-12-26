@@ -134,6 +134,33 @@ impl HardwareTranslator {
         }
     }
 
+    /// Selects a valid governor from `avail_govs` tailored to the Qualcomm devfreq node role.
+    /// Prevents writing `bw_hwmon` onto `*-latfloor` / `*-lat` / `*gpubw*` nodes where drivers return ENODEV/EINVAL.
+    pub(crate) fn pick_devfreq_governor(
+        dev_name: &str,
+        avail_govs: &str,
+        is_powersave: bool,
+        is_boosted: bool,
+    ) -> Option<&'static str> {
+        let has = |g: &str| avail_govs.split_whitespace().any(|a| a == g);
+        if is_boosted && has("performance") {
+            return Some("performance");
+        }
+        let lower = dev_name.to_ascii_lowercase();
+        let candidates: &[&str] = if lower.contains("latfloor") {
+            &["compute", "mem_latency", "simple_ondemand", "powersave"]
+        } else if lower.contains("lat") {
+            &["mem_latency", "compute", "simple_ondemand", "powersave"]
+        } else if lower.contains("gpubw") {
+            &["simple_ondemand", "gpubw_mon", "powersave"]
+        } else if is_powersave {
+            &["bw_hwmon", "mem_latency", "gpubw_mon", "simple_ondemand", "powersave"]
+        } else {
+            &["bw_hwmon", "mem_latency", "gpubw_mon", "simple_ondemand", "ondemand", "powersave"]
+        };
+        candidates.iter().copied().find(|c| has(c))
+    }
+
     /// Resolves `(governor, min_pct, max_pct, min_khz, max_khz)` for one CPU policy cleanly across all profiles.
     pub(crate) fn resolve_global_uclamp_pct(
         is_perf_or_ext: bool,
@@ -306,9 +333,9 @@ impl HardwareTranslator {
                 && (pol.role.contains("Little") || pol.role.contains("Efficiency") || pol.index == 0);
             let is_single_cluster = cap.cpu.policies.len() <= 1;
             let (up_rate, down_rate) = match profile.name {
-                "extreme" => ("0", "20000"),
-                "performance" => ("0", "15000"),
-                "powersave" => ("2000", "2000"),
+                "extreme" => ("0", "25000"),
+                "performance" => if is_little_pol { ("0", "20000") } else { ("0", "25000") },
+                "powersave" => ("1000", "6000"),
                 _ => tier.balance_schedutil_rates(is_little_pol, is_single_cluster),
             };
 
@@ -938,26 +965,26 @@ impl HardwareTranslator {
                         bus_dirs.push(p);
                     }
                 }
+                let mut seen_bus_canon: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
                 for bdir in bus_dirs {
+                    let canon = std::fs::canonicalize(&bdir).unwrap_or_else(|_| bdir.clone());
+                    if !seen_bus_canon.insert(canon) {
+                        continue;
+                    }
                     let gov_path = bdir.join("governor");
                     if !gov_path.exists() {
                         continue;
                     }
-                    if is_extreme || (profile.name == "performance" && !tier.is_low_end_ram && !tier.is_emmc_primary) {
-                        Self::push_op(&mut ops, "MEMLAT", "Qualcomm bus/DDR performance governor", gov_path, "performance", false);
-                    } else {
-                        let bw_gov_candidates: &[&str] = if is_powersave {
-                            &["bw_hwmon", "mem_latency", "gpubw_hwmon", "simple_ondemand", "ondemand", "powersave"]
+                    let dev_name = bdir.file_name().and_then(|s| s.to_str()).unwrap_or("");
+                    let avail_list = SysfsReader::read_trimmed(bdir.join("available_governors")).unwrap_or_default();
+                    let is_boosted = is_extreme || (profile.name == "performance" && !tier.is_low_end_ram && !tier.is_emmc_primary);
+                    if let Some(picked) = Self::pick_devfreq_governor(dev_name, &avail_list, is_powersave, is_boosted) {
+                        let desc = if picked == "performance" {
+                            "Qualcomm bus/DDR performance governor"
                         } else {
-                            &["bw_hwmon", "mem_latency", "gpubw_hwmon", "simple_ondemand", "ondemand", "powersave"]
+                            "Qualcomm bus/DDR dynamic governor restore"
                         };
-                        let avail_list = SysfsReader::read_trimmed(bdir.join("available_governors")).unwrap_or_default();
-                        let picked = bw_gov_candidates
-                            .iter()
-                            .copied()
-                            .find(|c| avail_list.split_whitespace().any(|a| a == *c))
-                            .unwrap_or(if is_powersave { "powersave" } else { "bw_hwmon" });
-                        Self::push_op(&mut ops, "MEMLAT", "Qualcomm bus/DDR dynamic governor restore", gov_path, picked, false);
+                        Self::push_op(&mut ops, "MEMLAT", desc, gov_path, picked, false);
                     }
                 }
 
@@ -1019,8 +1046,11 @@ impl HardwareTranslator {
                             GpuMode::PowerEfficient => (max_idx * 2 / 3).max(1),
                             GpuMode::Balanced => 0, // Full dynamic headroom (Level 0 = peak clock)
                         };
-                        let target_floor_pwr = match profile.gpu.mode {
-                            GpuMode::Maximum => 0, // Locked at peak
+                        let (target_floor_pwr, target_floor_mhz) = match profile.gpu.mode {
+                            GpuMode::Maximum => {
+                                let peak_mhz = cap.gpu.available_freqs_mhz.iter().copied().max().unwrap_or(cap.gpu.max_freq_mhz);
+                                (0, peak_mhz)
+                            }
                             GpuMode::High => {
                                 // Fluid GPU floor scaled by device tier: avoids baking 14nm/low-end silicon at 95% peak while keeping instant boost headroom
                                 let mut freqs_desc = cap.gpu.available_freqs_mhz.clone();
@@ -1028,10 +1058,12 @@ impl HardwareTranslator {
                                 freqs_desc.dedup();
                                 let peak_mhz = freqs_desc.first().copied().unwrap_or(cap.gpu.max_freq_mhz);
                                 let floor_pct = tier.gpu_high_floor_percent();
-                                let target_floor_mhz = (peak_mhz * floor_pct) / 100;
-                                freqs_desc.iter().rposition(|&f| f >= target_floor_mhz).unwrap_or(max_idx / 2)
+                                let target_mhz = (peak_mhz * floor_pct) / 100;
+                                let idx = freqs_desc.iter().rposition(|&f| f >= target_mhz).unwrap_or(max_idx / 2);
+                                let resolved_mhz = freqs_desc.get(idx).copied().unwrap_or(0);
+                                (idx, resolved_mhz)
                             }
-                            GpuMode::Balanced | GpuMode::PowerEfficient => max_idx, // Downclock fully to idle floor
+                            GpuMode::Balanced | GpuMode::PowerEfficient => (max_idx, 0), // Downclock fully to idle floor
                         };
                         let target_default_pwr = match profile.gpu.mode {
                             GpuMode::Maximum => 0,
@@ -1086,11 +1118,14 @@ impl HardwareTranslator {
                             false,
                         );
 
-                        // Ensure Devfreq & KGSL frequency bounds allow full dynamic range
+                        // Ensure Devfreq & KGSL frequency bounds match the resolved profile floor
                         let devfreq_min_val = if is_extreme {
-                            (cap.gpu.available_freqs_mhz.last().copied().unwrap_or(0) * 1_000_000).to_string()
+                            (cap.gpu.available_freqs_mhz.iter().copied().max().unwrap_or(0) * 1_000_000).to_string()
+                        } else if matches!(profile.gpu.mode, GpuMode::High) && target_floor_mhz > 0 {
+                            (target_floor_mhz * 1_000_000).to_string()
                         } else {
-                            "0".to_string()
+                            let min_mhz = cap.gpu.available_freqs_mhz.iter().copied().min().unwrap_or(0);
+                            (min_mhz * 1_000_000).to_string()
                         };
                         Self::push_op(
                             &mut ops,
@@ -1177,7 +1212,7 @@ impl HardwareTranslator {
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL force bus auto restore", QcomHardware::KGSL_FORCE_BUS_ON, "0", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL force clk auto restore", QcomHardware::KGSL_FORCE_CLK_ON, "0", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL force power rail auto restore", QcomHardware::KGSL_FORCE_RAIL_ON, "0", false);
-                        Self::push_op(&mut ops, "GPU", "Adreno KGSL restore active latency PMQoS", QcomHardware::KGSL_PMQOS_ACTIVE_LATENCY, "100", false);
+                        Self::push_op(&mut ops, "GPU", "Adreno KGSL performance active latency PMQoS", QcomHardware::KGSL_PMQOS_ACTIVE_LATENCY, "50", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL restore SPTP PC", QcomHardware::KGSL_SPTP_PC, "1", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL restore save restore", QcomHardware::KGSL_SKIPSAVERESTORE, "0", false);
                         Self::push_op(&mut ops, "GPU", "Adreno KGSL performance wake nice", QcomHardware::KGSL_WAKE_NICE, "-10", false);
@@ -1342,7 +1377,7 @@ impl HardwareTranslator {
         } else if is_perf_or_ext {
             ("6000000", "1000000", "750000", "500000", "1", "0", "1")
         } else if is_powersave {
-            ("14000000", "3500000", "2500000", "500000", "1", "0", "1")
+            ("12000000", "3000000", "2000000", "500000", "1", "0", "1")
         } else {
             // Balanced: 10ms period, 3ms min gran, 2ms wakeup, 500us migration, timer migration & cstate aware active
             ("10000000", "3000000", "2000000", "500000", "1", "0", "1")
@@ -1814,10 +1849,14 @@ impl HardwareTranslator {
                     );
                 }
 
-                // Write-back throttling (WBT) latency target
+                // Write-back throttling (WBT) latency target (skip nodes exposing empty/disabled value)
                 if let Some(wbt) = params.wbt_lat_usec {
                     let p = q_dir.join("wbt_lat_usec");
-                    if p.exists() {
+                    let wbt_supported = p.exists()
+                        && SysfsReader::read_trimmed(&p)
+                            .map(|s| !s.is_empty())
+                            .unwrap_or(false);
+                    if wbt_supported {
                         Self::push_op(
                             &mut ops,
                             "Storage",
@@ -2347,8 +2386,20 @@ mod tests {
         let (ps_gov, _, ps_max_pct, ps_min_hz, ps_max_hz) =
             HardwareTranslator::resolve_policy_cpu_targets(&ps, &ps_pol, &tier, true, 2);
         assert_eq!(ps_gov, "schedutil");
-        assert!(ps_max_pct <= 60);
+        assert!(ps_max_pct <= 65);
         assert!(ps_max_hz > ps_min_hz);
+    }
+
+    #[test]
+    fn devfreq_governor_picker_matches_node_role() {
+        let sd660_avail = "compute mem_latency bw_hwmon gpubw_mon bw_vbif msm-adreno-tz userspace powersave performance simple_ondemand";
+        assert_eq!(HardwareTranslator::pick_devfreq_governor("soc:qcom,cpu0-cpu-ddr-latfloor", sd660_avail, false, false), Some("compute"));
+        assert_eq!(HardwareTranslator::pick_devfreq_governor("soc:qcom,cpu4-cpu-ddr-latfloor", sd660_avail, false, false), Some("compute"));
+        assert_eq!(HardwareTranslator::pick_devfreq_governor("soc:qcom,cpu0-cpu-ddr-lat", sd660_avail, false, false), Some("mem_latency"));
+        assert_eq!(HardwareTranslator::pick_devfreq_governor("soc:qcom,gpubw", sd660_avail, false, false), Some("simple_ondemand"));
+        assert_eq!(HardwareTranslator::pick_devfreq_governor("soc:qcom,cpu-cpu-ddr-bw", sd660_avail, false, false), Some("bw_hwmon"));
+        assert_eq!(HardwareTranslator::pick_devfreq_governor("soc:qcom,gpubw", sd660_avail, false, true), Some("performance"));
+        assert_eq!(HardwareTranslator::pick_devfreq_governor("soc:qcom,gpubw", "", false, false), None);
     }
 
     #[test]

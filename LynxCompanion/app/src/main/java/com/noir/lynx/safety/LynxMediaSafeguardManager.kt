@@ -144,10 +144,10 @@ object LynxMediaSafeguardManager {
 
                 // Restore only the exact original GPU scaling floor values captured before engaging safeguard.
                 Shell.cmd(
-                    "if [ -f $ORIG_GPU_BOOST_PATH ]; then [ -w /sys/kernel/ged/hal/custom_boost_gpu_freq ] && cat $ORIG_GPU_BOOST_PATH > /sys/kernel/ged/hal/custom_boost_gpu_freq 2>/dev/null; rm -f $ORIG_GPU_BOOST_PATH; fi",
-                    "if [ -f $ORIG_DVFS_MARGIN_PATH ]; then [ -w /sys/kernel/ged/hal/dvfs_margin_value ] && cat $ORIG_DVFS_MARGIN_PATH > /sys/kernel/ged/hal/dvfs_margin_value 2>/dev/null; rm -f $ORIG_DVFS_MARGIN_PATH; fi",
-                    "if [ -f $ORIG_BOOST_AMP_PATH ]; then [ -w /sys/module/ged/parameters/boost_amp ] && cat $ORIG_BOOST_AMP_PATH > /sys/module/ged/parameters/boost_amp 2>/dev/null; rm -f $ORIG_BOOST_AMP_PATH; fi",
-                    "if [ -f $ORIG_KGSL_MIN_PATH ]; then [ -w /sys/class/kgsl/kgsl-3d0/devfreq/min_freq ] && cat $ORIG_KGSL_MIN_PATH > /sys/class/kgsl/kgsl-3d0/devfreq/min_freq 2>/dev/null; rm -f $ORIG_KGSL_MIN_PATH; fi"
+                    "if [ -f $ORIG_GPU_BOOST_PATH ]; then v=\$(tr -d '[:space:]' < $ORIG_GPU_BOOST_PATH); [ -n \"\$v\" ] && [ -w /sys/kernel/ged/hal/custom_boost_gpu_freq ] && printf '%s' \"\$v\" > /sys/kernel/ged/hal/custom_boost_gpu_freq 2>/dev/null; rm -f $ORIG_GPU_BOOST_PATH; fi",
+                    "if [ -f $ORIG_DVFS_MARGIN_PATH ]; then v=\$(tr -d '[:space:]' < $ORIG_DVFS_MARGIN_PATH); [ -n \"\$v\" ] && [ -w /sys/kernel/ged/hal/dvfs_margin_value ] && printf '%s' \"\$v\" > /sys/kernel/ged/hal/dvfs_margin_value 2>/dev/null; rm -f $ORIG_DVFS_MARGIN_PATH; fi",
+                    "if [ -f $ORIG_BOOST_AMP_PATH ]; then v=\$(tr -d '[:space:]' < $ORIG_BOOST_AMP_PATH); [ -n \"\$v\" ] && [ -w /sys/module/ged/parameters/boost_amp ] && printf '%s' \"\$v\" > /sys/module/ged/parameters/boost_amp 2>/dev/null; rm -f $ORIG_BOOST_AMP_PATH; fi",
+                    "if [ -f $ORIG_KGSL_MIN_PATH ]; then v=\$(tr -d '[:space:]' < $ORIG_KGSL_MIN_PATH); [ -n \"\$v\" ] && [ -w /sys/class/kgsl/kgsl-3d0/devfreq/min_freq ] && printf '%s' \"\$v\" > /sys/class/kgsl/kgsl-3d0/devfreq/min_freq 2>/dev/null; rm -f $ORIG_KGSL_MIN_PATH; fi"
                 ).submit()
 
                 _isSafeguardEngaged.value = false

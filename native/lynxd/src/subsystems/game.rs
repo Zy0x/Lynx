@@ -1068,10 +1068,17 @@ impl GameController {
         Self::write_opt(MtkHardware::PERFMGR_TA_BOOST, "10");
         Self::write_opt(MtkHardware::PERFMGR_BIG_TASK_ROTATION, "1");
 
-        // EAS Schedtune Top-App Restore to Balanced Targets & Unlock Shield
-        Self::write_opt("/dev/stune/top-app/schedtune.boost", "18");
+        // EAS Schedtune Top-App Restore to active profile baseline & Unlock Shield
+        let active_prof_for_st = ConfigStore::get("active_profile").unwrap_or_else(|| "balance".to_string());
+        let norm_prof_for_st = match active_prof_for_st.trim() {
+            "balanced" | "default" | "" => "balance",
+            other => other,
+        };
+        let (st_top, _, _) = crate::hardware::DeviceTier::cached_live().stune_targets(norm_prof_for_st);
+        let st_high = if matches!(norm_prof_for_st, "extreme") { "1" } else { "0" };
+        Self::write_opt("/dev/stune/top-app/schedtune.boost", st_top);
         Self::write_opt("/dev/stune/top-app/schedtune.prefer_idle", "1");
-        Self::write_opt("/dev/stune/top-app/schedtune.prefer_high_cap", "0");
+        Self::write_opt("/dev/stune/top-app/schedtune.prefer_high_cap", st_high);
         crate::subsystems::SchedulerGuardian::enforce_permission_shield(false);
 
         let mem_info = HardwareCapability::resolve_memory();

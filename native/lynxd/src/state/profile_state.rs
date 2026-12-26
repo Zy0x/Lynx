@@ -395,8 +395,13 @@ impl ProfileStateManager {
         }
     }
 
-    /// Best-effort update of "active_profile" inside active Lynx config.json
+    /// Best-effort update of "active_profile" inside active Lynx config.json and runtime markers.
     fn sync_config_json(profile_name: &str) {
+        let norm = match profile_name.trim() {
+            "balanced" | "default" => "balance",
+            other => other,
+        };
+        crate::state::ConfigStore::sync_profile_markers(norm, true);
         let cfg_path = crate::state::ConfigStore::resolve_config_path();
         if !cfg_path.exists() {
             return;
@@ -409,7 +414,7 @@ impl ProfileStateManager {
             for line in content.lines() {
                 if line.contains("\"active_profile\":") {
                     let leading_ws = line.chars().take_while(|c| c.is_whitespace()).collect::<String>();
-                    new_lines.push(format!("{}\"active_profile\": \"{}\",", leading_ws, profile_name));
+                    new_lines.push(format!("{}\"active_profile\": \"{}\",", leading_ws, norm));
                     modified = true;
                 } else {
                     new_lines.push(line.to_string());

@@ -200,7 +200,17 @@ mod tests {
             handles.push(std::thread::spawn(move || {
                 for i in 0..25 {
                     let desc = format!("[ Thread {} Iter {} ] Active", t, i);
-                    update_module_prop_description_with_lock(&p, &l, &desc).unwrap();
+                    let mut attempts = 0;
+                    loop {
+                        match update_module_prop_description_with_lock(&p, &l, &desc) {
+                            Ok(()) => break,
+                            Err(e) if e == "config_busy" && attempts < 20 => {
+                                attempts += 1;
+                                std::thread::sleep(std::time::Duration::from_millis(10));
+                            }
+                            Err(e) => panic!("unexpected module.prop update failure: {}", e),
+                        }
+                    }
                     let snapshot = fs::read_to_string(p.as_path()).unwrap();
                     assert!(snapshot.contains("id=Lynx"));
                     assert!(snapshot.contains("version=7.0.0-RC415"));

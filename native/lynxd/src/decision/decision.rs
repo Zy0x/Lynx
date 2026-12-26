@@ -362,8 +362,35 @@ mod tests {
         DeviceState::default()
     }
 
+    struct MockAliveGuard;
+    impl MockAliveGuard {
+        fn alive() -> Self {
+            crate::decision::cooldown::CooldownManager::set_mock_process_alive(Some(true));
+            Self
+        }
+    }
+    impl Drop for MockAliveGuard {
+        fn drop(&mut self) {
+            crate::decision::cooldown::CooldownManager::set_mock_process_alive(None);
+        }
+    }
+
+    struct MockUnpluggedGuard;
+    impl MockUnpluggedGuard {
+        fn unplugged() -> Self {
+            crate::decision::rules::SwitchingPolicy::set_mock_hw_plugged(Some(false));
+            Self
+        }
+    }
+    impl Drop for MockUnpluggedGuard {
+        fn drop(&mut self) {
+            crate::decision::rules::SwitchingPolicy::set_mock_hw_plugged(None);
+        }
+    }
+
     #[test]
     fn test_decision_game_entry_and_cooldown_exit() {
+        let _alive = MockAliveGuard::alive();
         let mut engine = DecisionEngine::new("balance", 5);
         let telemetry = make_test_telemetry();
 
@@ -473,6 +500,7 @@ mod tests {
 
     #[test]
     fn test_decision_inhibit_on_low_battery() {
+        let _unplugged = MockUnpluggedGuard::unplugged();
         let mut engine = DecisionEngine::new("balance", 5);
         let mut telemetry = make_test_telemetry();
         telemetry.raw.battery.capacity = 5; // Critical emergency battery (<= 5%)
@@ -597,6 +625,7 @@ mod tests {
 
     #[test]
     fn test_per_app_performance_rule_preserves_balance_baseline_on_exit() {
+        let _alive = MockAliveGuard::alive();
         let mut engine = DecisionEngine::new("balance", 3);
         let telemetry = make_test_telemetry();
 
@@ -647,6 +676,7 @@ mod tests {
 
     #[test]
     fn test_hud_session_override_does_not_fallback_and_reverts_cleanly() {
+        let _alive = MockAliveGuard::alive();
         let mut engine = DecisionEngine::new("balance", 3);
         let telemetry = make_test_telemetry();
 
@@ -711,6 +741,7 @@ mod tests {
 
     #[test]
     fn test_hud_session_override_extreme_and_powersave_revert_to_baseline() {
+        let _alive = MockAliveGuard::alive();
         let mut engine = DecisionEngine::new("balance", 3);
         let telemetry = make_test_telemetry();
 
