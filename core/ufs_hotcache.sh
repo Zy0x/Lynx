@@ -249,10 +249,16 @@ ensure_hot_dir_owner() {
   force_fix="${4:-0}"
   [ -d "$target_dir" ] || return 0
   cur_owner=$(stat -c '%u:%g' "$target_dir" 2>/dev/null)
-  if [ "$force_fix" = "1" ] || [ "$cur_owner" != "$target_owner" ]; then
+  target_uid=${target_owner%%:*}
+  bad=""
+  if [ "$force_fix" != "1" ] && [ "$cur_owner" = "$target_owner" ]; then
+    bad=$(find "$target_dir" \( ! -user "$target_uid" -o ! -perm -u+rw \) 2>/dev/null | head -n 1)
+  fi
+  if [ "$force_fix" = "1" ] || [ "$cur_owner" != "$target_owner" ] || [ -n "$bad" ]; then
     chown -R "$target_owner" "$target_dir" 2>/dev/null
     chmod -R ug+rwX "$target_dir" 2>/dev/null
-    log_msg "REPAIRED owner $tag ($cur_owner -> $target_owner)"
+    chcon -R u:object_r:media_rw_data_file:s0 "$target_dir" 2>/dev/null
+    log_msg "REPAIRED owner $tag ($cur_owner -> $target_owner, nested=${bad:+yes})"
   fi
 }
 
@@ -290,6 +296,16 @@ if [ "$MODE" = "repair_owners" ]; then
         rel=${sub#"$DST_BASE"/}
         ensure_hot_dir_owner "$sub" "$PKG_OWNER" "$PKG/$rel" 1
       done
+      if ! pidof "$PKG" >/dev/null 2>&1; then
+        sd_pkg_dir=$(resolve_sd_pkg_dir "$PKG")
+        if [ -n "$sd_pkg_dir" ] && [ -d "$sd_pkg_dir/files" ]; then
+          for sub in "$DST_BASE"/*; do
+            [ -d "$sub" ] || continue
+            rel=${sub#"$DST_BASE"/}
+            [ -d "$sd_pkg_dir/files/$rel" ] && ensure_hot_dir_owner "$sd_pkg_dir/files/$rel" "$PKG_OWNER" "sd:$PKG/$rel" 1
+          done
+        fi
+      fi
     done
   fi
   exit 0
@@ -369,8 +385,22 @@ bind_mount_dir() {
   if is_mounted_in_proc 1 "$dst"; then
     return 0
   fi
-  su -mm -c 'mount -o bind "$1" "$2"' _ "$src" "$dst" 2>>"$LOG" \
-    || mount -o bind "$src" "$dst" 2>>"$LOG"
+  bb_bin=""
+  for cand in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
+    if [ -x "$cand" ]; then
+      bb_bin="$cand"
+      break
+    fi
+  done
+  if [ -n "$bb_bin" ]; then
+    "$bb_bin" nsenter -t 1 -m -- /system/bin/mount -o bind "$src" "$dst" 2>>"$LOG" \
+      || /system/bin/mount -o bind "$src" "$dst" 2>>"$LOG"
+  elif command -v nsenter >/dev/null 2>&1; then
+    nsenter -t 1 -m -- /system/bin/mount -o bind "$src" "$dst" 2>>"$LOG" \
+      || /system/bin/mount -o bind "$src" "$dst" 2>>"$LOG"
+  else
+    /system/bin/mount -o bind "$src" "$dst" 2>>"$LOG"
+  fi
   if is_mounted_in_proc 1 "$dst"; then
     log_msg "MOUNTED $label: $rel_tag -> UFS"
     return 0

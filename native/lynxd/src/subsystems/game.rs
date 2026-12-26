@@ -397,7 +397,7 @@ impl GameController {
         for entry in MtkHardware::mali_sysfs_paths() {
             Self::write_opt(entry.join("dvfs_period"), mali_dvfs_period);
             Self::write_opt(entry.join("power_policy"), mali_power_policy);
-            Self::write_opt(entry.join("js_scheduling_period"), "10");
+            Self::write_opt(entry.join("js_scheduling_period"), "100");
             Self::write_opt(entry.join("js_ctx_scheduling_mode"), "0");
             let pm_off_node = entry.join("pm_poweroff");
             if pm_off_node.exists() {
@@ -612,11 +612,7 @@ impl GameController {
         }
         // Keep SurfaceFlinger auto_latch_unsignaled untouched (0) so Mali-G57 + ADPF HintSession pace frames without premature fence latches.
         Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
-        let extfrag_target = if !tier.is_low_end_ram && !tier.is_emmc_primary {
-            "350"
-        } else {
-            "750"
-        };
+        let extfrag_target = "750";
         Self::write_opt("/proc/sys/vm/extfrag_threshold", extfrag_target);
         Self::write_opt("/proc/sys/vm/compact_unevictable_allowed", "0");
         if !tier.is_emmc_primary && !tier.is_low_end_ram {
@@ -1749,6 +1745,26 @@ impl GameController {
                         for t in tasks.flatten() {
                             let Ok(tid) = t.file_name().to_string_lossy().parse::<u32>() else { continue };
                             Self::set_thread_affinity_and_nice(tid, audio_mask, audio_nice);
+                            let tcomm = fs::read_to_string(t.path().join("comm")).unwrap_or_default();
+                            if tcomm.trim().starts_with("AudioOut_D") {
+                                #[cfg(target_os = "android")]
+                                unsafe {
+                                    #[repr(C)]
+                                    struct SchedParam {
+                                        sched_priority: i32,
+                                    }
+                                    extern "C" {
+                                        fn sched_setscheduler(
+                                            pid: i32,
+                                            policy: i32,
+                                            param: *const SchedParam,
+                                        ) -> i32;
+                                    }
+                                    let (pol, prio) = if is_gaming { (1, 1) } else { (0, 0) };
+                                    let sp = SchedParam { sched_priority: prio };
+                                    let _ = sched_setscheduler(tid as i32, pol, &sp);
+                                }
+                            }
                         }
                     } else {
                         Self::set_thread_affinity_and_nice(pid, audio_mask, audio_nice);
@@ -1953,10 +1969,23 @@ impl GameController {
             // Never shrink any thread's affinity mask during the 30s startup grace window so
             // engines probing sched_getaffinity() (e.g. UE4/5 FAndroidMisc::NumberOfCores) keep
             // full multi-threaded rendering (RHIThread / RenderThread 0) and worker pools enabled.
+            let t_comm_opt = if matches!(t.role, ThreadRole::EngineHeavyWorker | ThreadRole::GpuDriverWorker) {
+                fs::read_to_string(format!("/proc/{}/task/{}/comm", pid, t.tid)).unwrap_or_default()
+            } else {
+                String::new()
+            };
+            let (base_mask, eff_nice) = resolve_heavy_render_worker_override(
+                &t_comm_opt,
+                t.role,
+                &topo,
+                reserved_mask,
+                base_mask,
+                nice,
+            );
             let mask = if in_startup_grace { topo.all_mask } else { base_mask };
-            Self::set_thread_affinity_and_nice(t.tid, mask, nice);
-            if nice < 0 {
-                hot_tids.push((t.tid, nice, t.ticks));
+            Self::set_thread_affinity_and_nice(t.tid, mask, eff_nice);
+            if eff_nice < 0 {
+                hot_tids.push((t.tid, eff_nice, t.ticks));
             }
             if rt_io {
                 Self::set_tid_ioprio_rt(t.tid, 0);
@@ -3142,6 +3171,33 @@ impl TopologyMasks {
     }
 }
 
+pub(crate) fn resolve_heavy_render_worker_override(
+    comm: &str,
+    role: ThreadRole,
+    topo: &TopologyMasks,
+    reserved_mask: u64,
+    base_mask: u64,
+    base_nice: i32,
+) -> (u64, i32) {
+    // On 6+2 / symmetric topologies where every Big core is reserved for Render+Main,
+    // pin UnityMultiRende and mali-cmar-backe to non-reserved cores at nice -10
+    // (above mali-compiler -9 & workers -6, strictly below AudioRealtime -12 & Big -20)
+    // to stop Big-core collisions and Little-core preemption storms.
+    let high_non_reserved = topo.big_plus_prime_mask() & !reserved_mask;
+    if high_non_reserved == 0 && reserved_mask != 0 {
+        let lower = comm.trim().to_ascii_lowercase();
+        let is_hot_pipeline = (role == ThreadRole::EngineHeavyWorker && lower.contains("multirend"))
+            || (role == ThreadRole::GpuDriverWorker && lower.contains("mali-cmar"));
+        if is_hot_pipeline {
+            let non_reserved = topo.all_mask & !reserved_mask;
+            if non_reserved != 0 {
+                return (non_reserved, -10);
+            }
+        }
+    }
+    (base_mask, base_nice)
+}
+
 pub(crate) fn resolve_shader_compiler_policy(topo: &TopologyMasks, reserved_mask: u64) -> (u64, i32) {
     let high_non_reserved = topo.big_plus_prime_mask() & !reserved_mask;
     if high_non_reserved != 0 {
@@ -3513,6 +3569,28 @@ mod tests {
         assert_eq!(topo_6_2.big_plus_prime_mask(), 0b1100_0000);
         assert!(topo_6_2.has_asymmetric_worker_pool());
         assert_eq!(resolve_shader_compiler_policy(&topo_6_2, 0b1100_0000), (0b0011_1111, -9));
+        assert_eq!(
+            resolve_heavy_render_worker_override(
+                "UnityMultiRende",
+                ThreadRole::EngineHeavyWorker,
+                &topo_6_2,
+                0b1100_0000,
+                0b1111_1111,
+                -8
+            ),
+            (0b0011_1111, -10)
+        );
+        assert_eq!(
+            resolve_heavy_render_worker_override(
+                "mali-cmar-backe",
+                ThreadRole::GpuDriverWorker,
+                &topo_6_2,
+                0b1100_0000,
+                0b1111_1111,
+                -8
+            ),
+            (0b0011_1111, -10)
+        );
 
         // 1+3+4 SoC (e.g. Snapdragon flagship)
         let topo_1_3_4 = TopologyMasks::from_policies(

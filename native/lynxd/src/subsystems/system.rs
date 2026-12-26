@@ -158,7 +158,7 @@ impl SystemController {
         if total_ram_mb <= 4096 {
             16 * 1024 * 1024
         } else if total_ram_mb <= 8192 {
-            64 * 1024 * 1024
+            128 * 1024 * 1024
         } else {
             128 * 1024 * 1024
         }
@@ -337,21 +337,33 @@ impl SystemController {
         } else {
             "setprop"
         };
-        if supports_multifile {
-            let user_opt_out = std::fs::read_to_string("/data/adb/lynx/user_egl_multifile")
-                .map(|s| s.trim() == "0")
-                .unwrap_or(false);
-            if !user_opt_out {
-                prop_cmds.push(format!("{setprop_bin} debug.egl.blobcache.multifile true"));
-                prop_cmds.push(format!("{setprop_bin} debug.egl.blobcache.multifile_limit {}", limit_bytes));
-                applied += 2;
-            }
-        }
         let getprop_bin = if Path::new("/system/bin/getprop").exists() {
             "/system/bin/getprop"
         } else {
             "getprop"
         };
+        if supports_multifile {
+            let user_opt_out = std::fs::read_to_string("/data/adb/lynx/user_egl_multifile")
+                .map(|s| s.trim() == "0")
+                .unwrap_or(false);
+            if !user_opt_out {
+                let cur_vendor_limit = Command::new(getprop_bin)
+                    .arg("debug.egl.blobcache.multifile_limit")
+                    .output()
+                    .ok()
+                    .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u64>().ok())
+                    .unwrap_or(0);
+                // Never downgrade a higher vendor-calibrated shader cache cap (e.g. 192 MB on X698).
+                let final_limit = if override_mb.is_some_and(|m| m > 0) {
+                    limit_bytes
+                } else {
+                    limit_bytes.max(cur_vendor_limit)
+                };
+                prop_cmds.push(format!("{setprop_bin} debug.egl.blobcache.multifile true"));
+                prop_cmds.push(format!("{setprop_bin} debug.egl.blobcache.multifile_limit {}", final_limit));
+                applied += 2;
+            }
+        }
         let has_uclamp = Self::kernel_supports_uclamp();
         let cur_hint_active = if !has_uclamp && !supports_hint {
             Command::new(getprop_bin)
@@ -612,15 +624,15 @@ mod tests {
     #[test]
     fn adaptive_egl_blobcache_limit_scales_by_ram_tier() {
         assert_eq!(SystemController::compute_adaptive_egl_blobcache_limit_bytes(3584), 16 * 1024 * 1024);
-        assert_eq!(SystemController::compute_adaptive_egl_blobcache_limit_bytes(7680), 64 * 1024 * 1024);
+        assert_eq!(SystemController::compute_adaptive_egl_blobcache_limit_bytes(7680), 128 * 1024 * 1024);
         assert_eq!(SystemController::compute_adaptive_egl_blobcache_limit_bytes(12288), 128 * 1024 * 1024);
     }
 
     #[test]
     fn resolve_egl_blobcache_limit_respects_clamped_user_override() {
-        assert_eq!(SystemController::resolve_egl_blobcache_limit_bytes(7680, None), 64 * 1024 * 1024);
-        assert_eq!(SystemController::resolve_egl_blobcache_limit_bytes(7680, Some(0)), 64 * 1024 * 1024);
-        assert_eq!(SystemController::resolve_egl_blobcache_limit_bytes(7680, Some(128)), 128 * 1024 * 1024);
+        assert_eq!(SystemController::resolve_egl_blobcache_limit_bytes(7680, None), 128 * 1024 * 1024);
+        assert_eq!(SystemController::resolve_egl_blobcache_limit_bytes(7680, Some(0)), 128 * 1024 * 1024);
+        assert_eq!(SystemController::resolve_egl_blobcache_limit_bytes(7680, Some(192)), 192 * 1024 * 1024);
         assert_eq!(SystemController::resolve_egl_blobcache_limit_bytes(3584, Some(1)), 4 * 1024 * 1024);
         assert_eq!(SystemController::resolve_egl_blobcache_limit_bytes(7680, Some(1024)), 256 * 1024 * 1024);
     }

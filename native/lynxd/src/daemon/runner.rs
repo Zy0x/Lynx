@@ -2081,6 +2081,16 @@ impl DaemonRunner {
         vendor_val.trim() == "1" && current_val.trim() == "0"
     }
 
+    pub(crate) fn should_sync_legacy_latch_unsignaled(
+        vendor_val: &str,
+        current_val: &str,
+        auto_val: &str,
+    ) -> bool {
+        // Android 14 AutoSingleLayer (`debug.sf.auto_latch_unsignaled=1`) avoids premature Mali
+        // fence stalls; never force legacy `debug.sf.latch_unsignaled=1` when auto mode is active.
+        auto_val.trim() != "1" && Self::should_sync_vendor_latch_unsignaled(vendor_val, current_val)
+    }
+
     fn sync_vendor_sf_latch_unsignaled() {
         let Ok(out) = std::process::Command::new("sh")
             .args([
@@ -2097,7 +2107,7 @@ impl DaemonRunner {
         let vendor_val = parts.next().unwrap_or("");
         let current_val = parts.next().unwrap_or("");
         let auto_val = parts.next().unwrap_or("");
-        let need_legacy = Self::should_sync_vendor_latch_unsignaled(vendor_val, current_val);
+        let need_legacy = Self::should_sync_legacy_latch_unsignaled(vendor_val, current_val, auto_val);
         let need_auto = Self::should_sync_vendor_latch_unsignaled(vendor_val, auto_val);
         if need_legacy {
             let _ = std::process::Command::new("/system/bin/setprop")
@@ -3811,6 +3821,10 @@ mod tests {
         // Android 14 auto_latch_unsignaled uses the same gate against vendor calibration.
         assert!(DaemonRunner::should_sync_vendor_latch_unsignaled("1", "0"));
         assert!(!DaemonRunner::should_sync_vendor_latch_unsignaled("1", "1"));
+        // Never force legacy debug.sf.latch_unsignaled=1 when auto_latch_unsignaled=1 is active.
+        assert!(!DaemonRunner::should_sync_legacy_latch_unsignaled("1", "0", "1"));
+        assert!(DaemonRunner::should_sync_legacy_latch_unsignaled("1", "0", "0"));
+        assert!(!DaemonRunner::should_sync_legacy_latch_unsignaled("0", "0", "0"));
     }
 
     #[test]
