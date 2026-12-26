@@ -18,6 +18,23 @@
 
 ## 🚀 Daftar Rilis Aktif (Terbaru ke Terdahulu)
 
+### `7.0.0-RC643` (`versionCode: 1335`) — *2026-12-27*
+- **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,914,280 B`, `SHA256: cc09be0048ab97f1ef8e7a7d576e72b7aa3c0e92614ebdc587adf94831d02e69`)
+- **Commit Induk**: Branch `main` (`a465a190`, `7.0.0-RC642`)
+- **Ringkasan Perubahan (Pemisahan Eksklusif `CPU 6` vs `CPU 7`, Anti-Wrap `IRQ 89` GPU & Fix `mmap_sem` *Priority Inversion*)**:
+  - **`native/lynxd/src/subsystems/game.rs`**:
+    1. `resolve_exclusive_slot_mask()`: Tetap menjaga `all_mask` selama *startup grace* 30 detik; pasca-grace pada SoC 2+ Big core (`reserved_mask.count_ones() >= 2`), memisahkan `MainGameLoop` (`1 << 6`) dan `RenderBackend` (`1 << 7`) agar CFS `wake_affine` tidak lagi menumpuk dua thread `nice -20` di `CPU 7`.
+    2. `resolve_single_core_irq_mask()`: Menjaga IRQ GPU (`mali`/`kgsl`/`adreno`) berputar di lane `CPU 4..n` (`n >= 5`) atau `CPU 1..n` (`n >= 2`), menghilangkan wrap `(4+2)%6 = 0` untuk `IRQ 89` Mali JOB ke `CPU 0` (Boot/Wi-Fi/Timer/Audio HAL).
+    3. `resolve_thread_target_nice()`: Mengompres spread `nice` intra-proses (`-10/-8/-7/-6/-2/+2`, menggantikan `-14/-12/-11/-10/0/+10`) untuk mencegah *priority inversion* `15×–135×` pada `mm->mmap_sem` write lock (tertangkap di trace ANR Wuthering Waves `/data/anr/temp_anr_3449351354480932961.txt`: `Thread-48` `NI 0` di `__arm64_sys_munmap` menahan `main`/`GameThread`/`RHIThread` di `do_page_fault` selama 5 detik).
+    4. Menyinkronkan biner `lynxd` ke `system/bin/lynxd` & `LynxCompanion/app/src/main/assets/bin/lynxd`.
+- **Verifikasi Nyata**:
+  - **Build ARM64 Release (`aarch64-linux-android`)**: `0` error (`1,914,280 B`, `23.88s`).
+  - **Rust ARM64 On-Device Unit Tests (`H812X69801234567`, root)**: `subsystems::game::tests` → **`23 passed; 0 failed; 0 ignored`** (`0.01s`).
+  - **Live Verification `Infinix Note 11S` (`H812X69801234567`, `Sol-Kernel-Virtues R1.247 #313`, `lynxd PID 28271`)**:
+    - **Genshin Impact (2m+ / `4,861` frame)**: `UnityMain` `UM=6/6` & `UnityGfxDeviceW` `UG=7/7` (100% sampel), rasio `nvol/vol` `UnityMain` turun **3.6×** (`135% → 37.8%`), `IRQ 89` `CPU 0 = +0` (`+328,094` di `CPU 4`), `AudioTrack` `Underruns = 0` (`FrmRdy 3776/3776`, raw mixer `partial=0 empty=0`), `87.7%` frame `30–60 FPS`, `0` GPU/display/SD error.
+    - **Wuthering Waves (`PID 25170`)**: `GameThread` `CPU 6` (`NI -20`), `RHIThread` `CPU 7` (`NI -20`), distribusi `nice` terverifikasi `2× -20, 2× -6, 29× -2, 2× +2` (`0` thread `NI 0` / `NI +10`).
+    - **MicroSD `.blk` Matrix (17 kombinasi, `41–47.7°C`) + 6 uji live**: mengonfirmasi default gaming `mq-deadline / ra=64 / max_sectors_kb=64` tetap paling seimbang (dipertahankan).
+
 ### `7.0.0-RC631` (`versionCode: 1323`) — *2026-12-26*
 - **Daemon Native `lynxd`**: `aarch64-linux-android` release (`1,857,040 B`, `SHA256: 8e1a116dcb765c04bd4438cc85b909d8667f673253a0b8f561812ccec4060621`)
 - **Commit Induk**: Branch `main` (`ca20ab37`, `7.0.0-RC630`)

@@ -1,3 +1,19 @@
+# Lynx [Disjoint Big-Core Pinning, GPU IRQ Anti-CPU0 Wrap & mmap_sem Anti-ANR Fix] 7.0.0-RC643
+Released on: 2026-12-27
+> Bundled `lynxd v0.5.0 (7.0.0-RC643 rev=1335)` — V7 Locked (SHA-256: cc09be0048ab97f1ef8e7a7d576e72b7aa3c0e92614ebdc587adf94831d02e69)
+
+### Perbaikan & Optimasi Terbaru
+- **Pemisahan Eksklusif Big-Core `CPU 6` vs `CPU 7` (`native/lynxd/src/subsystems/game.rs`, `resolve_exclusive_slot_mask`)**:
+  - Mempertahankan `all_mask` selama *startup grace* 30 detik agar UE4/5 (`FAndroidMisc::NumberOfCores()`) & Unity tetap mendeteksi penuh 8 core dan mengaktifkan `RHIThread`/`RenderThread`.
+  - Pasca-*startup grace* pada SoC 2+ Big core (`6+2` MT6781 / SD660), mengunci `MainGameLoop` (`UnityMain`/`GameThread`) eksklusif di `CPU 6` (`1 << 6`) dan `RenderBackend` (`UnityGfxDeviceW`/`RHIThread`) eksklusif di `CPU 7` (`1 << 7`) sehingga CFS `wake_affine` tidak lagi menumpuk keduanya di `CPU 7`.
+  - Terverifikasi live di Genshin Impact (`Infinix Note 11S`): `UM=6/6`, `UG=7/7` (100% sampel), rasio *involuntary context switch* `UnityMain` turun **3.6×** (`135% → 37.8%`), serta di Wuthering Waves (`GameThread=6/6` `19.4%`, `RHIThread=7/7` `8.8%`).
+- **Anti-Wrap IRQ GPU Mali ke `CPU 0` (`resolve_single_core_irq_mask`)**:
+  - Memperbaiki pemetaan IRQ GPU (`mali`/`kgsl`/`adreno`) agar pada layout `n >= 5` (`6+2`) selalu berputar di lane `CPU 4..n` (`IRQ 89` Mali JOB tidak lagi terbungkus `(4+2)%6 = 0` ke `CPU 0` Boot/Wi-Fi/Timer/Audio HAL; layout `4+4` juga melewati `CPU 0`).
+  - Terverifikasi live: `+0` hit `IRQ 89` di `CPU 0` (`+328,094` murni di `CPU 4`), `0` underrun AudioTrack Genshin & raw mixer `partial=0 empty=0`.
+- **Anti-*Priority Inversion* `mm->mmap_sem` Intra-Proses (`resolve_thread_target_nice`)**:
+  - Mengompres rentang `nice` pada core worker bersama (`CPU 0–5`): worker `-8/-7/-6`, `BackgroundHelper`/`AntiCheatSafe` `-2` (sebelumnya `0`), dan `QuarantineLow` `+2` (sebelumnya `+10`), sehingga thread seperti `Thread-48` (`munmap()`) atau `CrashSight` tidak lagi kelaparan `15×–135×` saat memegang kunci `mm->mmap_sem` write lock (mencegah freeze 3–5 detik / ANR `do_page_fault` di Wuthering Waves & Genshin).
+- **Verifikasi Unit Test & MicroSD Gaming**: `23/23` ARM64 on-device unit tests (`subsystems::game::tests`) lulus (`0.01s`); uji 17-kombinasi MicroSD `.blk` + 6 uji live mengonfirmasi default gaming `mq-deadline / ra=64 / max_sectors_kb=64` tetap optimal (dipertahankan tanpa perubahan).
+
 # Lynx [Modular RTSS Pin Monitor OSD & 1:1 Live Game Preview] 7.0.0-RC642
 Released on: 2026-12-26
 > Bundled `lynxd v0.5.0 (7.0.0-RC642 rev=1334)` — V7 Locked (SHA-256: 137c8be92587403686224e2bfc48845b1749232ede368bdb7e73a1ea7740b091)

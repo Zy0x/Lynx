@@ -2315,7 +2315,18 @@ impl GameController {
             || irq_line_lower.contains("kgsl")
             || irq_line_lower.contains("adreno")
         {
-            non_prime_cpus[(4 + gpu_idx) % n]
+            if n >= 5 {
+                // Keep GPU IRQs strictly inside dedicated upper non-prime lanes (e.g. CPUs 4..n
+                // on 6+2 SoCs) so 3+ Mali Valhall IRQs (GPU/MMU/JOB) never wrap onto CPU 0
+                // (Boot/Wi-Fi/Timers/Audio HAL core).
+                let gpu_lanes = n - 4;
+                non_prime_cpus[4 + (gpu_idx % gpu_lanes)]
+            } else if n >= 2 {
+                // Avoid non_prime_cpus[0] (Boot/Wi-Fi/Timer/Audio core) on 4+4 layouts too.
+                non_prime_cpus[1 + (gpu_idx % (n - 1))]
+            } else {
+                non_prime_cpus[0]
+            }
         } else {
             non_prime_cpus[0]
         };
@@ -2792,10 +2803,14 @@ pub(crate) fn parse_uptime_secs(uptime_line: &str) -> Option<f64> {
 }
 
 /// Resolves the CPU affinity mask for an exclusive big-core slot:
-/// - During startup grace, keeps `all_mask` so engines detect full core count.
-/// - For `MainGameLoop` (`GameThread`/`UnityMain`), never pins to a 1-bit mask even after
-///   startup so mid-session/level-stream affinity queries never see `1 core`.
-/// - For mature `RenderBackend` threads after startup, pins to the dedicated prime core.
+/// - During startup grace, keeps `all_mask` so engines detect full core count
+///   (e.g. UE4/5 `FAndroidMisc::NumberOfCores()` and Unity worker pool sizing).
+/// - After startup on SoCs with 2+ exclusive prime cores (e.g. 6+2 MT6781 / SD660),
+///   pins BOTH `RenderBackend` (`assigned_core`, e.g. CPU 7) and `MainGameLoop`
+///   (`assigned_core`, e.g. CPU 6) to disjoint single prime cores so CFS `wake_affine`
+///   never stacks both `nice -20` threads onto the same core (e.g. CPU 7).
+/// - On 1-prime-core SoCs (`reserved_mask.count_ones() <= 1`), keeps `all_mask` for
+///   `MainGameLoop` so it never starves alone on a single core.
 pub(crate) fn resolve_exclusive_slot_mask(
     role: ThreadRole,
     assigned_core: usize,
@@ -2806,12 +2821,8 @@ pub(crate) fn resolve_exclusive_slot_mask(
     if in_startup_grace {
         return all_mask;
     }
-    if role == ThreadRole::MainGameLoop {
-        return if reserved_mask.count_ones() >= 2 {
-            reserved_mask
-        } else {
-            all_mask
-        };
+    if role == ThreadRole::MainGameLoop && reserved_mask.count_ones() < 2 {
+        return all_mask;
     }
     if assigned_core < 64 {
         1u64 << assigned_core
@@ -3130,9 +3141,12 @@ pub(crate) fn compute_rank_ticks(
     }
 }
 
-/// Universal engine-agnostic nice target selector.
-/// Automatically promotes active worker/generic threads (`eff_ticks >= 20`) of ANY known or
-/// unknown game engine to `nice -10` so job-fence workers are never starved by background apps.
+/// Universal engine-agnostic nice target selector with intra-process `mmap_sem` anti-inversion.
+/// Compresses the CFS nice spread on shared worker cores (`CPU 0-5`) so low-activity/anti-cheat
+/// (`AntiCheatSafe`, `BackgroundHelper`, e.g. `Thread-48` calling `munmap()`) and quarantined
+/// telemetry threads (`QuarantineLow`) are NEVER starved 15x-135x while holding the process-wide
+/// `mm->mmap_sem` write lock (which Linux `rwsem` does not priority-inherit, otherwise freezing
+/// `main` UI / `GameThread` / `RHIThread` in `do_page_fault` for 3-5s -> ANR).
 pub(crate) fn resolve_thread_target_nice(
     role: ThreadRole,
     is_engine_worker_pool: bool,
@@ -3140,17 +3154,17 @@ pub(crate) fn resolve_thread_target_nice(
     shader_compiler_nice: i32,
 ) -> i32 {
     match role {
-        ThreadRole::RenderBackend | ThreadRole::MainGameLoop => -14,
+        ThreadRole::RenderBackend | ThreadRole::MainGameLoop => -10,
         ThreadRole::GpuShaderCompiler => shader_compiler_nice,
-        ThreadRole::AssetStreamLoader => -11,
-        ThreadRole::EngineHeavyWorker | ThreadRole::GpuDriverWorker | ThreadRole::AudioRealtime => -12,
-        ThreadRole::AntiCheatSafe => 0,
-        ThreadRole::QuarantineLow => 10,
+        ThreadRole::AssetStreamLoader => -7,
+        ThreadRole::EngineHeavyWorker | ThreadRole::GpuDriverWorker | ThreadRole::AudioRealtime => -8,
+        ThreadRole::AntiCheatSafe => -2,
+        ThreadRole::QuarantineLow => 2,
         ThreadRole::ActiveGeneric | ThreadRole::BackgroundHelper => {
             if is_engine_worker_pool || eff_ticks >= 20 {
-                -10
+                -6
             } else {
-                0
+                -2
             }
         }
     }
@@ -3822,6 +3836,9 @@ mod tests {
         assert_eq!(GameController::resolve_single_core_irq_mask("14007000.disp_rdma0", &np_6_2, 0), 1 << 3);
         assert_eq!(GameController::resolve_single_core_irq_mask("13000000.mali", &np_6_2, 0), 1 << 4);
         assert_eq!(GameController::resolve_single_core_irq_mask("13000000.mali", &np_6_2, 1), 1 << 5);
+        // 3rd Mali Valhall IRQ (JOB IRQ) must wrap onto CPU 4, NEVER CPU 0 (Boot/Wi-Fi/Audio)
+        assert_eq!(GameController::resolve_single_core_irq_mask("13000000.mali", &np_6_2, 2), 1 << 4);
+        assert_eq!(GameController::resolve_single_core_irq_mask("13000000.mali", &np_6_2, 3), 1 << 5);
         for line in ["wlan0", "11013000.spi3", "ufshcd", "14013000.dsi", "13000000.mali"] {
             let m = GameController::resolve_single_core_irq_mask(line, &np_6_2, 0);
             assert_eq!(m.count_ones(), 1, "IRQ {} must be single-core mask", line);
@@ -3835,26 +3852,32 @@ mod tests {
             assert_eq!(m.count_ones(), 1);
             assert_eq!(m & big_4_4, 0);
         }
+        // GPU IRQs on 4+4 must also stay off CPU 0
+        for gpu_idx in 0..4 {
+            let m = GameController::resolve_single_core_irq_mask("13000000.mali", &np_4_4, gpu_idx);
+            assert_eq!(m & (1 << 0), 0, "GPU IRQ idx {} must stay off CPU 0", gpu_idx);
+        }
         assert_eq!(GameController::resolve_single_core_irq_mask("ufshcd", &[], 0), 0);
     }
 
     #[test]
     fn resolve_thread_target_nice_promotes_unknown_active_workers_safely() {
-        assert_eq!(resolve_thread_target_nice(ThreadRole::RenderBackend, false, 0, -8), -14);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::MainGameLoop, false, 0, -8), -14);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::RenderBackend, false, 0, -8), -10);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::MainGameLoop, false, 0, -8), -10);
         assert_eq!(resolve_thread_target_nice(ThreadRole::GpuShaderCompiler, false, 0, -6), -6);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::AssetStreamLoader, false, 0, -8), -11);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::EngineHeavyWorker, false, 0, -8), -12);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::GpuDriverWorker, false, 0, -8), -12);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::AudioRealtime, false, 0, -8), -12);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::AntiCheatSafe, true, 500, -8), 0);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::QuarantineLow, true, 500, -8), 10);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::AssetStreamLoader, false, 0, -8), -7);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::EngineHeavyWorker, false, 0, -8), -8);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::GpuDriverWorker, false, 0, -8), -8);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::AudioRealtime, false, 0, -8), -8);
+        // Compressed intra-process floor prevents mm->mmap_sem write-lock starvation (ANR)
+        assert_eq!(resolve_thread_target_nice(ThreadRole::AntiCheatSafe, true, 500, -8), -2);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::QuarantineLow, true, 500, -8), 2);
         // Behavioral promotion for ANY engine's active generic/worker threads
-        assert_eq!(resolve_thread_target_nice(ThreadRole::ActiveGeneric, false, 20, -8), -10);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::ActiveGeneric, false, 5, -8), 0);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::BackgroundHelper, true, 0, -8), -10);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::BackgroundHelper, false, 40, -8), -10);
-        assert_eq!(resolve_thread_target_nice(ThreadRole::BackgroundHelper, false, 4, -8), 0);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::ActiveGeneric, false, 20, -8), -6);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::ActiveGeneric, false, 5, -8), -2);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::BackgroundHelper, true, 0, -8), -6);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::BackgroundHelper, false, 40, -8), -6);
+        assert_eq!(resolve_thread_target_nice(ThreadRole::BackgroundHelper, false, 4, -8), -2);
     }
 
     #[test]
@@ -3892,22 +3915,19 @@ mod tests {
     }
 
     #[test]
-    fn exclusive_slot_mask_never_pins_main_game_loop_to_single_core() {
+    fn exclusive_slot_mask_separates_main_and_render_on_dual_prime_socs() {
         let all_mask = 0xFFu64;
-        // 2-prime-core SoC (e.g. 6+2 MT6781 / SD660): MainGameLoop gets both Big cores (0xC0)
-        assert_eq!(
-            resolve_exclusive_slot_mask(ThreadRole::MainGameLoop, 6, 0xC0u64, all_mask, false),
-            0xC0u64
-        );
+        // 2-prime-core SoC (e.g. 6+2 MT6781 / SD660): MainGameLoop gets dedicated CPU 6,
+        // completely disjoint from RenderBackend on CPU 7 (eliminates CFS wake_affine collision).
+        let main_mask = resolve_exclusive_slot_mask(ThreadRole::MainGameLoop, 6, 0xC0u64, all_mask, false);
+        let render_mask = resolve_exclusive_slot_mask(ThreadRole::RenderBackend, 7, 0xC0u64, all_mask, false);
+        assert_eq!(main_mask, 1u64 << 6);
+        assert_eq!(render_mask, 1u64 << 7);
+        assert_eq!(main_mask & render_mask, 0);
         // 1-prime-core SoC (e.g. 1+3+4): MainGameLoop falls back to all_mask rather than 1-bit mask
         assert_eq!(
             resolve_exclusive_slot_mask(ThreadRole::MainGameLoop, 7, 0x80u64, all_mask, false),
             all_mask
-        );
-        // Mature RenderBackend after startup grace still gets dedicated prime core 7
-        assert_eq!(
-            resolve_exclusive_slot_mask(ThreadRole::RenderBackend, 7, 0xC0u64, all_mask, false),
-            1u64 << 7
         );
     }
 }
