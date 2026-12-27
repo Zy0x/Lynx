@@ -171,6 +171,22 @@ private val BUILTIN_ADDON_CATALOG = listOf(
         category = LynxAddonCategory.UTILITIES,
         icon = Icons.Default.AutoFixHigh,
         hasDetailScreen = true
+    ),
+    LynxAddonCatalogItem(
+        id = "recorder",
+        title = "Perekam layar",
+        subtitle = "Rekam gameplay 720p–Asli, audio game/mic & mode stealth",
+        category = LynxAddonCategory.UTILITIES,
+        icon = Icons.Default.Videocam,
+        hasDetailScreen = true
+    ),
+    LynxAddonCatalogItem(
+        id = "floating",
+        title = "Jendela apung & pintasan",
+        subtitle = "Buka aplikasi di jendela virtual & atur daftar dock",
+        category = LynxAddonCategory.UTILITIES,
+        icon = Icons.Default.PictureInPicture,
+        hasDetailScreen = true
     )
 )
 
@@ -202,12 +218,15 @@ internal fun addonDetailHeader(id: String?): Pair<String, String>? = when (id) {
     "awake_brightness" -> "Kunci Kecerahan & Tetap Menyala" to "Otomasi Layar Terjurnal Selama Sesi HUD"
     "cooldown_timer" -> "Timer Pengingat Cooldown" to "Kustomisasi Slot Preset & Tes Getar"
     "game_unlocker" -> "Game Unlocker & FPS Boost" to "Injeksi Zygisk 3-Tier & Buka Limit FPS Game"
+    "recorder" -> "Perekam layar" to "Kualitas, sumber audio & mode stealth"
+    "floating" -> "Jendela apung & pintasan" to "Mesin virtual, batas jendela & daftar dock"
     else -> null
 }
 
 private val DETAIL_ADDON_IDS = setOf(
     "autoskip", "glow", "combo", "zonetouch", "net_stabilizer",
-    "magic_box", "focus_shield", "awake_brightness", "cooldown_timer", "game_unlocker"
+    "magic_box", "focus_shield", "awake_brightness", "cooldown_timer", "game_unlocker",
+    "recorder", "floating"
 )
 
 /**
@@ -310,6 +329,8 @@ fun AddonsHubSubscreen(
                         "game_unlocker" -> if (uiState != null && viewModel != null) {
                             GameUnlockerAddonDetailContent(uiState = uiState, viewModel = viewModel, context = context)
                         }
+                        "recorder" -> HudRecorderMasterCard(context = context)
+                        "floating" -> HudFloatingSettings(prefs = prefs, store = store)
                     }
                 }
                 item(key = "${currentAddon}_bottom") {
@@ -664,6 +685,23 @@ private fun AddonsCatalogView(
                             isShortcut = false,
                             onClick = { onOpenAddon("magic_box") }
                         )
+                        "recorder" -> AddonCatalogDetailCard(
+                            item = item,
+                            badgeText = "720p–Asli · Stealth",
+                            highlighted = false,
+                            isShortcut = false,
+                            onClick = { onOpenAddon("recorder") }
+                        )
+                        "floating" -> {
+                            val mode = if (prefs.floatingEngine == "standalone") "Virtual" else "ROM"
+                            AddonCatalogDetailCard(
+                                item = item,
+                                badgeText = if (prefs.floatingEnabled) "Aktif · $mode" else "Nonaktif",
+                                highlighted = prefs.floatingEnabled,
+                                isShortcut = false,
+                                onClick = { onOpenAddon("floating") }
+                            )
+                        }
                         "bypass_session" -> {
                             val chipLabel = when (bypassStatus.capability) {
                                 HudCapability.READY -> if (bypassStatus.active) "Bypass Aktif" else "Siap (${bypassStatus.chipSummary.ifBlank { "Kernel" }})"

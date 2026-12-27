@@ -467,6 +467,15 @@ private fun RecorderVideoCard(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
+                } else {
+                    SmartSectionResetChip(
+                        label = "Reset",
+                        visible = !isBusy && (quality != 1 || bitrate != 1),
+                        onClick = {
+                            recorder.setQuality(1)
+                            recorder.setBitrate(1)
+                        }
+                    )
                 }
             }
 
@@ -596,17 +605,27 @@ private fun RecorderAudioCard(
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = colorScheme.surfaceContainerHigh
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "AAC 48 kHz",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    SmartSectionResetChip(
+                        label = "Reset",
+                        visible = !isBusy && audio != 0,
+                        onClick = { recorder.setAudioSource(0) }
                     )
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = "AAC 48 kHz",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
 

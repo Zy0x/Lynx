@@ -42,6 +42,7 @@ internal fun HudRtssOsdContent(
     config: HudOsdConfig,
     modifier: Modifier = Modifier,
     previewScaleMultiplier: Float = 1.0f,
+    highlightColumnIndex: Int = -1,
     onHide: (() -> Unit)? = null
 ) {
     val effScale = (config.scale * previewScaleMultiplier).coerceIn(0.45f, 1.45f)
@@ -244,15 +245,21 @@ internal fun HudRtssOsdContent(
                                 config
                             }
                         }
-                        val columnBuckets = remember(effectiveConfig) {
+                        val resolvedAll = remember(effectiveConfig) {
                             HudOsdPolicy.resolveColumns(effectiveConfig)
-                                .filter { it.isNotEmpty() }
+                        }
+                        val columnBuckets = remember(resolvedAll) {
+                            resolvedAll.mapIndexedNotNull { idx, items ->
+                                if (items.isNotEmpty()) idx to items else null
+                            }
                         }
                         Column(
                             modifier = Modifier.padding(horizontal = padH, vertical = padV)
                         ) {
                             OsdMultiColumnTable(
-                                columns = columnBuckets,
+                                columns = columnBuckets.map { it.second },
+                                originalColumnIndices = columnBuckets.map { it.first },
+                                highlightColumnIndex = highlightColumnIndex,
                                 snapshot = snapshot,
                                 targetHz = targetHz,
                                 scheme = config.colorScheme,
@@ -307,7 +314,9 @@ private fun OsdMultiColumnTable(
     valueStyle: TextStyle,
     effScale: Float,
     dividerColor: Color,
-    isGhost: Boolean
+    isGhost: Boolean,
+    originalColumnIndices: List<Int> = emptyList(),
+    highlightColumnIndex: Int = -1
 ) {
     if (columns.isEmpty()) return
     val cellMinWidth = when {
@@ -346,9 +355,16 @@ private fun OsdMultiColumnTable(
                                 .background(dividerColor)
                         )
                     }
+                    val origIdx = originalColumnIndices.getOrElse(c) { c }
+                    val isColFocused = highlightColumnIndex >= 0 && origIdx == highlightColumnIndex && columns.size > 1
                     val spec = col.getOrNull(r)
                     val startPad = if (c > 0) halfGap else 0.dp
                     val endPad = if (c < columns.lastIndex) halfGap else 0.dp
+                    val focusMod = if (isColFocused) {
+                        Modifier.background(Color.White.copy(alpha = 0.14f))
+                    } else {
+                        Modifier
+                    }
                     if (spec != null) {
                         OsdTableCell(
                             spec = spec,
@@ -362,12 +378,14 @@ private fun OsdMultiColumnTable(
                             isGhost = isGhost,
                             effScale = effScale,
                             modifier = Modifier
+                                .then(focusMod)
                                 .widthIn(min = cellMinWidth)
                                 .padding(start = startPad, end = endPad, top = 0.8.dp, bottom = 0.8.dp)
                         )
                     } else {
                         Spacer(
                             modifier = Modifier
+                                .then(focusMod)
                                 .widthIn(min = cellMinWidth)
                                 .padding(start = startPad, end = endPad)
                         )

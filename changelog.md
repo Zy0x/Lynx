@@ -1,3 +1,19 @@
+# Lynx [Overlay Game 1:1 Redesign, Scene Crossfade, Focused Column Editor & Smart Resets] 7.0.0-RC648 / Companion v3.4.235
+Released on: 2026-12-27 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.235` (`versionCode: 20261681`, `12,378,852 B`, SHA-256: `14f255f268cb0950c0fd1c961954fd1466ba836a63d1d6b84b6cb5beedb52f09`)
+
+### Perbaikan & Optimasi Terbaru
+- **Redesign 1:1 Overlay Game (`Monitor OSD` & `Bilah tepi`)**:
+  - Memangkas tab utama menjadi 2 tab fokus: **Monitor OSD** dan **Bilah tepi**. Memindahkan **Perekam layar** dan **Jendela apung & pintasan** ke dalam katalog **Ekstensi Game**.
+  - Menghadirkan **Live Preview Stage 1:1** dengan 3 latar skena permainan asli (*Senja*, *Siang*, *Tempur*) ber-crossfade halus, menghapus teks tumpang tindih lama (`UJI KONTRAS AREA TERANG`), serta toolbar ikon Material 3 (`>=44 dp`) untuk ganti skena, putar orientasi Lanskap/Potret, mode Tembus/Geser, simulasi drop FPS, jeda, dan lipat pratinjau.
+  - Simulasi pratinjau dan animasi radar otomatis berhenti saat pratinjau dilipat, dijeda, atau aplikasi tidak aktif agar ringan di perangkat.
+- **Monitor OSD 5 Sub-Tab, Editor Kolom Fokus & Reset Cerdas**:
+  - Sub-tab ringkas: **Preset** (4 kartu miniatur visual + sakelar Pin), **Metrik** (`Standar` / `Semua` / `Hapus` + daftar datar), **Kolom** (peta kolom `K1–K4` berdampingan, panel kolom aktif tunggal, bottom sheet pindah/tambah metrik, dan akordeon *Format & jarak*), **Tampilan** (peringatan Android 12+ kontekstual), dan **Posisi** (pad 3×3 titik cepat + tombol uji di atas tombol game).
+  - Menambahkan tombol reset kontekstual (`↺` pada slider, reset per bagian yang hanya muncul saat nilai berubah, ketuk ganda nilai slider, dan tombol **Urungkan** via snackbar).
+- **Bilah tepi & Status Layanan**:
+  - Panggung interaktif seret pegangan bilah tepi dengan penyimpanan posisi terpisah **Lanskap (28%)** / **Potret (40%)**, pilihan tepi kiri/kanan, serta sakelar lewati area kamera (notch) & bilah status.
+  - Menambahkan lembar modal **Status layanan & izin** (Overlay, Notifikasi, dan Bebas pembatasan baterai) langsung dari kartu utama.
+
 # Lynx [Fullscreen Cutout/StatusBar Bypass, Deep OSD Columns & Classic Mode Retirement] 7.0.0-RC648 / Companion v3.4.234
 Released on: 2026-12-27 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.234` (`versionCode: 20261680`)

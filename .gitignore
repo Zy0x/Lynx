@@ -49,6 +49,7 @@ native/kpm/**/build/
 *.jpg
 *.jpeg
 *.webp
+!LynxCompanion/app/src/main/res/drawable-nodpi/hud_scene_*.jpg
 dump*.xml
 *.xml.dump
 tools/*.csv

@@ -389,22 +389,38 @@ private fun FloatingEngineAndBehaviorCard(
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = colorScheme.surfaceContainerHigh
+                val floatingDirty = prefs.floatingEngine != "standalone" ||
+                    prefs.floatingMaxWindows != 4 ||
+                    prefs.floatingSizePreset != "standard" ||
+                    prefs.floatingWidthPct != 70 ||
+                    prefs.floatingHeightPct != 65 ||
+                    prefs.floatingShowToolbar
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = when {
-                            isStandalone && supportsVirtualDisplay -> "Virtual Siap"
-                            isStandalone -> "Perlu Android 10+"
-                            hasLmoFreeform -> "LMO Terdeteksi"
-                            else -> "AOSP Freeform"
-                        },
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    SmartSectionResetChip(
+                        label = "Reset",
+                        visible = floatingDirty,
+                        onClick = { store.resetFloatingSettings() }
                     )
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = when {
+                                isStandalone && supportsVirtualDisplay -> "Virtual Siap"
+                                isStandalone -> "Perlu Android 10+"
+                                hasLmoFreeform -> "LMO Terdeteksi"
+                                else -> "AOSP Freeform"
+                            },
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
 
@@ -846,25 +862,27 @@ private fun FloatingSizeSection(
                         color = if (isSystemFreeform) colorScheme.onSurfaceVariant else colorScheme.onSurface
                     )
 
-                    LynxSlider(
+                    SmartResetSliderRow(
                         label = "Lebar Jendela",
+                        valueText = "${prefs.floatingWidthPct}%",
                         value = prefs.floatingWidthPct.toFloat(),
+                        range = 35f..95f,
+                        isDirty = prefs.floatingWidthPct != 70,
+                        defaultLabel = "70%",
                         onValueChange = { store.setFloatingCustomSize(it.roundToInt(), prefs.floatingHeightPct) },
-                        valueRange = 35f..95f,
-                        displayValue = "${prefs.floatingWidthPct}%",
-                        formatDisplay = { "${it.roundToInt()}%" },
-                        accentColor = accent,
+                        onReset = { store.setFloatingCustomSize(70, prefs.floatingHeightPct) },
                         enabled = !isSystemFreeform
                     )
 
-                    LynxSlider(
+                    SmartResetSliderRow(
                         label = "Tinggi Jendela",
+                        valueText = "${prefs.floatingHeightPct}%",
                         value = prefs.floatingHeightPct.toFloat(),
+                        range = 35f..90f,
+                        isDirty = prefs.floatingHeightPct != 65,
+                        defaultLabel = "65%",
                         onValueChange = { store.setFloatingCustomSize(prefs.floatingWidthPct, it.roundToInt()) },
-                        valueRange = 35f..90f,
-                        displayValue = "${prefs.floatingHeightPct}%",
-                        formatDisplay = { "${it.roundToInt()}%" },
-                        accentColor = accent,
+                        onReset = { store.setFloatingCustomSize(prefs.floatingWidthPct, 65) },
                         enabled = !isSystemFreeform
                     )
                 }

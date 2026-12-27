@@ -19,6 +19,10 @@ class HudOsdPolicyTest {
         assertEquals(0.0f, spec.bgOpacity, 0.001f)
         assertEquals(0.90f, spec.scale, 0.001f)
         assertEquals(10, spec.selectedKeys.size)
+        assertTrue(spec.columnDivider)
+        assertFalse(spec.rowDivider)
+        assertEquals(9, spec.columnGapDp)
+        assertEquals(2, spec.rowGapDp)
     }
 
     @Test fun tidyGridPairsMatchExactFiveByTwoSemanticOrder() {
@@ -83,6 +87,10 @@ class HudOsdPolicyTest {
         assertFalse(spec.showFps)
         assertFalse(spec.clickThrough)
         assertFalse(spec.zeroChrome)
+        assertTrue(spec.columnDivider)
+        assertFalse(spec.rowDivider)
+        assertEquals(10, spec.columnGapDp)
+        assertEquals(3, spec.rowGapDp)
     }
 
     @Test fun resolveColumnsSupportsOneToFourColumnsAndCustomPlans() {

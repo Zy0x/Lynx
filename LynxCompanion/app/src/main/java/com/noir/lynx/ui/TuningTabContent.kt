@@ -586,6 +586,7 @@ fun TuningTabContent(
                                         viewModel = viewModel,
                                         context = context,
                                         subscreenFling = subscreenFling,
+                                        onOpenExtensions = { onSelectedCategoryChange("addons") },
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )
                                     "addons" -> com.noir.lynx.feature.hud.ui.AddonsHubSubscreen(

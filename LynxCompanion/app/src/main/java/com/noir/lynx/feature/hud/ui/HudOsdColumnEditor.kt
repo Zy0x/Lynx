@@ -1,328 +1,768 @@
 package com.noir.lynx.feature.hud.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.feature.hud.data.HudMetric
 import com.noir.lynx.feature.hud.data.HudPreferencesStore
 import kotlin.math.roundToInt
 
 /**
- * Deep column customization card for the modular RTSS / MangoHud Pin Monitor OSD:
- * 1..4 columns, cell alignment, label density, spacing sliders, dividers, and
- * explicit per-column metric assignment & ordering.
+ * Scalable Focused Column Editor (1:1 port of approved HTML reference):
+ * - Side-by-side column map (K1..KN) so 1-4 columns stay calm & scannable even on 360dp.
+ * - Single active column list with 1-line rows (`↑ / ↓ / ⇄`), all >=44x44dp.
+ * - Roomy bottom sheets to move/hide metrics or add hidden metrics directly into active column.
+ * - Collapsible `Format & jarak` accordion with smart inline `↺` slider resets.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun OsdColumnCustomizationCard(
     config: HudOsdConfig,
     store: HudPreferencesStore,
+    activeCol: Int,
+    onSelectCol: (Int) -> Unit,
+    onBeforeMutate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
-    var showColumnPlan by rememberSaveable { mutableStateOf(false) }
     val columns = remember(config) { HudOsdPolicy.resolveColumns(config) }
+    val colCount = config.columns.coerceIn(1, 4)
+    val safeActiveCol = activeCol.coerceIn(0, colCount - 1)
+    val curItems = columns.getOrElse(safeActiveCol) { emptyList() }
     val hasCustomPlan = config.columnPlanCsv.isNotBlank()
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = colorScheme.surfaceContainer,
-        border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-        modifier = modifier.fillMaxWidth()
+    var formatOpen by rememberSaveable { mutableStateOf(false) }
+    var movingSpecKey by remember { mutableStateOf<String?>(null) }
+    var showAddSheet by remember { mutableStateOf(false) }
+
+    val activeKeySet = remember(config.selectedKeys, config.showFps) {
+        HudOsdPolicy.activeSpecs(config).map { it.metric.key }.toSet()
+    }
+    val hiddenSpecs = remember(activeKeySet) {
+        HudOsdPolicy.catalog.filter { it.metric.key !in activeKeySet }
+    }
+
+    val colFmtDirty = config.columnAlign != HudOsdColumnAlign.BETWEEN ||
+        config.labelMode != HudOsdLabelMode.SHORT ||
+        !config.tidyGrid ||
+        !config.columnDivider ||
+        config.rowDivider ||
+        config.columnGapDp != 9 ||
+        config.rowGapDp != 2
+
+    val alignLabel = when (config.columnAlign) {
+        HudOsdColumnAlign.BETWEEN -> "Terpisah"
+        HudOsdColumnAlign.LEFT -> "Kiri"
+        HudOsdColumnAlign.RIGHT -> "Kanan"
+        HudOsdColumnAlign.STACKED -> "Bertumpuk"
+    }
+    val modeLabel = when (config.labelMode) {
+        HudOsdLabelMode.SHORT -> "Ringkas"
+        HudOsdLabelMode.FULL -> "Lengkap"
+        HudOsdLabelMode.VALUE_ONLY -> "Angka"
+    }
+
+    val chevAngle by animateFloatAsState(
+        targetValue = if (formatOpen) 180f else 0f,
+        animationSpec = spring(stiffness = 500f, dampingRatio = 0.8f),
+        label = "colFmtChev"
+    )
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        if (config.layout == HudOsdLayout.HORIZONTAL || config.layout == HudOsdLayout.PILL) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0x1FE9BB6A),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Tata letak Baris/Pill memakai 1 baris horizontal. Pengaturan 1–4 kolom aktif pada tata letak Tabel.",
+                    fontSize = 11.5.sp,
+                    color = Color(0xFFF6D8A2),
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
+            }
+        }
+
+        // 1. Column Count selector (1 | 2 | 3 | 4)
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Kustomisasi Kolom",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface
+                    text = "Jumlah kolom",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colorScheme.onSurfaceVariant
                 )
-                Text(
-                    text = if (hasCustomPlan) "${config.columns} Kolom · Kustom" else "${config.columns} Kolom · Otomatis",
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.primary
-                )
-            }
-
-            if (config.layout == HudOsdLayout.HORIZONTAL || config.layout == HudOsdLayout.PILL) {
-                Text(
-                    text = "Mode Baris/Pill memakai 1 baris horizontal. Jumlah kolom berlaku pada tata letak Vertikal atau Grid.",
-                    fontSize = 11.sp,
-                    color = colorScheme.onSurfaceVariant,
-                    lineHeight = 14.5.sp
-                )
-            }
-
-            // Column Count: 1 | 2 | 3 | 4
-            ColumnMiniLabel("Jumlah Kolom")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                for (count in 1..4) {
-                    ColumnOptionPill(
-                        label = "$count",
-                        selected = config.columns == count,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            store.setOsdColumns(count)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    for (count in 1..4) {
+                        ColumnOptionPill(
+                            label = "$count",
+                            selected = colCount == count,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                store.setOsdColumns(count)
+                                store.resetOsdColumnPlan()
+                                if (safeActiveCol >= count) onSelectCol(count - 1)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
+        }
 
-            // Alignment inside each cell
-            ColumnMiniLabel("Perataan Isi Kolom")
+        // 2. Column Map Header + Smart "Bagi otomatis"
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = when {
+                    hasCustomPlan -> "Susunan kustom · $colCount kolom"
+                    colCount > 1 -> "Pilih kolom untuk diedit"
+                    else -> "Urutan metrik"
+                },
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurfaceVariant
+            )
+            SmartSectionResetChip(
+                label = "Bagi otomatis",
+                visible = hasCustomPlan,
+                onClick = {
+                    onBeforeMutate("Susunan kolom kembali otomatis")
+                    store.resetOsdColumnPlan()
+                }
+            )
+        }
+
+        // 3. Side-by-side Column Map (K1..KN)
+        if (colCount > 1) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                ColumnOptionPill("Terpisah", config.columnAlign == HudOsdColumnAlign.BETWEEN, { store.setOsdColumnAlign(HudOsdColumnAlign.BETWEEN.key) }, Modifier.weight(1f))
-                ColumnOptionPill("Kiri", config.columnAlign == HudOsdColumnAlign.LEFT, { store.setOsdColumnAlign(HudOsdColumnAlign.LEFT.key) }, Modifier.weight(1f))
+                columns.forEachIndexed { ci, items ->
+                    val isSel = ci == safeActiveCol
+                    val sub = formatColumnPreviewSummary(items, compact = colCount >= 3)
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectCol(ci)
+                        },
+                        shape = RoundedCornerShape(13.dp),
+                        color = if (isSel) colorScheme.primary else colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 54.dp)
+                            .semantics {
+                                contentDescription = "Pilih Kolom ${ci + 1}, ${items.size} metrik"
+                            }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (colCount <= 2) "Kolom ${ci + 1}" else "K${ci + 1}",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSel) colorScheme.onPrimary else colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isSel) colorScheme.onPrimary.copy(alpha = 0.18f)
+                                            else Color.White.copy(alpha = 0.10f)
+                                        )
+                                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                                ) {
+                                    Text(
+                                        text = "${items.size}",
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSel) colorScheme.onPrimary else colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Text(
+                                text = sub,
+                                fontSize = 9.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (isSel) colorScheme.onPrimary.copy(alpha = 0.78f) else colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                ColumnOptionPill("Kanan", config.columnAlign == HudOsdColumnAlign.RIGHT, { store.setOsdColumnAlign(HudOsdColumnAlign.RIGHT.key) }, Modifier.weight(1f))
-                ColumnOptionPill("Bertumpuk", config.columnAlign == HudOsdColumnAlign.STACKED, { store.setOsdColumnAlign(HudOsdColumnAlign.STACKED.key) }, Modifier.weight(1f))
-            }
+        }
 
-            // Label Density
-            ColumnMiniLabel("Gaya Label")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                ColumnOptionPill("Ringkas", config.labelMode == HudOsdLabelMode.SHORT, { store.setOsdLabelMode(HudOsdLabelMode.SHORT.key) }, Modifier.weight(1f))
-                ColumnOptionPill("Lengkap", config.labelMode == HudOsdLabelMode.FULL, { store.setOsdLabelMode(HudOsdLabelMode.FULL.key) }, Modifier.weight(1f))
-                ColumnOptionPill("Angka", config.labelMode == HudOsdLabelMode.VALUE_ONLY, { store.setOsdLabelMode(HudOsdLabelMode.VALUE_ONLY.key) }, Modifier.weight(1f))
-            }
+        // 4. Focused Active Column Card
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            text = "Isi Kolom ${safeActiveCol + 1}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${curItems.size} metrik" + if (colCount > 1) " · disorot di pratinjau" else "",
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (colCount > 1) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(colorScheme.primary.copy(alpha = 0.14f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "K${safeActiveCol + 1}/$colCount",
+                                fontSize = 10.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.primary
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
 
-            // Dividers
-            ColumnSwitchRow(
-                title = "Garis Pemisah Kolom",
-                subtitle = "Tampilkan garis vertikal tipis antar kolom",
-                checked = config.columnDivider,
-                onCheckedChange = { store.setOsdColumnDivider(it) }
-            )
-            ColumnSwitchRow(
-                title = "Garis Pemisah Baris",
-                subtitle = "Tampilkan garis horizontal tipis antar baris",
-                checked = config.rowDivider,
-                onCheckedChange = { store.setOsdRowDivider(it) }
-            )
-
-            // Spacing Sliders
-            ColumnSliderRow(
-                label = "Jarak Antar Kolom",
-                valueText = "${config.columnGapDp} dp",
-                value = config.columnGapDp.toFloat(),
-                range = 4f..20f,
-                onValueChange = { store.setOsdColumnGapDp(it.roundToInt()) }
-            )
-            ColumnSliderRow(
-                label = "Jarak Antar Baris",
-                valueText = "${config.rowGapDp} dp",
-                value = config.rowGapDp.toFloat(),
-                range = 0f..8f,
-                onValueChange = { store.setOsdRowGapDp(it.roundToInt()) }
-            )
-
-            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
-
-            // Expandable Per-Column Assignment Editor
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { showColumnPlan = !showColumnPlan }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+                if (curItems.isEmpty()) {
                     Text(
-                        text = "Atur Isi Tiap Kolom",
-                        fontSize = 12.5.sp,
+                        text = "Kolom ${safeActiveCol + 1} masih kosong. Tambah metrik atau pindahkan dari kolom lain.",
+                        fontSize = 12.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 18.dp)
+                    )
+                } else {
+                    curItems.forEachIndexed { idx, spec ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .padding(start = 14.dp, end = 6.dp, top = 3.dp, bottom = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = spec.tidyLabel,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = spec.fullLabel,
+                                    fontSize = 11.sp,
+                                    color = colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                IconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        store.setOsdColumnPlanCsv(HudOsdPolicy.moveMetricInColumn(config, spec.metric.key, -1))
+                                    },
+                                    enabled = idx > 0,
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Naikkan ${spec.fullLabel}", modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        store.setOsdColumnPlanCsv(HudOsdPolicy.moveMetricInColumn(config, spec.metric.key, 1))
+                                    },
+                                    enabled = idx < curItems.lastIndex,
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Turunkan ${spec.fullLabel}", modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        movingSpecKey = spec.metric.key
+                                    },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(Icons.Rounded.SwapHoriz, contentDescription = "Atur posisi ${spec.fullLabel}", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                        if (idx < curItems.lastIndex) {
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.055f))
+                        }
+                    }
+                }
+
+                if (hiddenSpecs.isNotEmpty()) {
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 46.dp)
+                            .clickable { showAddSheet = true }
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Tambah metrik ke Kolom ${safeActiveCol + 1} (${hiddenSpecs.size} tersedia)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        // 5. Collapsible Format & Jarak Accordion (with smart inline slider resets!)
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clickable { formatOpen = !formatOpen }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Format & jarak",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = "$alignLabel · $modeLabel · ${config.columnGapDp} dp",
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = if (formatOpen) "Tutup format & jarak" else "Buka format & jarak",
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer { rotationZ = chevAngle }
+                    )
+                }
+
+                AnimatedVisibility(visible = formatOpen) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            ColumnMiniLabel("Perataan isi kolom")
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                ColumnOptionPill("Terpisah", config.columnAlign == HudOsdColumnAlign.BETWEEN, { store.setOsdColumnAlign(HudOsdColumnAlign.BETWEEN.key) }, Modifier.weight(1f))
+                                ColumnOptionPill("Kiri", config.columnAlign == HudOsdColumnAlign.LEFT, { store.setOsdColumnAlign(HudOsdColumnAlign.LEFT.key) }, Modifier.weight(1f))
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                ColumnOptionPill("Kanan", config.columnAlign == HudOsdColumnAlign.RIGHT, { store.setOsdColumnAlign(HudOsdColumnAlign.RIGHT.key) }, Modifier.weight(1f))
+                                ColumnOptionPill("Bertumpuk", config.columnAlign == HudOsdColumnAlign.STACKED, { store.setOsdColumnAlign(HudOsdColumnAlign.STACKED.key) }, Modifier.weight(1f))
+                            }
+
+                            ColumnMiniLabel("Gaya label")
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                ColumnOptionPill("Ringkas", config.labelMode == HudOsdLabelMode.SHORT, { store.setOsdLabelMode(HudOsdLabelMode.SHORT.key) }, Modifier.weight(1f))
+                                ColumnOptionPill("Lengkap", config.labelMode == HudOsdLabelMode.FULL, { store.setOsdLabelMode(HudOsdLabelMode.FULL.key) }, Modifier.weight(1f))
+                                ColumnOptionPill("Angka", config.labelMode == HudOsdLabelMode.VALUE_ONLY, { store.setOsdLabelMode(HudOsdLabelMode.VALUE_ONLY.key) }, Modifier.weight(1f))
+                            }
+                        }
+
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        ) {
+                            ColumnSwitchRow(
+                                title = "Pasangkan otomatis (2 kolom)",
+                                subtitle = "Sejajarkan FPS, suhu, beban & daya",
+                                checked = config.tidyGrid,
+                                onCheckedChange = {
+                                    store.setOsdTidyGrid(it)
+                                    store.resetOsdColumnPlan()
+                                }
+                            )
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.055f))
+                            ColumnSwitchRow(
+                                title = "Garis pemisah kolom",
+                                subtitle = "Garis vertikal tipis antar kolom",
+                                checked = config.columnDivider,
+                                onCheckedChange = { store.setOsdColumnDivider(it) }
+                            )
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.055f))
+                            ColumnSwitchRow(
+                                title = "Garis pemisah baris",
+                                subtitle = "Garis horizontal tipis antar baris",
+                                checked = config.rowDivider,
+                                onCheckedChange = { store.setOsdRowDivider(it) }
+                            )
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.055f))
+                            SmartResetSliderRow(
+                                label = "Jarak antar kolom",
+                                valueText = "${config.columnGapDp} dp",
+                                value = config.columnGapDp.toFloat(),
+                                range = 4f..20f,
+                                isDirty = config.columnGapDp != 9,
+                                defaultLabel = "9 dp",
+                                onValueChange = { store.setOsdColumnGapDp(it.roundToInt()) },
+                                onReset = {
+                                    onBeforeMutate("Jarak kolom kembali 9 dp")
+                                    store.setOsdColumnGapDp(9)
+                                }
+                            )
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.055f))
+                            SmartResetSliderRow(
+                                label = "Jarak antar baris",
+                                valueText = "${config.rowGapDp} dp",
+                                value = config.rowGapDp.toFloat(),
+                                range = 0f..8f,
+                                isDirty = config.rowGapDp != 2,
+                                defaultLabel = "2 dp",
+                                onValueChange = { store.setOsdRowGapDp(it.roundToInt()) },
+                                onReset = {
+                                    onBeforeMutate("Jarak baris kembali 2 dp")
+                                    store.setOsdRowGapDp(2)
+                                }
+                            )
+
+                            if (colFmtDirty) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    SmartSectionResetChip(
+                                        label = "Reset format & jarak",
+                                        visible = true,
+                                        onClick = {
+                                            onBeforeMutate("Format & jarak kolom dipulihkan")
+                                            store.resetOsdColumnFormat()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Move / Hide Bottom Sheet
+    val moveKey = movingSpecKey
+    if (moveKey != null) {
+        val spec = HudOsdPolicy.catalog.firstOrNull { it.metric.key == moveKey }
+        val curIdx = columns.indexOfFirst { list -> list.any { it.metric.key == moveKey } }
+        if (spec != null) {
+            ModalBottomSheet(
+                onDismissRequest = { movingSpecKey = null },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = colorScheme.surfaceContainer
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
+                        .padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Atur \"${spec.fullLabel}\"",
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface
                     )
                     Text(
-                        text = "Pindahkan metrik antar Kolom 1–${config.columns} dan atur urutannya",
-                        fontSize = 10.5.sp,
+                        text = if (colCount > 1) "Saat ini di Kolom ${curIdx + 1} — pilih tujuan" else "Kelola tampilan metrik ini",
+                        fontSize = 11.5.sp,
                         color = colorScheme.onSurfaceVariant
                     )
-                }
-                Icon(
-                    imageVector = if (showColumnPlan) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (showColumnPlan) "Tutup" else "Buka",
-                    tint = colorScheme.onSurfaceVariant
-                )
-            }
-
-            AnimatedVisibility(visible = showColumnPlan) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    columns.forEachIndexed { colIdx, colItems ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colorScheme.surfaceContainerHigh)
-                                .padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                    if (colCount > 1) {
+                        columns.forEachIndexed { ci, items ->
+                            val isHere = ci == curIdx
+                            Surface(
+                                onClick = {
+                                    onBeforeMutate("${spec.tidyLabel} dipindah ke Kolom ${ci + 1}")
+                                    store.setOsdColumnPlanCsv(HudOsdPolicy.moveMetricToColumn(config, moveKey, ci))
+                                    onSelectCol(ci)
+                                    movingSpecKey = null
+                                },
+                                shape = RoundedCornerShape(13.dp),
+                                color = colorScheme.surfaceContainerHigh,
+                                border = if (isHere) BorderStroke(1.2.dp, colorScheme.primary) else null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp)
                             ) {
-                                Text(
-                                    text = "Kolom ${colIdx + 1}",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.primary
-                                )
-                                Text(
-                                    text = "${colItems.size} metrik",
-                                    fontSize = 10.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            if (colItems.isEmpty()) {
-                                Text(
-                                    text = "Kosong — pindahkan metrik ke kolom ini",
-                                    fontSize = 10.5.sp,
-                                    color = colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                colItems.forEachIndexed { itemIdx, spec ->
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(colorScheme.surfaceContainer)
-                                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Text("Kolom ${ci + 1}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+                                        Text(
+                                            "${formatColumnPreviewSummary(items, compact = false)} (${items.size})",
+                                            fontSize = 10.5.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (isHere) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(colorScheme.primary.copy(alpha = 0.14f))
+                                                .padding(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
-                                            Text(
-                                                text = "${spec.tidyLabel} · ${spec.fullLabel}",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                IconButton(
-                                                    onClick = {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        store.setOsdColumnPlanCsv(
-                                                            HudOsdPolicy.moveMetricInColumn(config, spec.metric.key, -1)
-                                                        )
-                                                    },
-                                                    enabled = itemIdx > 0,
-                                                    modifier = Modifier.size(44.dp)
-                                                ) {
-                                                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Naik", modifier = Modifier.size(18.dp))
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        store.setOsdColumnPlanCsv(
-                                                            HudOsdPolicy.moveMetricInColumn(config, spec.metric.key, 1)
-                                                        )
-                                                    },
-                                                    enabled = itemIdx < colItems.lastIndex,
-                                                    modifier = Modifier.size(44.dp)
-                                                ) {
-                                                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Turun", modifier = Modifier.size(18.dp))
-                                                }
-                                            }
+                                            Text("Aktif", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colorScheme.primary)
                                         }
-                                        if (config.columns > 1) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                for (targetCol in 0 until config.columns) {
-                                                    ColumnOptionPill(
-                                                        label = "K${targetCol + 1}",
-                                                        selected = targetCol == colIdx,
-                                                        onClick = {
-                                                            if (targetCol != colIdx) {
-                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                                store.setOsdColumnPlanCsv(
-                                                                    HudOsdPolicy.moveMetricToColumn(config, spec.metric.key, targetCol)
-                                                                )
-                                                            }
-                                                        },
-                                                        modifier = Modifier.weight(1f)
-                                                    )
-                                                }
-                                            }
-                                        }
+                                    } else {
+                                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
                         }
                     }
 
-                    if (hasCustomPlan) {
-                        TextButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                store.resetOsdColumnPlan()
-                            },
-                            modifier = Modifier
-                                .align(Alignment.End)
-                                .heightIn(min = 44.dp)
+                    Surface(
+                        onClick = {
+                            onBeforeMutate("${spec.tidyLabel} disembunyikan")
+                            if (spec.metric == HudMetric.FPS) store.setOsdShowFps(false)
+                            else store.select(spec.metric.key, false)
+                            movingSpecKey = null
+                        },
+                        shape = RoundedCornerShape(13.dp),
+                        color = Color(0x1AF08080),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Reset Susunan Kolom", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Sembunyikan dari OSD", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFF6B3B3))
+                            Icon(Icons.Rounded.Close, contentDescription = null, tint = Color(0xFFF6B3B3), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Add Hidden Metric Directly Into Active Column Sheet
+    if (showAddSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAddSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = colorScheme.surfaceContainer
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Tambah ke Kolom ${safeActiveCol + 1}",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onSurface
+                )
+                Text(
+                    text = if (hiddenSpecs.isNotEmpty()) "Ketuk metrik untuk langsung dimasukkan" else "Semua metrik sudah aktif",
+                    fontSize = 11.5.sp,
+                    color = colorScheme.onSurfaceVariant
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    hiddenSpecs.forEach { spec ->
+                        Surface(
+                            onClick = {
+                                onBeforeMutate("${spec.tidyLabel} ditambah ke Kolom ${safeActiveCol + 1}")
+                                val nextKeys = config.selectedKeys.toMutableSet()
+                                if (spec.metric == HudMetric.FPS) store.setOsdShowFps(true)
+                                else {
+                                    nextKeys.add(spec.metric.key)
+                                    store.select(spec.metric.key, true)
+                                }
+                                val nextCfg = if (spec.metric == HudMetric.FPS) config.copy(showFps = true) else config.copy(selectedKeys = nextKeys)
+                                store.setOsdColumnPlanCsv(HudOsdPolicy.moveMetricToColumn(nextCfg, spec.metric.key, safeActiveCol))
+                                showAddSheet = false
+                            },
+                            shape = RoundedCornerShape(13.dp),
+                            color = colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 50.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${spec.tidyLabel} · ${spec.fullLabel}",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.onSurface
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(colorScheme.primary.copy(alpha = 0.14f))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "+ K${safeActiveCol + 1}",
+                                        fontSize = 10.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colorScheme.primary
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -331,9 +771,16 @@ internal fun OsdColumnCustomizationCard(
     }
 }
 
+private fun formatColumnPreviewSummary(items: List<HudOsdMetricSpec>, compact: Boolean): String {
+    if (items.isEmpty()) return "Kosong"
+    if (compact) return if (items.size == 1) items[0].tidyLabel else "${items[0].tidyLabel} +${items.size - 1}"
+    val codes = items.take(2).joinToString(" · ") { it.tidyLabel }
+    return if (items.size > 2) "$codes +${items.size - 2}" else codes
+}
+
 /**
- * Shared Fullscreen / Notch / Status Bar bypass settings card.
- * Controls edge-to-edge placement for both the HUD Sidebar handle/panel and the RTSS Pin Monitor OSD.
+ * Shared Fullscreen / Camera Notch / Status Bar bypass settings card.
+ * Controls edge-to-edge placement for both the HUD Sidebar handle/panel and Monitor OSD.
  */
 @Composable
 internal fun OsdFullscreenNotchCard(
@@ -344,35 +791,137 @@ internal fun OsdFullscreenNotchCard(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainer,
-        border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Layar Penuh, Notch & Status Bar",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface
-            )
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
             ColumnSwitchRow(
-                title = "Tembus Area Notch / Kamera",
-                subtitle = "Bilah samping & overlay menempel hingga tepi fisik layar tanpa celah notch",
+                title = "Lewati area kamera (notch)",
+                subtitle = "Pegangan menempel tepat di tepi layar (0 px)",
                 checked = bypassCutout,
                 onCheckedChange = { store.setBypassCutout(it) }
             )
+            HorizontalDivider(color = Color.White.copy(alpha = 0.055f))
             ColumnSwitchRow(
-                title = "Tembus Status Bar",
-                subtitle = "Overlay dapat naik penuh ke bagian atas layar pada mode landscape & fullscreen",
+                title = "Lewati bilah status",
+                subtitle = "Panel terbuka penuh setinggi layar mendatar",
                 checked = bypassStatusBar,
                 onCheckedChange = { store.setBypassStatusBar(it) }
             )
+        }
+    }
+}
+
+/** Reusable Smart Inline Reset Slider Row (↺ appears ONLY when value differs from default, plus double-tap value!) */
+@Composable
+internal fun SmartResetSliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    isDirty: Boolean,
+    defaultLabel: String,
+    onValueChange: (Float) -> Unit,
+    onReset: () -> Unit,
+    enabled: Boolean = true
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AnimatedVisibility(visible = isDirty && enabled) {
+                    IconButton(
+                        onClick = onReset,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .semantics { contentDescription = "Reset $label ke $defaultLabel" }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(colorScheme.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = null,
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = valueText,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.pointerInput(isDirty, enabled, onReset) {
+                        detectTapGestures(onDoubleTap = { if (isDirty && enabled) onReset() })
+                    }
+                )
+            }
+        }
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = range,
+            enabled = enabled,
+            colors = SliderDefaults.colors(
+                thumbColor = colorScheme.primary,
+                activeTrackColor = colorScheme.primary,
+                inactiveTrackColor = colorScheme.surfaceContainerHighest
+            )
+        )
+    }
+}
+
+/** Smart per-section reset chip (hidden when section is already at defaults). */
+@Composable
+internal fun SmartSectionResetChip(
+    label: String,
+    visible: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    AnimatedVisibility(visible = visible, modifier = modifier) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(10.dp),
+            color = colorScheme.surfaceContainer,
+            modifier = Modifier.heightIn(min = 44.dp)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.padding(horizontal = 11.dp)
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -381,8 +930,8 @@ internal fun OsdFullscreenNotchCard(
 private fun ColumnMiniLabel(text: String) {
     Text(
         text = text,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
@@ -398,19 +947,15 @@ private fun ColumnOptionPill(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(11.dp),
-        color = if (selected) colorScheme.primaryContainer.copy(alpha = 0.7f) else colorScheme.surfaceContainerHigh,
-        border = BorderStroke(
-            if (selected) 1.dp else 0.7.dp,
-            if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.55f)
-        ),
+        color = if (selected) colorScheme.primary else colorScheme.surfaceContainerHigh,
         modifier = modifier.heightIn(min = 44.dp)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
             Text(
                 text = label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                fontSize = 11.5.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (selected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -429,7 +974,7 @@ private fun ColumnSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 50.dp)
             .clip(RoundedCornerShape(12.dp))
             .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(vertical = 4.dp),
@@ -438,7 +983,7 @@ private fun ColumnSwitchRow(
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
-            Text(subtitle, fontSize = 10.5.sp, color = colorScheme.onSurfaceVariant, lineHeight = 13.5.sp)
+            Text(subtitle, fontSize = 11.sp, color = colorScheme.onSurfaceVariant, lineHeight = 14.sp)
         }
         Switch(
             checked = checked,
@@ -449,43 +994,6 @@ private fun ColumnSwitchRow(
                 uncheckedThumbColor = colorScheme.onSurfaceVariant,
                 uncheckedTrackColor = colorScheme.surfaceContainerHighest,
                 uncheckedBorderColor = colorScheme.outline
-            )
-        )
-    }
-}
-
-@Composable
-private fun ColumnSliderRow(
-    label: String,
-    valueText: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    onValueChange: (Float) -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
-            Text(
-                valueText,
-                fontSize = 11.5.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.primary
-            )
-        }
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onValueChange,
-            valueRange = range,
-            colors = SliderDefaults.colors(
-                thumbColor = colorScheme.primary,
-                activeTrackColor = colorScheme.primary,
-                inactiveTrackColor = colorScheme.surfaceContainerHighest
             )
         )
     }

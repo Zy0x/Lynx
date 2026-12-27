@@ -160,7 +160,11 @@ data class HudOsdPresetSpec(
     val selectedKeys: Set<String>,
     val columns: Int = 2,
     val columnAlign: HudOsdColumnAlign = HudOsdColumnAlign.BETWEEN,
-    val labelMode: HudOsdLabelMode = HudOsdLabelMode.SHORT
+    val labelMode: HudOsdLabelMode = HudOsdLabelMode.SHORT,
+    val columnDivider: Boolean = true,
+    val rowDivider: Boolean = false,
+    val columnGapDp: Int = 9,
+    val rowGapDp: Int = 2
 )
 
 internal object HudOsdPolicy {
@@ -372,7 +376,11 @@ internal object HudOsdPolicy {
             bgOpacity = 0.0f,
             textOpacity = 0.94f,
             selectedKeys = HudOsdConfig.DEFAULT_RTSS_KEYS,
-            columns = 2
+            columns = 2,
+            columnDivider = true,
+            rowDivider = false,
+            columnGapDp = 9,
+            rowGapDp = 2
         )
         HudOsdPreset.ESPORTS_MIN -> HudOsdPresetSpec(
             preset = preset,
@@ -387,7 +395,11 @@ internal object HudOsdPolicy {
             bgOpacity = 0.45f,
             textOpacity = 0.94f,
             selectedKeys = setOf(HudMetric.FPS.key, HudMetric.FPS_LOW.key, HudMetric.FRAME_TIME.key),
-            columns = 3
+            columns = 3,
+            columnDivider = false,
+            rowDivider = false,
+            columnGapDp = 8,
+            rowGapDp = 2
         )
         HudOsdPreset.THERMAL_POWER -> HudOsdPresetSpec(
             preset = preset,
@@ -411,7 +423,11 @@ internal object HudOsdPolicy {
                 HudMetric.RAM_USED.key,
                 HudMetric.DISPLAY_HZ.key
             ),
-            columns = 2
+            columns = 2,
+            columnDivider = true,
+            rowDivider = false,
+            columnGapDp = 10,
+            rowGapDp = 3
         )
         HudOsdPreset.GHOST -> HudOsdPresetSpec(
             preset = preset,
@@ -432,7 +448,11 @@ internal object HudOsdPolicy {
                 HudMetric.GPU_LOAD.key,
                 HudMetric.SOC_TEMP.key
             ),
-            columns = 2
+            columns = 2,
+            columnDivider = true,
+            rowDivider = false,
+            columnGapDp = 8,
+            rowGapDp = 2
         )
     }
 

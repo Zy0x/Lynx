@@ -88,7 +88,14 @@ data class HudPreferences(
     val osdRowDivider: Boolean = false,
     val osdColumnPlanCsv: String = "",
     val osdBypassCutout: Boolean = true,
-    val osdBypassStatusBar: Boolean = true
+    val osdBypassStatusBar: Boolean = true,
+    val osdPosXLand: Float = 0.015f,
+    val osdPosYLand: Float = 0.015f,
+    val osdPosXPort: Float = 0.03f,
+    val osdPosYPort: Float = 0.02f,
+    val dockRight: Boolean = false,
+    val handleYLandscapeFraction: Float = 0.28f,
+    val handleYPortraitFraction: Float = 0.40f
 )
 
 class HudPreferencesStore(context: Context) {
@@ -172,6 +179,13 @@ class HudPreferencesStore(context: Context) {
         val osdColumnPlanCsv = prefs.getString("hud_osd_column_plan_csv", "") ?: ""
         val osdBypassCutout = prefs.getBoolean("hud_bypass_cutout", true)
         val osdBypassStatusBar = prefs.getBoolean("hud_bypass_status_bar", true)
+        val osdPosXLand = prefs.getFloat("hud_osd_x_land", 0.015f).coerceIn(0f, 1f)
+        val osdPosYLand = prefs.getFloat("hud_osd_y_land", 0.015f).coerceIn(0f, 1f)
+        val osdPosXPort = prefs.getFloat("hud_osd_x_port", 0.03f).coerceIn(0f, 1f)
+        val osdPosYPort = prefs.getFloat("hud_osd_y_port", 0.02f).coerceIn(0f, 1f)
+        val dockRight = prefs.getBoolean("hud_dock_right", false)
+        val handleYLand = prefs.getFloat("hud_y_landscape_fraction", 0.28f).coerceIn(0.05f, 0.95f)
+        val handleYPort = prefs.getFloat("hud_y_portrait_fraction", 0.40f).coerceIn(0.05f, 0.95f)
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom, autoSkipChoiceRank, autoPickupEnabled, autoPickupCollectAll,
@@ -185,7 +199,8 @@ class HudPreferencesStore(context: Context) {
             osdLayout, osdColorScheme, osdGraphMode, osdClickThrough, osdTidyGrid,
             osdZeroChrome, osdShowFps, osdScale, osdBgOpacity, osdTextOpacity, osdOrderCsv,
             osdColumns, osdColumnAlign, osdLabelMode, osdColumnGapDp, osdRowGapDp,
-            osdColumnDivider, osdRowDivider, osdColumnPlanCsv, osdBypassCutout, osdBypassStatusBar
+            osdColumnDivider, osdRowDivider, osdColumnPlanCsv, osdBypassCutout, osdBypassStatusBar,
+            osdPosXLand, osdPosYLand, osdPosXPort, osdPosYPort, dockRight, handleYLand, handleYPort
         )
     }
 
@@ -492,6 +507,110 @@ class HudPreferencesStore(context: Context) {
         prefs.edit().putBoolean("hud_bypass_status_bar", enabled).apply()
     }
 
+    fun setOsdPositionFraction(landscape: Boolean, xFrac: Float, yFrac: Float) {
+        val xKey = if (landscape) "hud_osd_x_land" else "hud_osd_x_port"
+        val yKey = if (landscape) "hud_osd_y_land" else "hud_osd_y_port"
+        prefs.edit()
+            .putFloat(xKey, xFrac.coerceIn(0f, 1f))
+            .putFloat(yKey, yFrac.coerceIn(0f, 1f))
+            .apply()
+    }
+
+    fun setDockRight(right: Boolean) {
+        prefs.edit().putBoolean("hud_dock_right", right).apply()
+    }
+
+    fun setHandleYFraction(landscape: Boolean, fraction: Float) {
+        val key = if (landscape) "hud_y_landscape_fraction" else "hud_y_portrait_fraction"
+        prefs.edit().putFloat(key, fraction.coerceIn(0.05f, 0.95f)).apply()
+    }
+
+    fun resetSidebarEdge() {
+        prefs.edit()
+            .putBoolean("hud_dock_right", false)
+            .putFloat("hud_y_landscape_fraction", 0.28f)
+            .putFloat("hud_y_portrait_fraction", 0.40f)
+            .putBoolean("hud_bypass_cutout", true)
+            .putBoolean("hud_bypass_status_bar", true)
+            .apply()
+    }
+
+    fun resetOsdStyle() {
+        prefs.edit()
+            .putString("hud_osd_layout", "vertical")
+            .putString("hud_osd_color_scheme", "threshold")
+            .putString("hud_osd_graph_mode", "line")
+            .putBoolean("hud_osd_zero_chrome", true)
+            .putFloat("hud_osd_scale", 0.90f)
+            .putFloat("hud_osd_bg_opacity", 0.0f)
+            .putFloat("hud_osd_text_opacity", 0.94f)
+            .apply()
+    }
+
+    fun resetOsdColumnFormat() {
+        prefs.edit()
+            .putString("hud_osd_column_align", "between")
+            .putString("hud_osd_label_mode", "short")
+            .putBoolean("hud_osd_tidy_grid", true)
+            .putBoolean("hud_osd_column_divider", true)
+            .putBoolean("hud_osd_row_divider", false)
+            .putInt("hud_osd_column_gap_dp", 9)
+            .putInt("hud_osd_row_gap_dp", 2)
+            .apply()
+    }
+
+    fun resetOsdPositionFlags() {
+        prefs.edit()
+            .putBoolean("hud_osd_click_through", true)
+            .putBoolean("hud_bypass_cutout", true)
+            .putBoolean("hud_bypass_status_bar", true)
+            .apply()
+    }
+
+    fun resetFloatingSettings() {
+        prefs.edit()
+            .putString("hud_floating_engine", "standalone")
+            .putInt("hud_floating_max_windows", 4)
+            .putString("hud_floating_preset", "standard")
+            .putInt("hud_floating_w_pct", 70)
+            .putInt("hud_floating_h_pct", 65)
+            .putBoolean("hud_floating_toolbar", false)
+            .apply()
+    }
+
+    fun restoreOsdSnapshot(snapshot: HudPreferences) {
+        prefs.edit()
+            .putString("hud_osd_layout", snapshot.osdLayout)
+            .putString("hud_osd_color_scheme", snapshot.osdColorScheme)
+            .putString("hud_osd_graph_mode", snapshot.osdGraphMode)
+            .putBoolean("hud_osd_click_through", snapshot.osdClickThrough)
+            .putBoolean("hud_osd_tidy_grid", snapshot.osdTidyGrid)
+            .putBoolean("hud_osd_zero_chrome", snapshot.osdZeroChrome)
+            .putBoolean("hud_osd_show_fps", snapshot.osdShowFps)
+            .putFloat("hud_osd_scale", snapshot.osdScale.coerceIn(0.55f, 1.40f))
+            .putFloat("hud_osd_bg_opacity", snapshot.osdBgOpacity.coerceIn(0f, 0.90f))
+            .putFloat("hud_osd_text_opacity", snapshot.osdTextOpacity.coerceIn(0.35f, 1f))
+            .putInt("hud_osd_columns", snapshot.osdColumns.coerceIn(1, 4))
+            .putString("hud_osd_column_align", snapshot.osdColumnAlign)
+            .putString("hud_osd_label_mode", snapshot.osdLabelMode)
+            .putInt("hud_osd_column_gap_dp", snapshot.osdColumnGapDp.coerceIn(4, 20))
+            .putInt("hud_osd_row_gap_dp", snapshot.osdRowGapDp.coerceIn(0, 8))
+            .putBoolean("hud_osd_column_divider", snapshot.osdColumnDivider)
+            .putBoolean("hud_osd_row_divider", snapshot.osdRowDivider)
+            .putString("hud_osd_column_plan_csv", snapshot.osdColumnPlanCsv)
+            .putBoolean("hud_bypass_cutout", snapshot.osdBypassCutout)
+            .putBoolean("hud_bypass_status_bar", snapshot.osdBypassStatusBar)
+            .putFloat("hud_osd_x_land", snapshot.osdPosXLand.coerceIn(0f, 1f))
+            .putFloat("hud_osd_y_land", snapshot.osdPosYLand.coerceIn(0f, 1f))
+            .putFloat("hud_osd_x_port", snapshot.osdPosXPort.coerceIn(0f, 1f))
+            .putFloat("hud_osd_y_port", snapshot.osdPosYPort.coerceIn(0f, 1f))
+            .putBoolean("hud_dock_right", snapshot.dockRight)
+            .putFloat("hud_y_landscape_fraction", snapshot.handleYLandscapeFraction.coerceIn(0.05f, 0.95f))
+            .putFloat("hud_y_portrait_fraction", snapshot.handleYPortraitFraction.coerceIn(0.05f, 0.95f))
+            .putStringSet("mini_metrics_v1", snapshot.selected)
+            .apply()
+    }
+
     fun resetOsdPosition() {
         prefs.edit()
             .remove("hud_osd_x_land")
@@ -515,7 +634,11 @@ class HudPreferencesStore(context: Context) {
         selectedKeys: Set<String>,
         columns: Int = 2,
         columnAlign: String = "between",
-        labelMode: String = "short"
+        labelMode: String = "short",
+        columnDivider: Boolean = true,
+        rowDivider: Boolean = false,
+        columnGapDp: Int = 9,
+        rowGapDp: Int = 2
     ) {
         prefs.edit()
             .putString("hud_osd_layout", layout)
@@ -531,6 +654,10 @@ class HudPreferencesStore(context: Context) {
             .putInt("hud_osd_columns", columns.coerceIn(1, 4))
             .putString("hud_osd_column_align", columnAlign)
             .putString("hud_osd_label_mode", labelMode)
+            .putBoolean("hud_osd_column_divider", columnDivider)
+            .putBoolean("hud_osd_row_divider", rowDivider)
+            .putInt("hud_osd_column_gap_dp", columnGapDp.coerceIn(4, 20))
+            .putInt("hud_osd_row_gap_dp", rowGapDp.coerceIn(0, 8))
             .remove("hud_osd_column_plan_csv")
             .putStringSet("mini_metrics_v1", selectedKeys)
             .apply()
