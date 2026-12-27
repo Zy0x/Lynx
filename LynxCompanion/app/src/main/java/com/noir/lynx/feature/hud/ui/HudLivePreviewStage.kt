@@ -433,20 +433,42 @@ internal fun HudLivePreviewStage(
                     }
                 }
 
+                // Optional safe-area hint when notch or status-bar bypass is turned OFF
+                val insetStartPx = if (config.bypassCutout) 0 else with(density) { 14.dp.roundToPx() }
+                val insetTopPx = if (config.bypassStatusBar) 0 else with(density) { 14.dp.roundToPx() }
+                if (!config.bypassStatusBar) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(14.dp)
+                            .align(Alignment.TopCenter)
+                            .background(Color.Black.copy(alpha = 0.42f))
+                    )
+                }
+                if (!config.bypassCutout) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(14.dp)
+                            .align(Alignment.CenterStart)
+                            .background(Color.Black.copy(alpha = 0.36f))
+                    )
+                }
+
                 // THE REAL 1:1 RTSS OSD COMPOSABLE!
-                val maxX = (stageSize.width - osdSize.width).coerceAtLeast(0)
-                val maxY = (stageSize.height - osdSize.height).coerceAtLeast(0)
-                val posX = (maxX * osdFracX.coerceIn(0f, 1f)).roundToInt()
-                val posY = (maxY * osdFracY.coerceIn(0f, 1f)).roundToInt()
+                val usableW = (stageSize.width - insetStartPx - osdSize.width).coerceAtLeast(0)
+                val usableH = (stageSize.height - insetTopPx - osdSize.height).coerceAtLeast(0)
+                val posX = insetStartPx + (usableW * osdFracX.coerceIn(0f, 1f)).roundToInt()
+                val posY = insetTopPx + (usableH * osdFracY.coerceIn(0f, 1f)).roundToInt()
 
                 val dragMod = if (config.clickThrough) {
                     Modifier
                 } else {
-                    Modifier.pointerInput(stageSize, osdSize) {
+                    Modifier.pointerInput(stageSize, osdSize, insetStartPx, insetTopPx) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()
-                            if (maxX > 0) osdFracX = ((posX + dragAmount.x) / maxX.toFloat()).coerceIn(0f, 1f)
-                            if (maxY > 0) osdFracY = ((posY + dragAmount.y) / maxY.toFloat()).coerceIn(0f, 1f)
+                            if (usableW > 0) osdFracX = ((posX - insetStartPx + dragAmount.x) / usableW.toFloat()).coerceIn(0f, 1f)
+                            if (usableH > 0) osdFracY = ((posY - insetTopPx + dragAmount.y) / usableH.toFloat()).coerceIn(0f, 1f)
                         }
                     }
                 }
@@ -502,8 +524,8 @@ internal fun HudLivePreviewStage(
                     icon = Icons.Default.MyLocation,
                     onClick = {
                         if (osdFracX > 0.65f && osdFracY > 0.55f) {
-                            osdFracX = 0.03f
-                            osdFracY = 0.07f
+                            osdFracX = 0.015f
+                            osdFracY = 0.015f
                         } else {
                             osdFracX = 0.94f
                             osdFracY = 0.90f
@@ -568,7 +590,7 @@ private fun PreviewActionChip(
         shape = RoundedCornerShape(10.dp),
         color = colorScheme.surfaceContainerHigh,
         border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
-        modifier = modifier.heightIn(min = 38.dp)
+        modifier = modifier.heightIn(min = 44.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -613,7 +635,7 @@ private fun buildPreviewSnapshot(
             HudMetric.FPS.key to valid(fps.toDouble(), "FPS"),
             HudMetric.FPS_LOW.key to valid(low1.toDouble(), "FPS"),
             HudMetric.FRAME_TIME.key to valid(ft.toDouble(), "ms"),
-            HudMetric.FRAME_AVERAGE.key to valid((fps * 0.985f).toDouble(), "ms"),
+            HudMetric.FRAME_AVERAGE.key to valid((1000f / fps.coerceAtLeast(1f)).toDouble(), "ms"),
             HudMetric.DISPLAY_HZ.key to valid(120.0, "Hz"),
             HudMetric.CPU_LOAD.key to valid(cpu.toDouble(), "%"),
             HudMetric.CPU_CLOCK.key to valid((1200f + cpu * 10f).toDouble(), "MHz"),

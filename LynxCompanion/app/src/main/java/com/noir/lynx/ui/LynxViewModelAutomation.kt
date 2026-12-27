@@ -80,16 +80,16 @@ private fun safeStartService(context: Context, intent: android.content.Intent, f
     }
 
 
-    fun LynxViewModel.setHudMode(context: android.content.Context, mode: Int) {
-        val clamped = mode.coerceIn(0, 1)
+    fun LynxViewModel.setHudMode(context: android.content.Context, @Suppress("UNUSED_PARAMETER") mode: Int) {
+        // Classic mode (S1-S6) is retired; keep Edge Sidebar + Modular OSD active.
         context.getSharedPreferences("lynx_hud_prefs", android.content.Context.MODE_PRIVATE)
             .edit()
-            .putInt("hud_mode", clamped)
+            .putInt("hud_mode", 0)
             .apply()
-        _uiState.update { it.copy(hudMode = clamped) }
+        _uiState.update { it.copy(hudMode = 0) }
         val intent = android.content.Intent(context, com.noir.lynx.service.LynxFloatingHudService::class.java).apply {
             action = com.noir.lynx.service.LynxFloatingHudService.ACTION_SET_MODE
-            putExtra(com.noir.lynx.service.LynxFloatingHudService.EXTRA_MODE, clamped)
+            putExtra(com.noir.lynx.service.LynxFloatingHudService.EXTRA_MODE, 0)
         }
         if (com.noir.lynx.service.LynxFloatingHudService.isRunning) {
             safeStartService(context, intent)
@@ -115,8 +115,11 @@ private fun safeStartService(context: Context, intent: android.content.Intent, f
 
     fun LynxViewModel.syncHudPrefs(context: android.content.Context) {
         val prefs = context.getSharedPreferences("lynx_hud_prefs", android.content.Context.MODE_PRIVATE)
-        val style = prefs.getInt("hud_style", 1).coerceIn(1, 6)
-        val mode = prefs.getInt("hud_mode", 0).coerceIn(0, 1)
+        val style = 1
+        val mode = 0
+        if (prefs.getInt("hud_mode", 0) != 0) {
+            prefs.edit().putInt("hud_mode", 0).apply()
+        }
         val pin = prefs.getBoolean("pin_mini_fps", false)
         val feedbackStyle = com.noir.lynx.data.ModeFeedbackCatalog.normalizeStyle(
             prefs.getString("mode_feedback_style", com.noir.lynx.data.ModeFeedbackCatalog.STYLE_JEWEL_TOP)
@@ -170,18 +173,26 @@ private fun safeStartService(context: Context, intent: android.content.Intent, f
 
     fun LynxViewModel.setHudStyle(context: android.content.Context, style: Int) {
         val clamped = style.coerceIn(1, 6)
-        context.getSharedPreferences("lynx_hud_prefs", android.content.Context.MODE_PRIVATE)
-            .edit()
-            .putInt("hud_style", clamped)
-            .apply()
-        _uiState.update { it.copy(hudStyle = clamped) }
-        val intent = android.content.Intent(context, com.noir.lynx.service.LynxFloatingHudService::class.java).apply {
-            action = com.noir.lynx.service.LynxFloatingHudService.ACTION_SET_STYLE
-            putExtra(com.noir.lynx.service.LynxFloatingHudService.EXTRA_STYLE, clamped)
-        }
-        if (com.noir.lynx.service.LynxFloatingHudService.isRunning) {
-            safeStartService(context, intent)
-        }
+        val preset = com.noir.lynx.feature.hud.ui.HudOsdPolicy.presetSpec(
+            com.noir.lynx.feature.hud.ui.HudOsdPolicy.presetFromLegacyClassicStyle(clamped)
+        )
+        com.noir.lynx.feature.hud.data.HudPreferencesStore(context).applyOsdPreset(
+            layout = preset.layout.key,
+            colorScheme = preset.colorScheme.key,
+            graphMode = preset.graphMode.key,
+            clickThrough = preset.clickThrough,
+            tidyGrid = preset.tidyGrid,
+            zeroChrome = preset.zeroChrome,
+            showFps = preset.showFps,
+            scale = preset.scale,
+            bgOpacity = preset.bgOpacity,
+            textOpacity = preset.textOpacity,
+            selectedKeys = preset.selectedKeys,
+            columns = preset.columns,
+            columnAlign = preset.columnAlign.key,
+            labelMode = preset.labelMode.key
+        )
+        _uiState.update { it.copy(hudStyle = 1, hudMode = 0) }
     }
 
 

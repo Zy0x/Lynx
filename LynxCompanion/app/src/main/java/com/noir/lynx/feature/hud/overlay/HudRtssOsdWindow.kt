@@ -55,7 +55,9 @@ internal class HudRtssOsdWindow(
 ) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val rawPrefs = context.getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
-    private var bounds = readHudBadgeBounds(windows, null)
+    private var bypassCutout = rawPrefs.getBoolean("hud_bypass_cutout", true)
+    private var bypassStatusBar = rawPrefs.getBoolean("hud_bypass_status_bar", true)
+    private var bounds = readHudBadgeBounds(windows, null, bypassCutout, bypassStatusBar)
     private var landscape = bounds.frame.right - bounds.frame.left > bounds.frame.bottom - bounds.frame.top
     private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
@@ -66,11 +68,12 @@ internal class HudRtssOsdWindow(
     ).apply {
         title = "LynxRtssOsd"
         gravity = Gravity.TOP or Gravity.LEFT
-        if (Build.VERSION.SDK_INT >= 30) {
-            setFitInsetsTypes(0)
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        } else if (Build.VERSION.SDK_INT >= 28) {
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        applyFullscreenOverlayWindowFlags(this)
+    }
+
+    private val posPrefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (attached && key != null && (key.startsWith("hud_osd_x_") || key.startsWith("hud_osd_y_"))) {
+            host?.post { restorePosition() }
         }
     }
 
@@ -106,6 +109,7 @@ internal class HudRtssOsdWindow(
     private fun applyClickThrough(clickThrough: Boolean) {
         currentClickThrough = clickThrough
         params.flags = baseFlags(clickThrough)
+        applyFullscreenOverlayWindowFlags(params)
         val currentHost = host
         if (attached && currentHost != null) {
             runCatching { windows.updateViewLayout(currentHost, params) }
@@ -151,8 +155,8 @@ internal class HudRtssOsdWindow(
     }
 
     private fun restorePosition() {
-        val defaultX = 0.03f
-        val defaultY = if (landscape) 0.06f else 0.08f
+        val defaultX = 0.015f
+        val defaultY = if (landscape) 0.015f else 0.03f
         val pt = bounds.fromFractions(
             rawPrefs.getFloat(xKey(), defaultX),
             rawPrefs.getFloat(yKey(), defaultY),
@@ -176,7 +180,10 @@ internal class HudRtssOsdWindow(
         if (attached) return
         val initPrefs = preferencesStore.read()
         currentClickThrough = initPrefs.osdClickThrough
+        bypassCutout = initPrefs.osdBypassCutout
+        bypassStatusBar = initPrefs.osdBypassStatusBar
         params.flags = baseFlags(currentClickThrough)
+        applyFullscreenOverlayWindowFlags(params)
         val newHost = createHost().apply {
             setViewTreeLifecycleOwner(lifecycle)
             setViewTreeSavedStateRegistryOwner(savedState)
@@ -224,7 +231,7 @@ internal class HudRtssOsdWindow(
             updateBounds()
             insets
         }
-        bounds = readHudBadgeBounds(windows, null)
+        bounds = readHudBadgeBounds(windows, null, bypassCutout, bypassStatusBar)
         landscape = bounds.frame.right - bounds.frame.left > bounds.frame.bottom - bounds.frame.top
         restorePosition()
         runCatching {
@@ -251,18 +258,23 @@ internal class HudRtssOsdWindow(
     }
 
     init {
+        rawPrefs.registerOnSharedPreferenceChangeListener(posPrefListener)
         job = scope.launch {
             combine(
                 visible.distinctUntilChanged(),
                 preferencesStore.changes
             ) { shouldShow, prefs: HudPreferences ->
-                shouldShow to prefs.osdClickThrough
-            }.distinctUntilChanged().collect { (shouldShow, clickThrough) ->
+                Triple(shouldShow, prefs.osdClickThrough, prefs.osdBypassCutout to prefs.osdBypassStatusBar)
+            }.distinctUntilChanged().collect { (shouldShow, clickThrough, bypassPair) ->
+                val boundsModeChanged = bypassCutout != bypassPair.first || bypassStatusBar != bypassPair.second
+                bypassCutout = bypassPair.first
+                bypassStatusBar = bypassPair.second
                 if (shouldShow) {
                     if (!attached) {
                         attach()
-                    } else if (clickThrough != currentClickThrough) {
-                        applyClickThrough(clickThrough)
+                    } else {
+                        if (clickThrough != currentClickThrough) applyClickThrough(clickThrough)
+                        if (boundsModeChanged) updateBounds()
                     }
                 } else {
                     detach()
@@ -272,12 +284,13 @@ internal class HudRtssOsdWindow(
     }
 
     fun updateBounds() {
-        bounds = readHudBadgeBounds(windows, null)
+        bounds = readHudBadgeBounds(windows, null, bypassCutout, bypassStatusBar)
         landscape = bounds.frame.right - bounds.frame.left > bounds.frame.bottom - bounds.frame.top
         if (attached) restorePosition()
     }
 
     fun close() {
+        runCatching { rawPrefs.unregisterOnSharedPreferenceChangeListener(posPrefListener) }
         job.cancel()
         detach()
     }

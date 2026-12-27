@@ -121,7 +121,12 @@ class HudNotificationGlow(private val context: Context) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
                 PixelFormat.TRANSLUCENT
-            ).apply { gravity = edge; alpha = opacity; setTitle("Lynx notification glow") }
+            ).apply {
+                gravity = edge
+                alpha = opacity
+                setTitle("Lynx notification glow")
+                com.noir.lynx.feature.hud.overlay.applyFullscreenOverlayWindowFlags(this)
+            }
             runCatching { windows.addView(view, params); edges.add(view) }
             view.animate().alpha(1f).setDuration(180).withEndAction {
                 view.animate().alpha(0f).setStartDelay(500).setDuration(450).start()

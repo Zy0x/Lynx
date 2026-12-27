@@ -84,4 +84,57 @@ class HudOsdPolicyTest {
         assertFalse(spec.clickThrough)
         assertFalse(spec.zeroChrome)
     }
+
+    @Test fun resolveColumnsSupportsOneToFourColumnsAndCustomPlans() {
+        val base = HudOsdConfig()
+        assertEquals(1, HudOsdPolicy.resolveColumns(base.copy(columns = 1)).size)
+        assertEquals(10, HudOsdPolicy.resolveColumns(base.copy(columns = 1))[0].size)
+
+        val twoTidy = HudOsdPolicy.resolveColumns(base.copy(columns = 2, tidyGrid = true))
+        assertEquals(2, twoTidy.size)
+        assertEquals(listOf(HudMetric.FPS, HudMetric.FRAME_TIME, HudMetric.CPU_LOAD, HudMetric.GPU_LOAD, HudMetric.RAM_USED), twoTidy[0].map { it.metric })
+        assertEquals(listOf(HudMetric.FPS_LOW, HudMetric.SOC_TEMP, HudMetric.CPU_TEMP, HudMetric.GPU_CLOCK, HudMetric.BATTERY_POWER), twoTidy[1].map { it.metric })
+
+        val threeCols = HudOsdPolicy.resolveColumns(base.copy(columns = 3, tidyGrid = false))
+        assertEquals(3, threeCols.size)
+        assertEquals(10, threeCols.sumOf { it.size })
+
+        val fourCols = HudOsdPolicy.resolveColumns(base.copy(columns = 4, tidyGrid = false))
+        assertEquals(4, fourCols.size)
+        assertEquals(10, fourCols.sumOf { it.size })
+    }
+
+    @Test fun moveMetricAcrossAndWithinColumnsUpdatesPlanCleanly() {
+        val cfg = HudOsdConfig(columns = 2, tidyGrid = true)
+        val movedToCol2 = HudOsdPolicy.moveMetricToColumn(cfg, HudMetric.FPS.key, 1)
+        val colsAfterMove = HudOsdPolicy.resolveColumns(cfg.copy(columnPlanCsv = movedToCol2))
+        assertFalse(colsAfterMove[0].any { it.metric == HudMetric.FPS })
+        assertTrue(colsAfterMove[1].any { it.metric == HudMetric.FPS })
+
+        val movedUp = HudOsdPolicy.moveMetricInColumn(cfg.copy(columnPlanCsv = movedToCol2), HudMetric.FPS.key, -1)
+        val reordered = HudOsdPolicy.resolveColumns(cfg.copy(columnPlanCsv = movedUp))[1].map { it.metric }
+        assertEquals(HudMetric.FPS, reordered[reordered.indexOf(HudMetric.FPS)])
+        assertEquals(HudMetric.FPS, reordered[reordered.size - 2])
+
+        // Newly enabled metric lands automatically into the shortest column
+        val withExtra = cfg.copy(
+            columnPlanCsv = "fps,frame_time,cpu_load|fps_low",
+            selectedKeys = setOf(HudMetric.FPS.key, HudMetric.FRAME_TIME.key, HudMetric.CPU_LOAD.key, HudMetric.FPS_LOW.key, HudMetric.SOC_TEMP.key)
+        )
+        val resolvedExtra = HudOsdPolicy.resolveColumns(withExtra)
+        assertEquals(3, resolvedExtra[0].size)
+        assertEquals(listOf(HudMetric.FPS_LOW, HudMetric.SOC_TEMP), resolvedExtra[1].map { it.metric })
+    }
+
+    @Test fun labelModesAndLegacyClassicMigrationMapAccurately() {
+        val fps = HudOsdPolicy.specOf(HudMetric.FPS)
+        assertEquals("FPS", HudOsdPolicy.resolveLabelText(fps, HudOsdLabelMode.SHORT))
+        assertEquals("FPS Game", HudOsdPolicy.resolveLabelText(fps, HudOsdLabelMode.FULL))
+        assertEquals("", HudOsdPolicy.resolveLabelText(fps, HudOsdLabelMode.VALUE_ONLY))
+        assertEquals(HudOsdPreset.RTSS_FULL, HudOsdPolicy.presetFromLegacyClassicStyle(1))
+        assertEquals(HudOsdPreset.GHOST, HudOsdPolicy.presetFromLegacyClassicStyle(2))
+        assertEquals(HudOsdPreset.ESPORTS_MIN, HudOsdPolicy.presetFromLegacyClassicStyle(3))
+        assertEquals(HudOsdPreset.THERMAL_POWER, HudOsdPolicy.presetFromLegacyClassicStyle(4))
+        assertEquals(HudOsdPreset.GHOST, HudOsdPolicy.presetFromLegacyClassicStyle(6))
+    }
 }

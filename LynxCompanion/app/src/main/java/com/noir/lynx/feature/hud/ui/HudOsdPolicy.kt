@@ -36,6 +36,27 @@ enum class HudOsdGraphMode(val key: String) {
     }
 }
 
+enum class HudOsdColumnAlign(val key: String) {
+    BETWEEN("between"),
+    LEFT("left"),
+    RIGHT("right"),
+    STACKED("stacked");
+
+    companion object {
+        fun fromKey(key: String?): HudOsdColumnAlign = entries.firstOrNull { it.key == key } ?: BETWEEN
+    }
+}
+
+enum class HudOsdLabelMode(val key: String) {
+    SHORT("short"),
+    FULL("full"),
+    VALUE_ONLY("value");
+
+    companion object {
+        fun fromKey(key: String?): HudOsdLabelMode = entries.firstOrNull { it.key == key } ?: SHORT
+    }
+}
+
 enum class HudOsdCategory(val shortLabel: String, val colorArgb: Long) {
     FPS("FPS", 0xFF00F5A0),
     CPU("CPU", 0xFF38BDF8),
@@ -55,7 +76,8 @@ enum class HudOsdPreset(val key: String) {
 data class HudOsdMetricSpec(
     val metric: HudMetric,
     val tidyLabel: String,
-    val category: HudOsdCategory
+    val category: HudOsdCategory,
+    val fullLabel: String = tidyLabel
 )
 
 data class HudOsdConfig(
@@ -70,7 +92,17 @@ data class HudOsdConfig(
     val bgOpacity: Float = 0.0f,
     val textOpacity: Float = 0.94f,
     val selectedKeys: Set<String> = DEFAULT_RTSS_KEYS,
-    val orderCsv: String = ""
+    val orderCsv: String = "",
+    val columns: Int = 2,
+    val columnAlign: HudOsdColumnAlign = HudOsdColumnAlign.BETWEEN,
+    val labelMode: HudOsdLabelMode = HudOsdLabelMode.SHORT,
+    val columnGapDp: Int = 9,
+    val rowGapDp: Int = 2,
+    val columnDivider: Boolean = true,
+    val rowDivider: Boolean = false,
+    val columnPlanCsv: String = "",
+    val bypassCutout: Boolean = true,
+    val bypassStatusBar: Boolean = true
 ) {
     companion object {
         val DEFAULT_RTSS_KEYS: Set<String> = setOf(
@@ -98,7 +130,17 @@ data class HudOsdConfig(
             bgOpacity = prefs.osdBgOpacity.coerceIn(0.0f, 0.90f),
             textOpacity = prefs.osdTextOpacity.coerceIn(0.35f, 1.0f),
             selectedKeys = prefs.selected,
-            orderCsv = prefs.osdOrderCsv
+            orderCsv = prefs.osdOrderCsv,
+            columns = prefs.osdColumns.coerceIn(1, 4),
+            columnAlign = HudOsdColumnAlign.fromKey(prefs.osdColumnAlign),
+            labelMode = HudOsdLabelMode.fromKey(prefs.osdLabelMode),
+            columnGapDp = prefs.osdColumnGapDp.coerceIn(4, 20),
+            rowGapDp = prefs.osdRowGapDp.coerceIn(0, 8),
+            columnDivider = prefs.osdColumnDivider,
+            rowDivider = prefs.osdRowDivider,
+            columnPlanCsv = prefs.osdColumnPlanCsv,
+            bypassCutout = prefs.osdBypassCutout,
+            bypassStatusBar = prefs.osdBypassStatusBar
         )
     }
 }
@@ -115,7 +157,10 @@ data class HudOsdPresetSpec(
     val scale: Float,
     val bgOpacity: Float,
     val textOpacity: Float,
-    val selectedKeys: Set<String>
+    val selectedKeys: Set<String>,
+    val columns: Int = 2,
+    val columnAlign: HudOsdColumnAlign = HudOsdColumnAlign.BETWEEN,
+    val labelMode: HudOsdLabelMode = HudOsdLabelMode.SHORT
 )
 
 internal object HudOsdPolicy {
@@ -127,22 +172,22 @@ internal object HudOsdPolicy {
     const val COLOR_SLATE = 0xFFF1F5F9L
 
     val catalog: List<HudOsdMetricSpec> = listOf(
-        HudOsdMetricSpec(HudMetric.FPS, "FPS", HudOsdCategory.FPS),
-        HudOsdMetricSpec(HudMetric.FPS_LOW, "1%L", HudOsdCategory.FPS),
-        HudOsdMetricSpec(HudMetric.FRAME_TIME, "FT", HudOsdCategory.FPS),
-        HudOsdMetricSpec(HudMetric.FRAME_AVERAGE, "AVG", HudOsdCategory.FPS),
-        HudOsdMetricSpec(HudMetric.DISPLAY_HZ, "HZ", HudOsdCategory.FPS),
-        HudOsdMetricSpec(HudMetric.CPU_LOAD, "CPU", HudOsdCategory.CPU),
-        HudOsdMetricSpec(HudMetric.CPU_CLOCK, "C·CLK", HudOsdCategory.CPU),
-        HudOsdMetricSpec(HudMetric.CPU_TEMP, "CPU°", HudOsdCategory.CPU),
-        HudOsdMetricSpec(HudMetric.GPU_LOAD, "GPU", HudOsdCategory.GPU),
-        HudOsdMetricSpec(HudMetric.GPU_CLOCK, "CLK", HudOsdCategory.GPU),
-        HudOsdMetricSpec(HudMetric.GPU_TEMP, "GPU°", HudOsdCategory.GPU),
-        HudOsdMetricSpec(HudMetric.SOC_TEMP, "SoC", HudOsdCategory.TMP),
-        HudOsdMetricSpec(HudMetric.RAM_USED, "RAM", HudOsdCategory.MEM),
-        HudOsdMetricSpec(HudMetric.BATTERY_TEMP, "BAT°", HudOsdCategory.BAT),
-        HudOsdMetricSpec(HudMetric.BATTERY_CURRENT, "mA", HudOsdCategory.BAT),
-        HudOsdMetricSpec(HudMetric.BATTERY_POWER, "PWR", HudOsdCategory.BAT)
+        HudOsdMetricSpec(HudMetric.FPS, "FPS", HudOsdCategory.FPS, "FPS Game"),
+        HudOsdMetricSpec(HudMetric.FPS_LOW, "1%L", HudOsdCategory.FPS, "1% Low"),
+        HudOsdMetricSpec(HudMetric.FRAME_TIME, "FT", HudOsdCategory.FPS, "Frametime"),
+        HudOsdMetricSpec(HudMetric.FRAME_AVERAGE, "AVG", HudOsdCategory.FPS, "Rata FT"),
+        HudOsdMetricSpec(HudMetric.DISPLAY_HZ, "HZ", HudOsdCategory.FPS, "Refresh"),
+        HudOsdMetricSpec(HudMetric.CPU_LOAD, "CPU", HudOsdCategory.CPU, "CPU Load"),
+        HudOsdMetricSpec(HudMetric.CPU_CLOCK, "C·CLK", HudOsdCategory.CPU, "CPU Clk"),
+        HudOsdMetricSpec(HudMetric.CPU_TEMP, "CPU°", HudOsdCategory.CPU, "CPU Temp"),
+        HudOsdMetricSpec(HudMetric.GPU_LOAD, "GPU", HudOsdCategory.GPU, "GPU Load"),
+        HudOsdMetricSpec(HudMetric.GPU_CLOCK, "CLK", HudOsdCategory.GPU, "GPU Clk"),
+        HudOsdMetricSpec(HudMetric.GPU_TEMP, "GPU°", HudOsdCategory.GPU, "GPU Temp"),
+        HudOsdMetricSpec(HudMetric.SOC_TEMP, "SoC", HudOsdCategory.TMP, "SoC Temp"),
+        HudOsdMetricSpec(HudMetric.RAM_USED, "RAM", HudOsdCategory.MEM, "RAM Used"),
+        HudOsdMetricSpec(HudMetric.BATTERY_TEMP, "BAT°", HudOsdCategory.BAT, "Bat Temp"),
+        HudOsdMetricSpec(HudMetric.BATTERY_CURRENT, "mA", HudOsdCategory.BAT, "Arus Bat"),
+        HudOsdMetricSpec(HudMetric.BATTERY_POWER, "PWR", HudOsdCategory.BAT, "Daya Bat")
     )
 
     private val specByMetric: Map<HudMetric, HudOsdMetricSpec> = catalog.associateBy { it.metric }
@@ -211,6 +256,108 @@ internal object HudOsdPolicy {
         return ordered
     }
 
+    fun resolveLabelText(spec: HudOsdMetricSpec, mode: HudOsdLabelMode): String = when (mode) {
+        HudOsdLabelMode.SHORT -> spec.tidyLabel
+        HudOsdLabelMode.FULL -> spec.fullLabel
+        HudOsdLabelMode.VALUE_ONLY -> ""
+    }
+
+    /**
+     * Resolves active metrics into explicit column buckets (1..4 columns).
+     * Supports custom per-column plans (`col0|col1|col2|col3`), classic 5x2 semantic pairing,
+     * and balanced automatic column distribution.
+     */
+    fun resolveColumns(config: HudOsdConfig): List<List<HudOsdMetricSpec>> {
+        val active = activeSpecs(config)
+        val colCount = config.columns.coerceIn(1, 4)
+        if (active.isEmpty()) return List(colCount) { emptyList() }
+        if (colCount == 1) return listOf(active)
+
+        val activeByKey = active.associateBy { it.metric.key }
+        val planRaw = config.columnPlanCsv.trim()
+        if (planRaw.isNotEmpty()) {
+            val buckets = MutableList(colCount) { mutableListOf<HudOsdMetricSpec>() }
+            val placed = HashSet<String>()
+            planRaw.split('|').forEachIndexed { colIdx, segment ->
+                val targetCol = colIdx.coerceIn(0, colCount - 1)
+                segment.split(',').map { it.trim() }.filter { it.isNotEmpty() }.forEach { key ->
+                    val spec = activeByKey[key]
+                    if (spec != null && placed.add(key)) {
+                        buckets[targetCol].add(spec)
+                    }
+                }
+            }
+            // Place any newly enabled active metrics not yet in the saved plan into the shortest column.
+            for (spec in active) {
+                if (spec.metric.key !in placed) {
+                    val shortest = buckets.indices.minByOrNull { buckets[it].size } ?: 0
+                    buckets[shortest].add(spec)
+                }
+            }
+            return buckets.map { it.toList() }
+        }
+
+        if (colCount == 2 && config.tidyGrid && config.layout == HudOsdLayout.VERTICAL) {
+            val paired = arrangeTidyGridPairs(active)
+            val left = ArrayList<HudOsdMetricSpec>()
+            val right = ArrayList<HudOsdMetricSpec>()
+            paired.forEachIndexed { idx, spec ->
+                if (idx % 2 == 0) left.add(spec) else right.add(spec)
+            }
+            return listOf(left, right)
+        }
+
+        val buckets = MutableList(colCount) { mutableListOf<HudOsdMetricSpec>() }
+        active.forEachIndexed { idx, spec ->
+            buckets[idx % colCount].add(spec)
+        }
+        return buckets.map { it.toList() }
+    }
+
+    fun serializeColumnPlan(columns: List<List<HudOsdMetricSpec>>): String =
+        columns.joinToString("|") { col -> col.joinToString(",") { it.metric.key } }
+
+    fun moveMetricToColumn(config: HudOsdConfig, key: String, targetCol: Int): String {
+        val colCount = config.columns.coerceIn(1, 4)
+        val clampedCol = targetCol.coerceIn(0, colCount - 1)
+        val buckets = resolveColumns(config).map { it.toMutableList() }.toMutableList()
+        var found: HudOsdMetricSpec? = null
+        for (col in buckets) {
+            val idx = col.indexOfFirst { it.metric.key == key }
+            if (idx >= 0) {
+                found = col.removeAt(idx)
+                break
+            }
+        }
+        if (found != null) {
+            buckets[clampedCol].add(found)
+        }
+        return serializeColumnPlan(buckets)
+    }
+
+    fun moveMetricInColumn(config: HudOsdConfig, key: String, delta: Int): String {
+        val buckets = resolveColumns(config).map { it.toMutableList() }
+        for (col in buckets) {
+            val idx = col.indexOfFirst { it.metric.key == key }
+            if (idx >= 0) {
+                val target = (idx + delta).coerceIn(0, col.lastIndex)
+                if (target != idx) {
+                    val item = col.removeAt(idx)
+                    col.add(target, item)
+                }
+                break
+            }
+        }
+        return serializeColumnPlan(buckets)
+    }
+
+    fun presetFromLegacyClassicStyle(style: Int): HudOsdPreset = when (style) {
+        2, 5, 6 -> HudOsdPreset.GHOST
+        3 -> HudOsdPreset.ESPORTS_MIN
+        4 -> HudOsdPreset.THERMAL_POWER
+        else -> HudOsdPreset.RTSS_FULL
+    }
+
     fun presetSpec(preset: HudOsdPreset): HudOsdPresetSpec = when (preset) {
         HudOsdPreset.RTSS_FULL -> HudOsdPresetSpec(
             preset = preset,
@@ -224,7 +371,8 @@ internal object HudOsdPolicy {
             scale = 0.90f,
             bgOpacity = 0.0f,
             textOpacity = 0.94f,
-            selectedKeys = HudOsdConfig.DEFAULT_RTSS_KEYS
+            selectedKeys = HudOsdConfig.DEFAULT_RTSS_KEYS,
+            columns = 2
         )
         HudOsdPreset.ESPORTS_MIN -> HudOsdPresetSpec(
             preset = preset,
@@ -238,7 +386,8 @@ internal object HudOsdPolicy {
             scale = 0.85f,
             bgOpacity = 0.45f,
             textOpacity = 0.94f,
-            selectedKeys = setOf(HudMetric.FPS.key, HudMetric.FPS_LOW.key, HudMetric.FRAME_TIME.key)
+            selectedKeys = setOf(HudMetric.FPS.key, HudMetric.FPS_LOW.key, HudMetric.FRAME_TIME.key),
+            columns = 3
         )
         HudOsdPreset.THERMAL_POWER -> HudOsdPresetSpec(
             preset = preset,
@@ -261,7 +410,8 @@ internal object HudOsdPolicy {
                 HudMetric.BATTERY_POWER.key,
                 HudMetric.RAM_USED.key,
                 HudMetric.DISPLAY_HZ.key
-            )
+            ),
+            columns = 2
         )
         HudOsdPreset.GHOST -> HudOsdPresetSpec(
             preset = preset,
@@ -281,7 +431,8 @@ internal object HudOsdPolicy {
                 HudMetric.CPU_LOAD.key,
                 HudMetric.GPU_LOAD.key,
                 HudMetric.SOC_TEMP.key
-            )
+            ),
+            columns = 2
         )
     }
 

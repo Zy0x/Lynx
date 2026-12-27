@@ -213,26 +213,11 @@ fun TuningTabContent(
                                 }
 
                                 item(key = "hub_card_hud") {
-                                    val hudStyleName = when (uiState.hudStyle) {
-                                        1 -> "RTSS Pillar"
-                                        2 -> "Top Ribbon"
-                                        3 -> "Dual Esport"
-                                        4 -> "Quad Tiles"
-                                        5 -> "Steam Deck"
-                                        6 -> "Ghost Text"
-                                        else -> "RTSS Pillar"
-                                    }
-                                    val isDrawerMode = uiState.hudMode == 0
-                                    val detailPrimary = if (isDrawerMode) "Bilah Samping" else "Jendela Klasik"
-                                    val detailSecondary = if (isDrawerMode) {
-                                        if (uiState.hudPinMiniFps) "Mini FPS Tersemat" else "Laci Samping In-Game"
-                                    } else {
-                                        hudStyleName
-                                    }
+                                    val detailSecondary = if (uiState.hudPinMiniFps) "Monitor OSD Tersemat" else "Laci Samping In-Game"
                                     SubsystemCategoryCard(
                                         category = TuningCategory.HUD,
                                         badgeText = if (uiState.isGameHudActive) "Aktif" else "Nonaktif",
-                                        detailText1 = detailPrimary,
+                                        detailText1 = "Bilah Samping",
                                         detailText2 = detailSecondary,
                                         onClick = { onSelectedCategoryChange("hud") },
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)

@@ -84,7 +84,7 @@ internal fun HudMetricSelection(
                     MetricUiItem(HudMetric.FPS, "FPS Game", "FPS", Icons.Default.Speed, "119"),
                     MetricUiItem(HudMetric.FPS_LOW, "1% Low FPS", "1%L", Icons.Default.Analytics, "96"),
                     MetricUiItem(HudMetric.FRAME_TIME, "Frame Time", "FT", Icons.Default.Timer, "8.4ms"),
-                    MetricUiItem(HudMetric.FRAME_AVERAGE, "Rata-rata Frame", "AVG", Icons.Default.Timeline, "117"),
+                    MetricUiItem(HudMetric.FRAME_AVERAGE, "Rata-rata Frame", "AVG", Icons.Default.Timeline, "8.6ms"),
                     MetricUiItem(HudMetric.DISPLAY_HZ, "Refresh Layar", "HZ", Icons.Default.Smartphone, "120Hz")
                 )
             ),
@@ -137,7 +137,10 @@ internal fun HudMetricSelection(
             scale = p.scale,
             bgOpacity = p.bgOpacity,
             textOpacity = p.textOpacity,
-            selectedKeys = p.selectedKeys
+            selectedKeys = p.selectedKeys,
+            columns = p.columns,
+            columnAlign = p.columnAlign.key,
+            labelMode = p.labelMode.key
         )
     }
 
@@ -272,7 +275,10 @@ internal fun HudMetricSelection(
                     OsdOptionChip("Horizontal", osdConfig.layout == HudOsdLayout.HORIZONTAL, { store.setOsdLayout(HudOsdLayout.HORIZONTAL.key) }, Modifier.weight(1f))
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OsdOptionChip("Grid 2", osdConfig.layout == HudOsdLayout.GRID2, { store.setOsdLayout(HudOsdLayout.GRID2.key) }, Modifier.weight(1f))
+                    OsdOptionChip("Grid", osdConfig.layout == HudOsdLayout.GRID2, {
+                        store.setOsdLayout(HudOsdLayout.GRID2.key)
+                        if (osdConfig.columns < 2) store.setOsdColumns(2)
+                    }, Modifier.weight(1f))
                     OsdOptionChip("Minimal Pill", osdConfig.layout == HudOsdLayout.PILL, { store.setOsdLayout(HudOsdLayout.PILL.key) }, Modifier.weight(1f))
                 }
 
@@ -291,6 +297,16 @@ internal fun HudMetricSelection(
                 }
             }
         }
+
+        // 4b. Kustomisasi Kolom Mendalam (1-4 Kolom, Perataan, Label, Jarak, Isi Per Kolom)
+        OsdColumnCustomizationCard(config = osdConfig, store = store)
+
+        // 4c. Layar Penuh, Notch & Status Bar
+        OsdFullscreenNotchCard(
+            bypassCutout = osdConfig.bypassCutout,
+            bypassStatusBar = osdConfig.bypassStatusBar,
+            store = store
+        )
 
         // 5. Perilaku & Transparansi
         OsdSectionCard(title = "Perilaku & Transparansi") {
@@ -351,7 +367,7 @@ internal fun HudMetricSelection(
                     },
                     modifier = Modifier
                         .align(Alignment.End)
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 44.dp)
                 ) {
                     Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
@@ -566,7 +582,7 @@ internal fun HudMetricSelection(
                                                 if (prevIdx > 0) store.setOsdOrderCsv(HudOsdPolicy.moveKey(osdConfig.orderCsv, spec.metric.key, -1))
                                             },
                                             enabled = idx > 0,
-                                            modifier = Modifier.size(36.dp)
+                                            modifier = Modifier.size(44.dp)
                                         ) {
                                             Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Naik", modifier = Modifier.size(18.dp))
                                         }
@@ -576,7 +592,7 @@ internal fun HudMetricSelection(
                                                 if (curIdx in 0 until orderedAll.lastIndex) store.setOsdOrderCsv(HudOsdPolicy.moveKey(osdConfig.orderCsv, spec.metric.key, 1))
                                             },
                                             enabled = idx < activeSpecs.lastIndex,
-                                            modifier = Modifier.size(36.dp)
+                                            modifier = Modifier.size(44.dp)
                                         ) {
                                             Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Turun", modifier = Modifier.size(18.dp))
                                         }

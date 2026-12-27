@@ -78,7 +78,17 @@ data class HudPreferences(
     val osdScale: Float = 0.90f,
     val osdBgOpacity: Float = 0.0f,
     val osdTextOpacity: Float = 0.94f,
-    val osdOrderCsv: String = ""
+    val osdOrderCsv: String = "",
+    val osdColumns: Int = 2,
+    val osdColumnAlign: String = "between",
+    val osdLabelMode: String = "short",
+    val osdColumnGapDp: Int = 9,
+    val osdRowGapDp: Int = 2,
+    val osdColumnDivider: Boolean = true,
+    val osdRowDivider: Boolean = false,
+    val osdColumnPlanCsv: String = "",
+    val osdBypassCutout: Boolean = true,
+    val osdBypassStatusBar: Boolean = true
 )
 
 class HudPreferencesStore(context: Context) {
@@ -152,6 +162,16 @@ class HudPreferencesStore(context: Context) {
         val osdBgOpacity = prefs.getFloat("hud_osd_bg_opacity", 0.0f).coerceIn(0.0f, 0.90f)
         val osdTextOpacity = prefs.getFloat("hud_osd_text_opacity", 0.94f).coerceIn(0.35f, 1.0f)
         val osdOrderCsv = prefs.getString("hud_osd_order_csv", "") ?: ""
+        val osdColumns = prefs.getInt("hud_osd_columns", 2).coerceIn(1, 4)
+        val osdColumnAlign = prefs.getString("hud_osd_column_align", "between") ?: "between"
+        val osdLabelMode = prefs.getString("hud_osd_label_mode", "short") ?: "short"
+        val osdColumnGapDp = prefs.getInt("hud_osd_column_gap_dp", 9).coerceIn(4, 20)
+        val osdRowGapDp = prefs.getInt("hud_osd_row_gap_dp", 2).coerceIn(0, 8)
+        val osdColumnDivider = prefs.getBoolean("hud_osd_column_divider", true)
+        val osdRowDivider = prefs.getBoolean("hud_osd_row_divider", false)
+        val osdColumnPlanCsv = prefs.getString("hud_osd_column_plan_csv", "") ?: ""
+        val osdBypassCutout = prefs.getBoolean("hud_bypass_cutout", true)
+        val osdBypassStatusBar = prefs.getBoolean("hud_bypass_status_bar", true)
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom, autoSkipChoiceRank, autoPickupEnabled, autoPickupCollectAll,
@@ -163,7 +183,9 @@ class HudPreferencesStore(context: Context) {
             focusAutoSession, focusAutoLevel, focusBlockHeadsUp,
             awakeAutoSession, brightnessAutoSession, timerPresets,
             osdLayout, osdColorScheme, osdGraphMode, osdClickThrough, osdTidyGrid,
-            osdZeroChrome, osdShowFps, osdScale, osdBgOpacity, osdTextOpacity, osdOrderCsv
+            osdZeroChrome, osdShowFps, osdScale, osdBgOpacity, osdTextOpacity, osdOrderCsv,
+            osdColumns, osdColumnAlign, osdLabelMode, osdColumnGapDp, osdRowGapDp,
+            osdColumnDivider, osdRowDivider, osdColumnPlanCsv, osdBypassCutout, osdBypassStatusBar
         )
     }
 
@@ -426,6 +448,50 @@ class HudPreferencesStore(context: Context) {
         prefs.edit().putString("hud_osd_order_csv", csv).apply()
     }
 
+    fun setOsdColumns(columns: Int) {
+        prefs.edit().putInt("hud_osd_columns", columns.coerceIn(1, 4)).apply()
+    }
+
+    fun setOsdColumnAlign(align: String) {
+        prefs.edit().putString("hud_osd_column_align", align).apply()
+    }
+
+    fun setOsdLabelMode(mode: String) {
+        prefs.edit().putString("hud_osd_label_mode", mode).apply()
+    }
+
+    fun setOsdColumnGapDp(gapDp: Int) {
+        prefs.edit().putInt("hud_osd_column_gap_dp", gapDp.coerceIn(4, 20)).apply()
+    }
+
+    fun setOsdRowGapDp(gapDp: Int) {
+        prefs.edit().putInt("hud_osd_row_gap_dp", gapDp.coerceIn(0, 8)).apply()
+    }
+
+    fun setOsdColumnDivider(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_osd_column_divider", enabled).apply()
+    }
+
+    fun setOsdRowDivider(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_osd_row_divider", enabled).apply()
+    }
+
+    fun setOsdColumnPlanCsv(planCsv: String) {
+        prefs.edit().putString("hud_osd_column_plan_csv", planCsv).apply()
+    }
+
+    fun resetOsdColumnPlan() {
+        prefs.edit().remove("hud_osd_column_plan_csv").apply()
+    }
+
+    fun setBypassCutout(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_bypass_cutout", enabled).apply()
+    }
+
+    fun setBypassStatusBar(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_bypass_status_bar", enabled).apply()
+    }
+
     fun resetOsdPosition() {
         prefs.edit()
             .remove("hud_osd_x_land")
@@ -446,7 +512,10 @@ class HudPreferencesStore(context: Context) {
         scale: Float,
         bgOpacity: Float,
         textOpacity: Float,
-        selectedKeys: Set<String>
+        selectedKeys: Set<String>,
+        columns: Int = 2,
+        columnAlign: String = "between",
+        labelMode: String = "short"
     ) {
         prefs.edit()
             .putString("hud_osd_layout", layout)
@@ -459,6 +528,10 @@ class HudPreferencesStore(context: Context) {
             .putFloat("hud_osd_scale", scale.coerceIn(0.55f, 1.40f))
             .putFloat("hud_osd_bg_opacity", bgOpacity.coerceIn(0.0f, 0.90f))
             .putFloat("hud_osd_text_opacity", textOpacity.coerceIn(0.35f, 1.0f))
+            .putInt("hud_osd_columns", columns.coerceIn(1, 4))
+            .putString("hud_osd_column_align", columnAlign)
+            .putString("hud_osd_label_mode", labelMode)
+            .remove("hud_osd_column_plan_csv")
             .putStringSet("mini_metrics_v1", selectedKeys)
             .apply()
     }

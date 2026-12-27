@@ -326,9 +326,7 @@ fun ToolsTabContent(
                                     viewModel = viewModel,
                                     onOpenOverlay = {
                                         try {
-                                            val intent = android.content.Intent(context, com.noir.lynx.service.LynxFloatingHudService::class.java).apply {
-                                                putExtra(com.noir.lynx.service.LynxFloatingHudService.EXTRA_STYLE, 1)
-                                            }
+                                            val intent = android.content.Intent(context, com.noir.lynx.service.LynxFloatingHudService::class.java)
                                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                                                 context.startForegroundService(intent)
                                             } else {

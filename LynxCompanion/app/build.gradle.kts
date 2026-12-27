@@ -17,8 +17,8 @@ val bundledLynxdRev = if (modulePropFile.exists()) {
 val moduleId = if (modulePropFile.exists()) {
     modulePropFile.readLines().firstOrNull { it.startsWith("id=") }?.substringAfter("=")?.trim() ?: "Lynx"
 } else "Lynx"
-val companionVersionCode = 20261679
-val companionVersionName = "3.4.233"
+val companionVersionCode = 20261680
+val companionVersionName = "3.4.234"
 
 fun sha256HexFile(f: java.io.File): String {
     val md = MessageDigest.getInstance("SHA-256")

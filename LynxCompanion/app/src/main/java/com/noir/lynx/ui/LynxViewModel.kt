@@ -1251,12 +1251,10 @@ class LynxViewModel : ViewModel() {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             when (key) {
                 "hud_mode" -> {
-                    val mode = prefs.getInt("hud_mode", 0).coerceIn(0, 1)
-                    _uiState.update { if (it.hudMode == mode) it else it.copy(hudMode = mode) }
+                    _uiState.update { if (it.hudMode == 0) it else it.copy(hudMode = 0) }
                 }
                 "hud_style" -> {
-                    val style = prefs.getInt("hud_style", 1).coerceIn(1, 6)
-                    _uiState.update { if (it.hudStyle == style) it else it.copy(hudStyle = style) }
+                    _uiState.update { if (it.hudStyle == 1) it else it.copy(hudStyle = 1) }
                 }
                 "pin_mini_fps" -> {
                     val pin = prefs.getBoolean("pin_mini_fps", false)

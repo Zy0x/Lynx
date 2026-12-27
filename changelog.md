@@ -1,3 +1,19 @@
+# Lynx [Fullscreen Cutout/StatusBar Bypass, Deep OSD Columns & Classic Mode Retirement] 7.0.0-RC648 / Companion v3.4.234
+Released on: 2026-12-27 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.234` (`versionCode: 20261680`)
+
+### Perbaikan & Optimasi Terbaru
+- **Bypass Fullscreen, Notch / Kamera, & Status Bar (100% Edge-to-Edge)**:
+  - Memperbaiki `LynxFloatingHudService` yang sebelumnya tidak menerapkan `layoutInDisplayCutoutMode` serta memperbaiki `HudDisplayBounds.kt` agar tidak lagi memaksa margin `getInsetsIgnoringVisibility(systemBars() | displayCutout())` pada mode fullscreen.
+  - Bilah samping (termasuk handle & panel terbuka) dan **Monitor OSD** kini menempel rapat hingga tepi fisik layar (`x = 0`, `y = 0`) baik portrait maupun landscape. Memperbaiki kalkulasi tinggi panel sidebar saat `MODE_STABILIZED` (`effHudDensity()`) agar panel landscape mengisi penuh `100%` tinggi layar tanpa celah bawah. Tersedia sakelar **Tembus Area Notch / Kamera** & **Tembus Status Bar** (keduanya aktif secara default) dan `applyFullscreenOverlayWindowFlags` terpadu untuk semua window overlay (`LynxFloatingHud`, `LynxRtssOsd`, `LynxAutoSkipBadge`, `HudNotificationGlow`).
+  - Memperbaiki `Reset Posisi OSD` agar langsung memindahkan overlay yang sedang aktif, serta menambahkan sinkronisasi instan posisi **Tepi Kiri / Tepi Kanan** bilah samping.
+- **Kustomisasi Kolom Monitor OSD Mendalam (`HudOsdColumnEditor.kt`, `HudOsdPolicy.kt`, `HudRtssOsdContent.kt`)**:
+  - Mendukung `1–4` kolom, perataan sel (*Terpisah / Kiri / Kanan / Bertumpuk*), gaya label (*Ringkas / Lengkap / Angka*), garis pemisah kolom & baris, slider jarak antar kolom/baris, serta editor pemindahan & pengurutan metrik per kolom (`K1–K4`, `↑/↓`).
+  - Menambahkan halo bayangan lembut pada mode transparan agar angka tetap tajam di langit terang.
+  - Memperbaiki satuan `FRAME_AVERAGE` pada preview live (`1000/fps` ms) dan menambahkan visualisasi batas notch/status bar saat mode bypass dimatikan.
+- **Penghapusan Mode Klasik (`S1–S6`)**:
+  - Menghapus UI & berkas `FloatingHudContent.kt`, `HudLayoutStyles.kt`, `HudDeckAndTelemetryStyles.kt`, `HudNumber.kt`, `HudUiTokens.kt` serta memigrasikan preferensi lama `hud_mode=1` / `hud_style=1..6` otomatis ke preset Monitor OSD Modular yang setara.
+
 # Lynx [Default Charging Limit 100% & Internal Staging Guardrails] 7.0.0-RC648
 Released on: 2026-12-27 *(Internal staging build — UI/UX polish pending before public ZIP release)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked (SHA-256: `cf44d0f11378cc46197771b27d5a6038a6eab662ea6fae3fad373cab04112988`) | `LynxCompanion v3.4.233` (`versionCode: 20261679`, `12,144,083 B`, SHA-256: `08f248f3f38b34fb0aefcfd246ce0fe73805c62247eb7e51e6ee0c53771579e7`)

@@ -34,7 +34,9 @@ internal class HudAutoSkipWindow(
 ) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val preferences = context.getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
-    private var bounds = readHudBadgeBounds(windows, null)
+    private fun bypassCutout(): Boolean = preferences.getBoolean("hud_bypass_cutout", true)
+    private fun bypassStatusBar(): Boolean = preferences.getBoolean("hud_bypass_status_bar", true)
+    private var bounds = readHudBadgeBounds(windows, null, bypassCutout(), bypassStatusBar())
     private var landscape = bounds.frame.right - bounds.frame.left > bounds.frame.bottom - bounds.frame.top
     private val alignment = MutableStateFlow(HudBadgePoint(0, 0, 0f, 0f))
     private val params = WindowManager.LayoutParams(
@@ -46,10 +48,7 @@ internal class HudAutoSkipWindow(
         PixelFormat.TRANSLUCENT
     ).apply {
         title = "LynxAutoSkipBadge"; gravity = Gravity.TOP or Gravity.LEFT
-        if (Build.VERSION.SDK_INT >= 30) {
-            setFitInsetsTypes(0)
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        } else if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        applyFullscreenOverlayWindowFlags(this)
     }
     private var downX = 0f; private var downY = 0f; private var downUptimeMs = 0L
     private var startX = 0; private var startY = 0; private var dragging = false
@@ -58,8 +57,12 @@ internal class HudAutoSkipWindow(
     private var attached = false
     private val visibilityJob: Job
     private val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key != null && key.startsWith("autoskip_") && attached) {
-            host?.post { restore() }
+        if (key != null && attached) {
+            if (key == "hud_bypass_cutout" || key == "hud_bypass_status_bar") {
+                host?.post { updateBounds() }
+            } else if (key.startsWith("autoskip_")) {
+                host?.post { restore() }
+            }
         }
     }
 
@@ -124,7 +127,7 @@ internal class HudAutoSkipWindow(
             if (r - l != oldR - oldL || b - t != oldB - oldT) restore() else publishBounds()
         }
         newHost.setOnApplyWindowInsetsListener { _, insets -> updateBounds(); insets }
-        bounds = readHudBadgeBounds(windows, null)
+        bounds = readHudBadgeBounds(windows, null, bypassCutout(), bypassStatusBar())
         landscape = bounds.frame.right - bounds.frame.left > bounds.frame.bottom - bounds.frame.top
         restore()
         runCatching {
@@ -192,7 +195,7 @@ internal class HudAutoSkipWindow(
         publishBounds()
     }
     fun updateBounds() {
-        val next = readHudBadgeBounds(windows, host?.rootWindowInsets)
+        val next = readHudBadgeBounds(windows, host?.rootWindowInsets, bypassCutout(), bypassStatusBar())
         val nextLandscape = next.frame.right - next.frame.left > next.frame.bottom - next.frame.top
         val rotated = nextLandscape != landscape
         bounds = next; landscape = nextLandscape
