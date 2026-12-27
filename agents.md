@@ -23,6 +23,14 @@ Untuk menjaga kompatibilitas ekosistem OTA update, riwayat modul, dan transparan
   - Nomor Release Candidate (`RC`) berjalan secara kontinu, berurutan, dan diizinkan melampaui angka 1000 (`RC1000+`).
   - **Dilarang Keras** menaikkan versi basis dari V7 ke V8 tanpa perintah eksplisit dan tertulis langsung dari pengguna.
 
+### 1.3 🔒 LOCKED PRODUCTION INVARIANTS (ANTI-REGRESSION — WAJIB DIPERTAHANKAN SEMUA CHAT & AGENT)
+> [!CAUTION]
+> **Aturan Mutlak untuk Seluruh Chat Baru maupun Chat Lama**: Jangan pernah me-revert atau mengubah invarian produksi yang sudah terverifikasi live di bawah ini saat melakukan refactor, perbaikan UI/UX, atau eksperimen di chat lain. Build APK (`tools/build_apk.ps1`) & unit test secara otomatis menolak pelanggaran.
+- **Charging Thermal Taper (`7.0.0-RC647`, commit `900e0e1f`)**: Pada perangkat dengan kurva Hyper kernel native (`/proc/lynx/hyper_charge`), `lynxd` (`native/lynxd/src/hardware/charging.rs`) **WAJIB** mendelegasikan tapering 2:1 Direct Charge `<= 55.9°C` ke kernel `pca_dv2_algo.c` (`R1.177` 61-min curve) baik Screen OFF maupun Screen ON (`has_native_kernel_hyper_thermal` + `evaluate_hyper_screen_on_thermal_cap_ex`), bertindak hanya sebagai jaring darurat `>= 56°C`/`>= 58°C`. **DILARANG** mengembalikan *cliff-drop* `hyper_charge=0` pada `44°C/45°C`. Perangkat non-Hyper/universal wajib mempertahankan tangga halus 4-tingkat (`evaluate_universal_thermal_cap_ma_ex`: `75% → 55% → 1200 → 600 mA` + hysteresis).
+- **Default Batas Charging `100%` (`7.0.0-RC648`, commit `08eb2e80`)**: Default `max_battery_percent` dan `high_current_target_percent` **WAJIB `100`** di `config.json`, `config_store.rs`, `LynxModels.kt`, `LynxStateParser.kt`, `LynxAppStateRepository.kt`, `ProfileGrid.kt`, dan `webroot/app.js` (biarkan pengguna membatasi sendiri jika perlu — **jangan kembalikan ke `80`/`85`**).
+- **Gaming / GPU / Audio / Hotcache (`7.0.0-RC646`, commit `2be7e9ca`)**: Pertahankan `AudioOut_D SCHED_FIFO prio=1`, pin `UnityMain=CPU6`, `UnityGfxDeviceW=CPU7`, `UnityMultiRende`/`mali-cmar-backe` pada `CPU 0–5 ni=-10`, `js_scheduling_period=100`, `extfrag_threshold=750`, preservasi vendor EGL blobcache `>= 192 MB` di `system.rs`, `core/ufs_hotcache.sh` bersih tanpa korupsi owner `1023:1023`, dan jangan memaksa `debug.sf.latch_unsignaled=1` saat `auto_latch_unsignaled=1`.
+- **Isolasi Kerja UI/UX**: Saat memperbaiki desain/interface di `LynxCompanion/` atau `webroot/`, **DILARANG** menyentuh `native/lynxd/src/hardware/charging.rs`, `native/lynxd/src/state/config_store.rs`, `native/lynxd/src/subsystems/game.rs`, `native/lynxd/src/subsystems/system.rs`, `core/ufs_hotcache.sh`, atau mengubah default `100` tanpa instruksi eksplisit tertulis dari pengguna.
+
 ---
 
 ## 🏛️ 2. Cetak Biru Arsitektur Direktori (Codebase Hierarchy)
