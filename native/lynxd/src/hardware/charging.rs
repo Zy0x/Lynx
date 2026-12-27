@@ -2363,7 +2363,13 @@ impl ChargingRegulator {
         let real_dc_now = Self::read_real_battery_temp_dc();
         let thermal_guard_active = Path::new("/dev/lynx_charging_guard").exists()
             || Path::new("/dev/lynx_thermal_taper").exists()
-            || (cfg.emergency_temp_guard_enabled && real_dc_now >= 450);
+            || (cfg.emergency_temp_guard_enabled
+                && real_dc_now
+                    >= Self::thermal_guard_threshold_dc(
+                        cfg.temp_cutoff_c,
+                        is_hyper,
+                        Self::has_native_kernel_hyper_thermal(),
+                    ));
         let cold_guard_active = !is_hyper && real_dc_now > 0 && real_dc_now < 150;
         let game_guard_busy = GAME_CHARGING_CONTEXT.load(Ordering::Acquire)
             || GAME_GUARD_LAYER.load(Ordering::Relaxed) != 0;
@@ -2753,33 +2759,100 @@ impl ChargingRegulator {
         !cfg_bypass_enabled && kernel_full_latched && cur_cap >= 98
     }
 
-    /// Engages a gentle 2000mA regulated comfort step-down while Screen is ON (non-gaming)
-    /// in Hyper mode if real battery temperature reaches >= 44.0°C, preventing PCB/AP heat
-    /// from causing MTK `PPM_POLICY_THERMAL` to throttle Big Cores down to ~1169 MHz.
-    /// Releases once cooled <= 41.0°C (or immediately when screen turns OFF for full 33W).
+    pub(crate) fn has_native_kernel_hyper_thermal() -> bool {
+        Path::new(LYNX_KERNEL_HYPER_CHARGE_NODE).exists()
+    }
+
+    pub(crate) fn parse_cap_ma_marker(raw: Option<&str>) -> Option<u32> {
+        let s = raw?;
+        for tok in s.split_whitespace() {
+            if let Some(val) = tok.strip_prefix("cap_ma=") {
+                if let Ok(ma) = val.parse::<u32>() {
+                    return Some(ma);
+                }
+            }
+        }
+        None
+    }
+
+    pub(crate) fn thermal_guard_threshold_dc(
+        temp_cutoff_c: i32,
+        is_hyper: bool,
+        has_kernel_hyper: bool,
+    ) -> i64 {
+        if is_hyper && has_kernel_hyper {
+            560
+        } else {
+            (temp_cutoff_c.clamp(38, 50) as i64) * 10
+        }
+    }
+
+    pub(crate) fn evaluate_universal_thermal_cap_ma_ex(
+        real_dc: i64,
+        temp_cutoff_c: i32,
+        base_ceiling_ma: u32,
+        is_hyper: bool,
+        has_kernel_hyper: bool,
+        was_emergency_latched: bool,
+        prev_taper_cap_ma: Option<u32>,
+    ) -> Option<(u32, bool)> {
+        // Ignore missing/invalid sensors so a broken read never locks charging at 500 mA.
+        if real_dc <= 0 || real_dc > 1200 {
+            return None;
+        }
+        // Native kernel Hyper engine owns <= 55.9C smooth 2:1 Direct Charge taper;
+        // lynxd acts only as a hard emergency safety net at >= 56.0C.
+        if is_hyper && has_kernel_hyper {
+            if real_dc >= 580 || (was_emergency_latched && real_dc > 540) {
+                return Some((500, true));
+            }
+            if real_dc >= 560 || (was_emergency_latched && real_dc > 520) {
+                return Some((1500, true));
+            }
+            return None;
+        }
+        let cutoff_dc = (temp_cutoff_c.clamp(38, 50) as i64) * 10;
+        let emerg_dc = (cutoff_dc + 60).max(510).min(560);
+        let ceiling = base_ceiling_ma.clamp(2000, 12000) as u64;
+        let tier1_ma = ((ceiling * 75) / 100).clamp(2200, 4200).min(ceiling) as u32;
+        let tier2_ma = ((ceiling * 55) / 100).clamp(1600, 3200).min(tier1_ma as u64) as u32;
+        let tier3_ma = 1200u32.min(tier2_ma);
+        let prev_is_t3 = prev_taper_cap_ma.map(|c| c <= tier3_ma).unwrap_or(false);
+        let prev_is_t2 = prev_taper_cap_ma.map(|c| c <= tier2_ma).unwrap_or(false);
+        let prev_is_t1 = prev_taper_cap_ma.is_some();
+        if real_dc >= emerg_dc || (was_emergency_latched && real_dc > emerg_dc - 35) {
+            return Some((600, true));
+        }
+        if real_dc >= cutoff_dc + 40 || (prev_is_t3 && real_dc > cutoff_dc + 25) {
+            return Some((tier3_ma, false));
+        }
+        if real_dc >= cutoff_dc + 20 || (prev_is_t2 && real_dc > cutoff_dc + 5) {
+            return Some((tier2_ma, false));
+        }
+        if real_dc >= cutoff_dc || (prev_is_t1 && real_dc > cutoff_dc - 15) {
+            return Some((tier1_ma, false));
+        }
+        None
+    }
+
+    /// Engages a gentle regulated comfort step-down while Screen is ON (non-gaming)
+    /// in Hyper mode on universal devices without native kernel Hyper thermal control.
+    #[allow(dead_code)]
     pub(crate) fn evaluate_universal_thermal_cap_ma_with_cutoff(
         real_dc: i64,
         temp_cutoff_c: i32,
         was_emergency_latched: bool,
         was_taper_latched: bool,
     ) -> Option<(u32, bool)> {
-        // Ignore missing/invalid sensors so a broken read never locks charging at 500 mA.
-        if real_dc <= 0 || real_dc > 1200 {
-            return None;
-        }
-        let cutoff_dc = (temp_cutoff_c.clamp(38, 50) as i64) * 10;
-        let step2_dc = cutoff_dc + 30;
-        let emerg_dc = (cutoff_dc + 60).max(510).min(560);
-        if real_dc >= emerg_dc || (was_emergency_latched && real_dc > emerg_dc - 40) {
-            return Some((500, true));
-        }
-        if real_dc >= step2_dc || (was_taper_latched && real_dc > step2_dc - 30) {
-            return Some((1000, false));
-        }
-        if real_dc >= cutoff_dc || (was_taper_latched && real_dc > cutoff_dc - 25) {
-            return Some((1500, false));
-        }
-        None
+        Self::evaluate_universal_thermal_cap_ma_ex(
+            real_dc,
+            temp_cutoff_c,
+            6000,
+            false,
+            false,
+            was_emergency_latched,
+            if was_taper_latched { Some(4200) } else { None },
+        )
     }
 
     #[cfg(test)]
@@ -2796,6 +2869,28 @@ impl ChargingRegulator {
         )
     }
 
+    pub(crate) fn evaluate_hyper_screen_on_thermal_cap_ex(
+        is_hyper: bool,
+        screen_on: bool,
+        in_game: bool,
+        has_kernel_hyper: bool,
+        real_dc: i64,
+        prev_cap_ma: Option<u32>,
+    ) -> Option<u32> {
+        if !is_hyper || !screen_on || in_game || has_kernel_hyper {
+            return None;
+        }
+        let prev_is_t2 = prev_cap_ma.map(|c| c <= 2200).unwrap_or(false);
+        if real_dc >= 470 || (prev_is_t2 && real_dc > 450) {
+            Some(2200)
+        } else if real_dc >= 450 || (prev_cap_ma.is_some() && real_dc > 430) {
+            Some(3000)
+        } else {
+            None
+        }
+    }
+
+    #[allow(dead_code)]
     pub(crate) fn evaluate_hyper_screen_on_thermal_cap(
         is_hyper: bool,
         screen_on: bool,
@@ -2803,14 +2898,14 @@ impl ChargingRegulator {
         real_dc: i64,
         was_latched: bool,
     ) -> Option<u32> {
-        if !is_hyper || !screen_on || in_game {
-            return None;
-        }
-        if real_dc >= 440 || (was_latched && real_dc > 410) {
-            Some(2000)
-        } else {
-            None
-        }
+        Self::evaluate_hyper_screen_on_thermal_cap_ex(
+            is_hyper,
+            screen_on,
+            in_game,
+            false,
+            real_dc,
+            if was_latched { Some(3000) } else { None },
+        )
     }
 
     /// Engages `/proc/lynx/bypass_charging = "1"` directly with brownout guard and kernel error checking.
@@ -5785,14 +5880,27 @@ impl ChargingRegulator {
         if cfg.emergency_temp_guard_enabled && !cfg.bypass_enabled {
             let is_emergency_latched = Path::new("/dev/lynx_charging_guard").exists();
             let is_taper_latched = Path::new("/dev/lynx_thermal_taper").exists();
-            if let Some((cap_ma, is_emergency)) = Self::evaluate_universal_thermal_cap_ma_with_cutoff(
+            let has_kernel_hyper = Self::has_native_kernel_hyper_thermal();
+            let base_ceiling_ma = if cfg.limit_current_ma >= 2000 {
+                (cfg.limit_current_ma as u32).min(12000)
+            } else {
+                Self::probe_hardware_ceiling_ma()
+            };
+            let prev_taper_cap =
+                Self::parse_cap_ma_marker(Self::read_node("/dev/lynx_thermal_taper").as_deref());
+            if let Some((cap_ma, is_emergency)) = Self::evaluate_universal_thermal_cap_ma_ex(
                 real_dc,
                 cfg.temp_cutoff_c,
+                base_ceiling_ma,
+                is_hyper,
+                has_kernel_hyper,
                 is_emergency_latched,
-                is_taper_latched,
+                prev_taper_cap,
             ) {
                 let _ = fs::remove_file("/dev/lynx_extreme_charging");
-                Self::write_node(LYNX_KERNEL_HYPER_CHARGE_NODE, "0");
+                if is_emergency || cap_ma < 3500 {
+                    Self::write_node(LYNX_KERNEL_HYPER_CHARGE_NODE, "0");
+                }
                 if is_emergency {
                     let _ = fs::write(
                         "/dev/lynx_charging_guard",
@@ -6090,12 +6198,15 @@ impl ChargingRegulator {
             .unwrap_or(false);
         let in_game = GAME_CHARGING_CONTEXT.load(Ordering::Acquire);
         let was_warm_cap = Path::new("/dev/lynx_hyper_warm_cap").exists();
-        if let Some(cap_ma) = Self::evaluate_hyper_screen_on_thermal_cap(
+        let prev_warm_cap =
+            Self::parse_cap_ma_marker(Self::read_node("/dev/lynx_hyper_warm_cap").as_deref());
+        if let Some(cap_ma) = Self::evaluate_hyper_screen_on_thermal_cap_ex(
             is_hyper,
             screen_on,
             in_game,
+            Self::has_native_kernel_hyper_thermal(),
             real_dc,
-            was_warm_cap,
+            prev_warm_cap,
         ) {
             let _ = fs::write(
                 "/dev/lynx_hyper_warm_cap",
@@ -7232,7 +7343,13 @@ impl ChargingRegulator {
         let is_night_tick = cfg.night_sleep_guard_enabled && (cur_hour_tick >= 23 || cur_hour_tick < 6);
         let is_thermal_taper_tick = Path::new("/dev/lynx_charging_guard").exists()
             || Path::new("/dev/lynx_thermal_taper").exists()
-            || (cfg.emergency_temp_guard_enabled && real_dc_tick >= 450);
+            || (cfg.emergency_temp_guard_enabled
+                && real_dc_tick
+                    >= Self::thermal_guard_threshold_dc(
+                        cfg.temp_cutoff_c,
+                        is_hyper,
+                        Self::has_native_kernel_hyper_thermal(),
+                    ));
         let is_cold_guard_tick = !is_hyper && real_dc_tick > 0 && real_dc_tick < 150;
         let is_game_tick = GAME_CHARGING_CONTEXT.load(Ordering::Acquire)
             || GAME_GUARD_LAYER.load(Ordering::Relaxed) != 0;
@@ -8466,19 +8583,24 @@ mod tests {
 
     #[test]
     fn test_hyper_screen_on_thermal_comfort_cap() {
-        // Inactive when not hyper, screen is OFF, or inside a game (handled by Gaming Charge Guard)
-        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(false, true, false, 460, false), None);
-        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, false, false, 460, true), None);
-        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, true, true, 460, true), None);
+        // Native kernel Hyper thermal controller delegates Screen-ON taper to kernel pca_dv2_algo.c (zero 5V abort).
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(true, true, false, true, 460, None), None);
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(true, true, false, true, 520, Some(2200)), None);
 
-        // Cool below 44.0°C when unlatched -> full Hyper allowed
-        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, true, false, 439, false), None);
-        // Engages 2000 mA comfort cap at >= 44.0°C while screen ON
-        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, true, false, 440, false), Some(2000));
-        // Hysteresis holds between 41.1°C and 43.9°C once latched
-        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, true, false, 420, true), Some(2000));
-        // Releases cleanly once cooled <= 41.0°C
-        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap(true, true, false, 410, true), None);
+        // Inactive when not hyper, screen is OFF, or inside a game (handled by Gaming Charge Guard)
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(false, true, false, false, 460, None), None);
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(true, false, false, false, 460, Some(3000)), None);
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(true, true, true, false, 460, Some(3000)), None);
+
+        // Universal (no native kernel Hyper) smooth 2-step taper: None (<45C) -> 3000 (>=45C) -> 2200 (>=47C)
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(true, true, false, false, 449, None), None);
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(true, true, false, false, 450, None), Some(3000));
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(true, true, false, false, 435, Some(3000)), Some(3000));
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(true, true, false, false, 430, Some(3000)), None);
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(true, true, false, false, 470, Some(3000)), Some(2200));
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(true, true, false, false, 455, Some(2200)), Some(2200));
+        // Steps back up cleanly to 3000 mA at 45.0C before releasing at <= 43.0C
+        assert_eq!(ChargingRegulator::evaluate_hyper_screen_on_thermal_cap_ex(true, true, false, false, 450, Some(2200)), Some(3000));
     }
 
     #[test]
@@ -8961,16 +9083,37 @@ mod tests {
 
     #[test]
     fn test_universal_thermal_cap_thresholds_and_hysteresis() {
-        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(0, false, false), None);
-        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(440, false, false), None);
-        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(450, false, false), Some((1500, false)));
-        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(440, false, true), Some((1500, false)));
-        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(425, false, true), None);
-        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(480, false, false), Some((1000, false)));
-        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(460, false, true), Some((1000, false)));
-        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(510, false, false), Some((500, true)));
-        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(485, true, true), Some((500, true)));
-        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma(470, true, true), Some((1000, false)));
+        assert_eq!(ChargingRegulator::parse_cap_ma_marker(Some("temp=460 cap_ma=3200\n")), Some(3200));
+        assert_eq!(ChargingRegulator::parse_cap_ma_marker(Some("temp=460\n")), None);
+        assert_eq!(ChargingRegulator::thermal_guard_threshold_dc(45, true, true), 560);
+        assert_eq!(ChargingRegulator::thermal_guard_threshold_dc(45, false, true), 450);
+        assert_eq!(ChargingRegulator::thermal_guard_threshold_dc(45, true, false), 450);
+
+        // Native kernel Hyper mode (X698 4.19): preserves 61-min curve across 45-55C, emergency net >= 56C
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(450, 45, 6000, true, true, false, None), None);
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(480, 45, 6000, true, true, false, None), None);
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(510, 45, 6000, true, true, false, None), None);
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(550, 45, 6000, true, true, false, None), None);
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(560, 45, 6000, true, true, false, None), Some((1500, true)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(580, 45, 6000, true, true, false, None), Some((500, true)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(530, 45, 6000, true, true, true, Some(1500)), Some((1500, true)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(520, 45, 6000, true, true, true, Some(1500)), None);
+
+        // Universal / non-Hyper gradual 4-tier ladder (cutoff=45, ceiling=6000): 4200 -> 3200 -> 1200 -> 600
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(0, 45, 6000, false, false, false, None), None);
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(440, 45, 6000, false, false, false, None), None);
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(450, 45, 6000, false, false, false, None), Some((4200, false)));
+        // Holds tier 1 at 46.0C with NO premature escalation to tier 2
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(460, 45, 6000, false, false, false, Some(4200)), Some((4200, false)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(470, 45, 6000, false, false, false, Some(4200)), Some((3200, false)));
+        // Steps back UP to tier 1 at 45.5C before releasing at <= 43.5C
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(455, 45, 6000, false, false, false, Some(3200)), Some((4200, false)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(435, 45, 6000, false, false, false, Some(4200)), None);
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(490, 45, 6000, false, false, false, Some(3200)), Some((1200, false)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(510, 45, 6000, false, false, false, Some(1200)), Some((600, true)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(480, 45, 6000, false, false, true, Some(1200)), Some((600, true)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(476, 45, 6000, false, false, false, Some(1200)), Some((1200, false)));
+        assert_eq!(ChargingRegulator::evaluate_universal_thermal_cap_ma_ex(475, 45, 6000, false, false, true, Some(1200)), Some((3200, false)));
     }
 }
 
