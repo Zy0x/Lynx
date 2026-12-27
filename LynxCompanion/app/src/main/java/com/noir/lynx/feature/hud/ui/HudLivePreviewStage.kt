@@ -163,6 +163,7 @@ internal fun HudLivePreviewStage(
     highlightColumnIndex: Int = -1,
     dockRight: Boolean = false,
     handleYFrac: Float = 0.28f,
+    handleFreeXFrac: Float = 0.02f,
     onHandleYChanged: ((Float) -> Unit)? = null,
     highlightEdgeHandle: Boolean = false
 ) {
@@ -658,8 +659,13 @@ internal fun HudLivePreviewStage(
                         val hLen = (config.handleLengthDp.toFloat() * 0.48f).coerceIn(18f, 68f).dp
                         val hAlpha = (config.handleOpacityPct / 100f).coerceIn(0.20f, 1f)
                         val hLenPx = with(density) { hLen.roundToPx() }
+                        val hWPx = with(density) { (hW + 4.dp).roundToPx() }
                         val usableHandleH = (stageSize.height - insetTopPx - hLenPx).coerceAtLeast(1)
+                        val usableHandleW = (stageSize.width - insetStartPx - hWPx).coerceAtLeast(1)
                         val handleTopPx = insetTopPx + (usableHandleH * handleYFrac.coerceIn(0.05f, 0.95f)).roundToInt()
+                        val handleLeftPx = if (config.handleFreeFloat) {
+                            insetStartPx + (usableHandleW * handleFreeXFrac.coerceIn(0f, 1f)).roundToInt()
+                        } else 0
                         val latestHandleY = rememberUpdatedState(handleYFrac)
                         val latestOnHandleY = rememberUpdatedState(onHandleYChanged)
                         val handleMod = if (highlightEdgeHandle && latestOnHandleY.value != null) {
@@ -675,20 +681,24 @@ internal fun HudLivePreviewStage(
                                 )
                             }
                         } else Modifier
-                        val pillShape = if (dockRight) {
-                            RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp)
-                        } else {
-                            RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp)
+                        val pillShape = when {
+                            config.handleFreeFloat -> RoundedCornerShape(6.dp)
+                            dockRight -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp)
+                            else -> RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp)
                         }
                         Box(
                             modifier = Modifier
-                                .align(if (dockRight) Alignment.TopEnd else Alignment.TopStart)
-                                .padding(start = if (!dockRight && !config.bypassCutout && !activePortrait) notchGuardDp else 0.dp)
-                                .offset { IntOffset(0, handleTopPx) }
+                                .align(if (config.handleFreeFloat || !dockRight) Alignment.TopStart else Alignment.TopEnd)
+                                .padding(start = if (!config.handleFreeFloat && !dockRight && !config.bypassCutout && !activePortrait) notchGuardDp else 0.dp)
+                                .offset { IntOffset(handleLeftPx, handleTopPx) }
                                 .size(width = if (highlightEdgeHandle) 28.dp else hW + 4.dp, height = hLen)
                                 .then(handleMod)
                                 .semantics { contentDescription = "Pegangan bilah tepi" },
-                            contentAlignment = if (dockRight) Alignment.CenterEnd else Alignment.CenterStart
+                            contentAlignment = when {
+                                config.handleFreeFloat -> Alignment.Center
+                                dockRight -> Alignment.CenterEnd
+                                else -> Alignment.CenterStart
+                            }
                         ) {
                             Box(
                                 modifier = Modifier

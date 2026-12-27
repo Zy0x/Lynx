@@ -135,6 +135,16 @@ data class HudOsdConfig(
     val handleColorHex: String = "#FFFFFF",
     val handleFadeSec: Int = 0,
     val handleDoubleTapAction: String = "none",
+    val handleSingleTapAction: String = "sidebar",
+    val handleLongPressAction: String = "drag",
+    val handleSwipeInAction: String = "sidebar",
+    val handleFreeFloat: Boolean = false,
+    val handleLocked: Boolean = false,
+    val handleHideOnIme: Boolean = true,
+    val handleDockSide: String = "global",
+    val drawerBgOpacityPct: Int = 94,
+    val drawerHiddenTilesCsv: String = "",
+    val osdAutoContrastMode: String = "off",
     val telemetryPollMs: Long = 750L,
     val autoHideLauncher: Boolean = false,
     val autoDimIdle: Boolean = false,
@@ -198,7 +208,17 @@ data class HudOsdConfig(
             handleOpacityPct = prefs.handleOpacityPct.coerceIn(20, 100),
             handleColorHex = HudOsdPolicy.normalizeHex(prefs.handleColorHex, "#FFFFFF"),
             handleFadeSec = prefs.handleFadeSec.let { if (it in setOf(0, 3, 5, 10)) it else 0 },
-            handleDoubleTapAction = prefs.handleDoubleTapAction.let { if (it in setOf("none", "osd", "snap")) it else "none" },
+            handleDoubleTapAction = HudOsdPolicy.normalizeHandleAction(prefs.handleDoubleTapAction, "none"),
+            handleSingleTapAction = HudOsdPolicy.normalizeHandleAction(prefs.handleSingleTapAction, "sidebar"),
+            handleLongPressAction = HudOsdPolicy.normalizeHandleAction(prefs.handleLongPressAction, "drag", allowDrag = true),
+            handleSwipeInAction = HudOsdPolicy.normalizeHandleAction(prefs.handleSwipeInAction, "sidebar"),
+            handleFreeFloat = prefs.handleFreeFloat,
+            handleLocked = prefs.handleLocked,
+            handleHideOnIme = prefs.handleHideOnIme,
+            handleDockSide = HudOsdPolicy.normalizeDockSide(prefs.handleDockSide),
+            drawerBgOpacityPct = prefs.drawerBgOpacityPct.coerceIn(65, 100),
+            drawerHiddenTilesCsv = prefs.drawerHiddenTilesCsv,
+            osdAutoContrastMode = HudAutoContrast.normalizeMode(prefs.osdAutoContrastMode),
             telemetryPollMs = prefs.telemetryPollMs.let { if (it in setOf(250L, 500L, 750L, 1000L, 2000L)) it else 750L },
             autoHideLauncher = prefs.autoHideLauncher,
             autoDimIdle = prefs.autoDimIdle,
@@ -404,6 +424,63 @@ internal object HudOsdPolicy {
         else -> null
     }
 
+    val HANDLE_ACTIONS: List<Pair<String, String>> = listOf(
+        "none" to "Mati",
+        "sidebar" to "Buka sidebar",
+        "osd" to "Toggle OSD",
+        "click_through" to "Tembus / Geser",
+        "snap" to "Snapshot",
+        "screenshot" to "Screenshot",
+        "record" to "Rekam layar",
+        "ram" to "Boost RAM",
+        "autoskip" to "Auto-Skip",
+        "focus" to "Mode Fokus",
+        "hide_temp" to "Sembunyi 30d"
+    )
+    val HANDLE_LONG_PRESS_ACTIONS: List<Pair<String, String>> = listOf(
+        "drag" to "Geser pegangan"
+    ) + HANDLE_ACTIONS
+
+    val DRAWER_QUICK_TILES: List<Pair<String, String>> = listOf(
+        "shot" to "Screenshot",
+        "record" to "Rekam",
+        "ram" to "RAM",
+        "pin" to "Pin OSD",
+        "autoskip" to "Auto-Skip",
+        "focus" to "Fokus"
+    )
+
+    private val allowedHandleActions = HANDLE_ACTIONS.map { it.first }.toSet()
+    private val allowedLongPressActions = HANDLE_LONG_PRESS_ACTIONS.map { it.first }.toSet()
+    private val allowedDockSides = setOf("global", "left", "right")
+    private val allowedQuickTileKeys = DRAWER_QUICK_TILES.map { it.first }.toSet()
+
+    fun normalizeHandleAction(raw: String?, fallback: String, allowDrag: Boolean = false): String {
+        val pool = if (allowDrag) allowedLongPressActions else allowedHandleActions
+        return if (raw in pool) raw!! else fallback
+    }
+
+    fun normalizeDockSide(raw: String?): String = if (raw in allowedDockSides) raw!! else "global"
+
+    fun resolveEffectiveDockRight(globalDockRight: Boolean, dockSide: String): Boolean = when (dockSide) {
+        "left" -> false
+        "right" -> true
+        else -> globalDockRight
+    }
+
+    fun parseHiddenTiles(csv: String?): Set<String> = csv.orEmpty()
+        .split(',')
+        .map { it.trim() }
+        .filter { it in allowedQuickTileKeys }
+        .toSet()
+
+    fun toggleHiddenTile(csv: String?, key: String): String {
+        if (key !in allowedQuickTileKeys) return csv.orEmpty()
+        val set = parseHiddenTiles(csv).toMutableSet()
+        if (key in set) set.remove(key) else if (set.size < allowedQuickTileKeys.size - 1) set.add(key)
+        return set.sorted().joinToString(",")
+    }
+
     fun toJson(config: HudOsdConfig): JSONObject = JSONObject().apply {
         put("layout", config.layout.key)
         put("colorScheme", config.colorScheme.key)
@@ -449,6 +526,16 @@ internal object HudOsdPolicy {
         put("handleColorHex", config.handleColorHex)
         put("handleFadeSec", config.handleFadeSec)
         put("handleDoubleTapAction", config.handleDoubleTapAction)
+        put("handleSingleTapAction", config.handleSingleTapAction)
+        put("handleLongPressAction", config.handleLongPressAction)
+        put("handleSwipeInAction", config.handleSwipeInAction)
+        put("handleFreeFloat", config.handleFreeFloat)
+        put("handleLocked", config.handleLocked)
+        put("handleHideOnIme", config.handleHideOnIme)
+        put("handleDockSide", config.handleDockSide)
+        put("drawerBgOpacityPct", config.drawerBgOpacityPct)
+        put("drawerHiddenTilesCsv", config.drawerHiddenTilesCsv)
+        put("osdAutoContrastMode", config.osdAutoContrastMode)
         put("telemetryPollMs", config.telemetryPollMs)
         put("autoHideLauncher", config.autoHideLauncher)
         put("autoDimIdle", config.autoDimIdle)
@@ -504,7 +591,17 @@ internal object HudOsdPolicy {
             handleOpacityPct = json.optInt("handleOpacityPct", fallback.handleOpacityPct).coerceIn(20, 100),
             handleColorHex = normalizeHex(json.optString("handleColorHex", fallback.handleColorHex), fallback.handleColorHex),
             handleFadeSec = json.optInt("handleFadeSec", fallback.handleFadeSec).let { if (it in setOf(0, 3, 5, 10)) it else 0 },
-            handleDoubleTapAction = json.optString("handleDoubleTapAction", fallback.handleDoubleTapAction).let { if (it in setOf("none", "osd", "snap")) it else "none" },
+            handleDoubleTapAction = normalizeHandleAction(json.optString("handleDoubleTapAction", fallback.handleDoubleTapAction), fallback.handleDoubleTapAction),
+            handleSingleTapAction = normalizeHandleAction(json.optString("handleSingleTapAction", fallback.handleSingleTapAction), fallback.handleSingleTapAction),
+            handleLongPressAction = normalizeHandleAction(json.optString("handleLongPressAction", fallback.handleLongPressAction), fallback.handleLongPressAction, allowDrag = true),
+            handleSwipeInAction = normalizeHandleAction(json.optString("handleSwipeInAction", fallback.handleSwipeInAction), fallback.handleSwipeInAction),
+            handleFreeFloat = json.optBoolean("handleFreeFloat", fallback.handleFreeFloat),
+            handleLocked = json.optBoolean("handleLocked", fallback.handleLocked),
+            handleHideOnIme = json.optBoolean("handleHideOnIme", fallback.handleHideOnIme),
+            handleDockSide = normalizeDockSide(json.optString("handleDockSide", fallback.handleDockSide)),
+            drawerBgOpacityPct = json.optInt("drawerBgOpacityPct", fallback.drawerBgOpacityPct).coerceIn(65, 100),
+            drawerHiddenTilesCsv = json.optString("drawerHiddenTilesCsv", fallback.drawerHiddenTilesCsv),
+            osdAutoContrastMode = HudAutoContrast.normalizeMode(json.optString("osdAutoContrastMode", fallback.osdAutoContrastMode)),
             telemetryPollMs = json.optLong("telemetryPollMs", fallback.telemetryPollMs).let { if (it in setOf(250L, 500L, 750L, 1000L, 2000L)) it else 750L },
             autoHideLauncher = json.optBoolean("autoHideLauncher", fallback.autoHideLauncher),
             autoDimIdle = json.optBoolean("autoDimIdle", fallback.autoDimIdle),

@@ -28,7 +28,7 @@ import com.noir.lynx.feature.hud.data.*
 import kotlinx.coroutines.delay
 import kotlin.math.min
 
-/** Customizable semi-oval translucent edge handle tab with optional auto-fade. */
+/** Customizable semi-oval translucent edge handle tab (or floating pill) with optional auto-fade. */
 @Composable
 internal fun SidekickEdgeTab(
     dockRight: Boolean,
@@ -38,46 +38,62 @@ internal fun SidekickEdgeTab(
     handleOpacityPct: Int = 85,
     handleColorHex: String = "#FFFFFF",
     handleFadeSec: Int = 0,
+    freeFloat: Boolean = false,
+    dragging: Boolean = false,
+    locked: Boolean = false,
     touchNonce: Int = 0
 ) {
-    val tabShape = if (dockRight) {
-        RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp, topEnd = 0.dp, bottomEnd = 0.dp)
-    } else {
-        RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp, topStart = 0.dp, bottomStart = 0.dp)
+    val tabShape = when {
+        freeFloat -> RoundedCornerShape(18.dp)
+        dockRight -> RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp, topEnd = 0.dp, bottomEnd = 0.dp)
+        else -> RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp, topStart = 0.dp, bottomStart = 0.dp)
     }
     var faded by remember { mutableStateOf(false) }
-    LaunchedEffect(handleFadeSec, touchNonce) {
+    LaunchedEffect(handleFadeSec, touchNonce, dragging) {
         faded = false
-        if (handleFadeSec > 0) {
+        if (handleFadeSec > 0 && !dragging) {
             delay(handleFadeSec * 1000L)
             faded = true
         }
     }
     val baseAlpha = (handleOpacityPct / 100f).coerceIn(0.20f, 1.0f)
     val animatedAlpha by animateFloatAsState(
-        targetValue = if (faded) (baseAlpha * 0.30f).coerceAtLeast(0.14f) else baseAlpha,
-        animationSpec = tween(280),
+        targetValue = when {
+            dragging -> 1.0f
+            faded -> (baseAlpha * 0.30f).coerceAtLeast(0.14f)
+            else -> baseAlpha
+        },
+        animationSpec = tween(220),
         label = "edgeHandleAlpha"
     )
     val barColor = remember(handleColorHex) {
         Color(HudOsdPolicy.parseHexColorArgb(handleColorHex, 0xFFFFFFFFL))
     }
-    val outerW = (handleWidthDp.coerceIn(3, 10) + 10).dp
+    val outerW = (handleWidthDp.coerceIn(3, 10) + if (freeFloat) 14 else 10).dp
     val outerH = handleLengthDp.coerceIn(36, 120).dp
     val innerW = (handleWidthDp.toFloat() * 0.52f).coerceIn(2f, 5.5f).dp
     val innerH = (outerH.value * 0.42f).coerceIn(14f, 52f).dp
+    val borderStroke = when {
+        dragging -> BorderStroke(1.8.dp, Color(0xFFD0BCFF))
+        locked -> BorderStroke(1.dp, Color(0x88E9BB6A))
+        else -> BorderStroke(1.dp, barColor.copy(alpha = 0.30f))
+    }
 
     Box(
         modifier = modifier
             .width(48.dp)
             .height(outerH.coerceAtLeast(64.dp))
             .graphicsLayer { alpha = animatedAlpha },
-        contentAlignment = if (dockRight) Alignment.CenterEnd else Alignment.CenterStart
+        contentAlignment = when {
+            freeFloat -> Alignment.Center
+            dockRight -> Alignment.CenterEnd
+            else -> Alignment.CenterStart
+        }
     ) {
         Surface(
             shape = tabShape,
-            color = HudHandleSurface,
-            border = BorderStroke(1.dp, barColor.copy(alpha = 0.30f)),
+            color = if (dragging) Color(0xCC1E1A2B) else HudHandleSurface,
+            border = borderStroke,
             shadowElevation = 0.dp,
             modifier = Modifier
                 .width(outerW)
@@ -89,7 +105,7 @@ internal fun SidekickEdgeTab(
                         .width(innerW)
                         .height(innerH)
                         .clip(CircleShape)
-                        .background(barColor.copy(alpha = 0.92f))
+                        .background(if (dragging) Color(0xFFD0BCFF) else barColor.copy(alpha = 0.92f))
                 )
             }
         }

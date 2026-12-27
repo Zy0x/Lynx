@@ -44,10 +44,16 @@ internal fun HudRtssOsdContent(
     previewScaleMultiplier: Float = 1.0f,
     highlightColumnIndex: Int = -1,
     disableIdleDim: Boolean = false,
+    autoContrastState: HudAutoContrastState = HudAutoContrastState(),
     onHide: (() -> Unit)? = null
 ) {
     val effScale = (config.scale * previewScaleMultiplier).coerceIn(0.45f, 1.45f)
-    val isGhost = config.bgOpacity <= 0.05f
+    val autoAdj = remember(config.osdAutoContrastMode, config.bgOpacity, autoContrastState) {
+        HudAutoContrast.resolveAdjustment(config.osdAutoContrastMode, config.bgOpacity, autoContrastState)
+    }
+    val useDarkInk = autoAdj.useDarkInk
+    val effectiveBgOpacity = max(config.bgOpacity.coerceIn(0f, 0.90f), autoAdj.scrimAlpha)
+    val isGhost = effectiveBgOpacity <= 0.05f
     val isPill = config.layout == HudOsdLayout.PILL
     val showChrome = !config.zeroChrome && !isPill
     val targetHz = snapshot[HudMetric.DISPLAY_HZ].value?.toFloat()?.takeIf { it > 20f } ?: 60f
@@ -58,18 +64,25 @@ internal fun HudRtssOsdContent(
         HudOsdPolicy.parseMetricOverrides(config.metricOverridesJson)
     }
     val isIdleDim = !disableIdleDim && config.autoDimIdle && snapshot[HudMetric.FPS].status != "valid"
-    val effectiveAlpha = (config.textOpacity.coerceIn(0.35f, 1.0f) * if (isIdleDim) 0.78f else 1.0f).coerceIn(0.30f, 1.0f)
+    val effectiveAlpha = (
+        config.textOpacity.coerceIn(0.35f, 1.0f) *
+            autoAdj.textOpacityMul *
+            if (isIdleDim) 0.78f else 1.0f
+        ).coerceIn(0.30f, 1.0f)
 
     val cornerDp = if (isPill) 999f else config.cornerRadiusDp.toFloat().coerceIn(0f, 22f)
     val shape = RoundedCornerShape(cornerDp.dp)
-    val tintColor = remember(config.bgTintHex) {
+    val baseTint = remember(config.bgTintHex) {
         Color(HudOsdPolicy.parseHexColorArgb(config.bgTintHex, 0xFF0F1217L))
     }
-    val haloFrac = (config.haloStrength / 100f).coerceIn(0f, 1f)
-    val strokePx = remember(haloFrac, effScale) {
-        if (haloFrac >= 0.08f) (1.2f + 2.6f * haloFrac) * effScale.coerceAtLeast(0.75f) else 0f
+    val tintColor = if (useDarkInk && config.bgOpacity <= 0.18f) Color(0xFFF3F5F8) else baseTint
+    val haloFrac = ((config.haloStrength / 100f) * autoAdj.haloBoost).coerceIn(0f, 1f)
+    val strokePx = remember(haloFrac, effScale, autoAdj.strokeBoost) {
+        val base = if (haloFrac >= 0.08f) (1.2f + 2.6f * haloFrac) * effScale.coerceAtLeast(0.75f) else 0f
+        (base * autoAdj.strokeBoost).coerceAtMost(6.5f)
     }
-    val bgBrush = remember(isGhost, config.bgOpacity, tintColor, haloFrac) {
+    val outlineColor = if (useDarkInk) Color.White.copy(alpha = 0.88f) else Color.Black.copy(alpha = 0.92f)
+    val bgBrush = remember(isGhost, effectiveBgOpacity, tintColor, haloFrac) {
         if (isGhost) {
             val innerAlpha = (0.48f * haloFrac).coerceIn(0f, 0.56f)
             val midAlpha = (0.22f * haloFrac).coerceIn(0f, 0.30f)
@@ -77,7 +90,7 @@ internal fun HudRtssOsdContent(
                 colors = listOf(tintColor.copy(alpha = innerAlpha), tintColor.copy(alpha = midAlpha), Color.Transparent)
             )
         } else {
-            val solid = tintColor.copy(alpha = config.bgOpacity.coerceIn(0f, 0.90f))
+            val solid = tintColor.copy(alpha = effectiveBgOpacity.coerceIn(0f, 0.90f))
             Brush.linearGradient(colors = listOf(solid, solid))
         }
     }
@@ -85,18 +98,22 @@ internal fun HudRtssOsdContent(
         !config.clickThrough -> BorderStroke(1.2.dp, Color(0xFFD0BCFF).copy(alpha = 0.72f))
         config.borderWidthDp > 0.05f -> BorderStroke(
             config.borderWidthDp.dp,
-            Color.White.copy(alpha = if (isGhost) 0.26f else 0.22f)
+            (if (useDarkInk) Color.Black else Color.White).copy(alpha = if (isGhost) 0.26f else 0.22f)
+        )
+        autoAdj.activeBorderAlpha > 0.01f -> BorderStroke(
+            0.7.dp,
+            (if (useDarkInk) Color.Black else Color.White).copy(alpha = autoAdj.activeBorderAlpha)
         )
         !isGhost -> BorderStroke(
             0.8.dp,
-            Color.White.copy(alpha = (config.bgOpacity * 0.24f).coerceIn(0.08f, 0.20f))
+            (if (useDarkInk) Color.Black else Color.White).copy(alpha = (effectiveBgOpacity * 0.24f).coerceIn(0.08f, 0.20f))
         )
         else -> null
     }
-    val textShadow = remember(isGhost, haloFrac) {
+    val textShadow = remember(isGhost, haloFrac, useDarkInk) {
         if (haloFrac > 0.02f) {
             Shadow(
-                color = Color.Black.copy(alpha = (1.0f * haloFrac).coerceIn(0f, 1f)),
+                color = (if (useDarkInk) Color.White else Color.Black).copy(alpha = (1.0f * haloFrac).coerceIn(0f, 1f)),
                 offset = Offset(0f, 1.0f),
                 blurRadius = (1.6f + 3.0f * haloFrac)
             )
@@ -241,6 +258,8 @@ internal fun HudRtssOsdContent(
                                         labelStyle = labelStyle,
                                         valueStyle = valueStyle,
                                         strokePx = strokePx,
+                                        outlineColor = outlineColor,
+                                        useDarkInk = useDarkInk,
                                         align = config.columnAlign,
                                         isGhost = isGhost
                                     )
@@ -314,8 +333,10 @@ internal fun HudRtssOsdContent(
                                 labelStyle = labelStyle,
                                 valueStyle = valueStyle,
                                 strokePx = strokePx,
+                                outlineColor = outlineColor,
+                                useDarkInk = useDarkInk,
                                 effScale = effScale,
-                                dividerColor = dividerColor,
+                                dividerColor = if (useDarkInk) Color.Black.copy(alpha = 0.22f) else dividerColor,
                                 isGhost = isGhost
                             )
 
@@ -352,6 +373,8 @@ private fun OsdMultiColumnTable(
     labelStyle: TextStyle,
     valueStyle: TextStyle,
     strokePx: Float,
+    outlineColor: Color = Color.Black.copy(alpha = 0.92f),
+    useDarkInk: Boolean = false,
     effScale: Float,
     dividerColor: Color,
     isGhost: Boolean,
@@ -418,6 +441,8 @@ private fun OsdMultiColumnTable(
                             labelStyle = labelStyle,
                             valueStyle = valueStyle,
                             strokePx = strokePx,
+                            outlineColor = outlineColor,
+                            useDarkInk = useDarkInk,
                             isGhost = isGhost,
                             effScale = effScale,
                             modifier = Modifier
@@ -444,6 +469,7 @@ private fun OsdCrispText(
     text: String,
     style: TextStyle,
     strokePx: Float,
+    outlineColor: Color = Color.Black.copy(alpha = 0.92f),
     textAlign: TextAlign = TextAlign.Unspecified
 ) {
     if (strokePx > 0.25f) {
@@ -451,7 +477,7 @@ private fun OsdCrispText(
             Text(
                 text = text,
                 style = style.copy(
-                    color = Color.Black.copy(alpha = 0.92f),
+                    color = outlineColor,
                     shadow = null,
                     drawStyle = Stroke(width = strokePx, join = StrokeJoin.Round)
                 ),
@@ -491,14 +517,25 @@ private fun OsdTableCell(
     labelStyle: TextStyle,
     valueStyle: TextStyle,
     strokePx: Float,
+    outlineColor: Color = Color.Black.copy(alpha = 0.92f),
+    useDarkInk: Boolean = false,
     isGhost: Boolean,
     effScale: Float,
     modifier: Modifier = Modifier
 ) {
     val labelText = HudOsdPolicy.resolveLabelText(spec, labelMode, override)
-    val lblColor = Color(HudOsdPolicy.resolveLabelColorArgb(spec, scheme))
-        .let { if (scheme == HudOsdColorScheme.NEON) it else if (isGhost) Color(0xFFEFF3F8) else Color(0xFFCBD5E1) }
-    val valColor = Color(HudOsdPolicy.resolveValueColorArgb(spec.metric, reading, targetHz, scheme, override))
+    val lblColor = if (useDarkInk && scheme != HudOsdColorScheme.NEON) {
+        Color(0xFF1F2937)
+    } else {
+        Color(HudOsdPolicy.resolveLabelColorArgb(spec, scheme))
+            .let { if (scheme == HudOsdColorScheme.NEON) it else if (isGhost) Color(0xFFEFF3F8) else Color(0xFFCBD5E1) }
+    }
+    val rawValColor = Color(HudOsdPolicy.resolveValueColorArgb(spec.metric, reading, targetHz, scheme, override))
+    val valColor = if (useDarkInk && (scheme == HudOsdColorScheme.MONO || rawValColor == Color(HudOsdPolicy.COLOR_SLATE) || rawValColor == Color(HudOsdPolicy.COLOR_WHITE))) {
+        Color(0xFF0B0F17)
+    } else {
+        rawValColor
+    }
     val valueText = HudOsdPolicy.formatCompactValue(spec.metric, reading, showUnits, override)
 
     if (align == HudOsdColumnAlign.STACKED && labelText.isNotEmpty()) {
@@ -509,12 +546,14 @@ private fun OsdTableCell(
             OsdCrispText(
                 text = labelText,
                 style = labelStyle.copy(color = lblColor, fontSize = (labelStyle.fontSize.value * 0.86f).sp),
-                strokePx = strokePx * 0.85f
+                strokePx = strokePx * 0.85f,
+                outlineColor = outlineColor
             )
             OsdCrispText(
                 text = valueText,
                 style = valueStyle.copy(color = valColor),
-                strokePx = strokePx
+                strokePx = strokePx,
+                outlineColor = outlineColor
             )
         }
     } else {
@@ -532,7 +571,8 @@ private fun OsdTableCell(
                 OsdCrispText(
                     text = labelText,
                     style = labelStyle.copy(color = lblColor),
-                    strokePx = strokePx * 0.85f
+                    strokePx = strokePx * 0.85f,
+                    outlineColor = outlineColor
                 )
                 Spacer(Modifier.width((5f * max(0.8f, effScale)).dp))
             }
@@ -540,6 +580,7 @@ private fun OsdTableCell(
                 text = valueText,
                 style = valueStyle.copy(color = valColor),
                 strokePx = strokePx,
+                outlineColor = outlineColor,
                 textAlign = if (align == HudOsdColumnAlign.LEFT) TextAlign.Start else TextAlign.End
             )
         }
@@ -559,17 +600,28 @@ private fun InlineMetricItem(
     labelStyle: TextStyle,
     valueStyle: TextStyle,
     strokePx: Float,
+    outlineColor: Color = Color.Black.copy(alpha = 0.92f),
+    useDarkInk: Boolean = false,
     isGhost: Boolean
 ) {
     val labelText = HudOsdPolicy.resolveLabelText(spec, labelMode, override)
-    val lblColor = Color(HudOsdPolicy.resolveLabelColorArgb(spec, scheme))
-        .let { if (scheme == HudOsdColorScheme.NEON) it else if (isGhost) Color(0xFFEFF3F8) else Color(0xFFCBD5E1) }
-    val valColor = Color(HudOsdPolicy.resolveValueColorArgb(spec.metric, reading, targetHz, scheme, override))
+    val lblColor = if (useDarkInk && scheme != HudOsdColorScheme.NEON) {
+        Color(0xFF1F2937)
+    } else {
+        Color(HudOsdPolicy.resolveLabelColorArgb(spec, scheme))
+            .let { if (scheme == HudOsdColorScheme.NEON) it else if (isGhost) Color(0xFFEFF3F8) else Color(0xFFCBD5E1) }
+    }
+    val rawValColor = Color(HudOsdPolicy.resolveValueColorArgb(spec.metric, reading, targetHz, scheme, override))
+    val valColor = if (useDarkInk && (scheme == HudOsdColorScheme.MONO || rawValColor == Color(HudOsdPolicy.COLOR_SLATE) || rawValColor == Color(HudOsdPolicy.COLOR_WHITE))) {
+        Color(0xFF0B0F17)
+    } else {
+        rawValColor
+    }
     val valueText = HudOsdPolicy.formatCompactValue(spec.metric, reading, showUnits, override)
     if (align == HudOsdColumnAlign.STACKED && labelText.isNotEmpty()) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            OsdCrispText(labelText, labelStyle.copy(color = lblColor, fontSize = (labelStyle.fontSize.value * 0.82f).sp), strokePx * 0.8f)
-            OsdCrispText(valueText, valueStyle.copy(color = valColor), strokePx)
+            OsdCrispText(labelText, labelStyle.copy(color = lblColor, fontSize = (labelStyle.fontSize.value * 0.82f).sp), strokePx * 0.8f, outlineColor = outlineColor)
+            OsdCrispText(valueText, valueStyle.copy(color = valColor), strokePx, outlineColor = outlineColor)
         }
     } else {
         Row(
@@ -577,9 +629,9 @@ private fun InlineMetricItem(
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             if (labelText.isNotEmpty()) {
-                OsdCrispText(labelText, labelStyle.copy(color = lblColor), strokePx * 0.8f)
+                OsdCrispText(labelText, labelStyle.copy(color = lblColor), strokePx * 0.8f, outlineColor = outlineColor)
             }
-            OsdCrispText(valueText, valueStyle.copy(color = valColor), strokePx)
+            OsdCrispText(valueText, valueStyle.copy(color = valColor), strokePx, outlineColor = outlineColor)
         }
     }
 }

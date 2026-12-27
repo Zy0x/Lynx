@@ -125,6 +125,18 @@ data class HudPreferences(
     val handleColorHex: String = "#FFFFFF",
     val handleFadeSec: Int = 0,
     val handleDoubleTapAction: String = "none",
+    val handleSingleTapAction: String = "sidebar",
+    val handleLongPressAction: String = "drag",
+    val handleSwipeInAction: String = "sidebar",
+    val handleFreeFloat: Boolean = false,
+    val handleFreeXLand: Float = 0.02f,
+    val handleFreeXPort: Float = 0.02f,
+    val handleLocked: Boolean = false,
+    val handleHideOnIme: Boolean = true,
+    val handleDockSide: String = "global",
+    val drawerBgOpacityPct: Int = 94,
+    val drawerHiddenTilesCsv: String = "",
+    val osdAutoContrastMode: String = "off",
     val telemetryPollMs: Long = 750L,
     val autoHideLauncher: Boolean = false,
     val autoDimIdle: Boolean = false,
@@ -243,6 +255,18 @@ class HudPreferencesStore(context: Context) {
         val handleColorHex = prefs.getString("hud_handle_color", "#FFFFFF") ?: "#FFFFFF"
         val handleFadeSec = prefs.getInt("hud_handle_fade_sec", 0).let { if (it in setOf(0, 3, 5, 10)) it else 0 }
         val handleDoubleTapAction = prefs.getString("hud_handle_double_tap", "none") ?: "none"
+        val handleSingleTapAction = prefs.getString("hud_handle_single_tap", "sidebar") ?: "sidebar"
+        val handleLongPressAction = prefs.getString("hud_handle_long_press", "drag") ?: "drag"
+        val handleSwipeInAction = prefs.getString("hud_handle_swipe_in", "sidebar") ?: "sidebar"
+        val handleFreeFloat = prefs.getBoolean("hud_handle_free_float", false)
+        val handleFreeXLand = prefs.getFloat("hud_handle_x_land", 0.02f).coerceIn(0f, 1f)
+        val handleFreeXPort = prefs.getFloat("hud_handle_x_port", 0.02f).coerceIn(0f, 1f)
+        val handleLocked = prefs.getBoolean("hud_handle_locked", false)
+        val handleHideOnIme = prefs.getBoolean("hud_handle_hide_ime", true)
+        val handleDockSide = prefs.getString("hud_handle_dock_side", "global") ?: "global"
+        val drawerBgOpacityPct = prefs.getInt("hud_drawer_bg_opacity_pct", 94).coerceIn(65, 100)
+        val drawerHiddenTilesCsv = prefs.getString("hud_drawer_hidden_tiles_csv", "") ?: ""
+        val osdAutoContrastMode = prefs.getString("hud_osd_auto_contrast_mode", "off") ?: "off"
         val telemetryPollMs = prefs.getLong("hud_osd_poll_ms", 750L).let { if (it in setOf(250L, 500L, 750L, 1000L, 2000L)) it else 750L }
         val autoHideLauncher = prefs.getBoolean("hud_osd_auto_hide_launcher", false)
         val autoDimIdle = prefs.getBoolean("hud_osd_auto_dim_idle", false)
@@ -268,6 +292,9 @@ class HudPreferencesStore(context: Context) {
             osdCornerRadiusDp, osdPadHDp, osdBorderWidthDp, osdColMinWidthDp, osdMetricOverridesJson,
             osdGraphPos, osdGraphHeightDp, osdGraphSamples, osdGraphScale, osdGraphTargetFps, osdGraphMeta,
             handleWidthDp, handleLengthDp, handleOpacityPct, handleColorHex, handleFadeSec, handleDoubleTapAction,
+            handleSingleTapAction, handleLongPressAction, handleSwipeInAction,
+            handleFreeFloat, handleFreeXLand, handleFreeXPort, handleLocked, handleHideOnIme, handleDockSide,
+            drawerBgOpacityPct, drawerHiddenTilesCsv, osdAutoContrastMode,
             telemetryPollMs, autoHideLauncher, autoDimIdle, pauseOnClosed, osdLiveTestActive, osdSuppressLive
         )
     }
@@ -614,7 +641,20 @@ class HudPreferencesStore(context: Context) {
     fun setHandleOpacityPct(pct: Int) { prefs.edit().putInt("hud_handle_opacity_pct", pct.coerceIn(20, 100)).apply() }
     fun setHandleColorHex(hex: String) { prefs.edit().putString("hud_handle_color", hex.trim().uppercase()).apply() }
     fun setHandleFadeSec(sec: Int) { prefs.edit().putInt("hud_handle_fade_sec", if (sec in setOf(0, 3, 5, 10)) sec else 0).apply() }
-    fun setHandleDoubleTapAction(action: String) { prefs.edit().putString("hud_handle_double_tap", if (action in setOf("none", "osd", "snap")) action else "none").apply() }
+    fun setHandleDoubleTapAction(action: String) { prefs.edit().putString("hud_handle_double_tap", action).apply() }
+    fun setHandleSingleTapAction(action: String) { prefs.edit().putString("hud_handle_single_tap", action).apply() }
+    fun setHandleLongPressAction(action: String) { prefs.edit().putString("hud_handle_long_press", action).apply() }
+    fun setHandleSwipeInAction(action: String) { prefs.edit().putString("hud_handle_swipe_in", action).apply() }
+    fun setHandleFreeFloat(enabled: Boolean) { prefs.edit().putBoolean("hud_handle_free_float", enabled).apply() }
+    fun setHandleFreeXFraction(landscape: Boolean, fraction: Float) {
+        val key = if (landscape) "hud_handle_x_land" else "hud_handle_x_port"
+        prefs.edit().putFloat(key, fraction.coerceIn(0f, 1f)).apply()
+    }
+    fun setHandleLocked(locked: Boolean) { prefs.edit().putBoolean("hud_handle_locked", locked).apply() }
+    fun setHandleHideOnIme(hide: Boolean) { prefs.edit().putBoolean("hud_handle_hide_ime", hide).apply() }
+    fun setDrawerBgOpacityPct(pct: Int) { prefs.edit().putInt("hud_drawer_bg_opacity_pct", pct.coerceIn(65, 100)).apply() }
+    fun setDrawerHiddenTilesCsv(csv: String) { prefs.edit().putString("hud_drawer_hidden_tiles_csv", csv).apply() }
+    fun setOsdAutoContrastMode(mode: String) { prefs.edit().putString("hud_osd_auto_contrast_mode", mode).apply() }
     fun setTelemetryPollMs(ms: Long) { prefs.edit().putLong("hud_osd_poll_ms", if (ms in setOf(250L, 500L, 750L, 1000L, 2000L)) ms else 750L).apply() }
     fun setAutoHideLauncher(hide: Boolean) { prefs.edit().putBoolean("hud_osd_auto_hide_launcher", hide).apply() }
     fun setAutoDimIdle(dim: Boolean) { prefs.edit().putBoolean("hud_osd_auto_dim_idle", dim).apply() }
@@ -668,6 +708,16 @@ class HudPreferencesStore(context: Context) {
             .putString("hud_handle_color", config.handleColorHex)
             .putInt("hud_handle_fade_sec", config.handleFadeSec)
             .putString("hud_handle_double_tap", config.handleDoubleTapAction)
+            .putString("hud_handle_single_tap", config.handleSingleTapAction)
+            .putString("hud_handle_long_press", config.handleLongPressAction)
+            .putString("hud_handle_swipe_in", config.handleSwipeInAction)
+            .putBoolean("hud_handle_free_float", config.handleFreeFloat)
+            .putBoolean("hud_handle_locked", config.handleLocked)
+            .putBoolean("hud_handle_hide_ime", config.handleHideOnIme)
+            .putString("hud_handle_dock_side", config.handleDockSide)
+            .putInt("hud_drawer_bg_opacity_pct", config.drawerBgOpacityPct.coerceIn(65, 100))
+            .putString("hud_drawer_hidden_tiles_csv", config.drawerHiddenTilesCsv)
+            .putString("hud_osd_auto_contrast_mode", config.osdAutoContrastMode)
             .putLong("hud_osd_poll_ms", config.telemetryPollMs)
             .putBoolean("hud_osd_auto_hide_launcher", config.autoHideLauncher)
             .putBoolean("hud_osd_auto_dim_idle", config.autoDimIdle)
@@ -686,6 +736,17 @@ class HudPreferencesStore(context: Context) {
             .putString("hud_handle_color", "#FFFFFF")
             .putInt("hud_handle_fade_sec", 0)
             .putString("hud_handle_double_tap", "none")
+            .putString("hud_handle_single_tap", "sidebar")
+            .putString("hud_handle_long_press", "drag")
+            .putString("hud_handle_swipe_in", "sidebar")
+            .putBoolean("hud_handle_free_float", false)
+            .putFloat("hud_handle_x_land", 0.02f)
+            .putFloat("hud_handle_x_port", 0.02f)
+            .putBoolean("hud_handle_locked", false)
+            .putBoolean("hud_handle_hide_ime", true)
+            .putString("hud_handle_dock_side", "global")
+            .putInt("hud_drawer_bg_opacity_pct", 94)
+            .putString("hud_drawer_hidden_tiles_csv", "")
             .putBoolean("hud_bypass_cutout", true)
             .putBoolean("hud_bypass_status_bar", true)
             .apply()
@@ -793,6 +854,18 @@ class HudPreferencesStore(context: Context) {
             .putString("hud_handle_color", snapshot.handleColorHex)
             .putInt("hud_handle_fade_sec", snapshot.handleFadeSec)
             .putString("hud_handle_double_tap", snapshot.handleDoubleTapAction)
+            .putString("hud_handle_single_tap", snapshot.handleSingleTapAction)
+            .putString("hud_handle_long_press", snapshot.handleLongPressAction)
+            .putString("hud_handle_swipe_in", snapshot.handleSwipeInAction)
+            .putBoolean("hud_handle_free_float", snapshot.handleFreeFloat)
+            .putFloat("hud_handle_x_land", snapshot.handleFreeXLand.coerceIn(0f, 1f))
+            .putFloat("hud_handle_x_port", snapshot.handleFreeXPort.coerceIn(0f, 1f))
+            .putBoolean("hud_handle_locked", snapshot.handleLocked)
+            .putBoolean("hud_handle_hide_ime", snapshot.handleHideOnIme)
+            .putString("hud_handle_dock_side", snapshot.handleDockSide)
+            .putInt("hud_drawer_bg_opacity_pct", snapshot.drawerBgOpacityPct.coerceIn(65, 100))
+            .putString("hud_drawer_hidden_tiles_csv", snapshot.drawerHiddenTilesCsv)
+            .putString("hud_osd_auto_contrast_mode", snapshot.osdAutoContrastMode)
             .putLong("hud_osd_poll_ms", snapshot.telemetryPollMs)
             .putBoolean("hud_osd_auto_hide_launcher", snapshot.autoHideLauncher)
             .putBoolean("hud_osd_auto_dim_idle", snapshot.autoDimIdle)

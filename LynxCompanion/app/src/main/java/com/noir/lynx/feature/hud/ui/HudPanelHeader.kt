@@ -174,10 +174,11 @@ internal fun HudQuickTileRow(
     isRecording: Boolean = false, recordDuration: String? = null,
     onCapture: () -> Unit, onToggleRecord: () -> Unit, onBoostRam: () -> Unit,
     onTogglePin: () -> Unit, onToggleFocus: () -> Unit,
-    autoSkipEnabled: Boolean = false, onToggleAutoSkip: () -> Unit = {}, landscape: Boolean = false
+    autoSkipEnabled: Boolean = false, onToggleAutoSkip: () -> Unit = {}, landscape: Boolean = false,
+    hiddenTileKeys: Set<String> = emptySet()
 ) {
     val haptic = LocalHapticFeedback.current
-    var activeTooltipIndex by remember { mutableStateOf<Int?>(null) }
+    var activeTooltipKey by remember { mutableStateOf<String?>(null) }
 
     // Smart Clean RAM state & cooldown management (Jangan dinyalakan terus, atur cerdas)
     var isCleaningRamAnim by remember { mutableStateOf(false) }
@@ -191,15 +192,15 @@ internal fun HudQuickTileRow(
         }
     }
 
-    LaunchedEffect(activeTooltipIndex) {
-        if (activeTooltipIndex != null) {
+    LaunchedEffect(activeTooltipKey) {
+        if (activeTooltipKey != null) {
             delay(2400)
-            activeTooltipIndex = null
+            activeTooltipKey = null
         }
     }
 
-    val tools = listOf(
-        HudQuickToolItem(
+    val allTools = listOf(
+        "shot" to HudQuickToolItem(
             icon = Icons.Default.CameraAlt,
             title = hudString(R.string.hud_tool_screenshot_title),
             subtitle = hudString(R.string.hud_tool_screenshot_sub),
@@ -209,7 +210,7 @@ internal fun HudQuickTileRow(
             isEnabled = !busy,
             onClick = onCapture
         ),
-        HudQuickToolItem(
+        "record" to HudQuickToolItem(
             icon = if (isRecording) Icons.Default.StopCircle else Icons.Default.Videocam,
             title = if (isRecording) hudString(R.string.hud_tool_record_stop_title) else hudString(R.string.hud_tool_record_title),
             subtitle = if (isRecording) (recordDuration ?: hudString(R.string.hud_tool_active)) else hudString(R.string.hud_tool_record_sub),
@@ -219,7 +220,7 @@ internal fun HudQuickTileRow(
             isEnabled = !busy || isRecording,
             onClick = onToggleRecord
         ),
-        HudQuickToolItem(
+        "ram" to HudQuickToolItem(
             icon = Icons.Default.CleaningServices,
             title = hudString(R.string.hud_tool_ram_title),
             subtitle = when {
@@ -236,7 +237,7 @@ internal fun HudQuickTileRow(
                 val elapsedSec = ((now - lastCleanTimestamp) / 1000).toInt()
                 if (lastCleanTimestamp > 0 && elapsedSec < 15) {
                     ramCooldownSec = 15 - elapsedSec
-                    activeTooltipIndex = 2
+                    activeTooltipKey = "ram"
                 } else {
                     lastCleanTimestamp = now
                     ramCooldownSec = 0
@@ -245,7 +246,7 @@ internal fun HudQuickTileRow(
                 }
             }
         ),
-        HudQuickToolItem(
+        "pin" to HudQuickToolItem(
             icon = Icons.Default.PushPin,
             title = hudString(R.string.hud_tool_pin_title),
             subtitle = if (pinned) hudString(R.string.hud_tool_pinned_active) else hudString(R.string.hud_tool_pin_sub),
@@ -255,7 +256,7 @@ internal fun HudQuickTileRow(
             isEnabled = !busy,
             onClick = onTogglePin
         ),
-        HudQuickToolItem(
+        "autoskip" to HudQuickToolItem(
             icon = Icons.Default.FastForward,
             title = hudString(R.string.hud_tool_autoskip_title),
             subtitle = if (autoSkipEnabled) hudString(R.string.hud_tool_active) else hudString(R.string.hud_tool_autoskip_sub),
@@ -265,7 +266,7 @@ internal fun HudQuickTileRow(
             isEnabled = !busy,
             onClick = onToggleAutoSkip
         ),
-        HudQuickToolItem(
+        "focus" to HudQuickToolItem(
             icon = Icons.Default.NotificationsOff,
             title = hudString(R.string.hud_tool_focus_title),
             subtitle = if (focusActive) hudString(R.string.hud_tool_focus_active) else hudString(R.string.hud_tool_focus_sub),
@@ -276,6 +277,9 @@ internal fun HudQuickTileRow(
             onClick = onToggleFocus
         )
     )
+    val visiblePairs = allTools.filterNot { it.first in hiddenTileKeys }.ifEmpty { listOf(allTools.first()) }
+    val tools = visiblePairs.map { it.second }
+    val activeTooltipIndex = activeTooltipKey?.let { key -> visiblePairs.indexOfFirst { it.first == key }.takeIf { it >= 0 } }
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxWidth(),
@@ -407,12 +411,12 @@ internal fun HudQuickTileRow(
                     isDanger = tool.isDanger,
                     enabled = tool.isEnabled,
                     onClick = {
-                        activeTooltipIndex = null
+                        activeTooltipKey = null
                         tool.onClick()
                     },
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        activeTooltipIndex = i
+                        activeTooltipKey = visiblePairs[i].first
                     },
                     modifier = Modifier.weight(1f)
                 )

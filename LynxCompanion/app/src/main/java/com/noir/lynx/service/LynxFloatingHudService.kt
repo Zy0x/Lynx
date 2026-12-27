@@ -51,6 +51,10 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     private var autoSkipWindow: HudAutoSkipWindow? = null
     private var rtssOsdWindow: HudRtssOsdWindow? = null
     private var dragStartY = 0
+    private var dragStartX = 0
+    private val handleDragging = MutableStateFlow(false)
+    private val imeVisible = MutableStateFlow(false)
+    private val tempHideUntilMs = MutableStateFlow(0L)
     private var comboRecorderWindow: com.noir.lynx.feature.hud.overlay.HudComboRecorderWindow? = null
     private var comboTriggersOverlay: com.noir.lynx.feature.hud.overlay.HudComboTriggersOverlay? = null
     private val interactive = MutableStateFlow(false)
@@ -258,12 +262,13 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             when (key) {
                 "hud_dock_right" -> {
                     val nextRight = sp.getBoolean("hud_dock_right", false)
-                    if (dockRight.value != nextRight) {
+                    val eff = osdOverrideStore.resolveEffectiveConfig(preferences.read(), foregroundPkg.value)
+                    if (eff.handleDockSide == "global" && dockRight.value != nextRight) {
                         dockRight.value = nextRight
                         mainHandler.post { clamp() }
                     }
                 }
-                "hud_y_landscape_fraction", "hud_y_portrait_fraction" -> {
+                "hud_y_landscape_fraction", "hud_y_portrait_fraction", "hud_handle_x_land", "hud_handle_x_port", "hud_handle_free_float" -> {
                     mainHandler.post { applySavedHandleY() }
                 }
             }
@@ -313,7 +318,11 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         createRtssOsdOverlay()
         scope.launch {
             var lastBypass = preferences.read().let { it.osdBypassCutout to it.osdBypassStatusBar }
-            preferences.changes.collect { p ->
+            combine(preferences.changes, foregroundPkg, osdOverrideStore.versionFlow, imeVisible, tempHideUntilMs) { p, fg, _, ime, hideUntil ->
+                val eff = osdOverrideStore.resolveEffectiveConfig(p, fg)
+                Triple(p, eff, Triple(ime, hideUntil, fg))
+            }.collect { (p, eff, extra) ->
+                val (ime, hideUntil, _) = extra
                 pinMiniFpsFlow.value = p.pinned
                 com.noir.lynx.feature.floating.StandaloneApps.updateConfig(
                     maxWindows = p.floatingMaxWindows,
@@ -323,6 +332,18 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                 if (nextBypass != lastBypass) {
                     lastBypass = nextBypass
                     updateBounds()
+                }
+                val effDockRight = com.noir.lynx.feature.hud.ui.HudOsdPolicy.resolveEffectiveDockRight(p.dockRight, eff.handleDockSide)
+                if (!handleDragging.value && dockRight.value != effDockRight) {
+                    dockRight.value = effDockRight
+                    mainHandler.post { clamp() }
+                }
+                val nowMs = System.currentTimeMillis()
+                val shouldHideHandle = activeModeFlow.value == 0 && !open.value && (
+                    (eff.handleHideOnIme && ime) || nowMs < hideUntil
+                    )
+                mainHandler.post {
+                    view?.visibility = if (shouldHideHandle) View.GONE else View.VISIBLE
                 }
             }
         }
@@ -660,16 +681,96 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         return pref.getFloat(key, defaultFraction).coerceIn(0.05f, 0.95f)
     }
 
+    private fun getSavedHandleXFraction(): Float {
+        val pref = getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE)
+        val isLandscape = viewport.value.landscape || (screenWidth > screenHeight && screenWidth > 0)
+        val key = if (isLandscape) "hud_handle_x_land" else "hud_handle_x_port"
+        return pref.getFloat(key, 0.02f).coerceIn(0f, 1f)
+    }
+
+    private fun isFreeFloatActive(): Boolean =
+        osdOverrideStore.resolveEffectiveConfig(preferences.read(), foregroundPkg.value).handleFreeFloat
+
+    private fun executeHandleAction(action: String) {
+        when (action) {
+            "sidebar" -> open.value = true
+            "osd" -> preferences.pin(!preferences.read().pinned)
+            "click_through" -> toggleActiveOsdClickThrough(autoCloseOnUnlock = false)
+            "snap" -> {
+                val snap = rendered.value
+                val fps = snap[HudMetric.FPS].text()
+                val soc = snap[HudMetric.SOC_TEMP].text()
+                val ram = snap[HudMetric.RAM_USED].text()
+                val summary = "FPS $fps · SoC ${soc}°C · RAM ${ram}G"
+                getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE).edit()
+                    .putString("hud_last_osd_snapshot", "${System.currentTimeMillis()}|$summary")
+                    .apply()
+                mainHandler.post {
+                    val toastMsg = com.noir.lynx.core.locale.localizeUiText(
+                        com.noir.lynx.core.locale.AppLocale.wrap(this@LynxFloatingHudService),
+                        "Snapshot OSD: $summary"
+                    )
+                    android.widget.Toast.makeText(this@LynxFloatingHudService, toastMsg, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            "screenshot" -> {
+                val v = view
+                controller.screenshot(
+                    hide = { hidden -> v?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE },
+                    onCaptured = { uri -> HudGamingAddins.current?.screenshotPreview?.show(uri) }
+                )
+            }
+            "record" -> {
+                val rec = HudGamingAddins.current?.recorder
+                if (rec?.state?.value?.busy == true) rec.stop() else rec?.start()
+            }
+            "ram" -> controller.boostRam(rendered.value.packageName)
+            "autoskip" -> preferences.setAutoSkipEnabled(!preferences.read().autoSkipEnabled)
+            "focus" -> controller.toggleFocus()
+            "hide_temp" -> {
+                val until = System.currentTimeMillis() + 30_000L
+                tempHideUntilMs.value = until
+                mainHandler.postDelayed({
+                    if (tempHideUntilMs.value <= System.currentTimeMillis()) {
+                        tempHideUntilMs.value = 0L
+                    }
+                }, 30_150L)
+            }
+        }
+    }
+
+    private fun toggleActiveOsdClickThrough(autoCloseOnUnlock: Boolean) {
+        val prefsNow = preferences.read()
+        val fg = foregroundPkg.value
+        val eff = osdOverrideStore.resolveEffectiveConfig(prefsNow, fg)
+        val nextClickThrough = !eff.clickThrough
+        if (osdOverrideStore.hasOverride(fg)) {
+            osdOverrideStore.saveOverride(fg, eff.copy(clickThrough = nextClickThrough))
+        } else {
+            preferences.setOsdClickThrough(nextClickThrough)
+        }
+        if (autoCloseOnUnlock && !nextClickThrough) {
+            open.value = false
+        }
+    }
+
     private fun applySavedHandleY() {
-        if (isDrawerDragging || activeModeFlow.value != 0 || open.value) return
+        if (isDrawerDragging || handleDragging.value || activeModeFlow.value != 0 || open.value) return
         val v = view ?: return
         val p = params ?: return
         val density = effHudDensity()
         val handleHeight = if (v.height in 1..(120f * density).toInt()) v.height else (72f * density).roundToInt()
+        val handleWidth = if (v.width in 1..(120f * density).toInt()) v.width else (48f * density).roundToInt()
         val maxY = (safeTop + safeHeight - handleHeight).coerceAtLeast(safeTop)
         val nextY = (safeTop + safeHeight * getSavedHandleYFraction()).roundToInt().coerceIn(safeTop, maxY)
-        val nextGravity = Gravity.TOP or if (dockRight.value) Gravity.RIGHT else Gravity.LEFT
-        val nextX = if (dockRight.value) safeRight else safeLeft
+        val freeFloat = isFreeFloatActive()
+        val nextGravity = if (freeFloat) Gravity.TOP or Gravity.LEFT else Gravity.TOP or if (dockRight.value) Gravity.RIGHT else Gravity.LEFT
+        val nextX = if (freeFloat) {
+            val maxX = (safeLeft + safeWidth - handleWidth).coerceAtLeast(safeLeft)
+            (safeLeft + (maxX - safeLeft) * getSavedHandleXFraction()).roundToInt().coerceIn(safeLeft, maxX)
+        } else {
+            if (dockRight.value) safeRight else safeLeft
+        }
         if (p.y != nextY || p.x != nextX || p.gravity != nextGravity) {
             p.gravity = nextGravity
             p.x = nextX
@@ -681,7 +782,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     }
 
     private fun clamp() {
-        if (isDrawerDragging) return
+        if (isDrawerDragging || handleDragging.value) return
         val v = view ?: return
         val p = params ?: return
         val nextGravity: Int
@@ -689,11 +790,22 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         val nextY: Int
         val density = effHudDensity()
         if (activeModeFlow.value == 0) {
-            nextGravity = Gravity.TOP or if (dockRight.value) Gravity.RIGHT else Gravity.LEFT
-            nextX = if (dockRight.value) safeRight else safeLeft
+            val freeFloat = isFreeFloatActive()
             if (open.value) {
+                nextGravity = Gravity.TOP or if (dockRight.value) Gravity.RIGHT else Gravity.LEFT
+                nextX = if (dockRight.value) safeRight else safeLeft
                 nextY = viewport.value.panelTop(safeTop, safeHeight, density, getSavedHandleYFraction())
+            } else if (freeFloat) {
+                val handleHeight = if (v.height in 1..(120f * density).toInt()) v.height else (72f * density).roundToInt()
+                val handleWidth = if (v.width in 1..(120f * density).toInt()) v.width else (48f * density).roundToInt()
+                val maxX = (safeLeft + safeWidth - handleWidth).coerceAtLeast(safeLeft)
+                val maxY = (safeTop + safeHeight - handleHeight).coerceAtLeast(safeTop)
+                nextGravity = Gravity.TOP or Gravity.LEFT
+                nextX = (safeLeft + (maxX - safeLeft) * getSavedHandleXFraction()).roundToInt().coerceIn(safeLeft, maxX)
+                nextY = (safeTop + safeHeight * getSavedHandleYFraction()).roundToInt().coerceIn(safeTop, maxY)
             } else {
+                nextGravity = Gravity.TOP or if (dockRight.value) Gravity.RIGHT else Gravity.LEFT
+                nextX = if (dockRight.value) safeRight else safeLeft
                 val handleHeight = if (v.height in 1..(120f * density).toInt()) v.height else (72f * density).roundToInt()
                 val maxY = (safeTop + safeHeight - handleHeight).coerceAtLeast(safeTop)
                 nextY = (safeTop + safeHeight * getSavedHandleYFraction()).roundToInt().coerceIn(safeTop, maxY)
@@ -737,18 +849,32 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     private fun savePositionPrefs() {
         val p = params ?: return
         val isLandscape = viewport.value.landscape || (screenWidth > screenHeight && screenWidth > 0)
-        val key = if (isLandscape) "hud_y_landscape_fraction" else "hud_y_portrait_fraction"
+        val yKey = if (isLandscape) "hud_y_landscape_fraction" else "hud_y_portrait_fraction"
+        val xKey = if (isLandscape) "hud_handle_x_land" else "hud_handle_x_port"
         val pref = getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE).edit()
-        pref.putBoolean("hud_dock_right", dockRight.value)
+        val fg = foregroundPkg.value
+        val eff = osdOverrideStore.resolveEffectiveConfig(preferences.read(), fg)
         if (activeModeFlow.value == 0) {
             if (!open.value) {
-                val frac = ((p.y - safeTop).toFloat() / safeHeight.coerceAtLeast(1)).coerceIn(0.05f, 0.95f)
-                pref.putFloat(key, frac)
+                val fracY = ((p.y - safeTop).toFloat() / safeHeight.coerceAtLeast(1)).coerceIn(0.05f, 0.95f)
+                pref.putFloat(yKey, fracY)
+                if (eff.handleFreeFloat) {
+                    val handleW = (view?.width ?: 48).coerceAtLeast(1)
+                    val usableW = (safeWidth - handleW).coerceAtLeast(1)
+                    val fracX = ((p.x - safeLeft).toFloat() / usableW).coerceIn(0f, 1f)
+                    pref.putFloat(xKey, fracX)
+                }
+                if (eff.handleDockSide == "global" || !osdOverrideStore.hasOverride(fg)) {
+                    pref.putBoolean("hud_dock_right", dockRight.value)
+                } else {
+                    osdOverrideStore.saveOverride(fg, eff.copy(handleDockSide = if (dockRight.value) "right" else "left"))
+                }
             }
         } else {
             val frac = ((p.y - safeTop).toFloat() / safeHeight.coerceAtLeast(1)).coerceIn(0.05f, 0.95f)
-            pref.putFloat(key, frac)
+            pref.putFloat(yKey, frac)
             pref.putInt("hud_x", p.x)
+            pref.putBoolean("hud_dock_right", dockRight.value)
         }
         pref.apply()
     }
@@ -834,7 +960,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_SPLIT_TOUCH,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -849,18 +975,45 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             context = this,
             sidebar = { activeModeFlow.value == 0 }, expanded = { open.value }, right = { dockRight.value },
             paged = { false },
-            onOpen = { open.value = it }, onDragStart = { dragStartY = params?.y ?: safeTop },
-            onDrag = { _, dy, rawX ->
+            onOpen = { open.value = it },
+            onDragStart = {
+                dragStartY = params?.y ?: safeTop
+                dragStartX = params?.x ?: safeLeft
+            },
+            onDrag = { dx, dy, rawX ->
                 val p = params
-                if (p != null) {
-                    val nextRight = if (dockRight.value) rawX >= safeLeft + safeWidth * .4f else rawX > safeLeft + safeWidth * .6f
-                    dockRight.value = nextRight
-                    p.gravity = Gravity.TOP or if (nextRight) Gravity.RIGHT else Gravity.LEFT
-                    p.x = if (nextRight) safeRight else safeLeft
-                    p.y = (dragStartY + dy.toInt()).coerceIn(safeTop, (safeTop + safeHeight - (view?.height ?: 0)).coerceAtLeast(safeTop))
-                    view?.let { runCatching { windows.updateViewLayout(it, p) }; publishSidebarBounds() }
+                val v = view
+                if (p != null && v != null) {
+                    val freeFloat = isFreeFloatActive()
+                    val handleW = v.width.coerceAtLeast(1)
+                    val handleH = v.height.coerceAtLeast(1)
+                    if (freeFloat) {
+                        val maxX = (safeLeft + safeWidth - handleW).coerceAtLeast(safeLeft)
+                        val maxY = (safeTop + safeHeight - handleH).coerceAtLeast(safeTop)
+                        p.gravity = Gravity.TOP or Gravity.LEFT
+                        p.x = (dragStartX + dx.toInt()).coerceIn(safeLeft, maxX)
+                        p.y = (dragStartY + dy.toInt()).coerceIn(safeTop, maxY)
+                        val midRight = p.x + handleW / 2 > safeLeft + safeWidth / 2
+                        if (midRight != dockRight.value) {
+                            dockRight.value = midRight
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                    } else {
+                        val prevRight = dockRight.value
+                        val nextRight = if (prevRight) rawX >= safeLeft + safeWidth * .42f else rawX > safeLeft + safeWidth * .58f
+                        dockRight.value = nextRight
+                        if (nextRight != prevRight) {
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                        }
+                        p.gravity = Gravity.TOP or if (nextRight) Gravity.RIGHT else Gravity.LEFT
+                        p.x = if (nextRight) safeRight else safeLeft
+                        p.y = (dragStartY + dy.toInt()).coerceIn(safeTop, (safeTop + safeHeight - handleH).coerceAtLeast(safeTop))
+                    }
+                    runCatching { windows.updateViewLayout(v, p) }
+                    publishSidebarBounds()
                 }
-            }, onDragEnd = { savePositionPrefs(); clamp() },
+            },
+            onDragEnd = { savePositionPrefs(); clamp() },
             onDrawerDragStart = {
                 controller.skipRunner.setHudOpenImmediate(true)
                 val p = params ?: return@HudSidebarHostView
@@ -964,32 +1117,22 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             onBoundsChanged = { view?.let { updateExclusionRects(it) }; clamp(); publishSidebarBounds() },
             onTouchInteracting = { touching -> controller.skipRunner.onOverlayTouchChanged(touching, wasDrag = false) },
             shouldCloseOnOutsideTouch = { !isDrawerDragging && !controller.skipRunner.isSyntheticTapWindow() },
+            singleTapAction = { osdOverrideStore.resolveEffectiveConfig(preferences.read(), foregroundPkg.value).handleSingleTapAction },
             doubleTapAction = { osdOverrideStore.resolveEffectiveConfig(preferences.read(), foregroundPkg.value).handleDoubleTapAction },
-            onDoubleTap = {
-                val action = osdOverrideStore.resolveEffectiveConfig(preferences.read(), foregroundPkg.value).handleDoubleTapAction
-                when (action) {
-                    "osd" -> preferences.pin(!preferences.read().pinned)
-                    "snap" -> {
-                        val snap = rendered.value
-                        val fps = snap[HudMetric.FPS].text()
-                        val soc = snap[HudMetric.SOC_TEMP].text()
-                        val ram = snap[HudMetric.RAM_USED].text()
-                        val summary = "FPS $fps · SoC ${soc}°C · RAM ${ram}G"
-                        getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE).edit()
-                            .putString("hud_last_osd_snapshot", "${System.currentTimeMillis()}|$summary")
-                            .apply()
-                        mainHandler.post {
-                            val toastMsg = com.noir.lynx.core.locale.localizeUiText(
-                                com.noir.lynx.core.locale.AppLocale.wrap(this@LynxFloatingHudService),
-                                "Snapshot OSD: $summary"
-                            )
-                            android.widget.Toast.makeText(this@LynxFloatingHudService, toastMsg, android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-            },
+            longPressAction = { osdOverrideStore.resolveEffectiveConfig(preferences.read(), foregroundPkg.value).handleLongPressAction },
+            swipeInAction = { osdOverrideStore.resolveEffectiveConfig(preferences.read(), foregroundPkg.value).handleSwipeInAction },
+            isFreeFloat = { osdOverrideStore.resolveEffectiveConfig(preferences.read(), foregroundPkg.value).handleFreeFloat },
+            isLocked = { osdOverrideStore.resolveEffectiveConfig(preferences.read(), foregroundPkg.value).handleLocked },
+            onExecuteAction = { action -> executeHandleAction(action) },
+            onDragStateChanged = { dragging -> handleDragging.value = dragging },
             onHandleTouch = { handleTouchNonce.value += 1 }
         ).apply {
+            setOnApplyWindowInsetsListener { _, insets ->
+                if (Build.VERSION.SDK_INT >= 30) {
+                    imeVisible.value = insets.isVisible(android.view.WindowInsets.Type.ime())
+                }
+                insets
+            }
             setViewTreeLifecycleOwner(this@LynxFloatingHudService)
             setViewTreeSavedStateRegistryOwner(this@LynxFloatingHudService)
             addView(
@@ -1028,6 +1171,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                 val fgPkg by foregroundPkg.collectAsState()
                 val ovVer by osdOverrideStore.versionFlow.collectAsState(initial = 0)
                 val tNonce by handleTouchNonce.collectAsState()
+                val isDraggingNow by handleDragging.collectAsState()
                 val effCfg = remember(livePrefs, fgPkg, ovVer) {
                     osdOverrideStore.resolveEffectiveConfig(livePrefs, fgPkg)
                 }
@@ -1039,6 +1183,9 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                         handleOpacityPct = effCfg.handleOpacityPct,
                         handleColorHex = effCfg.handleColorHex,
                         handleFadeSec = effCfg.handleFadeSec,
+                        freeFloat = effCfg.handleFreeFloat,
+                        dragging = isDraggingNow,
+                        locked = effCfg.handleLocked,
                         touchNonce = tNonce
                     )
                 }
@@ -1059,6 +1206,15 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             val isPaused by controller.isPaused.collectAsState()
             val isTappingLive by controller.autoSkipExecuting.collectAsState()
             val autoSkipMode by controller.autoSkipMode.collectAsState()
+            val livePrefsExpanded by preferences.changes.collectAsState(initial = preferences.read())
+            val fgPkgExpanded by foregroundPkg.collectAsState()
+            val ovVerExpanded by osdOverrideStore.versionFlow.collectAsState(initial = 0)
+            val effExpandedCfg = remember(livePrefsExpanded, fgPkgExpanded, ovVerExpanded) {
+                osdOverrideStore.resolveEffectiveConfig(livePrefsExpanded, fgPkgExpanded)
+            }
+            val hiddenTiles = remember(effExpandedCfg.drawerHiddenTilesCsv) {
+                com.noir.lynx.feature.hud.ui.HudOsdPolicy.parseHiddenTiles(effExpandedCfg.drawerHiddenTilesCsv)
+            }
 
             if (true) {
                 HudSidebar(
@@ -1070,6 +1226,10 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                     apps = apps,
                     rates = supported,
                     onOpen = { open.value = it },
+                    panelBgOpacityPct = effExpandedCfg.drawerBgOpacityPct,
+                    osdClickThrough = effExpandedCfg.clickThrough,
+                    onToggleOsdClickThrough = { toggleActiveOsdClickThrough(autoCloseOnUnlock = true) },
+                    hiddenTileKeys = hiddenTiles,
                     onProfile = { profile -> controller.profile(profile, sample.packageName.takeIf { it.isNotBlank() }) },
                     onHz = { targetHz ->
                         controller.refresh(targetHz, supported.ifEmpty { listOf(60f, 90f, 120f) }, targetDisplay()) {

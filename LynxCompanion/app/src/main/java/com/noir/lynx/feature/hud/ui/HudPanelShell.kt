@@ -20,6 +20,7 @@ internal fun HudPanelShell(
     viewport: HudViewport, dockRight: Boolean, page: HudPage, title: String,
     snapshot: HudSnapshot, action: HudActionState, bypassActive: Boolean,
     canNavigateBack: Boolean,
+    panelBgOpacityPct: Int = 94,
     appDock: (@Composable () -> Unit)? = null,
     onBack: () -> Unit, onSelect: (HudPage) -> Unit,
     onClose: () -> Unit, content: @Composable () -> Unit
@@ -30,10 +31,11 @@ internal fun HudPanelShell(
     val width = viewport.panelWidth
     val labels = HudPage.values().map { hudString(it.label) }
     val layout = HudLayoutPolicy.resolve(width, hudLabelWidth(labels))
+    val panelAlpha = (panelBgOpacityPct.coerceIn(65, 100) / 100f)
     val drawer: @Composable () -> Unit = {
         CompositionLocalProvider(LocalHudInfo provides { info = it }) {
             Box(Modifier.width(width.dp).height(viewport.panelHeight.dp)) {
-                Surface(Modifier.fillMaxSize(), shape = shape, color = HudBackground,
+                Surface(Modifier.fillMaxSize(), shape = shape, color = androidx.compose.ui.graphics.Color(0xFF111318).copy(alpha = panelAlpha),
                     border = BorderStroke(1.dp, HudBorder)) {
                     Column {
                         HudPanelHeader(

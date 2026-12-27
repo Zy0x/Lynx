@@ -30,11 +30,14 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -102,7 +105,8 @@ internal fun OsdStudioStyleTab(
         config.bgTintHex != def.bgTintHex ||
         config.cornerRadiusDp != def.cornerRadiusDp ||
         config.padHDp != def.padHDp ||
-        abs(config.borderWidthDp - def.borderWidthDp) >= 0.1f
+        abs(config.borderWidthDp - def.borderWidthDp) >= 0.1f ||
+        config.osdAutoContrastMode != def.osdAutoContrastMode
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -131,7 +135,8 @@ internal fun OsdStudioStyleTab(
                             bgTintHex = def.bgTintHex,
                             cornerRadiusDp = def.cornerRadiusDp,
                             padHDp = def.padHDp,
-                            borderWidthDp = def.borderWidthDp
+                            borderWidthDp = def.borderWidthDp,
+                            osdAutoContrastMode = def.osdAutoContrastMode
                         )
                     }
                 }
@@ -165,6 +170,29 @@ internal fun OsdStudioStyleTab(
                         onUpdate { it.copy(colorScheme = HudOsdColorScheme.MONO) }
                     }, Modifier.weight(1f))
                 }
+
+                StudioLabel("Kontras otomatis latar")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StudioPill("Manual", config.osdAutoContrastMode == HudAutoContrast.MODE_OFF, {
+                        onUpdate { it.copy(osdAutoContrastMode = HudAutoContrast.MODE_OFF) }
+                    }, Modifier.weight(1f))
+                    StudioPill("Adaptif", config.osdAutoContrastMode == HudAutoContrast.MODE_ADAPTIVE, {
+                        onUpdate { it.copy(osdAutoContrastMode = HudAutoContrast.MODE_ADAPTIVE) }
+                    }, Modifier.weight(1f))
+                    StudioPill("Latar asli", config.osdAutoContrastMode == HudAutoContrast.MODE_SAMPLE_ROOT, {
+                        onUpdate { it.copy(osdAutoContrastMode = HudAutoContrast.MODE_SAMPLE_ROOT) }
+                    }, Modifier.weight(1f))
+                }
+                Text(
+                    text = when (config.osdAutoContrastMode) {
+                        HudAutoContrast.MODE_ADAPTIVE -> "0% beban GPU: latar kapsul adaptif + ketebalan tepi otomatis mengikuti kecerahan layar."
+                        HudAutoContrast.MODE_SAMPLE_ROOT -> "Eksperimental (Root): membaca kecerahan area belakang OSD tiap 1,8 dtk saat bermain, lalu menukar tinta gelap/terang otomatis."
+                        else -> "Mengikuti opasitas latar & halo manual tanpa penyesuaian otomatis."
+                    },
+                    fontSize = 10.5.sp,
+                    color = colorScheme.onSurfaceVariant,
+                    lineHeight = 14.sp
+                )
 
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                 StudioSwitchRow("Tampilkan satuan", "°C, ms, M, G, W", config.showUnits) { v ->
@@ -402,9 +430,13 @@ internal fun OsdStudioEdgeTab(
     dockRight: Boolean,
     handleYLand: Float,
     handleYPort: Float,
+    handleXLand: Float = 0.02f,
+    handleXPort: Float = 0.02f,
+    isGlobalScope: Boolean = true,
     isPortrait: Boolean,
     onSetDockRight: (Boolean) -> Unit,
     onSetHandleY: (Boolean, Float) -> Unit,
+    onSetHandleX: (Boolean, Float) -> Unit = { _, _ -> },
     onUpdate: ((HudOsdConfig) -> HudOsdConfig) -> Unit,
     onResetEdge: () -> Unit,
     onBeforeMutate: (String) -> Unit
@@ -412,17 +444,28 @@ internal fun OsdStudioEdgeTab(
     val colorScheme = MaterialTheme.colorScheme
     val def = remember { HudOsdConfig() }
     val curY = if (isPortrait) handleYPort else handleYLand
+    val curX = if (isPortrait) handleXPort else handleXLand
     val defY = if (isPortrait) 0.40f else 0.28f
     val handleColors = remember { listOf("#FFFFFF", "#D0BCFF", "#00F5A0", "#FBBF24", "#38BDF8") }
+    val hiddenTiles = remember(config.drawerHiddenTilesCsv) { HudOsdPolicy.parseHiddenTiles(config.drawerHiddenTilesCsv) }
     val dirty = dockRight ||
         abs(handleYLand - 0.28f) >= 0.01f ||
         abs(handleYPort - 0.40f) >= 0.01f ||
+        config.handleFreeFloat ||
+        config.handleLocked ||
+        !config.handleHideOnIme ||
+        config.handleDockSide != def.handleDockSide ||
         config.handleWidthDp != def.handleWidthDp ||
         config.handleLengthDp != def.handleLengthDp ||
         config.handleOpacityPct != def.handleOpacityPct ||
         config.handleColorHex != def.handleColorHex ||
         config.handleFadeSec != def.handleFadeSec ||
+        config.handleSingleTapAction != def.handleSingleTapAction ||
         config.handleDoubleTapAction != def.handleDoubleTapAction ||
+        config.handleLongPressAction != def.handleLongPressAction ||
+        config.handleSwipeInAction != def.handleSwipeInAction ||
+        config.drawerBgOpacityPct != def.drawerBgOpacityPct ||
+        config.drawerHiddenTilesCsv.isNotBlank() ||
         !config.bypassCutout || !config.bypassStatusBar
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -431,7 +474,7 @@ internal fun OsdStudioEdgeTab(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Pegangan bilah tepi", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurfaceVariant)
+            Text("Pegangan & bilah samping", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurfaceVariant)
             SmartSectionResetChip(
                 label = "Reset bilah tepi",
                 visible = dirty,
@@ -444,10 +487,41 @@ internal fun OsdStudioEdgeTab(
 
         Surface(shape = RoundedCornerShape(16.dp), color = colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                StudioLabel("Sisi tepi layar")
+                StudioLabel("Mode posisi pegangan")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EdgeDockTile("Tepi kiri", "Menempel di sisi kiri", !dockRight, { onSetDockRight(false) }, Modifier.weight(1f))
-                    EdgeDockTile("Tepi kanan", "Menempel di sisi kanan", dockRight, { onSetDockRight(true) }, Modifier.weight(1f))
+                    EdgeDockTile("Tempel tepi", "Snap kiri / kanan", !config.handleFreeFloat, {
+                        onUpdate { it.copy(handleFreeFloat = false) }
+                    }, Modifier.weight(1f))
+                    EdgeDockTile("Melayang bebas", "Geser bebas X & Y", config.handleFreeFloat, {
+                        onUpdate { it.copy(handleFreeFloat = true) }
+                    }, Modifier.weight(1f))
+                }
+
+                if (!config.handleFreeFloat) {
+                    StudioLabel(if (isGlobalScope) "Sisi tepi layar (Global)" else "Sisi tepi layar (Aplikasi ini)")
+                    if (isGlobalScope) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EdgeDockTile("Tepi kiri", "Menempel di sisi kiri", !dockRight, { onSetDockRight(false) }, Modifier.weight(1f))
+                            EdgeDockTile("Tepi kanan", "Menempel di sisi kanan", dockRight, { onSetDockRight(true) }, Modifier.weight(1f))
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("global" to "Ikut Global", "left" to "Kiri", "right" to "Kanan").forEach { (k, l) ->
+                                StudioPill(l, config.handleDockSide == k, { onUpdate { it.copy(handleDockSide = k) } }, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                } else {
+                    SmartResetSliderRow(
+                        label = "Posisi mendatar (${if (isPortrait) "Potret" else "Lanskap"})",
+                        valueText = "${(curX * 100f).roundToInt()}%",
+                        value = curX,
+                        range = 0f..1f,
+                        isDirty = abs(curX - 0.02f) >= 0.01f,
+                        defaultLabel = "2%",
+                        onValueChange = { onSetHandleX(!isPortrait, it) },
+                        onReset = { onSetHandleX(!isPortrait, 0.02f) }
+                    )
                 }
 
                 SmartResetSliderRow(
@@ -460,6 +534,14 @@ internal fun OsdStudioEdgeTab(
                     onValueChange = { onSetHandleY(!isPortrait, it) },
                     onReset = { onSetHandleY(!isPortrait, defY) }
                 )
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                StudioSwitchRow("Kunci posisi pegangan", "Cegah pegangan tergeser tak sengaja saat bermain", config.handleLocked) { v ->
+                    onUpdate { it.copy(handleLocked = v) }
+                }
+                StudioSwitchRow("Sembunyikan saat keyboard muncul", "Agar tidak menutupi tombol kirim saat mengetik chat", config.handleHideOnIme) { v ->
+                    onUpdate { it.copy(handleHideOnIme = v) }
+                }
 
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                 SmartResetSliderRow(
@@ -505,13 +587,6 @@ internal fun OsdStudioEdgeTab(
                     }
                 }
 
-                StudioLabel("Ketuk ganda pegangan")
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("none" to "Mati", "osd" to "Toggle OSD", "snap" to "Snapshot").forEach { (k, l) ->
-                        StudioPill(l, config.handleDoubleTapAction == k, { onUpdate { it.copy(handleDoubleTapAction = k) } }, Modifier.weight(1f))
-                    }
-                }
-
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                 StudioSwitchRow("Lewati area kamera (notch)", "Pegangan menempel tepat di tepi fisik layar", config.bypassCutout) { v ->
                     onUpdate { it.copy(bypassCutout = v) }
@@ -522,10 +597,132 @@ internal fun OsdStudioEdgeTab(
             }
         }
 
+        // Gestures card
+        Surface(shape = RoundedCornerShape(16.dp), color = colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StudioLabel("Aksi gestur pegangan")
+                GesturePickerRow("Ketuk 1×", config.handleSingleTapAction, HudOsdPolicy.HANDLE_ACTIONS) { act ->
+                    onUpdate { it.copy(handleSingleTapAction = act) }
+                }
+                GesturePickerRow("Ketuk 2×", config.handleDoubleTapAction, HudOsdPolicy.HANDLE_ACTIONS) { act ->
+                    onUpdate { it.copy(handleDoubleTapAction = act) }
+                }
+                GesturePickerRow("Tekan tahan", config.handleLongPressAction, HudOsdPolicy.HANDLE_LONG_PRESS_ACTIONS) { act ->
+                    onUpdate { it.copy(handleLongPressAction = act) }
+                }
+                GesturePickerRow("Geser masuk", config.handleSwipeInAction, HudOsdPolicy.HANDLE_ACTIONS) { act ->
+                    onUpdate { it.copy(handleSwipeInAction = act) }
+                }
+                if (config.handleDoubleTapAction != "none") {
+                    Text(
+                        text = "Saat Ketuk 2× aktif, Ketuk 1× menunggu ±250 ms untuk membedakan ketuk ganda.",
+                        fontSize = 10.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        lineHeight = 13.5.sp
+                    )
+                }
+            }
+        }
+
+        // Expanded Drawer Customization card
+        Surface(shape = RoundedCornerShape(16.dp), color = colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                StudioLabel("Panel sidebar (saat dibuka)")
+                SmartResetSliderRow(
+                    label = "Opasitas latar panel",
+                    valueText = "${config.drawerBgOpacityPct}%",
+                    value = config.drawerBgOpacityPct.toFloat(),
+                    range = 65f..100f,
+                    isDirty = config.drawerBgOpacityPct != def.drawerBgOpacityPct,
+                    defaultLabel = "94%",
+                    onValueChange = { v -> onUpdate { it.copy(drawerBgOpacityPct = ((v / 5f).roundToInt() * 5).coerceIn(65, 100)) } },
+                    onReset = { onUpdate { it.copy(drawerBgOpacityPct = def.drawerBgOpacityPct) } }
+                )
+                StudioLabel("Tombol cepat yang tampil")
+                HudOsdPolicy.DRAWER_QUICK_TILES.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { (key, label) ->
+                            val visible = key !in hiddenTiles
+                            StudioPill(
+                                label = label,
+                                selected = visible,
+                                onClick = {
+                                    onUpdate { it.copy(drawerHiddenTilesCsv = HudOsdPolicy.toggleHiddenTile(it.drawerHiddenTilesCsv, key)) }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         StudioNotice(
-            text = "Posisi Lanskap (${(handleYLand * 100f).roundToInt()}%) dan Potret (${(handleYPort * 100f).roundToInt()}%) disimpan terpisah.",
+            text = "Tahan 220 ms pada pegangan untuk geser cepat (bergetar saat pindah sisi). Posisi Lanskap (${(handleYLand * 100f).roundToInt()}%) dan Potret (${(handleYPort * 100f).roundToInt()}%) terpisah.",
             isWarn = false
         )
+    }
+}
+
+@Composable
+private fun GesturePickerRow(
+    label: String,
+    selectedKey: String,
+    options: List<Pair<String, String>>,
+    onSelect: (String) -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    var menuOpen by remember { mutableStateOf(false) }
+    val selectedLabel = options.firstOrNull { it.first == selectedKey }?.second ?: "Mati"
+
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
+        Box {
+            Surface(
+                onClick = { menuOpen = true },
+                shape = RoundedCornerShape(10.dp),
+                color = colorScheme.surfaceContainerHigh,
+                border = BorderStroke(0.8.dp, if (menuOpen) colorScheme.primary else Color.White.copy(alpha = 0.08f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(selectedLabel, fontSize = 11.2.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface, maxLines = 1)
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+                }
+            }
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+                containerColor = colorScheme.surfaceContainerHigh
+            ) {
+                options.forEach { (k, title) ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = title,
+                                fontSize = 12.sp,
+                                fontWeight = if (k == selectedKey) FontWeight.Bold else FontWeight.Normal,
+                                color = if (k == selectedKey) colorScheme.primary else colorScheme.onSurface
+                            )
+                        },
+                        trailingIcon = if (k == selectedKey) {
+                            { Icon(Icons.Rounded.Check, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(15.dp)) }
+                        } else null,
+                        onClick = {
+                            menuOpen = false
+                            onSelect(k)
+                        }
+                    )
+                }
+            }
+        }
     }
 }
 

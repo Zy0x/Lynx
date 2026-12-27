@@ -30,14 +30,25 @@ import com.noir.lynx.feature.hud.data.OSD_DEFAULT_X_LAND
 import com.noir.lynx.feature.hud.data.OSD_DEFAULT_X_PORT
 import com.noir.lynx.feature.hud.data.OSD_DEFAULT_Y_LAND
 import com.noir.lynx.feature.hud.data.OSD_DEFAULT_Y_PORT
+import com.noir.lynx.feature.hud.autoskip.RootFrameProbeClient
+import com.noir.lynx.feature.hud.ui.HudAutoContrast
+import com.noir.lynx.feature.hud.ui.HudAutoContrastState
 import com.noir.lynx.feature.hud.ui.HudOsdConfig
 import com.noir.lynx.feature.hud.ui.HudRtssOsdContent
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -99,7 +110,96 @@ internal class HudRtssOsdWindow(
     private var startX = 0
     private var startY = 0
     private var dragging = false
+    private val osdScope = scope
+    private val autoContrastState = MutableStateFlow(HudAutoContrastState(systemBrightness = readSystemBrightness()))
+    private var brightnessObserver: ContentObserver? = null
+    private var contrastSamplerJob: Job? = null
+    private var frameProbeClient: RootFrameProbeClient? = null
     private val job: Job
+
+    private fun readSystemBrightness(): Float = runCatching {
+        Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+            .coerceIn(0, 255) / 255f
+    }.getOrDefault(0.5f)
+
+    private fun startBrightnessObserver() {
+        if (brightnessObserver != null) return
+        val obs = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                autoContrastState.value = autoContrastState.value.copy(systemBrightness = readSystemBrightness())
+            }
+        }
+        runCatching {
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS),
+                false,
+                obs
+            )
+            brightnessObserver = obs
+        }
+    }
+
+    private fun stopBrightnessObserver() {
+        brightnessObserver?.let { obs ->
+            runCatching { context.contentResolver.unregisterContentObserver(obs) }
+        }
+        brightnessObserver = null
+    }
+
+    private fun updateContrastSampler(active: Boolean) {
+        if (!active) {
+            contrastSamplerJob?.cancel()
+            contrastSamplerJob = null
+            frameProbeClient?.closeAsync()
+            frameProbeClient = null
+            autoContrastState.value = HudAutoContrastState(systemBrightness = readSystemBrightness())
+            return
+        }
+        if (contrastSamplerJob?.isActive == true) return
+        val client = frameProbeClient ?: RootFrameProbeClient(osdScope).also { frameProbeClient = it }
+        contrastSamplerJob = osdScope.launch(Dispatchers.IO) {
+            while (isActive) {
+                val fg = foregroundPkgFlow.value
+                val shouldSample = attached && !dragging && fg.isNotBlank() && fg != context.packageName
+                if (shouldSample) {
+                    val roiX = params.x
+                    val roiY = params.y
+                    val roiW = osdWidth()
+                    val roiH = osdHeight()
+                    val result = runCatching {
+                        client.captureFrame { stream ->
+                            HudAutoContrast.sampleRawScreencapRoi(
+                                stream = stream,
+                                roiLeft = roiX,
+                                roiTop = roiY,
+                                roiWidth = roiW,
+                                roiHeight = roiH,
+                                hasDataspaceHeader = Build.VERSION.SDK_INT >= 28
+                            )
+                        }
+                    }.getOrNull()
+                    if (result != null) {
+                        val (lum, std) = result
+                        val prev = autoContrastState.value
+                        val nextDark = HudAutoContrast.nextUseDarkInk(prev.useDarkInk, lum, std)
+                        autoContrastState.value = prev.copy(
+                            useDarkInk = nextDark,
+                            sampledLuminance = lum,
+                            sampledContrastStd = std,
+                            systemBrightness = readSystemBrightness()
+                        )
+                    }
+                } else if (fg == context.packageName) {
+                    autoContrastState.value = autoContrastState.value.copy(
+                        useDarkInk = false,
+                        sampledLuminance = null,
+                        systemBrightness = readSystemBrightness()
+                    )
+                }
+                delay(1800L)
+            }
+        }
+    }
 
     private fun baseFlags(clickThrough: Boolean): Int {
         var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -254,10 +354,12 @@ internal class HudRtssOsdWindow(
                     val config = remember(prefs, fgPkg, ovVer) {
                         overrideStore.resolveEffectiveConfig(prefs, fgPkg)
                     }
+                    val contrastState by autoContrastState.collectAsState()
                     HudRtssOsdContent(
                         snapshot = sample,
                         config = config,
                         disableIdleDim = prefs.osdLiveTestActive,
+                        autoContrastState = contrastState,
                         onHide = onHideRequested
                     )
                 }
@@ -308,11 +410,16 @@ internal class HudRtssOsdWindow(
                 overrideStore.versionFlow
             ) { shouldShow, prefs: HudPreferences, fgPkg: String, _: Int ->
                 val eff = overrideStore.resolveEffectiveConfig(prefs, fgPkg)
-                Triple(shouldShow, eff.clickThrough, eff.bypassCutout to eff.bypassStatusBar)
-            }.distinctUntilChanged().collect { (shouldShow, clickThrough, bypassPair) ->
-                val boundsModeChanged = bypassCutout != bypassPair.first || bypassStatusBar != bypassPair.second
-                bypassCutout = bypassPair.first
-                bypassStatusBar = bypassPair.second
+                listOf(shouldShow, eff.clickThrough, eff.bypassCutout, eff.bypassStatusBar, eff.osdAutoContrastMode)
+            }.distinctUntilChanged().collect { tuple ->
+                val shouldShow = tuple[0] as Boolean
+                val clickThrough = tuple[1] as Boolean
+                val nextCutout = tuple[2] as Boolean
+                val nextStatus = tuple[3] as Boolean
+                val contrastMode = tuple[4] as String
+                val boundsModeChanged = bypassCutout != nextCutout || bypassStatusBar != nextStatus
+                bypassCutout = nextCutout
+                bypassStatusBar = nextStatus
                 if (shouldShow) {
                     if (!attached) {
                         attach()
@@ -321,7 +428,11 @@ internal class HudRtssOsdWindow(
                         if (boundsModeChanged) updateBounds(forceRestore = true)
                         else if (!dragging) restorePosition()
                     }
+                    if (contrastMode != HudAutoContrast.MODE_OFF) startBrightnessObserver() else stopBrightnessObserver()
+                    updateContrastSampler(contrastMode == HudAutoContrast.MODE_SAMPLE_ROOT)
                 } else {
+                    stopBrightnessObserver()
+                    updateContrastSampler(false)
                     detach()
                 }
             }
@@ -339,6 +450,8 @@ internal class HudRtssOsdWindow(
 
     fun close() {
         runCatching { rawPrefs.unregisterOnSharedPreferenceChangeListener(posPrefListener) }
+        stopBrightnessObserver()
+        updateContrastSampler(false)
         job.cancel()
         detach()
     }

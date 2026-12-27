@@ -293,6 +293,8 @@ internal fun HudOsdStudioScreen(
     val curPosX = if (isPortrait) prefs.osdPosXPort else prefs.osdPosXLand
     val curPosY = if (isPortrait) prefs.osdPosYPort else prefs.osdPosYLand
     val curHandleY = if (isPortrait) prefs.handleYPortraitFraction else prefs.handleYLandscapeFraction
+    val curHandleX = if (isPortrait) prefs.handleFreeXPort else prefs.handleFreeXLand
+    val effPreviewDockRight = HudOsdPolicy.resolveEffectiveDockRight(prefs.dockRight, effectiveCfg.handleDockSide)
     val highlightCol = if (
         selectedTab == 2 &&
         effectiveCfg.layout != HudOsdLayout.HORIZONTAL &&
@@ -326,8 +328,9 @@ internal fun HudOsdStudioScreen(
                 posYFrac = curPosY,
                 onPositionChanged = { x, y -> store.setOsdPositionFraction(!isPortrait, x, y) },
                 highlightColumnIndex = highlightCol,
-                dockRight = prefs.dockRight,
+                dockRight = effPreviewDockRight,
                 handleYFrac = curHandleY,
+                handleFreeXFrac = curHandleX,
                 onHandleYChanged = { y -> store.setHandleYFraction(!isPortrait, y) },
                 highlightEdgeHandle = selectedTab == 6,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -523,9 +526,13 @@ internal fun HudOsdStudioScreen(
                             dockRight = prefs.dockRight,
                             handleYLand = prefs.handleYLandscapeFraction,
                             handleYPort = prefs.handleYPortraitFraction,
+                            handleXLand = prefs.handleFreeXLand,
+                            handleXPort = prefs.handleFreeXPort,
+                            isGlobalScope = isGlobalScope,
                             isPortrait = isPortrait,
                             onSetDockRight = { store.setDockRight(it) },
                             onSetHandleY = { land, y -> store.setHandleYFraction(land, y) },
+                            onSetHandleX = { land, x -> store.setHandleFreeXFraction(land, x) },
                             onUpdate = mutateConfig,
                             onResetEdge = {
                                 store.resetSidebarEdge()
@@ -533,7 +540,11 @@ internal fun HudOsdStudioScreen(
                                     mutateConfig {
                                         it.copy(
                                             handleWidthDp = 5, handleLengthDp = 56, handleOpacityPct = 85,
-                                            handleColorHex = "#FFFFFF", handleFadeSec = 0, handleDoubleTapAction = "none",
+                                            handleColorHex = "#FFFFFF", handleFadeSec = 0,
+                                            handleSingleTapAction = "sidebar", handleDoubleTapAction = "none",
+                                            handleLongPressAction = "drag", handleSwipeInAction = "sidebar",
+                                            handleFreeFloat = false, handleLocked = false, handleHideOnIme = true,
+                                            handleDockSide = "global", drawerBgOpacityPct = 94, drawerHiddenTilesCsv = "",
                                             bypassCutout = true, bypassStatusBar = true
                                         )
                                     }

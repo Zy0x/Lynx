@@ -1,10 +1,13 @@
 package com.noir.lynx.feature.hud.ui
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -38,7 +41,10 @@ import java.util.Locale
 internal fun HudHomePage(
     landscape: Boolean, snapshot: HudSnapshot, action: HudActionState, prefs: HudPreferences, store: HudPreferencesStore,
     focusActive: Boolean, onProfile: (String) -> Unit, onDetails: () -> Unit,
-    onCapture: () -> Unit, onBoostRam: () -> Unit, onToggleFocus: () -> Unit, onClose: () -> Unit
+    onCapture: () -> Unit, onBoostRam: () -> Unit, onToggleFocus: () -> Unit, onClose: () -> Unit,
+    osdClickThrough: Boolean = prefs.osdClickThrough,
+    onToggleOsdClickThrough: (() -> Unit)? = null,
+    hiddenTileKeys: Set<String> = HudOsdPolicy.parseHiddenTiles(prefs.drawerHiddenTilesCsv)
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -66,6 +72,65 @@ internal fun HudHomePage(
 
     HudSummaryContent(snapshot, action, onProfile, onDetails) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // ── Contextual Tembus ↔ Geser OSD Quick Bar (above the fold when OSD is pinned!) ──
+            AnimatedVisibility(visible = prefs.pinned) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (!osdClickThrough) Color(0x2ED0BCFF) else HudElevated,
+                    border = BorderStroke(1.dp, if (!osdClickThrough) Color(0xFFD0BCFF) else HudBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = if (osdClickThrough) Icons.Default.Lock else Icons.Default.OpenWith,
+                                contentDescription = null,
+                                tint = if (osdClickThrough) HudCyan else Color(0xFFD0BCFF),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = if (osdClickThrough) "OSD: Tembus sentuhan" else "OSD: Mode geser aktif",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Surface(
+                            onClick = {
+                                if (onToggleOsdClickThrough != null) {
+                                    onToggleOsdClickThrough()
+                                } else {
+                                    val nextClickThrough = !osdClickThrough
+                                    store.setOsdClickThrough(nextClickThrough)
+                                    if (!nextClickThrough) onClose()
+                                }
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (osdClickThrough) Color(0xFFD0BCFF) else Color(0xFF00E676)
+                        ) {
+                            Text(
+                                text = if (osdClickThrough) "Geser OSD" else "Kunci Tembus",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF141218),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
             // ── In-Overlay Live Benchmark 60s Runner ────────────────────────
             HudOverlayBenchmarkBar(
                 isBenchmarking = isHudBenchmarking,
@@ -100,7 +165,8 @@ internal fun HudHomePage(
                 },
                 onBoostRam = onBoostRam, onTogglePin = { store.pin(!prefs.pinned) },
                 onToggleFocus = onToggleFocus, autoSkipEnabled = prefs.autoSkipEnabled,
-                onToggleAutoSkip = { store.setAutoSkipEnabled(!prefs.autoSkipEnabled) }
+                onToggleAutoSkip = { store.setAutoSkipEnabled(!prefs.autoSkipEnabled) },
+                hiddenTileKeys = hiddenTileKeys
             )
         }
     }
