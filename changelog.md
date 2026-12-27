@@ -1,3 +1,33 @@
+# Lynx [Default Charging Limit 100% & Internal Staging Guardrails] 7.0.0-RC648
+Released on: 2026-12-27 *(Internal staging build — UI/UX polish pending before public ZIP release)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked (SHA-256: `cf44d0f11378cc46197771b27d5a6038a6eab662ea6fae3fad373cab04112988`) | `LynxCompanion v3.4.233` (`versionCode: 20261679`, `12,144,083 B`, SHA-256: `08f248f3f38b34fb0aefcfd246ce0fe73805c62247eb7e51e6ee0c53771579e7`)
+
+### Perbaikan & Optimasi Terbaru
+- **Default Batas Pengisian Daya `100%` (Commit `08eb2e80`)**:
+  - Mengubah default `max_battery_percent` & `high_current_target_percent` menjadi `100` di `config.json`, `config_store.rs`, `LynxModels.kt`, `LynxStateParser.kt`, `LynxAppStateRepository.kt`, `ProfileGrid.kt`, dan `webroot/app.js` agar pengguna dapat mengatur batas sendiri sesuai kebutuhan.
+- **Anti-Regression Guardrails (`AGENTS.md §1.3`, `tools/build_apk.ps1`, Rust & Kotlin Tests)**:
+  - Menambahkan guard statis di `tools/build_apk.ps1` dan unit test Rust/Kotlin agar invarian charging/gaming/defaults=`100` (`RC646–RC648`) tidak dapat ter-revert oleh perubahan UI/UX atau chat lama.
+- **Verifikasi Nyata**: Rust `config_store` tests lulus + Kotlin `LynxStateParserDefaultsTest` lulus; terpasang aktif bersama `Sol-Kernel-Virtues R1.252 #325` (`mali-r49p0`, `Enforcing`).
+
+# Lynx [Native Hyper Thermal Curve Delegation & Smooth Universal 4-Tier Ladder] 7.0.0-RC647
+Released on: 2026-12-27 *(Internal staging build — no public release)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC647 rev=1339)` — V7 Locked (SHA-256: `60116ace8e3c180a0385b0b4a61db2bed646346b83d11dd9a5c9bbe8d9827802`, `1,925,624 B`) | Commit `900e0e1f`
+
+### Perbaikan & Optimasi Terbaru
+- **Delegasi Tapering Hyper ke Kernel Native & Tangga Halus Universal (`native/lynxd/src/hardware/charging.rs`)**:
+  - Menghilangkan *cliff-drop* agresif `44°C/45°C` (`hyper_charge=0`). Pada perangkat dengan `/proc/lynx/hyper_charge`, `lynxd` mendelegasikan kurva 2:1 Direct Charge halus `<= 55.9°C` ke kernel `pca_dv2_algo.c` (`R1.177` 61-min curve) untuk Screen OFF & Screen ON, bertindak hanya sebagai jaring darurat `>= 56°C`/`>= 58°C`.
+  - Perangkat universal/non-Hyper memakai tangga proporsional halus 4-tingkat (`75% → 55% → 1200 → 600 mA`) dengan hysteresis per-tier.
+- **Verifikasi Live (`charge_100_rc647.csv`)**: `40.06% → 100.00% Full Gemuk + Full-Charge Bypass [LATCHED]` dalam **`56.90 menit`** (`0` stop pada `40–86%` & `92–100%`, `VBAT=4,435–4,437 mV`, `tbat=32°C`).
+
+# Lynx [UnityShaderBin Hotcache Fix, 192MB Blobcache Guard, AudioOut_D FIFO-1 & Mali Worker Pin] 7.0.0-RC646
+Released on: 2026-12-27 *(Internal staging build — no public release)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC646 rev=1338)` — V7 Locked (SHA-256: `4bf442a4ed57c97557fa82103c87e4d9adad47895a26b0e59b6b77436b2ef1a6`, `1,929,752 B`) | `LynxCompanion v3.4.232` | Commit `2be7e9ca`
+
+### Perbaikan & Optimasi Terbaru
+- **Hotcache & GPU Shader (`core/ufs_hotcache.sh`, `native/lynxd/src/subsystems/system.rs`)**: Perbaikan bind-mount & kepemilikan bersarang `UnityShaderBin` (tanpa korupsi owner `1023:1023`) dan preservasi batas vendor EGL blobcache `>= 192 MB`.
+- **Audio & Render Thread Pinning (`native/lynxd/src/subsystems/game.rs`, `daemon/runner.rs`)**: `AudioOut_D SCHED_FIFO prio=1`, pin `UnityMultiRende` / `mali-cmar-backe` ke `CPU 0–5 ni=-10`, serta `js_scheduling_period=100`.
+- **Verifikasi Live Genshin Open World (`R1.251 + RC646/RC647`)**: `compact_stall=0`, `allocstall=0`, `pgsteal_direct=0`, `kcompactd0=0`, `mali-compiler=40ms/45s`, `AudioOut_D FIFO-1`, `0` audio underrun (`jitter std=0.008–0.015 ms`).
+
 # Lynx [AudioRealtime NI -12 Anti-Starvation, mali-compiler NI -9, Dynamic WQ_POWER_EFFICIENT=N & GED boost_extra=1] 7.0.0-RC645
 Released on: 2026-12-27
 > Bundled `lynxd v0.5.0 (7.0.0-RC645 rev=1337)` — V7 Locked (SHA-256: `87dd321f0e7951e42a64bf461417174e71a886f8f893e724ad77ca40f8ab415c`) | `LynxCompanion v3.4.231` (`versionCode: 20261677`, `12,145,284 B`, SHA-256: `54238acc882aa2b587fbafe360dcff8fe09fbf49b5f265d8479452e85c2f1d10`)

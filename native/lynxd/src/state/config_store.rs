@@ -1075,4 +1075,19 @@ mod tests {
         assert_eq!(ConfigStore::get_from_str(&updated, "note.text").as_deref(), Some("a:b, {c}, \"d\""));
         assert_eq!(ConfigStore::get_from_str(&updated, "note.ok").as_deref(), Some("false"));
     }
+
+    #[test]
+    fn guard_rc648_default_charging_limits_are_100() {
+        let def = super::ChargingConfigState::default();
+        assert_eq!(def.max_battery_percent, 100);
+        assert_eq!(def.high_current_target_percent, 100);
+        assert_eq!(
+            ConfigStore::get_from_str(ConfigStore::DEFAULT_CONFIG_TEMPLATE, "charging.max_battery_percent").as_deref(),
+            Some("100")
+        );
+        assert_eq!(
+            ConfigStore::get_from_str(ConfigStore::DEFAULT_CONFIG_TEMPLATE, "charging.high_current_target_percent").as_deref(),
+            Some("100")
+        );
+    }
 }

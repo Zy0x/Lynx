@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateSet("Release", "Debug")]
     [string]$Variant = "Release",
     [switch]$DisableBuildCache,
@@ -107,6 +107,41 @@ if (Test-Path $modPropPath) {
     }
     Write-Host "[GUARD] lynxd sinkron & cocok dengan module.prop $expectedSuffix (SHA-256: $($hashes[0].Substring(0,12))...)" -ForegroundColor Green
 }
+
+# Anti-Regression Guard (AGENTS.md §1.3 — RC646/RC647/RC648): gagalkan build bila invarian charging/gaming/default=100 ter-revert.
+$guardChecks = @(
+    @{ Path = "config.json"; Pattern = '"max_battery_percent"\s*:\s*100'; Label = "config.json max_battery_percent=100 (RC648)" },
+    @{ Path = "config.json"; Pattern = '"high_current_target_percent"\s*:\s*100'; Label = "config.json high_current_target_percent=100 (RC648)" },
+    @{ Path = "native\lynxd\src\state\config_store.rs"; Pattern = 'max_battery_percent:\s*100'; Label = "config_store.rs default max_battery_percent=100 (RC648)" },
+    @{ Path = "native\lynxd\src\state\config_store.rs"; Pattern = 'high_current_target_percent:\s*100'; Label = "config_store.rs default high_current_target_percent=100 (RC648)" },
+    @{ Path = "native\lynxd\src\state\config_store.rs"; Pattern = '"max_battery_percent"\s*:\s*100'; Label = "config_store.rs template max_battery_percent=100 (RC648)" },
+    @{ Path = "native\lynxd\src\state\config_store.rs"; Pattern = '"high_current_target_percent"\s*:\s*100'; Label = "config_store.rs template high_current_target_percent=100 (RC648)" },
+    @{ Path = "native\lynxd\src\hardware\charging.rs"; Pattern = 'fn has_native_kernel_hyper_thermal'; Label = "charging.rs native kernel Hyper delegation (RC647)" },
+    @{ Path = "native\lynxd\src\hardware\charging.rs"; Pattern = 'fn evaluate_universal_thermal_cap_ma_ex'; Label = "charging.rs universal 4-tier thermal ladder (RC647)" },
+    @{ Path = "native\lynxd\src\hardware\charging.rs"; Pattern = 'fn evaluate_hyper_screen_on_thermal_cap_ex'; Label = "charging.rs Hyper Screen-ON delegation (RC647)" },
+    @{ Path = "native\lynxd\src\subsystems\game.rs"; Pattern = 'AudioOut_D'; Label = "game.rs AudioOut_D FIFO-1 guard (RC646)" },
+    @{ Path = "native\lynxd\src\subsystems\game.rs"; Pattern = 'js_scheduling_period'; Label = "game.rs js_scheduling_period=100 (RC646)" },
+    @{ Path = "native\lynxd\src\subsystems\game.rs"; Pattern = 'mali-cmar-backe'; Label = "game.rs mali-cmar-backe worker pin (RC646)" },
+    @{ Path = "native\lynxd\src\subsystems\system.rs"; Pattern = 'compute_adaptive_egl_blobcache_limit_bytes'; Label = "system.rs EGL blobcache preservation (RC646)" },
+    @{ Path = "LynxCompanion\app\src\main\java\com\noir\lynx\data\LynxModels.kt"; Pattern = 'val maxBatteryPercent:\s*Int\s*=\s*100'; Label = "LynxModels.kt maxBatteryPercent=100 (RC648)" },
+    @{ Path = "LynxCompanion\app\src\main\java\com\noir\lynx\data\LynxModels.kt"; Pattern = 'val highCurrentTargetPercent:\s*Int\s*=\s*100'; Label = "LynxModels.kt highCurrentTargetPercent=100 (RC648)" },
+    @{ Path = "LynxCompanion\app\src\main\java\com\noir\lynx\data\LynxStateParser.kt"; Pattern = 'optInt\("max_battery_percent",\s*100\)'; Label = "LynxStateParser.kt max_battery_percent=100 (RC648)" },
+    @{ Path = "LynxCompanion\app\src\main\java\com\noir\lynx\data\LynxStateParser.kt"; Pattern = 'optInt\("high_current_target_percent",\s*100\)'; Label = "LynxStateParser.kt high_current_target_percent=100 (RC648)" },
+    @{ Path = "LynxCompanion\app\src\main\java\com\noir\lynx\data\LynxAppStateRepository.kt"; Pattern = '"max_battery_percent"\s*:\s*100'; Label = "LynxAppStateRepository.kt max_battery_percent=100 (RC648)" },
+    @{ Path = "LynxCompanion\app\src\main\java\com\noir\lynx\data\LynxAppStateRepository.kt"; Pattern = '"high_current_target_percent"\s*:\s*100'; Label = "LynxAppStateRepository.kt high_current_target_percent=100 (RC648)" },
+    @{ Path = "webroot\app.js"; Pattern = 'state\.charging\.max_battery_percent\s*:\s*100'; Label = "webroot/app.js max_battery_percent=100 (RC648)" }
+)
+foreach ($chk in $guardChecks) {
+    $fullPath = Join-Path $repoRoot $chk.Path
+    if (-not (Test-Path $fullPath)) {
+        throw "[ANTI-REGRESSION GUARD] Berkas wajib hilang: $($chk.Path) ($($chk.Label)). Lihat AGENTS.md §1.3!"
+    }
+    $text = [System.IO.File]::ReadAllText($fullPath)
+    if ($text -notmatch $chk.Pattern) {
+        throw "[ANTI-REGRESSION GUARD] Invarian terlanggar: $($chk.Label) di $($chk.Path). Commit acuan: RC646 (2be7e9ca), RC647 (900e0e1f), RC648 (08eb2e80). Lihat AGENTS.md §1.3!"
+    }
+}
+Write-Host "[GUARD] Anti-regression invariants (RC646-RC648 charging/gaming/defaults=100) VERIFIED OK." -ForegroundColor Green
 
 Set-Location "$repoRoot\LynxCompanion"
 $buildOptions = @("--no-daemon", "--no-configuration-cache", "--max-workers=$workers")

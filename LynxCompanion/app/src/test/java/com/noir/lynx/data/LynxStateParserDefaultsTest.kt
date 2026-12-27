@@ -89,4 +89,15 @@ class LynxStateParserDefaultsTest {
         )
         assertEquals(3000, clampedParsed.charging.gameLimitCurrentMa)
     }
+
+    @Test
+    fun guardRc648DefaultChargingLimitsAre100() {
+        val defaultCharging = LynxUiState().state.charging
+        assertEquals(100, defaultCharging.maxBatteryPercent)
+        assertEquals(100, defaultCharging.highCurrentTargetPercent)
+
+        val parsed = LynxStateParser.parseStateJson("{}", "mtk", "balance")
+        assertEquals(100, parsed.charging.maxBatteryPercent)
+        assertEquals(100, parsed.charging.highCurrentTargetPercent)
+    }
 }
