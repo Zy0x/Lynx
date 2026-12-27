@@ -22,6 +22,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.designsystem.theme.LynxDisplayScale
+import com.noir.lynx.feature.hud.data.HudOsdOverrideStore
 import com.noir.lynx.feature.hud.data.HudPreferences
 import com.noir.lynx.feature.hud.data.HudPreferencesStore
 import com.noir.lynx.feature.hud.data.HudSnapshot
@@ -53,6 +54,8 @@ internal class HudRtssOsdWindow(
     private val savedState: SavedStateRegistryOwner,
     private val snapshotFlow: StateFlow<HudSnapshot>,
     private val preferencesStore: HudPreferencesStore,
+    private val overrideStore: HudOsdOverrideStore,
+    private val foregroundPkgFlow: StateFlow<String>,
     private val localeVersion: StateFlow<Int>,
     visible: Flow<Boolean>,
     private val onHideRequested: () -> Unit
@@ -185,9 +188,10 @@ internal class HudRtssOsdWindow(
     private fun attach() {
         if (attached) return
         val initPrefs = preferencesStore.read()
-        currentClickThrough = initPrefs.osdClickThrough
-        bypassCutout = initPrefs.osdBypassCutout
-        bypassStatusBar = initPrefs.osdBypassStatusBar
+        val initCfg = overrideStore.resolveEffectiveConfig(initPrefs, foregroundPkgFlow.value)
+        currentClickThrough = initCfg.clickThrough
+        bypassCutout = initCfg.bypassCutout
+        bypassStatusBar = initCfg.bypassStatusBar
         params.flags = baseFlags(currentClickThrough)
         params.alpha = if (currentClickThrough) 0.80f else 1.0f
         applyFullscreenOverlayWindowFlags(params)
@@ -221,7 +225,11 @@ internal class HudRtssOsdWindow(
                 ) {
                     val sample by snapshotFlow.collectAsState()
                     val prefs by preferencesStore.changes.collectAsState(initial = initPrefs)
-                    val config = remember(prefs) { HudOsdConfig.fromPreferences(prefs) }
+                    val fgPkg by foregroundPkgFlow.collectAsState()
+                    val ovVer by overrideStore.versionFlow.collectAsState(initial = 0)
+                    val config = remember(prefs, fgPkg, ovVer) {
+                        overrideStore.resolveEffectiveConfig(prefs, fgPkg)
+                    }
                     HudRtssOsdContent(
                         snapshot = sample,
                         config = config,
@@ -269,9 +277,12 @@ internal class HudRtssOsdWindow(
         job = scope.launch {
             combine(
                 visible.distinctUntilChanged(),
-                preferencesStore.changes
-            ) { shouldShow, prefs: HudPreferences ->
-                Triple(shouldShow, prefs.osdClickThrough, prefs.osdBypassCutout to prefs.osdBypassStatusBar)
+                preferencesStore.changes,
+                foregroundPkgFlow,
+                overrideStore.versionFlow
+            ) { shouldShow, prefs: HudPreferences, fgPkg: String, _: Int ->
+                val eff = overrideStore.resolveEffectiveConfig(prefs, fgPkg)
+                Triple(shouldShow, eff.clickThrough, eff.bypassCutout to eff.bypassStatusBar)
             }.distinctUntilChanged().collect { (shouldShow, clickThrough, bypassPair) ->
                 val boundsModeChanged = bypassCutout != bypassPair.first || bypassStatusBar != bypassPair.second
                 bypassCutout = bypassPair.first

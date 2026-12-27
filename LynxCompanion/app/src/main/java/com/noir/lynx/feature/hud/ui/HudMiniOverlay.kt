@@ -1,5 +1,7 @@
 package com.noir.lynx.feature.hud.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,48 +10,86 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.noir.lynx.R
 import com.noir.lynx.feature.hud.data.*
+import kotlinx.coroutines.delay
 import kotlin.math.min
 
-/** Google Play Games Sidekick semi-oval translucent edge handle tab with elegant white pill. */
+/** Customizable semi-oval translucent edge handle tab with optional auto-fade. */
 @Composable
-internal fun SidekickEdgeTab(dockRight: Boolean, modifier: Modifier = Modifier) {
+internal fun SidekickEdgeTab(
+    dockRight: Boolean,
+    modifier: Modifier = Modifier,
+    handleWidthDp: Int = 5,
+    handleLengthDp: Int = 56,
+    handleOpacityPct: Int = 85,
+    handleColorHex: String = "#FFFFFF",
+    handleFadeSec: Int = 0,
+    touchNonce: Int = 0
+) {
     val tabShape = if (dockRight) {
         RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp, topEnd = 0.dp, bottomEnd = 0.dp)
     } else {
         RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp, topStart = 0.dp, bottomStart = 0.dp)
     }
+    var faded by remember { mutableStateOf(false) }
+    LaunchedEffect(handleFadeSec, touchNonce) {
+        faded = false
+        if (handleFadeSec > 0) {
+            delay(handleFadeSec * 1000L)
+            faded = true
+        }
+    }
+    val baseAlpha = (handleOpacityPct / 100f).coerceIn(0.20f, 1.0f)
+    val animatedAlpha by animateFloatAsState(
+        targetValue = if (faded) (baseAlpha * 0.30f).coerceAtLeast(0.14f) else baseAlpha,
+        animationSpec = tween(280),
+        label = "edgeHandleAlpha"
+    )
+    val barColor = remember(handleColorHex) {
+        Color(HudOsdPolicy.parseHexColorArgb(handleColorHex, 0xFFFFFFFFL))
+    }
+    val outerW = (handleWidthDp.coerceIn(3, 10) + 10).dp
+    val outerH = handleLengthDp.coerceIn(36, 120).dp
+    val innerW = (handleWidthDp.toFloat() * 0.52f).coerceIn(2f, 5.5f).dp
+    val innerH = (outerH.value * 0.42f).coerceIn(14f, 52f).dp
 
     Box(
         modifier = modifier
             .width(48.dp)
-            .height(72.dp),
+            .height(outerH.coerceAtLeast(64.dp))
+            .graphicsLayer { alpha = animatedAlpha },
         contentAlignment = if (dockRight) Alignment.CenterEnd else Alignment.CenterStart
     ) {
         Surface(
             shape = tabShape,
             color = HudHandleSurface,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+            border = BorderStroke(1.dp, barColor.copy(alpha = 0.30f)),
             shadowElevation = 0.dp,
             modifier = Modifier
-                .width(15.dp)
-                .height(54.dp)
+                .width(outerW)
+                .height(outerH)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Box(
                     modifier = Modifier
-                        .width(2.5.dp)
-                        .height(22.dp)
+                        .width(innerW)
+                        .height(innerH)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.90f))
+                        .background(barColor.copy(alpha = 0.92f))
                 )
             }
         }
@@ -57,7 +97,7 @@ internal fun SidekickEdgeTab(dockRight: Boolean, modifier: Modifier = Modifier) 
 }
 
 /**
- * Collapsed sidebar handle only. Pinned RTSS telemetry is now hosted in the dedicated
+ * Collapsed sidebar handle only. Pinned RTSS telemetry is hosted in the dedicated
  * click-through `HudRtssOsdWindow` overlay so the edge handle never collides with metrics.
  */
 @Composable

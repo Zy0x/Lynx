@@ -28,7 +28,10 @@ internal class HudSidebarHostView(
     private val onDrawerCloseRelease: (Float, Float) -> Unit,
     private val onBoundsChanged: () -> Unit,
     private val onTouchInteracting: (Boolean) -> Unit = {},
-    private val shouldCloseOnOutsideTouch: () -> Boolean = { true }
+    private val shouldCloseOnOutsideTouch: () -> Boolean = { true },
+    private val doubleTapAction: () -> String = { "none" },
+    private val onDoubleTap: () -> Unit = {},
+    private val onHandleTouch: () -> Unit = {}
 ) : FrameLayout(context) {
     private enum class Gesture { Pending, Forward, Drag, DrawerOpenDrag, DrawerCloseDrag }
     private var gesture = Gesture.Pending
@@ -39,6 +42,8 @@ internal class HudSidebarHostView(
     private var cancelled = false
     private val handler = Handler(Looper.getMainLooper())
     private var velocityTracker: VelocityTracker? = null
+    private var pendingSingleTap: Runnable? = null
+    private var lastTapUpMs = 0L
 
     private val hold = Runnable {
         if (gesture == Gesture.Pending && !expanded()) {
@@ -63,6 +68,8 @@ internal class HudSidebarHostView(
     override fun onDetachedFromWindow() {
         onTouchInteracting(false)
         handler.removeCallbacks(hold)
+        pendingSingleTap?.let { handler.removeCallbacks(it) }
+        pendingSingleTap = null
         velocityTracker?.recycle()
         velocityTracker = null
         super.onDetachedFromWindow()
@@ -74,7 +81,7 @@ internal class HudSidebarHostView(
             return false
         }
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> onTouchInteracting(true)
+            MotionEvent.ACTION_DOWN -> { onTouchInteracting(true); onHandleTouch() }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> onTouchInteracting(false)
         }
         if (!sidebar()) return super.dispatchTouchEvent(event)
@@ -244,7 +251,29 @@ internal class HudSidebarHostView(
 
                 if (event.actionMasked == MotionEvent.ACTION_UP && !expanded() && completed == Gesture.Pending) {
                     cancelChild()
-                    onOpen(true)
+                    val dtAction = doubleTapAction()
+                    if (dtAction == "none") {
+                        onOpen(true)
+                    } else {
+                        val now = android.os.SystemClock.uptimeMillis()
+                        val timeout = ViewConfiguration.getDoubleTapTimeout().toLong().coerceIn(200L, 280L)
+                        if (now - lastTapUpMs <= timeout) {
+                            pendingSingleTap?.let { handler.removeCallbacks(it) }
+                            pendingSingleTap = null
+                            lastTapUpMs = 0L
+                            onDoubleTap()
+                        } else {
+                            lastTapUpMs = now
+                            val run = Runnable {
+                                pendingSingleTap = null
+                                lastTapUpMs = 0L
+                                if (!expanded()) onOpen(true)
+                            }
+                            pendingSingleTap?.let { handler.removeCallbacks(it) }
+                            pendingSingleTap = run
+                            handler.postDelayed(run, timeout)
+                        }
+                    }
                     return true
                 }
                 if (event.actionMasked == MotionEvent.ACTION_UP && !expanded() && completed == Gesture.Forward) {

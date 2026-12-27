@@ -3,6 +3,7 @@ package com.noir.lynx.feature.hud.ui
 import com.noir.lynx.feature.hud.data.HudMetric
 import com.noir.lynx.feature.hud.data.HudPreferences
 import com.noir.lynx.feature.hud.data.HudReading
+import org.json.JSONObject
 import kotlin.math.roundToInt
 
 enum class HudOsdLayout(val key: String) {
@@ -80,6 +81,14 @@ data class HudOsdMetricSpec(
     val fullLabel: String = tidyLabel
 )
 
+data class HudOsdMetricOverride(
+    val label: String = "",
+    val hideUnit: Boolean = false,
+    val colorHex: String = "",
+    val warn: Double? = null,
+    val crit: Double? = null
+)
+
 data class HudOsdConfig(
     val layout: HudOsdLayout = HudOsdLayout.VERTICAL,
     val colorScheme: HudOsdColorScheme = HudOsdColorScheme.THRESHOLD,
@@ -102,7 +111,34 @@ data class HudOsdConfig(
     val rowDivider: Boolean = false,
     val columnPlanCsv: String = "",
     val bypassCutout: Boolean = true,
-    val bypassStatusBar: Boolean = true
+    val bypassStatusBar: Boolean = true,
+    // Studio v2 expanded controls (all defaults match v3.4.236 1:1)
+    val showUnits: Boolean = true,
+    val headerText: String = "LYNX RTSS",
+    val fontWeight: Int = 700,
+    val haloStrength: Int = 85,
+    val bgTintHex: String = "#0F1217",
+    val cornerRadiusDp: Int = 8,
+    val padHDp: Int = 7,
+    val borderWidthDp: Float = 0f,
+    val colMinWidthDp: Int = 68,
+    val metricOverridesJson: String = "",
+    val graphPos: String = "bottom",
+    val graphHeightDp: Int = 18,
+    val graphSamples: Int = 60,
+    val graphScale: String = "auto",
+    val graphTargetFps: Int = 0,
+    val graphMeta: Boolean = false,
+    val handleWidthDp: Int = 5,
+    val handleLengthDp: Int = 56,
+    val handleOpacityPct: Int = 85,
+    val handleColorHex: String = "#FFFFFF",
+    val handleFadeSec: Int = 0,
+    val handleDoubleTapAction: String = "none",
+    val telemetryPollMs: Long = 750L,
+    val autoHideLauncher: Boolean = false,
+    val autoDimIdle: Boolean = true,
+    val pauseOnClosed: Boolean = true
 ) {
     companion object {
         val DEFAULT_RTSS_KEYS: Set<String> = setOf(
@@ -140,7 +176,33 @@ data class HudOsdConfig(
             rowDivider = prefs.osdRowDivider,
             columnPlanCsv = prefs.osdColumnPlanCsv,
             bypassCutout = prefs.osdBypassCutout,
-            bypassStatusBar = prefs.osdBypassStatusBar
+            bypassStatusBar = prefs.osdBypassStatusBar,
+            showUnits = prefs.osdShowUnits,
+            headerText = prefs.osdHeaderText.trim().take(16).ifEmpty { "LYNX RTSS" },
+            fontWeight = prefs.osdFontWeight.let { if (it in setOf(400, 600, 700)) it else 700 },
+            haloStrength = prefs.osdHaloStrength.coerceIn(0, 100),
+            bgTintHex = HudOsdPolicy.normalizeHex(prefs.osdBgTintHex, "#0F1217"),
+            cornerRadiusDp = prefs.osdCornerRadiusDp.coerceIn(0, 22),
+            padHDp = prefs.osdPadHDp.coerceIn(2, 14),
+            borderWidthDp = prefs.osdBorderWidthDp.coerceIn(0f, 2f),
+            colMinWidthDp = prefs.osdColMinWidthDp.coerceIn(44, 116),
+            metricOverridesJson = prefs.osdMetricOverridesJson,
+            graphPos = if (prefs.osdGraphPos == "top") "top" else "bottom",
+            graphHeightDp = prefs.osdGraphHeightDp.coerceIn(10, 36),
+            graphSamples = prefs.osdGraphSamples.let { if (it in setOf(30, 60, 120)) it else 60 },
+            graphScale = prefs.osdGraphScale.let { if (it in setOf("auto", "16.6", "33.3", "50")) it else "auto" },
+            graphTargetFps = prefs.osdGraphTargetFps.let { if (it in setOf(0, 60, 90, 120)) it else 0 },
+            graphMeta = prefs.osdGraphMeta,
+            handleWidthDp = prefs.handleWidthDp.coerceIn(3, 10),
+            handleLengthDp = prefs.handleLengthDp.coerceIn(36, 120),
+            handleOpacityPct = prefs.handleOpacityPct.coerceIn(20, 100),
+            handleColorHex = HudOsdPolicy.normalizeHex(prefs.handleColorHex, "#FFFFFF"),
+            handleFadeSec = prefs.handleFadeSec.let { if (it in setOf(0, 3, 5, 10)) it else 0 },
+            handleDoubleTapAction = prefs.handleDoubleTapAction.let { if (it in setOf("none", "osd", "snap")) it else "none" },
+            telemetryPollMs = prefs.telemetryPollMs.let { if (it in setOf(250L, 500L, 750L, 1000L, 2000L)) it else 750L },
+            autoHideLauncher = prefs.autoHideLauncher,
+            autoDimIdle = prefs.autoDimIdle,
+            pauseOnClosed = prefs.pauseOnClosed
         )
     }
 }
@@ -260,10 +322,194 @@ internal object HudOsdPolicy {
         return ordered
     }
 
-    fun resolveLabelText(spec: HudOsdMetricSpec, mode: HudOsdLabelMode): String = when (mode) {
-        HudOsdLabelMode.SHORT -> spec.tidyLabel
-        HudOsdLabelMode.FULL -> spec.fullLabel
-        HudOsdLabelMode.VALUE_ONLY -> ""
+    fun resolveLabelText(
+        spec: HudOsdMetricSpec,
+        mode: HudOsdLabelMode,
+        override: HudOsdMetricOverride? = null
+    ): String {
+        val custom = override?.label?.trim().orEmpty()
+        if (custom.isNotEmpty() && mode != HudOsdLabelMode.VALUE_ONLY) return custom.take(8)
+        return when (mode) {
+            HudOsdLabelMode.SHORT -> spec.tidyLabel
+            HudOsdLabelMode.FULL -> spec.fullLabel
+            HudOsdLabelMode.VALUE_ONLY -> ""
+        }
+    }
+
+    private val hexRegex = Regex("^#[0-9A-Fa-f]{6}$")
+
+    fun normalizeHex(raw: String?, fallback: String): String {
+        val trimmed = raw?.trim().orEmpty()
+        return if (hexRegex.matches(trimmed)) trimmed.uppercase(java.util.Locale.US) else fallback
+    }
+
+    fun parseHexColorArgb(raw: String?, fallbackArgb: Long): Long {
+        val normalized = normalizeHex(raw, "")
+        if (normalized.isEmpty()) return fallbackArgb
+        val rgb = normalized.removePrefix("#").toLongOrNull(16) ?: return fallbackArgb
+        return 0xFF000000L or rgb
+    }
+
+    fun parseMetricOverrides(raw: String?): Map<String, HudOsdMetricOverride> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            buildMap {
+                obj.keys().forEach { key ->
+                    if (key !in specByKey) return@forEach
+                    val item = obj.optJSONObject(key) ?: return@forEach
+                    val warn = if (item.has("warn") && !item.isNull("warn")) item.optDouble("warn").takeIf(Double::isFinite) else null
+                    val crit = if (item.has("crit") && !item.isNull("crit")) item.optDouble("crit").takeIf(Double::isFinite) else null
+                    put(
+                        key,
+                        HudOsdMetricOverride(
+                            label = item.optString("label", "").trim().take(8),
+                            hideUnit = item.optBoolean("hideUnit", false),
+                            colorHex = normalizeHex(item.optString("color", ""), ""),
+                            warn = warn,
+                            crit = crit
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    fun serializeMetricOverrides(map: Map<String, HudOsdMetricOverride>): String {
+        if (map.isEmpty()) return ""
+        val root = JSONObject()
+        map.forEach { (key, ov) ->
+            if (key !in specByKey) return@forEach
+            val hasData = ov.label.isNotBlank() || ov.hideUnit || ov.colorHex.isNotBlank() || ov.warn != null || ov.crit != null
+            if (!hasData) return@forEach
+            val o = JSONObject()
+            if (ov.label.isNotBlank()) o.put("label", ov.label.trim().take(8))
+            if (ov.hideUnit) o.put("hideUnit", true)
+            if (ov.colorHex.isNotBlank()) o.put("color", normalizeHex(ov.colorHex, ""))
+            if (ov.warn != null && ov.warn.isFinite()) o.put("warn", ov.warn)
+            if (ov.crit != null && ov.crit.isFinite()) o.put("crit", ov.crit)
+            root.put(key, o)
+        }
+        return if (root.length() == 0) "" else root.toString()
+    }
+
+    fun defaultThresholdPair(metric: HudMetric): Pair<Double, Double>? = when (metric) {
+        HudMetric.FPS -> 88.0 to 65.0
+        HudMetric.FPS_LOW -> 72.0 to 50.0
+        HudMetric.FRAME_TIME, HudMetric.FRAME_AVERAGE -> 11.0 to 16.0
+        HudMetric.CPU_LOAD -> 75.0 to 90.0
+        HudMetric.GPU_LOAD -> 85.0 to 96.0
+        HudMetric.CPU_TEMP, HudMetric.GPU_TEMP, HudMetric.SOC_TEMP -> 44.0 to 50.0
+        HudMetric.BATTERY_TEMP -> 38.0 to 42.0
+        else -> null
+    }
+
+    fun toJson(config: HudOsdConfig): JSONObject = JSONObject().apply {
+        put("layout", config.layout.key)
+        put("colorScheme", config.colorScheme.key)
+        put("graphMode", config.graphMode.key)
+        put("clickThrough", config.clickThrough)
+        put("tidyGrid", config.tidyGrid)
+        put("zeroChrome", config.zeroChrome)
+        put("showFps", config.showFps)
+        put("scale", config.scale.toDouble())
+        put("bgOpacity", config.bgOpacity.toDouble())
+        put("textOpacity", config.textOpacity.toDouble())
+        put("selectedKeys", org.json.JSONArray(config.selectedKeys.sorted()))
+        put("orderCsv", config.orderCsv)
+        put("columns", config.columns)
+        put("columnAlign", config.columnAlign.key)
+        put("labelMode", config.labelMode.key)
+        put("columnGapDp", config.columnGapDp)
+        put("rowGapDp", config.rowGapDp)
+        put("columnDivider", config.columnDivider)
+        put("rowDivider", config.rowDivider)
+        put("columnPlanCsv", config.columnPlanCsv)
+        put("bypassCutout", config.bypassCutout)
+        put("bypassStatusBar", config.bypassStatusBar)
+        put("showUnits", config.showUnits)
+        put("headerText", config.headerText.take(16))
+        put("fontWeight", config.fontWeight)
+        put("haloStrength", config.haloStrength)
+        put("bgTintHex", config.bgTintHex)
+        put("cornerRadiusDp", config.cornerRadiusDp)
+        put("padHDp", config.padHDp)
+        put("borderWidthDp", config.borderWidthDp.toDouble())
+        put("colMinWidthDp", config.colMinWidthDp)
+        put("metricOverridesJson", config.metricOverridesJson)
+        put("graphPos", config.graphPos)
+        put("graphHeightDp", config.graphHeightDp)
+        put("graphSamples", config.graphSamples)
+        put("graphScale", config.graphScale)
+        put("graphTargetFps", config.graphTargetFps)
+        put("graphMeta", config.graphMeta)
+        put("handleWidthDp", config.handleWidthDp)
+        put("handleLengthDp", config.handleLengthDp)
+        put("handleOpacityPct", config.handleOpacityPct)
+        put("handleColorHex", config.handleColorHex)
+        put("handleFadeSec", config.handleFadeSec)
+        put("handleDoubleTapAction", config.handleDoubleTapAction)
+        put("telemetryPollMs", config.telemetryPollMs)
+        put("autoHideLauncher", config.autoHideLauncher)
+        put("autoDimIdle", config.autoDimIdle)
+        put("pauseOnClosed", config.pauseOnClosed)
+    }
+
+    fun fromJson(json: JSONObject, fallback: HudOsdConfig = HudOsdConfig()): HudOsdConfig {
+        val selKeys = if (json.has("selectedKeys") && json.optJSONArray("selectedKeys") != null) {
+            val arr = json.getJSONArray("selectedKeys")
+            (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it in specByKey } }.toSet()
+        } else fallback.selectedKeys
+        return HudOsdConfig(
+            layout = if (json.has("layout")) HudOsdLayout.fromKey(json.optString("layout")) else fallback.layout,
+            colorScheme = if (json.has("colorScheme")) HudOsdColorScheme.fromKey(json.optString("colorScheme")) else fallback.colorScheme,
+            graphMode = if (json.has("graphMode")) HudOsdGraphMode.fromKey(json.optString("graphMode")) else fallback.graphMode,
+            clickThrough = json.optBoolean("clickThrough", fallback.clickThrough),
+            tidyGrid = json.optBoolean("tidyGrid", fallback.tidyGrid),
+            zeroChrome = json.optBoolean("zeroChrome", fallback.zeroChrome),
+            showFps = json.optBoolean("showFps", fallback.showFps),
+            scale = json.optDouble("scale", fallback.scale.toDouble()).toFloat().coerceIn(0.55f, 1.40f),
+            bgOpacity = json.optDouble("bgOpacity", fallback.bgOpacity.toDouble()).toFloat().coerceIn(0f, 0.90f),
+            textOpacity = json.optDouble("textOpacity", fallback.textOpacity.toDouble()).toFloat().coerceIn(0.35f, 1.0f),
+            selectedKeys = selKeys,
+            orderCsv = json.optString("orderCsv", fallback.orderCsv),
+            columns = json.optInt("columns", fallback.columns).coerceIn(1, 4),
+            columnAlign = if (json.has("columnAlign")) HudOsdColumnAlign.fromKey(json.optString("columnAlign")) else fallback.columnAlign,
+            labelMode = if (json.has("labelMode")) HudOsdLabelMode.fromKey(json.optString("labelMode")) else fallback.labelMode,
+            columnGapDp = json.optInt("columnGapDp", fallback.columnGapDp).coerceIn(4, 20),
+            rowGapDp = json.optInt("rowGapDp", fallback.rowGapDp).coerceIn(0, 8),
+            columnDivider = json.optBoolean("columnDivider", fallback.columnDivider),
+            rowDivider = json.optBoolean("rowDivider", fallback.rowDivider),
+            columnPlanCsv = json.optString("columnPlanCsv", fallback.columnPlanCsv),
+            bypassCutout = json.optBoolean("bypassCutout", fallback.bypassCutout),
+            bypassStatusBar = json.optBoolean("bypassStatusBar", fallback.bypassStatusBar),
+            showUnits = json.optBoolean("showUnits", fallback.showUnits),
+            headerText = json.optString("headerText", fallback.headerText).trim().take(16).ifEmpty { "LYNX RTSS" },
+            fontWeight = json.optInt("fontWeight", fallback.fontWeight).let { if (it in setOf(400, 600, 700)) it else 700 },
+            haloStrength = json.optInt("haloStrength", fallback.haloStrength).coerceIn(0, 100),
+            bgTintHex = normalizeHex(json.optString("bgTintHex", fallback.bgTintHex), fallback.bgTintHex),
+            cornerRadiusDp = json.optInt("cornerRadiusDp", fallback.cornerRadiusDp).coerceIn(0, 22),
+            padHDp = json.optInt("padHDp", fallback.padHDp).coerceIn(2, 14),
+            borderWidthDp = json.optDouble("borderWidthDp", fallback.borderWidthDp.toDouble()).toFloat().coerceIn(0f, 2f),
+            colMinWidthDp = json.optInt("colMinWidthDp", fallback.colMinWidthDp).coerceIn(44, 116),
+            metricOverridesJson = json.optString("metricOverridesJson", fallback.metricOverridesJson),
+            graphPos = json.optString("graphPos", fallback.graphPos).let { if (it == "top") "top" else "bottom" },
+            graphHeightDp = json.optInt("graphHeightDp", fallback.graphHeightDp).coerceIn(10, 36),
+            graphSamples = json.optInt("graphSamples", fallback.graphSamples).let { if (it in setOf(30, 60, 120)) it else 60 },
+            graphScale = json.optString("graphScale", fallback.graphScale).let { if (it in setOf("auto", "16.6", "33.3", "50")) it else "auto" },
+            graphTargetFps = json.optInt("graphTargetFps", fallback.graphTargetFps).let { if (it in setOf(0, 60, 90, 120)) it else 0 },
+            graphMeta = json.optBoolean("graphMeta", fallback.graphMeta),
+            handleWidthDp = json.optInt("handleWidthDp", fallback.handleWidthDp).coerceIn(3, 10),
+            handleLengthDp = json.optInt("handleLengthDp", fallback.handleLengthDp).coerceIn(36, 120),
+            handleOpacityPct = json.optInt("handleOpacityPct", fallback.handleOpacityPct).coerceIn(20, 100),
+            handleColorHex = normalizeHex(json.optString("handleColorHex", fallback.handleColorHex), fallback.handleColorHex),
+            handleFadeSec = json.optInt("handleFadeSec", fallback.handleFadeSec).let { if (it in setOf(0, 3, 5, 10)) it else 0 },
+            handleDoubleTapAction = json.optString("handleDoubleTapAction", fallback.handleDoubleTapAction).let { if (it in setOf("none", "osd", "snap")) it else "none" },
+            telemetryPollMs = json.optLong("telemetryPollMs", fallback.telemetryPollMs).let { if (it in setOf(250L, 500L, 750L, 1000L, 2000L)) it else 750L },
+            autoHideLauncher = json.optBoolean("autoHideLauncher", fallback.autoHideLauncher),
+            autoDimIdle = json.optBoolean("autoDimIdle", fallback.autoDimIdle),
+            pauseOnClosed = json.optBoolean("pauseOnClosed", fallback.pauseOnClosed)
+        )
     }
 
     /**
@@ -456,19 +702,25 @@ internal object HudOsdPolicy {
         )
     }
 
-    fun formatCompactValue(metric: HudMetric, reading: HudReading): String {
+    fun formatCompactValue(
+        metric: HudMetric,
+        reading: HudReading,
+        showUnits: Boolean = true,
+        override: HudOsdMetricOverride? = null
+    ): String {
         val v = reading.value?.takeIf { reading.status == "valid" && it.isFinite() } ?: return "—"
+        val withUnit = showUnits && override?.hideUnit != true
         return when (metric) {
             HudMetric.FPS, HudMetric.FPS_LOW -> v.roundToInt().toString()
-            HudMetric.FRAME_TIME, HudMetric.FRAME_AVERAGE -> String.format(java.util.Locale.US, "%.1fms", v)
-            HudMetric.DISPLAY_HZ -> "${v.roundToInt()}Hz"
-            HudMetric.CPU_LOAD, HudMetric.GPU_LOAD, HudMetric.BATTERY_LEVEL -> "${v.roundToInt()}%"
-            HudMetric.CPU_CLOCK, HudMetric.GPU_CLOCK -> "${v.roundToInt()}M"
-            HudMetric.CPU_TEMP, HudMetric.GPU_TEMP, HudMetric.SOC_TEMP, HudMetric.BATTERY_TEMP -> "${v.roundToInt()}°C"
-            HudMetric.RAM_USED, HudMetric.RAM_TOTAL -> String.format(java.util.Locale.US, "%.1fG", v)
-            HudMetric.BATTERY_CURRENT -> "${v.roundToInt()}mA"
-            HudMetric.BATTERY_POWER -> String.format(java.util.Locale.US, "%.1fW", v)
-            HudMetric.BATTERY_VOLTAGE -> "${v.roundToInt()}mV"
+            HudMetric.FRAME_TIME, HudMetric.FRAME_AVERAGE -> String.format(java.util.Locale.US, if (withUnit) "%.1fms" else "%.1f", v)
+            HudMetric.DISPLAY_HZ -> if (withUnit) "${v.roundToInt()}Hz" else v.roundToInt().toString()
+            HudMetric.CPU_LOAD, HudMetric.GPU_LOAD, HudMetric.BATTERY_LEVEL -> if (withUnit) "${v.roundToInt()}%" else v.roundToInt().toString()
+            HudMetric.CPU_CLOCK, HudMetric.GPU_CLOCK -> if (withUnit) "${v.roundToInt()}M" else v.roundToInt().toString()
+            HudMetric.CPU_TEMP, HudMetric.GPU_TEMP, HudMetric.SOC_TEMP, HudMetric.BATTERY_TEMP -> if (withUnit) "${v.roundToInt()}°C" else v.roundToInt().toString()
+            HudMetric.RAM_USED, HudMetric.RAM_TOTAL -> String.format(java.util.Locale.US, if (withUnit) "%.1fG" else "%.1f", v)
+            HudMetric.BATTERY_CURRENT -> if (withUnit) "${v.roundToInt()}mA" else v.roundToInt().toString()
+            HudMetric.BATTERY_POWER -> String.format(java.util.Locale.US, if (withUnit) "%.1fW" else "%.1f", v)
+            HudMetric.BATTERY_VOLTAGE -> if (withUnit) "${v.roundToInt()}mV" else v.roundToInt().toString()
         }
     }
 
@@ -476,12 +728,38 @@ internal object HudOsdPolicy {
         metric: HudMetric,
         reading: HudReading,
         targetHz: Float,
-        scheme: HudOsdColorScheme
+        scheme: HudOsdColorScheme,
+        override: HudOsdMetricOverride? = null
     ): Long {
+        if (override != null && override.colorHex.isNotBlank()) {
+            return parseHexColorArgb(override.colorHex, COLOR_SLATE)
+        }
         if (scheme == HudOsdColorScheme.MONO) return COLOR_WHITE
         if (scheme == HudOsdColorScheme.NEON) return specOf(metric).category.colorArgb
         val v = reading.value?.takeIf { reading.status == "valid" && it.isFinite() } ?: return COLOR_SLATE
         val hz = targetHz.coerceAtLeast(30f).toDouble()
+        val customWarn = override?.warn
+        val customCrit = override?.crit
+        if (customWarn != null || customCrit != null) {
+            val isMinBetter = metric in setOf(HudMetric.FRAME_TIME, HudMetric.FRAME_AVERAGE, HudMetric.CPU_LOAD, HudMetric.GPU_LOAD, HudMetric.CPU_TEMP, HudMetric.GPU_TEMP, HudMetric.SOC_TEMP, HudMetric.BATTERY_TEMP)
+            return if (isMinBetter) {
+                val w = customWarn ?: Double.MAX_VALUE
+                val c = customCrit ?: Double.MAX_VALUE
+                when {
+                    v >= c -> COLOR_DANGER
+                    v >= w -> COLOR_WARN
+                    else -> COLOR_MINT
+                }
+            } else {
+                val w = customWarn ?: Double.MIN_VALUE
+                val c = customCrit ?: Double.MIN_VALUE
+                when {
+                    v <= c -> COLOR_DANGER
+                    v <= w -> COLOR_WARN
+                    else -> COLOR_MINT
+                }
+            }
+        }
         return when (metric) {
             HudMetric.FPS, HudMetric.FRAME_AVERAGE -> {
                 val ratio = if (metric == HudMetric.FPS) v / hz else (1000.0 / v.coerceAtLeast(1.0)) / hz

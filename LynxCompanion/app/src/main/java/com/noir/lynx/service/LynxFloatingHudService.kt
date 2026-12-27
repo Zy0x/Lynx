@@ -40,7 +40,9 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     private lateinit var displays: DisplayManager
     private lateinit var repository: HudStreamRepository
     private lateinit var preferences: HudPreferencesStore
+    private lateinit var osdOverrideStore: com.noir.lynx.feature.hud.data.HudOsdOverrideStore
     private lateinit var controller: HudController
+    private val handleTouchNonce = MutableStateFlow(0)
     private var view: View? = null
     private var composeView: ComposeView? = null
     private var isDrawerDragging = false
@@ -215,6 +217,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         displays = getSystemService(DISPLAY_SERVICE) as DisplayManager
         repository = HudStreamRepository(this)
         preferences = HudPreferencesStore(this)
+        osdOverrideStore = com.noir.lynx.feature.hud.data.HudOsdOverrideStore(this)
         controller = HudController(this, scope)
         LynxFreeformManager.init(this, windows, scope, this, this)
         val initHudPrefs = preferences.read()
@@ -392,16 +395,19 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                 v.post { clamp() }
             }
         }
-        // 1. Heavy native telemetry collector: ONLY runs while metrics UI is actually visible
-        //    (drawer open, Mini FPS pinned, or Classic HUD mode). Collapsed edge-tab runs 0 child processes & 0 SurfaceFlinger forks.
+        // 1. Native telemetry collector: respects `telemetryPollMs` and `pauseOnClosed` (0 polling when closed by default).
         scope.launch {
+            val visibilitySignals = combine(interactive, open, pinMiniFpsFlow, activeModeFlow) { a, b, c, d ->
+                Triple(a, b || c || d == 1, d)
+            }
             combine(
-                interactive,
-                open,
-                pinMiniFpsFlow,
-                activeModeFlow
-            ) { isInteractive, isOpen, isPinned, mode ->
-                isInteractive && (isOpen || isPinned || mode == 1)
+                visibilitySignals,
+                preferences.changes,
+                foregroundPkg,
+                osdOverrideStore.versionFlow
+            ) { (isInteractive, anyVisible, _), p, fg, _ ->
+                val eff = osdOverrideStore.resolveEffectiveConfig(p, fg)
+                isInteractive && (anyVisible || p.osdLiveTestActive || !eff.pauseOnClosed)
             }.distinctUntilChanged().collectLatest { needsTelemetryStream ->
                 if (!needsTelemetryStream) {
                     return@collectLatest
@@ -448,7 +454,11 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                             snapshotFlow.value = current
                             val dm = resources.displayMetrics
                             HudGamingAddins.current?.comboManager?.updateDimensions(current.packageName, open.value, dm.widthPixels, dm.heightPixels)
-                            delay(750L)
+                            val curPrefs = preferences.read()
+                            val effCfg = osdOverrideStore.resolveEffectiveConfig(curPrefs, detectedPkg)
+                            val closedWarmOnly = !open.value && !pinMiniFpsFlow.value && !curPrefs.osdLiveTestActive
+                            val pollMs = if (closedWarmOnly) maxOf(effCfg.telemetryPollMs, 1500L) else effCfg.telemetryPollMs
+                            delay(pollMs)
                         }
                     } finally {
                         withContext(NonCancellable + Dispatchers.IO) { repository.stop() }
@@ -789,8 +799,16 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     }
 
     private fun createRtssOsdOverlay() {
-        val visible = combine(interactive, pinMiniFpsFlow, activeModeFlow) { isInteractive, isPinned, mode ->
-            isInteractive && isPinned && mode == 0
+        val coreState = combine(interactive, pinMiniFpsFlow, activeModeFlow) { a, b, c -> Triple(a, b, c) }
+        val visible = combine(
+            coreState,
+            foregroundPkg,
+            preferences.changes,
+            osdOverrideStore.versionFlow
+        ) { (isInteractive, isPinned, mode), fgPkg, p, _ ->
+            val eff = osdOverrideStore.resolveEffectiveConfig(p, fgPkg)
+            val hideAtHome = eff.autoHideLauncher && !p.osdLiveTestActive && fgPkg.isBlank()
+            isInteractive && (isPinned || p.osdLiveTestActive) && mode == 0 && !hideAtHome && !p.osdSuppressLive
         }.distinctUntilChanged()
         rtssOsdWindow = HudRtssOsdWindow(
             context = this,
@@ -799,6 +817,8 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             savedState = this,
             snapshotFlow = rendered,
             preferencesStore = preferences,
+            overrideStore = osdOverrideStore,
+            foregroundPkgFlow = foregroundPkg,
             localeVersion = localeVersion,
             visible = visible,
             onHideRequested = { preferences.pin(false) }
@@ -943,7 +963,32 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             },
             onBoundsChanged = { view?.let { updateExclusionRects(it) }; clamp(); publishSidebarBounds() },
             onTouchInteracting = { touching -> controller.skipRunner.onOverlayTouchChanged(touching, wasDrag = false) },
-            shouldCloseOnOutsideTouch = { !isDrawerDragging && !controller.skipRunner.isSyntheticTapWindow() }
+            shouldCloseOnOutsideTouch = { !isDrawerDragging && !controller.skipRunner.isSyntheticTapWindow() },
+            doubleTapAction = { osdOverrideStore.resolveEffectiveConfig(preferences.read(), foregroundPkg.value).handleDoubleTapAction },
+            onDoubleTap = {
+                val action = osdOverrideStore.resolveEffectiveConfig(preferences.read(), foregroundPkg.value).handleDoubleTapAction
+                when (action) {
+                    "osd" -> preferences.pin(!preferences.read().pinned)
+                    "snap" -> {
+                        val snap = rendered.value
+                        val fps = snap[HudMetric.FPS].text()
+                        val soc = snap[HudMetric.SOC_TEMP].text()
+                        val ram = snap[HudMetric.RAM_USED].text()
+                        val summary = "FPS $fps · SoC ${soc}°C · RAM ${ram}G"
+                        getSharedPreferences("lynx_hud_prefs", MODE_PRIVATE).edit()
+                            .putString("hud_last_osd_snapshot", "${System.currentTimeMillis()}|$summary")
+                            .apply()
+                        mainHandler.post {
+                            val toastMsg = com.noir.lynx.core.locale.localizeUiText(
+                                com.noir.lynx.core.locale.AppLocale.wrap(this@LynxFloatingHudService),
+                                "Snapshot OSD: $summary"
+                            )
+                            android.widget.Toast.makeText(this@LynxFloatingHudService, toastMsg, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            },
+            onHandleTouch = { handleTouchNonce.value += 1 }
         ).apply {
             setViewTreeLifecycleOwner(this@LynxFloatingHudService)
             setViewTreeSavedStateRegistryOwner(this@LynxFloatingHudService)
@@ -979,8 +1024,23 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
 
             if (mode == 0 && !expanded) {
                 // Ultra-low-overhead collapsed edge handle: pinned RTSS OSD runs in its own click-through window.
+                val livePrefs by preferences.changes.collectAsState(initial = preferences.read())
+                val fgPkg by foregroundPkg.collectAsState()
+                val ovVer by osdOverrideStore.versionFlow.collectAsState(initial = 0)
+                val tNonce by handleTouchNonce.collectAsState()
+                val effCfg = remember(livePrefs, fgPkg, ovVer) {
+                    osdOverrideStore.resolveEffectiveConfig(livePrefs, fgPkg)
+                }
                 HudTheme {
-                    SidekickEdgeTab(dockRight = isDockRight)
+                    SidekickEdgeTab(
+                        dockRight = isDockRight,
+                        handleWidthDp = effCfg.handleWidthDp,
+                        handleLengthDp = effCfg.handleLengthDp,
+                        handleOpacityPct = effCfg.handleOpacityPct,
+                        handleColorHex = effCfg.handleColorHex,
+                        handleFadeSec = effCfg.handleFadeSec,
+                        touchNonce = tNonce
+                    )
                 }
             } else {
 

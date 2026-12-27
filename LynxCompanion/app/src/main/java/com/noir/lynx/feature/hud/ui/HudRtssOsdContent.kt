@@ -32,8 +32,8 @@ import kotlin.math.max
 
 /**
  * Single-source-of-truth RivaTuner / MangoHud modular OSD renderer.
- * Supports 1-4 custom columns, manual per-column metric placement, alignment modes,
- * label density modes, custom spacing/dividers, and crisp bright-sky legibility halo.
+ * Supports 1-4 custom columns, manual per-column metric placement, per-metric overrides,
+ * alignment/label modes, font weight, halo, tint, radius, padding, border, and full graph options.
  * Shared 1:1 between `HudRtssOsdWindow` and `HudLivePreviewStage`.
  */
 @Composable
@@ -53,34 +53,59 @@ internal fun HudRtssOsdContent(
     val activeSpecs = remember(config.selectedKeys, config.orderCsv, config.showFps) {
         HudOsdPolicy.activeSpecs(config)
     }
+    val metricOverrides = remember(config.metricOverridesJson) {
+        HudOsdPolicy.parseMetricOverrides(config.metricOverridesJson)
+    }
+    val isIdleDim = config.autoDimIdle && snapshot[HudMetric.FPS].status != "valid"
+    val effectiveAlpha = (config.textOpacity.coerceIn(0.35f, 1.0f) * if (isIdleDim) 0.55f else 1.0f).coerceIn(0.20f, 1.0f)
 
-    val shape = if (isPill) RoundedCornerShape(999.dp) else RoundedCornerShape((if (isGhost) 6f else 10f).dp)
-    val bgBrush = remember(isGhost, config.bgOpacity) {
+    val cornerDp = if (isPill) 999f else config.cornerRadiusDp.toFloat().coerceIn(0f, 22f)
+    val shape = RoundedCornerShape(cornerDp.dp)
+    val tintColor = remember(config.bgTintHex) {
+        Color(HudOsdPolicy.parseHexColorArgb(config.bgTintHex, 0xFF0F1217L))
+    }
+    val haloFrac = (config.haloStrength / 100f).coerceIn(0f, 1f)
+    val bgBrush = remember(isGhost, config.bgOpacity, tintColor, haloFrac) {
         if (isGhost) {
+            val innerAlpha = (0.46f * haloFrac).coerceIn(0f, 0.55f)
+            val midAlpha = (0.20f * haloFrac).coerceIn(0f, 0.28f)
             Brush.radialGradient(
-                colors = listOf(Color(0x6E06080C), Color(0x2E06080C), Color.Transparent)
+                colors = listOf(tintColor.copy(alpha = innerAlpha), tintColor.copy(alpha = midAlpha), Color.Transparent)
             )
         } else {
-            val solid = Color(0xFF0F1217).copy(alpha = config.bgOpacity.coerceIn(0f, 0.90f))
+            val solid = tintColor.copy(alpha = config.bgOpacity.coerceIn(0f, 0.90f))
             Brush.linearGradient(colors = listOf(solid, solid))
         }
     }
-    val borderStroke = if (isGhost) null else BorderStroke(
-        0.8.dp,
-        Color.White.copy(alpha = (config.bgOpacity * 0.24f).coerceIn(0.08f, 0.20f))
-    )
-    val textShadow = remember(isGhost) {
-        if (isGhost) {
+    val borderStroke = when {
+        config.borderWidthDp > 0.05f -> BorderStroke(
+            config.borderWidthDp.dp,
+            Color.White.copy(alpha = if (isGhost) 0.26f else 0.22f)
+        )
+        !isGhost -> BorderStroke(
+            0.8.dp,
+            Color.White.copy(alpha = (config.bgOpacity * 0.24f).coerceIn(0.08f, 0.20f))
+        )
+        else -> null
+    }
+    val textShadow = remember(isGhost, haloFrac) {
+        if (haloFrac > 0.02f) {
+            val baseA = if (isGhost) 0.98f else 0.55f
             Shadow(
-                color = Color.Black.copy(alpha = 0.98f),
+                color = Color.Black.copy(alpha = (baseA * haloFrac).coerceIn(0f, 1f)),
                 offset = Offset(0f, 1.0f),
-                blurRadius = 3.2f
+                blurRadius = (1.2f + 2.8f * haloFrac)
             )
         } else {
             null
         }
     }
 
+    val valueFontWeight = when (config.fontWeight) {
+        400 -> FontWeight.Normal
+        600 -> FontWeight.SemiBold
+        else -> FontWeight.Bold
+    }
     val baseFontSp = (11f * effScale).sp
     val labelFontSp = (8.6f * effScale).sp
     val labelStyle = remember(labelFontSp, textShadow) {
@@ -93,24 +118,24 @@ internal fun HudRtssOsdContent(
             fontFeatureSettings = "tnum"
         )
     }
-    val valueStyle = remember(baseFontSp, textShadow) {
+    val valueStyle = remember(baseFontSp, textShadow, valueFontWeight) {
         TextStyle(
             fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
+            fontWeight = valueFontWeight,
             fontSize = baseFontSp,
             shadow = textShadow,
             fontFeatureSettings = "tnum"
         )
     }
 
-    val padH = ((if (isPill) 11f else if (config.columns >= 2 && config.layout != HudOsdLayout.HORIZONTAL) 7f else 8f) * effScale).dp
+    val padH = ((if (isPill) max(10f, config.padHDp + 3f) else config.padHDp.toFloat()) * effScale).dp
     val padV = ((if (isPill) 4f else 4.5f) * effScale).dp
     val dividerColor = Color.White.copy(alpha = if (isGhost) 0.28f else 0.16f)
     val colGap = (config.columnGapDp.toFloat() * max(0.8f, effScale)).dp
     val rowGap = (config.rowGapDp.toFloat() * max(0.8f, effScale)).dp
 
     Surface(
-        modifier = modifier.graphicsLayer { alpha = config.textOpacity.coerceIn(0.35f, 1.0f) },
+        modifier = modifier.graphicsLayer { alpha = effectiveAlpha },
         shape = shape,
         color = Color.Transparent,
         border = borderStroke,
@@ -140,7 +165,7 @@ internal fun HudRtssOsdContent(
                                 .background(Color(HudOsdPolicy.COLOR_MINT))
                         )
                         Text(
-                            text = "LYNX RTSS",
+                            text = config.headerText.take(16).ifBlank { "LYNX RTSS" },
                             style = labelStyle.copy(
                                 fontSize = (8.2f * effScale).sp,
                                 color = Color(0xFFCBD5E1),
@@ -207,9 +232,11 @@ internal fun HudRtssOsdContent(
                                         targetHz = targetHz,
                                         scheme = config.colorScheme,
                                         labelMode = config.labelMode,
-                                        align = config.columnAlign,
+                                        showUnits = config.showUnits,
+                                        override = metricOverrides[spec.metric.key],
                                         labelStyle = labelStyle,
                                         valueStyle = valueStyle,
+                                        align = config.columnAlign,
                                         isGhost = isGhost
                                     )
                                 }
@@ -219,7 +246,7 @@ internal fun HudRtssOsdContent(
                                     Box(
                                         modifier = Modifier
                                             .width(0.75.dp)
-                                            .height((16f * effScale).dp)
+                                            .height((config.graphHeightDp.toFloat() * effScale).dp)
                                             .background(dividerColor)
                                     )
                                 }
@@ -227,11 +254,10 @@ internal fun HudRtssOsdContent(
                                     samples = snapshot.history,
                                     currentFtMs = snapshot[HudMetric.FRAME_TIME].value?.toFloat() ?: (1000f / targetHz),
                                     targetHz = targetHz,
-                                    mode = config.graphMode,
-                                    scheme = config.colorScheme,
+                                    config = config,
                                     isGhost = isGhost,
                                     width = ((if (isPill) 54f else 74f) * effScale).dp,
-                                    height = (16f * max(0.75f, effScale)).dp
+                                    height = (config.graphHeightDp.toFloat() * max(0.72f, effScale)).dp
                                 )
                             }
                         }
@@ -256,17 +282,28 @@ internal fun HudRtssOsdContent(
                         Column(
                             modifier = Modifier.padding(horizontal = padH, vertical = padV)
                         ) {
+                            if (config.graphMode != HudOsdGraphMode.OFF && config.graphPos == "top") {
+                                OsdGraphSection(
+                                    samples = snapshot.history,
+                                    currentFtMs = snapshot[HudMetric.FRAME_TIME].value?.toFloat(),
+                                    targetHz = targetHz,
+                                    config = config,
+                                    isGhost = isGhost,
+                                    labelStyle = labelStyle,
+                                    dividerColor = dividerColor,
+                                    effScale = effScale,
+                                    graphOnTop = true
+                                )
+                            }
+
                             OsdMultiColumnTable(
                                 columns = columnBuckets.map { it.second },
                                 originalColumnIndices = columnBuckets.map { it.first },
                                 highlightColumnIndex = highlightColumnIndex,
                                 snapshot = snapshot,
                                 targetHz = targetHz,
-                                scheme = config.colorScheme,
-                                labelMode = config.labelMode,
-                                align = config.columnAlign,
-                                showColDivider = config.columnDivider,
-                                showRowDivider = config.rowDivider,
+                                config = config,
+                                metricOverrides = metricOverrides,
                                 colGap = colGap,
                                 rowGap = rowGap,
                                 labelStyle = labelStyle,
@@ -276,18 +313,17 @@ internal fun HudRtssOsdContent(
                                 isGhost = isGhost
                             )
 
-                            if (config.graphMode != HudOsdGraphMode.OFF) {
+                            if (config.graphMode != HudOsdGraphMode.OFF && config.graphPos != "top") {
                                 OsdGraphSection(
                                     samples = snapshot.history,
                                     currentFtMs = snapshot[HudMetric.FRAME_TIME].value?.toFloat(),
                                     targetHz = targetHz,
-                                    mode = config.graphMode,
-                                    scheme = config.colorScheme,
+                                    config = config,
                                     isGhost = isGhost,
-                                    showMeta = !config.zeroChrome,
                                     labelStyle = labelStyle,
                                     dividerColor = dividerColor,
-                                    effScale = effScale
+                                    effScale = effScale,
+                                    graphOnTop = false
                                 )
                             }
                         }
@@ -303,11 +339,8 @@ private fun OsdMultiColumnTable(
     columns: List<List<HudOsdMetricSpec>>,
     snapshot: HudSnapshot,
     targetHz: Float,
-    scheme: HudOsdColorScheme,
-    labelMode: HudOsdLabelMode,
-    align: HudOsdColumnAlign,
-    showColDivider: Boolean,
-    showRowDivider: Boolean,
+    config: HudOsdConfig,
+    metricOverrides: Map<String, HudOsdMetricOverride>,
     colGap: Dp,
     rowGap: Dp,
     labelStyle: TextStyle,
@@ -319,19 +352,19 @@ private fun OsdMultiColumnTable(
     highlightColumnIndex: Int = -1
 ) {
     if (columns.isEmpty()) return
+    val baseMinW = config.colMinWidthDp.toFloat().coerceIn(44f, 116f)
     val cellMinWidth = when {
-        align == HudOsdColumnAlign.STACKED -> (46f * effScale).dp
-        labelMode == HudOsdLabelMode.VALUE_ONLY -> (38f * effScale).dp
-        labelMode == HudOsdLabelMode.FULL -> (98f * effScale).dp
-        columns.size == 1 -> (76f * effScale).dp
-        else -> (70f * effScale).dp
+        config.columnAlign == HudOsdColumnAlign.STACKED -> (minOf(baseMinW, 56f) * effScale).dp
+        config.labelMode == HudOsdLabelMode.VALUE_ONLY -> (minOf(baseMinW, 44f) * effScale).dp
+        config.labelMode == HudOsdLabelMode.FULL -> (maxOf(baseMinW, 98f) * effScale).dp
+        else -> (baseMinW * effScale).dp
     }
     val rowCount = columns.maxOfOrNull { it.size } ?: 0
     val halfGap = (colGap / 2f).coerceAtLeast(2.dp)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         for (r in 0 until rowCount) {
-            if (r > 0 && showRowDivider) {
+            if (r > 0 && config.rowDivider) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -347,7 +380,7 @@ private fun OsdMultiColumnTable(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 columns.forEachIndexed { c, col ->
-                    if (c > 0 && showColDivider) {
+                    if (c > 0 && config.columnDivider) {
                         Box(
                             modifier = Modifier
                                 .width(0.75.dp)
@@ -370,9 +403,11 @@ private fun OsdMultiColumnTable(
                             spec = spec,
                             reading = snapshot[spec.metric],
                             targetHz = targetHz,
-                            scheme = scheme,
-                            labelMode = labelMode,
-                            align = align,
+                            scheme = config.colorScheme,
+                            labelMode = config.labelMode,
+                            align = config.columnAlign,
+                            showUnits = config.showUnits,
+                            override = metricOverrides[spec.metric.key],
                             labelStyle = labelStyle,
                             valueStyle = valueStyle,
                             isGhost = isGhost,
@@ -404,17 +439,19 @@ private fun OsdTableCell(
     scheme: HudOsdColorScheme,
     labelMode: HudOsdLabelMode,
     align: HudOsdColumnAlign,
+    showUnits: Boolean,
+    override: HudOsdMetricOverride?,
     labelStyle: TextStyle,
     valueStyle: TextStyle,
     isGhost: Boolean,
     effScale: Float,
     modifier: Modifier = Modifier
 ) {
-    val labelText = HudOsdPolicy.resolveLabelText(spec, labelMode)
+    val labelText = HudOsdPolicy.resolveLabelText(spec, labelMode, override)
     val lblColor = Color(HudOsdPolicy.resolveLabelColorArgb(spec, scheme))
         .let { if (scheme == HudOsdColorScheme.NEON) it else if (isGhost) Color(0xFFEFF3F8) else Color(0xFFCBD5E1) }
-    val valColor = Color(HudOsdPolicy.resolveValueColorArgb(spec.metric, reading, targetHz, scheme))
-    val valueText = HudOsdPolicy.formatCompactValue(spec.metric, reading)
+    val valColor = Color(HudOsdPolicy.resolveValueColorArgb(spec.metric, reading, targetHz, scheme, override))
+    val valueText = HudOsdPolicy.formatCompactValue(spec.metric, reading, showUnits, override)
 
     if (align == HudOsdColumnAlign.STACKED && labelText.isNotEmpty()) {
         Column(
@@ -472,16 +509,18 @@ private fun InlineMetricItem(
     targetHz: Float,
     scheme: HudOsdColorScheme,
     labelMode: HudOsdLabelMode,
+    showUnits: Boolean,
+    override: HudOsdMetricOverride?,
     align: HudOsdColumnAlign,
     labelStyle: TextStyle,
     valueStyle: TextStyle,
     isGhost: Boolean
 ) {
-    val labelText = HudOsdPolicy.resolveLabelText(spec, labelMode)
+    val labelText = HudOsdPolicy.resolveLabelText(spec, labelMode, override)
     val lblColor = Color(HudOsdPolicy.resolveLabelColorArgb(spec, scheme))
         .let { if (scheme == HudOsdColorScheme.NEON) it else if (isGhost) Color(0xFFEFF3F8) else Color(0xFFCBD5E1) }
-    val valColor = Color(HudOsdPolicy.resolveValueColorArgb(spec.metric, reading, targetHz, scheme))
-    val valueText = HudOsdPolicy.formatCompactValue(spec.metric, reading)
+    val valColor = Color(HudOsdPolicy.resolveValueColorArgb(spec.metric, reading, targetHz, scheme, override))
+    val valueText = HudOsdPolicy.formatCompactValue(spec.metric, reading, showUnits, override)
     if (align == HudOsdColumnAlign.STACKED && labelText.isNotEmpty()) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(labelText, style = labelStyle.copy(color = lblColor, fontSize = (labelStyle.fontSize.value * 0.82f).sp), maxLines = 1, softWrap = false)
@@ -505,27 +544,32 @@ private fun OsdGraphSection(
     samples: List<Float>,
     currentFtMs: Float?,
     targetHz: Float,
-    mode: HudOsdGraphMode,
-    scheme: HudOsdColorScheme,
+    config: HudOsdConfig,
     isGhost: Boolean,
-    showMeta: Boolean,
     labelStyle: TextStyle,
     dividerColor: Color,
-    effScale: Float
+    effScale: Float,
+    graphOnTop: Boolean
 ) {
     val ftVal = currentFtMs?.takeIf { it.isFinite() && it > 0f } ?: (1000f / targetHz.coerceAtLeast(30f))
+    val showMeta = config.graphMeta || !config.zeroChrome
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = (4f * max(0.8f, effScale)).dp)
+            .padding(
+                top = if (graphOnTop) 0.dp else (4f * max(0.8f, effScale)).dp,
+                bottom = if (graphOnTop) (4f * max(0.8f, effScale)).dp else 0.dp
+            )
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.75.dp)
-                .background(dividerColor)
-        )
-        Spacer(Modifier.height((3f * max(0.8f, effScale)).dp))
+        if (!graphOnTop) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.75.dp)
+                    .background(dividerColor)
+            )
+            Spacer(Modifier.height((3f * max(0.8f, effScale)).dp))
+        }
         if (showMeta) {
             Row(
                 modifier = Modifier
@@ -534,14 +578,14 @@ private fun OsdGraphSection(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    "FRAMETIME",
-                    style = labelStyle.copy(fontSize = (7.4f * effScale).sp, color = Color(0xFF94A3B8)),
+                    "FRAMETIME · ${config.graphSamples}",
+                    style = labelStyle.copy(fontSize = (7.3f * effScale).sp, color = Color(0xFF94A3B8)),
                     maxLines = 1,
                     softWrap = false
                 )
                 Text(
                     String.format(java.util.Locale.US, "%.1f ms", ftVal),
-                    style = labelStyle.copy(fontSize = (7.4f * effScale).sp, color = Color(0xFFCBD5E1)),
+                    style = labelStyle.copy(fontSize = (7.3f * effScale).sp, color = Color(0xFFCBD5E1)),
                     maxLines = 1,
                     softWrap = false
                 )
@@ -551,12 +595,20 @@ private fun OsdGraphSection(
             samples = samples,
             currentFtMs = ftVal,
             targetHz = targetHz,
-            mode = mode,
-            scheme = scheme,
+            config = config,
             isGhost = isGhost,
             width = null,
-            height = (17f * max(0.76f, effScale)).dp
+            height = (config.graphHeightDp.toFloat() * max(0.72f, effScale)).dp
         )
+        if (graphOnTop) {
+            Spacer(Modifier.height((3f * max(0.8f, effScale)).dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.75.dp)
+                    .background(dividerColor)
+            )
+        }
     }
 }
 
@@ -565,14 +617,14 @@ private fun FrametimeSparkline(
     samples: List<Float>,
     currentFtMs: Float,
     targetHz: Float,
-    mode: HudOsdGraphMode,
-    scheme: HudOsdColorScheme,
+    config: HudOsdConfig,
     isGhost: Boolean,
     width: Dp?,
     height: Dp
 ) {
-    val cleanSamples = remember(samples, currentFtMs) {
-        val raw = samples.filter { it.isFinite() && it > 0f }.takeLast(60)
+    val maxSampleCount = config.graphSamples.coerceIn(30, 120)
+    val cleanSamples = remember(samples, currentFtMs, maxSampleCount) {
+        val raw = samples.filter { it.isFinite() && it > 0f }.takeLast(maxSampleCount)
         if (raw.size >= 2) raw else List(24) { currentFtMs }
     }
     val sizeMod = if (width != null) {
@@ -589,26 +641,32 @@ private fun FrametimeSparkline(
         val h = size.height
         if (w <= 1f || h <= 1f) return@Canvas
         val idealMs = 1000f / targetHz.coerceAtLeast(30f)
-        val maxMs = max(24f, max(idealMs * 2.2f, cleanSamples.maxOrNull() ?: 24f))
+        val maxMs = when (config.graphScale) {
+            "16.6" -> 16.6f
+            "33.3" -> 33.3f
+            "50" -> 50f
+            else -> max(24f, max(idealMs * 2.2f, cleanSamples.maxOrNull() ?: 24f))
+        }
         val padY = 2.dp.toPx()
         val plotH = (h - padY * 2f).coerceAtLeast(2f)
 
-        val idealY = h - padY - (idealMs / maxMs).coerceIn(0f, 1f) * plotH
+        val targetLineMs = if (config.graphTargetFps > 0) 1000f / config.graphTargetFps.toFloat() else idealMs
+        val targetLineY = h - padY - (targetLineMs / maxMs).coerceIn(0f, 1f) * plotH
         drawLine(
-            color = Color.White.copy(alpha = 0.20f),
-            start = Offset(0f, idealY),
-            end = Offset(w, idealY),
-            strokeWidth = 1f,
+            color = if (config.graphTargetFps > 0) Color(0x99FBBF24) else Color.White.copy(alpha = 0.20f),
+            start = Offset(0f, targetLineY),
+            end = Offset(w, targetLineY),
+            strokeWidth = if (config.graphTargetFps > 0) 1.3f else 1f,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
         )
 
-        if (mode == HudOsdGraphMode.BARS) {
+        if (config.graphMode == HudOsdGraphMode.BARS) {
             val bw = w / cleanSamples.size.toFloat()
             val gap = (bw * 0.22f).coerceAtMost(2f)
             cleanSamples.forEachIndexed { idx, v ->
                 val frac = (v / maxMs).coerceIn(0.06f, 1f)
                 val bh = frac * plotH
-                val barColor = Color(HudOsdPolicy.sampleColorArgb(v, targetHz, scheme))
+                val barColor = Color(HudOsdPolicy.sampleColorArgb(v, targetHz, config.colorScheme))
                 drawRect(
                     color = barColor,
                     topLeft = Offset(idx * bw, h - padY - bh),
@@ -616,7 +674,7 @@ private fun FrametimeSparkline(
                 )
             }
         } else {
-            val strokeColor = Color(HudOsdPolicy.sampleColorArgb(currentFtMs, targetHz, scheme))
+            val strokeColor = Color(HudOsdPolicy.sampleColorArgb(currentFtMs, targetHz, config.colorScheme))
             val linePath = Path()
             val fillPath = Path()
             cleanSamples.forEachIndexed { idx, v ->

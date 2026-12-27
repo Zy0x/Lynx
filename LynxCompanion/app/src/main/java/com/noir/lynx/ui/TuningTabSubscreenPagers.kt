@@ -474,111 +474,13 @@ fun HudSwipeableSubscreen(
     onOpenExtensions: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val store = remember(context) { com.noir.lynx.feature.hud.data.HudPreferencesStore(context) }
-    val prefs by store.changes.collectAsState(initial = store.read())
-    var selectedHudTab by rememberSaveable { mutableIntStateOf(0) }
-    var selectedScene by rememberSaveable { mutableStateOf(com.noir.lynx.feature.hud.ui.HudSceneBackdrop.TWILIGHT) }
-    val deviceIsPortrait = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
-    var isPortrait by rememberSaveable { mutableStateOf(deviceIsPortrait) }
-    LaunchedEffect(deviceIsPortrait) { isPortrait = deviceIsPortrait }
-    val page0State = rememberLazyListState()
-    val page1State = rememberLazyListState()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-
-    val notifyUndo: (String, com.noir.lynx.feature.hud.data.HudPreferences) -> Unit = { msg, snap ->
-        scope.launch {
-            snackbarHostState.currentSnackbarData?.dismiss()
-            val res = snackbarHostState.showSnackbar(
-                message = msg,
-                actionLabel = "Urungkan",
-                duration = SnackbarDuration.Short
-            )
-            if (res == SnackbarResult.ActionPerformed) {
-                store.restoreOsdSnapshot(snap)
-            }
-        }
-    }
-
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Hero Master Switch Card (Always visible at the top)
-            val autoTriggerCount = remember(uiState.appProfileRules) {
-                uiState.appProfileRules.count { it.autoFloatingHud }
-            }
-            com.noir.lynx.feature.hud.ui.EngineHeroMasterCard(
-                isActive = uiState.isGameHudActive,
-                hudMode = uiState.hudMode,
-                autoTriggerCount = autoTriggerCount,
-                onToggle = { viewModel.toggleGameHud(context, it) },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-            )
-
-            LynxTabPager(
-                pageCount = 2,
-                selectedPage = selectedHudTab.coerceIn(0, 1),
-                onPageSelected = { selectedHudTab = it },
-                tabRow = { curPage, onSelect ->
-                    com.noir.lynx.feature.hud.ui.EngineTabRow(
-                        selectedTab = curPage,
-                        onSelectTab = onSelect,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                },
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            ) { page ->
-                val listState = if (page == 0) page0State else page1State
-                LazyColumn(
-                    state = listState,
-                    flingBehavior = subscreenFling,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    item(key = "hud_p${page}_top") { Spacer(Modifier.height(4.dp)) }
-                    when (page) {
-                        0 -> item(key = "tab_engine_osd") {
-                            com.noir.lynx.feature.hud.ui.HudMetricSelection(
-                                prefs = prefs,
-                                store = store,
-                                showPin = true,
-                                onOpenExtensions = onOpenExtensions,
-                                selectedScene = selectedScene,
-                                onSceneSelected = { selectedScene = it },
-                                isPortrait = isPortrait,
-                                onToggleOrientation = { isPortrait = !isPortrait },
-                                onNotifyUndo = notifyUndo
-                            )
-                        }
-                        else -> item(key = "tab_engine_edge") {
-                            com.noir.lynx.feature.hud.ui.EngineSidebarEdgeCard(
-                                prefs = prefs,
-                                store = store,
-                                isPortrait = isPortrait,
-                                onToggleOrientation = { isPortrait = !isPortrait },
-                                selectedScene = selectedScene,
-                                onBeforeMutate = { msg -> notifyUndo(msg, store.read()) }
-                            )
-                        }
-                    }
-                    item(key = "hud_p${page}_bottom") {
-                        Spacer(modifier = Modifier.height(72.dp).navigationBarsPadding())
-                    }
-                }
-            }
-        }
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 12.dp, start = 16.dp, end = 16.dp)
-        )
-    }
+    com.noir.lynx.feature.hud.ui.HudOsdStudioScreen(
+        uiState = uiState,
+        viewModel = viewModel,
+        context = context,
+        subscreenFling = subscreenFling,
+        onOpenExtensions = onOpenExtensions,
+        modifier = modifier
+    )
 }
 

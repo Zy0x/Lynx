@@ -160,7 +160,11 @@ internal fun HudLivePreviewStage(
     posXFrac: Float? = null,
     posYFrac: Float? = null,
     onPositionChanged: ((Float, Float) -> Unit)? = null,
-    highlightColumnIndex: Int = -1
+    highlightColumnIndex: Int = -1,
+    dockRight: Boolean = false,
+    handleYFrac: Float = 0.28f,
+    onHandleYChanged: ((Float) -> Unit)? = null,
+    highlightEdgeHandle: Boolean = false
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -331,7 +335,7 @@ internal fun HudLivePreviewStage(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         // Real Game Viewport Stage (Landscape 20:9 / Portrait 9:17)
         if (!folded) {
@@ -341,7 +345,7 @@ internal fun HudLivePreviewStage(
             ) {
                 val stageMod = if (activePortrait) {
                     Modifier
-                        .width(148.dp)
+                        .width(108.dp)
                         .aspectRatio(targetAspect)
                 } else {
                     Modifier
@@ -636,6 +640,61 @@ internal fun HudLivePreviewStage(
                                 config = config,
                                 previewScaleMultiplier = previewScale,
                                 highlightColumnIndex = highlightColumnIndex
+                            )
+                        }
+                    }
+
+                    // Live Edge Handle representation synced with Tepi tab (draggable when highlightEdgeHandle is active)
+                    run {
+                        val hColor = remember(config.handleColorHex) {
+                            Color(HudOsdPolicy.parseHexColorArgb(config.handleColorHex, 0xFFFFFFFFL))
+                        }
+                        val hW = (config.handleWidthDp.toFloat() * 0.72f).coerceAtLeast(3f).dp
+                        val hLen = (config.handleLengthDp.toFloat() * 0.48f).coerceIn(18f, 68f).dp
+                        val hAlpha = (config.handleOpacityPct / 100f).coerceIn(0.20f, 1f)
+                        val hLenPx = with(density) { hLen.roundToPx() }
+                        val usableHandleH = (stageSize.height - insetTopPx - hLenPx).coerceAtLeast(1)
+                        val handleTopPx = insetTopPx + (usableHandleH * handleYFrac.coerceIn(0.05f, 0.95f)).roundToInt()
+                        val latestHandleY = rememberUpdatedState(handleYFrac)
+                        val latestOnHandleY = rememberUpdatedState(onHandleYChanged)
+                        val handleMod = if (highlightEdgeHandle && latestOnHandleY.value != null) {
+                            Modifier.pointerInput(stageSize, insetTopPx, hLenPx) {
+                                var dragY = 0f
+                                detectDragGestures(
+                                    onDragStart = { dragY = usableHandleH * latestHandleY.value.coerceIn(0.05f, 0.95f) },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragY = (dragY + amount.y).coerceIn(usableHandleH * 0.05f, usableHandleH * 0.95f)
+                                        latestOnHandleY.value?.invoke((dragY / usableHandleH.toFloat()).coerceIn(0.05f, 0.95f))
+                                    }
+                                )
+                            }
+                        } else Modifier
+                        val pillShape = if (dockRight) {
+                            RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp)
+                        } else {
+                            RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(if (dockRight) Alignment.TopEnd else Alignment.TopStart)
+                                .padding(start = if (!dockRight && !config.bypassCutout && !activePortrait) notchGuardDp else 0.dp)
+                                .offset { IntOffset(0, handleTopPx) }
+                                .size(width = if (highlightEdgeHandle) 28.dp else hW + 4.dp, height = hLen)
+                                .then(handleMod)
+                                .semantics { contentDescription = "Pegangan bilah tepi" },
+                            contentAlignment = if (dockRight) Alignment.CenterEnd else Alignment.CenterStart
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = hW, height = hLen)
+                                    .graphicsLayer { alpha = hAlpha }
+                                    .clip(pillShape)
+                                    .background(hColor)
+                                    .then(
+                                        if (highlightEdgeHandle) Modifier.border(1.2.dp, colorScheme.primary, pillShape)
+                                        else Modifier
+                                    )
                             )
                         }
                     }

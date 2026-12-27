@@ -655,7 +655,7 @@ private fun OsdPresetSubTab(
 }
 
 @Composable
-private fun OsdPresetThumbCard(
+internal fun OsdPresetThumbCard(
     preset: HudOsdPreset,
     title: String,
     subtitle: String,
@@ -798,7 +798,7 @@ private fun MiniBar(width: androidx.compose.ui.unit.Dp, color: Color) {
     )
 }
 
-private fun matchesPreset(config: HudOsdConfig, preset: HudOsdPreset): Boolean {
+internal fun matchesPreset(config: HudOsdConfig, preset: HudOsdPreset): Boolean {
     val p = HudOsdPolicy.presetSpec(preset)
     val expectedKeys = p.selectedKeys - HudMetric.FPS.key
     val actualKeys = config.selectedKeys - HudMetric.FPS.key

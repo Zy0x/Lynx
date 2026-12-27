@@ -101,7 +101,36 @@ data class HudPreferences(
     val osdPosYPort: Float = 0.02f,
     val dockRight: Boolean = false,
     val handleYLandscapeFraction: Float = 0.28f,
-    val handleYPortraitFraction: Float = 0.40f
+    val handleYPortraitFraction: Float = 0.40f,
+    // Studio v2 expanded controls (defaults match v3.4.236 1:1)
+    val osdShowUnits: Boolean = true,
+    val osdHeaderText: String = "LYNX RTSS",
+    val osdFontWeight: Int = 700,
+    val osdHaloStrength: Int = 85,
+    val osdBgTintHex: String = "#0F1217",
+    val osdCornerRadiusDp: Int = 8,
+    val osdPadHDp: Int = 7,
+    val osdBorderWidthDp: Float = 0f,
+    val osdColMinWidthDp: Int = 68,
+    val osdMetricOverridesJson: String = "",
+    val osdGraphPos: String = "bottom",
+    val osdGraphHeightDp: Int = 18,
+    val osdGraphSamples: Int = 60,
+    val osdGraphScale: String = "auto",
+    val osdGraphTargetFps: Int = 0,
+    val osdGraphMeta: Boolean = false,
+    val handleWidthDp: Int = 5,
+    val handleLengthDp: Int = 56,
+    val handleOpacityPct: Int = 85,
+    val handleColorHex: String = "#FFFFFF",
+    val handleFadeSec: Int = 0,
+    val handleDoubleTapAction: String = "none",
+    val telemetryPollMs: Long = 750L,
+    val autoHideLauncher: Boolean = false,
+    val autoDimIdle: Boolean = true,
+    val pauseOnClosed: Boolean = true,
+    val osdLiveTestActive: Boolean = false,
+    val osdSuppressLive: Boolean = false
 )
 
 class HudPreferencesStore(context: Context) {
@@ -192,6 +221,34 @@ class HudPreferencesStore(context: Context) {
         val dockRight = prefs.getBoolean("hud_dock_right", false)
         val handleYLand = prefs.getFloat("hud_y_landscape_fraction", HANDLE_DEFAULT_Y_LAND).coerceIn(0.05f, 0.95f)
         val handleYPort = prefs.getFloat("hud_y_portrait_fraction", HANDLE_DEFAULT_Y_PORT).coerceIn(0.05f, 0.95f)
+        val osdShowUnits = prefs.getBoolean("hud_osd_show_units", true)
+        val osdHeaderText = prefs.getString("hud_osd_header_text", "LYNX RTSS") ?: "LYNX RTSS"
+        val osdFontWeight = prefs.getInt("hud_osd_font_weight", 700).let { if (it in setOf(400, 600, 700)) it else 700 }
+        val osdHaloStrength = prefs.getInt("hud_osd_halo_strength", 85).coerceIn(0, 100)
+        val osdBgTintHex = prefs.getString("hud_osd_bg_tint", "#0F1217") ?: "#0F1217"
+        val osdCornerRadiusDp = prefs.getInt("hud_osd_corner_radius_dp", 8).coerceIn(0, 22)
+        val osdPadHDp = prefs.getInt("hud_osd_pad_h_dp", 7).coerceIn(2, 14)
+        val osdBorderWidthDp = prefs.getFloat("hud_osd_border_w_dp", 0f).coerceIn(0f, 2f)
+        val osdColMinWidthDp = prefs.getInt("hud_osd_col_min_w_dp", 68).coerceIn(44, 116)
+        val osdMetricOverridesJson = prefs.getString("hud_osd_metric_overrides_json", "") ?: ""
+        val osdGraphPos = prefs.getString("hud_osd_graph_pos", "bottom") ?: "bottom"
+        val osdGraphHeightDp = prefs.getInt("hud_osd_graph_height_dp", 18).coerceIn(10, 36)
+        val osdGraphSamples = prefs.getInt("hud_osd_graph_samples", 60).let { if (it in setOf(30, 60, 120)) it else 60 }
+        val osdGraphScale = prefs.getString("hud_osd_graph_scale", "auto") ?: "auto"
+        val osdGraphTargetFps = prefs.getInt("hud_osd_graph_target_fps", 0).let { if (it in setOf(0, 60, 90, 120)) it else 0 }
+        val osdGraphMeta = prefs.getBoolean("hud_osd_graph_meta", false)
+        val handleWidthDp = prefs.getInt("hud_handle_width_dp", 5).coerceIn(3, 10)
+        val handleLengthDp = prefs.getInt("hud_handle_len_dp", 56).coerceIn(36, 120)
+        val handleOpacityPct = prefs.getInt("hud_handle_opacity_pct", 85).coerceIn(20, 100)
+        val handleColorHex = prefs.getString("hud_handle_color", "#FFFFFF") ?: "#FFFFFF"
+        val handleFadeSec = prefs.getInt("hud_handle_fade_sec", 0).let { if (it in setOf(0, 3, 5, 10)) it else 0 }
+        val handleDoubleTapAction = prefs.getString("hud_handle_double_tap", "none") ?: "none"
+        val telemetryPollMs = prefs.getLong("hud_osd_poll_ms", 750L).let { if (it in setOf(250L, 500L, 750L, 1000L, 2000L)) it else 750L }
+        val autoHideLauncher = prefs.getBoolean("hud_osd_auto_hide_launcher", false)
+        val autoDimIdle = prefs.getBoolean("hud_osd_auto_dim_idle", true)
+        val pauseOnClosed = prefs.getBoolean("hud_osd_pause_on_closed", true)
+        val osdLiveTestActive = prefs.getBoolean("hud_osd_live_test_active", false)
+        val osdSuppressLive = prefs.getBoolean("hud_osd_suppress_live", false)
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom, autoSkipChoiceRank, autoPickupEnabled, autoPickupCollectAll,
@@ -206,7 +263,12 @@ class HudPreferencesStore(context: Context) {
             osdZeroChrome, osdShowFps, osdScale, osdBgOpacity, osdTextOpacity, osdOrderCsv,
             osdColumns, osdColumnAlign, osdLabelMode, osdColumnGapDp, osdRowGapDp,
             osdColumnDivider, osdRowDivider, osdColumnPlanCsv, osdBypassCutout, osdBypassStatusBar,
-            osdPosXLand, osdPosYLand, osdPosXPort, osdPosYPort, dockRight, handleYLand, handleYPort
+            osdPosXLand, osdPosYLand, osdPosXPort, osdPosYPort, dockRight, handleYLand, handleYPort,
+            osdShowUnits, osdHeaderText, osdFontWeight, osdHaloStrength, osdBgTintHex,
+            osdCornerRadiusDp, osdPadHDp, osdBorderWidthDp, osdColMinWidthDp, osdMetricOverridesJson,
+            osdGraphPos, osdGraphHeightDp, osdGraphSamples, osdGraphScale, osdGraphTargetFps, osdGraphMeta,
+            handleWidthDp, handleLengthDp, handleOpacityPct, handleColorHex, handleFadeSec, handleDoubleTapAction,
+            telemetryPollMs, autoHideLauncher, autoDimIdle, pauseOnClosed, osdLiveTestActive, osdSuppressLive
         )
     }
 
@@ -531,11 +593,99 @@ class HudPreferencesStore(context: Context) {
         prefs.edit().putFloat(key, fraction.coerceIn(0.05f, 0.95f)).apply()
     }
 
+    fun setOsdShowUnits(enabled: Boolean) { prefs.edit().putBoolean("hud_osd_show_units", enabled).apply() }
+    fun setOsdHeaderText(text: String) { prefs.edit().putString("hud_osd_header_text", text.trim().take(16).ifEmpty { "LYNX RTSS" }).apply() }
+    fun setOsdFontWeight(weight: Int) { prefs.edit().putInt("hud_osd_font_weight", if (weight in setOf(400, 600, 700)) weight else 700).apply() }
+    fun setOsdHaloStrength(pct: Int) { prefs.edit().putInt("hud_osd_halo_strength", pct.coerceIn(0, 100)).apply() }
+    fun setOsdBgTintHex(hex: String) { prefs.edit().putString("hud_osd_bg_tint", hex.trim().uppercase()).apply() }
+    fun setOsdCornerRadiusDp(dp: Int) { prefs.edit().putInt("hud_osd_corner_radius_dp", dp.coerceIn(0, 22)).apply() }
+    fun setOsdPadHDp(dp: Int) { prefs.edit().putInt("hud_osd_pad_h_dp", dp.coerceIn(2, 14)).apply() }
+    fun setOsdBorderWidthDp(dp: Float) { prefs.edit().putFloat("hud_osd_border_w_dp", dp.coerceIn(0f, 2f)).apply() }
+    fun setOsdColMinWidthDp(dp: Int) { prefs.edit().putInt("hud_osd_col_min_w_dp", dp.coerceIn(44, 116)).apply() }
+    fun setOsdMetricOverridesJson(json: String) { prefs.edit().putString("hud_osd_metric_overrides_json", json).apply() }
+    fun setOsdGraphPos(pos: String) { prefs.edit().putString("hud_osd_graph_pos", if (pos == "top") "top" else "bottom").apply() }
+    fun setOsdGraphHeightDp(dp: Int) { prefs.edit().putInt("hud_osd_graph_height_dp", dp.coerceIn(10, 36)).apply() }
+    fun setOsdGraphSamples(samples: Int) { prefs.edit().putInt("hud_osd_graph_samples", if (samples in setOf(30, 60, 120)) samples else 60).apply() }
+    fun setOsdGraphScale(scale: String) { prefs.edit().putString("hud_osd_graph_scale", if (scale in setOf("auto", "16.6", "33.3", "50")) scale else "auto").apply() }
+    fun setOsdGraphTargetFps(fps: Int) { prefs.edit().putInt("hud_osd_graph_target_fps", if (fps in setOf(0, 60, 90, 120)) fps else 0).apply() }
+    fun setOsdGraphMeta(show: Boolean) { prefs.edit().putBoolean("hud_osd_graph_meta", show).apply() }
+    fun setHandleWidthDp(dp: Int) { prefs.edit().putInt("hud_handle_width_dp", dp.coerceIn(3, 10)).apply() }
+    fun setHandleLengthDp(dp: Int) { prefs.edit().putInt("hud_handle_len_dp", dp.coerceIn(36, 120)).apply() }
+    fun setHandleOpacityPct(pct: Int) { prefs.edit().putInt("hud_handle_opacity_pct", pct.coerceIn(20, 100)).apply() }
+    fun setHandleColorHex(hex: String) { prefs.edit().putString("hud_handle_color", hex.trim().uppercase()).apply() }
+    fun setHandleFadeSec(sec: Int) { prefs.edit().putInt("hud_handle_fade_sec", if (sec in setOf(0, 3, 5, 10)) sec else 0).apply() }
+    fun setHandleDoubleTapAction(action: String) { prefs.edit().putString("hud_handle_double_tap", if (action in setOf("none", "osd", "snap")) action else "none").apply() }
+    fun setTelemetryPollMs(ms: Long) { prefs.edit().putLong("hud_osd_poll_ms", if (ms in setOf(250L, 500L, 750L, 1000L, 2000L)) ms else 750L).apply() }
+    fun setAutoHideLauncher(hide: Boolean) { prefs.edit().putBoolean("hud_osd_auto_hide_launcher", hide).apply() }
+    fun setAutoDimIdle(dim: Boolean) { prefs.edit().putBoolean("hud_osd_auto_dim_idle", dim).apply() }
+    fun setPauseOnClosed(pause: Boolean) { prefs.edit().putBoolean("hud_osd_pause_on_closed", pause).apply() }
+    fun setOsdLiveTestActive(active: Boolean) { prefs.edit().putBoolean("hud_osd_live_test_active", active).apply() }
+    fun setOsdSuppressLive(suppress: Boolean) { prefs.edit().putBoolean("hud_osd_suppress_live", suppress).apply() }
+
+    fun applyOsdConfigGlobal(config: com.noir.lynx.feature.hud.ui.HudOsdConfig) {
+        prefs.edit()
+            .putString("hud_osd_layout", config.layout.key)
+            .putString("hud_osd_color_scheme", config.colorScheme.key)
+            .putString("hud_osd_graph_mode", config.graphMode.key)
+            .putBoolean("hud_osd_click_through", config.clickThrough)
+            .putBoolean("hud_osd_tidy_grid", config.tidyGrid)
+            .putBoolean("hud_osd_zero_chrome", config.zeroChrome)
+            .putBoolean("hud_osd_show_fps", config.showFps)
+            .putFloat("hud_osd_scale", config.scale.coerceIn(0.55f, 1.40f))
+            .putFloat("hud_osd_bg_opacity", config.bgOpacity.coerceIn(0f, 0.90f))
+            .putFloat("hud_osd_text_opacity", config.textOpacity.coerceIn(0.35f, 1f))
+            .putStringSet("mini_metrics_v1", config.selectedKeys)
+            .putString("hud_osd_order_csv", config.orderCsv)
+            .putInt("hud_osd_columns", config.columns.coerceIn(1, 4))
+            .putString("hud_osd_column_align", config.columnAlign.key)
+            .putString("hud_osd_label_mode", config.labelMode.key)
+            .putInt("hud_osd_column_gap_dp", config.columnGapDp.coerceIn(4, 20))
+            .putInt("hud_osd_row_gap_dp", config.rowGapDp.coerceIn(0, 8))
+            .putBoolean("hud_osd_column_divider", config.columnDivider)
+            .putBoolean("hud_osd_row_divider", config.rowDivider)
+            .putString("hud_osd_column_plan_csv", config.columnPlanCsv)
+            .putBoolean("hud_bypass_cutout", config.bypassCutout)
+            .putBoolean("hud_bypass_status_bar", config.bypassStatusBar)
+            .putBoolean("hud_osd_show_units", config.showUnits)
+            .putString("hud_osd_header_text", config.headerText.take(16))
+            .putInt("hud_osd_font_weight", config.fontWeight)
+            .putInt("hud_osd_halo_strength", config.haloStrength.coerceIn(0, 100))
+            .putString("hud_osd_bg_tint", config.bgTintHex)
+            .putInt("hud_osd_corner_radius_dp", config.cornerRadiusDp.coerceIn(0, 22))
+            .putInt("hud_osd_pad_h_dp", config.padHDp.coerceIn(2, 14))
+            .putFloat("hud_osd_border_w_dp", config.borderWidthDp.coerceIn(0f, 2f))
+            .putInt("hud_osd_col_min_w_dp", config.colMinWidthDp.coerceIn(44, 116))
+            .putString("hud_osd_metric_overrides_json", config.metricOverridesJson)
+            .putString("hud_osd_graph_pos", config.graphPos)
+            .putInt("hud_osd_graph_height_dp", config.graphHeightDp.coerceIn(10, 36))
+            .putInt("hud_osd_graph_samples", config.graphSamples)
+            .putString("hud_osd_graph_scale", config.graphScale)
+            .putInt("hud_osd_graph_target_fps", config.graphTargetFps)
+            .putBoolean("hud_osd_graph_meta", config.graphMeta)
+            .putInt("hud_handle_width_dp", config.handleWidthDp.coerceIn(3, 10))
+            .putInt("hud_handle_len_dp", config.handleLengthDp.coerceIn(36, 120))
+            .putInt("hud_handle_opacity_pct", config.handleOpacityPct.coerceIn(20, 100))
+            .putString("hud_handle_color", config.handleColorHex)
+            .putInt("hud_handle_fade_sec", config.handleFadeSec)
+            .putString("hud_handle_double_tap", config.handleDoubleTapAction)
+            .putLong("hud_osd_poll_ms", config.telemetryPollMs)
+            .putBoolean("hud_osd_auto_hide_launcher", config.autoHideLauncher)
+            .putBoolean("hud_osd_auto_dim_idle", config.autoDimIdle)
+            .putBoolean("hud_osd_pause_on_closed", config.pauseOnClosed)
+            .apply()
+    }
+
     fun resetSidebarEdge() {
         prefs.edit()
             .putBoolean("hud_dock_right", false)
             .putFloat("hud_y_landscape_fraction", 0.28f)
             .putFloat("hud_y_portrait_fraction", 0.40f)
+            .putInt("hud_handle_width_dp", 5)
+            .putInt("hud_handle_len_dp", 56)
+            .putInt("hud_handle_opacity_pct", 85)
+            .putString("hud_handle_color", "#FFFFFF")
+            .putInt("hud_handle_fade_sec", 0)
+            .putString("hud_handle_double_tap", "none")
             .putBoolean("hud_bypass_cutout", true)
             .putBoolean("hud_bypass_status_bar", true)
             .apply()
@@ -545,8 +695,15 @@ class HudPreferencesStore(context: Context) {
         prefs.edit()
             .putString("hud_osd_layout", "vertical")
             .putString("hud_osd_color_scheme", "threshold")
-            .putString("hud_osd_graph_mode", "line")
             .putBoolean("hud_osd_zero_chrome", true)
+            .putBoolean("hud_osd_show_units", true)
+            .putString("hud_osd_header_text", "LYNX RTSS")
+            .putInt("hud_osd_font_weight", 700)
+            .putInt("hud_osd_halo_strength", 85)
+            .putString("hud_osd_bg_tint", "#0F1217")
+            .putInt("hud_osd_corner_radius_dp", 8)
+            .putInt("hud_osd_pad_h_dp", 7)
+            .putFloat("hud_osd_border_w_dp", 0f)
             .putFloat("hud_osd_scale", 0.90f)
             .putFloat("hud_osd_bg_opacity", 0.0f)
             .putFloat("hud_osd_text_opacity", 0.94f)
@@ -562,6 +719,7 @@ class HudPreferencesStore(context: Context) {
             .putBoolean("hud_osd_row_divider", false)
             .putInt("hud_osd_column_gap_dp", 9)
             .putInt("hud_osd_row_gap_dp", 2)
+            .putInt("hud_osd_col_min_w_dp", 68)
             .apply()
     }
 
@@ -613,6 +771,32 @@ class HudPreferencesStore(context: Context) {
             .putBoolean("hud_dock_right", snapshot.dockRight)
             .putFloat("hud_y_landscape_fraction", snapshot.handleYLandscapeFraction.coerceIn(0.05f, 0.95f))
             .putFloat("hud_y_portrait_fraction", snapshot.handleYPortraitFraction.coerceIn(0.05f, 0.95f))
+            .putBoolean("hud_osd_show_units", snapshot.osdShowUnits)
+            .putString("hud_osd_header_text", snapshot.osdHeaderText.take(16))
+            .putInt("hud_osd_font_weight", snapshot.osdFontWeight)
+            .putInt("hud_osd_halo_strength", snapshot.osdHaloStrength.coerceIn(0, 100))
+            .putString("hud_osd_bg_tint", snapshot.osdBgTintHex)
+            .putInt("hud_osd_corner_radius_dp", snapshot.osdCornerRadiusDp.coerceIn(0, 22))
+            .putInt("hud_osd_pad_h_dp", snapshot.osdPadHDp.coerceIn(2, 14))
+            .putFloat("hud_osd_border_w_dp", snapshot.osdBorderWidthDp.coerceIn(0f, 2f))
+            .putInt("hud_osd_col_min_w_dp", snapshot.osdColMinWidthDp.coerceIn(44, 116))
+            .putString("hud_osd_metric_overrides_json", snapshot.osdMetricOverridesJson)
+            .putString("hud_osd_graph_pos", snapshot.osdGraphPos)
+            .putInt("hud_osd_graph_height_dp", snapshot.osdGraphHeightDp.coerceIn(10, 36))
+            .putInt("hud_osd_graph_samples", snapshot.osdGraphSamples)
+            .putString("hud_osd_graph_scale", snapshot.osdGraphScale)
+            .putInt("hud_osd_graph_target_fps", snapshot.osdGraphTargetFps)
+            .putBoolean("hud_osd_graph_meta", snapshot.osdGraphMeta)
+            .putInt("hud_handle_width_dp", snapshot.handleWidthDp.coerceIn(3, 10))
+            .putInt("hud_handle_len_dp", snapshot.handleLengthDp.coerceIn(36, 120))
+            .putInt("hud_handle_opacity_pct", snapshot.handleOpacityPct.coerceIn(20, 100))
+            .putString("hud_handle_color", snapshot.handleColorHex)
+            .putInt("hud_handle_fade_sec", snapshot.handleFadeSec)
+            .putString("hud_handle_double_tap", snapshot.handleDoubleTapAction)
+            .putLong("hud_osd_poll_ms", snapshot.telemetryPollMs)
+            .putBoolean("hud_osd_auto_hide_launcher", snapshot.autoHideLauncher)
+            .putBoolean("hud_osd_auto_dim_idle", snapshot.autoDimIdle)
+            .putBoolean("hud_osd_pause_on_closed", snapshot.pauseOnClosed)
             .putStringSet("mini_metrics_v1", snapshot.selected)
             .apply()
     }

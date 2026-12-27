@@ -85,7 +85,8 @@ internal fun OsdColumnCustomizationCard(
     activeCol: Int,
     onSelectCol: (Int) -> Unit,
     onBeforeMutate: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMutateConfig: (((HudOsdConfig) -> HudOsdConfig) -> Unit)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
@@ -94,6 +95,10 @@ internal fun OsdColumnCustomizationCard(
     val safeActiveCol = activeCol.coerceIn(0, colCount - 1)
     val curItems = columns.getOrElse(safeActiveCol) { emptyList() }
     val hasCustomPlan = config.columnPlanCsv.isNotBlank()
+    val applyCfg: ((HudOsdConfig) -> HudOsdConfig) -> Unit = { fn ->
+        if (onMutateConfig != null) onMutateConfig(fn)
+        else store.applyOsdConfigGlobal(fn(HudOsdConfig.fromPreferences(store.read())))
+    }
 
     var formatOpen by rememberSaveable { mutableStateOf(false) }
     var movingSpecKey by remember { mutableStateOf<String?>(null) }
@@ -112,7 +117,8 @@ internal fun OsdColumnCustomizationCard(
         !config.columnDivider ||
         config.rowDivider ||
         config.columnGapDp != 9 ||
-        config.rowGapDp != 2
+        config.rowGapDp != 2 ||
+        config.colMinWidthDp != 68
 
     val alignLabel = when (config.columnAlign) {
         HudOsdColumnAlign.BETWEEN -> "Terpisah"
@@ -178,8 +184,7 @@ internal fun OsdColumnCustomizationCard(
                             selected = colCount == count,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                store.setOsdColumns(count)
-                                store.resetOsdColumnPlan()
+                                applyCfg { it.copy(columns = count, columnPlanCsv = "") }
                                 if (safeActiveCol >= count) onSelectCol(count - 1)
                             },
                             modifier = Modifier.weight(1f)
@@ -212,7 +217,7 @@ internal fun OsdColumnCustomizationCard(
                 visible = hasCustomPlan,
                 onClick = {
                     onBeforeMutate("Susunan kolom kembali otomatis")
-                    store.resetOsdColumnPlan()
+                    applyCfg { it.copy(columnPlanCsv = "") }
                 }
             )
         }
@@ -376,7 +381,7 @@ internal fun OsdColumnCustomizationCard(
                                 IconButton(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        store.setOsdColumnPlanCsv(HudOsdPolicy.moveMetricInColumn(config, spec.metric.key, -1))
+                                        applyCfg { it.copy(columnPlanCsv = HudOsdPolicy.moveMetricInColumn(it, spec.metric.key, -1)) }
                                     },
                                     enabled = idx > 0,
                                     modifier = Modifier.size(44.dp)
@@ -386,7 +391,7 @@ internal fun OsdColumnCustomizationCard(
                                 IconButton(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        store.setOsdColumnPlanCsv(HudOsdPolicy.moveMetricInColumn(config, spec.metric.key, 1))
+                                        applyCfg { it.copy(columnPlanCsv = HudOsdPolicy.moveMetricInColumn(it, spec.metric.key, 1)) }
                                     },
                                     enabled = idx < curItems.lastIndex,
                                     modifier = Modifier.size(44.dp)
@@ -485,19 +490,19 @@ internal fun OsdColumnCustomizationCard(
                         ) {
                             ColumnMiniLabel("Perataan isi kolom")
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                ColumnOptionPill("Terpisah", config.columnAlign == HudOsdColumnAlign.BETWEEN, { store.setOsdColumnAlign(HudOsdColumnAlign.BETWEEN.key) }, Modifier.weight(1f))
-                                ColumnOptionPill("Kiri", config.columnAlign == HudOsdColumnAlign.LEFT, { store.setOsdColumnAlign(HudOsdColumnAlign.LEFT.key) }, Modifier.weight(1f))
+                                ColumnOptionPill("Terpisah", config.columnAlign == HudOsdColumnAlign.BETWEEN, { applyCfg { it.copy(columnAlign = HudOsdColumnAlign.BETWEEN) } }, Modifier.weight(1f))
+                                ColumnOptionPill("Kiri", config.columnAlign == HudOsdColumnAlign.LEFT, { applyCfg { it.copy(columnAlign = HudOsdColumnAlign.LEFT) } }, Modifier.weight(1f))
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                ColumnOptionPill("Kanan", config.columnAlign == HudOsdColumnAlign.RIGHT, { store.setOsdColumnAlign(HudOsdColumnAlign.RIGHT.key) }, Modifier.weight(1f))
-                                ColumnOptionPill("Bertumpuk", config.columnAlign == HudOsdColumnAlign.STACKED, { store.setOsdColumnAlign(HudOsdColumnAlign.STACKED.key) }, Modifier.weight(1f))
+                                ColumnOptionPill("Kanan", config.columnAlign == HudOsdColumnAlign.RIGHT, { applyCfg { it.copy(columnAlign = HudOsdColumnAlign.RIGHT) } }, Modifier.weight(1f))
+                                ColumnOptionPill("Bertumpuk", config.columnAlign == HudOsdColumnAlign.STACKED, { applyCfg { it.copy(columnAlign = HudOsdColumnAlign.STACKED) } }, Modifier.weight(1f))
                             }
 
                             ColumnMiniLabel("Gaya label")
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                ColumnOptionPill("Ringkas", config.labelMode == HudOsdLabelMode.SHORT, { store.setOsdLabelMode(HudOsdLabelMode.SHORT.key) }, Modifier.weight(1f))
-                                ColumnOptionPill("Lengkap", config.labelMode == HudOsdLabelMode.FULL, { store.setOsdLabelMode(HudOsdLabelMode.FULL.key) }, Modifier.weight(1f))
-                                ColumnOptionPill("Angka", config.labelMode == HudOsdLabelMode.VALUE_ONLY, { store.setOsdLabelMode(HudOsdLabelMode.VALUE_ONLY.key) }, Modifier.weight(1f))
+                                ColumnOptionPill("Ringkas", config.labelMode == HudOsdLabelMode.SHORT, { applyCfg { it.copy(labelMode = HudOsdLabelMode.SHORT) } }, Modifier.weight(1f))
+                                ColumnOptionPill("Lengkap", config.labelMode == HudOsdLabelMode.FULL, { applyCfg { it.copy(labelMode = HudOsdLabelMode.FULL) } }, Modifier.weight(1f))
+                                ColumnOptionPill("Angka", config.labelMode == HudOsdLabelMode.VALUE_ONLY, { applyCfg { it.copy(labelMode = HudOsdLabelMode.VALUE_ONLY) } }, Modifier.weight(1f))
                             }
                         }
 
@@ -509,9 +514,8 @@ internal fun OsdColumnCustomizationCard(
                                 title = "Pasangkan otomatis (2 kolom)",
                                 subtitle = "Sejajarkan FPS, suhu, beban & daya",
                                 checked = config.tidyGrid,
-                                onCheckedChange = {
-                                    store.setOsdTidyGrid(it)
-                                    store.resetOsdColumnPlan()
+                                onCheckedChange = { checked ->
+                                    applyCfg { it.copy(tidyGrid = checked, columnPlanCsv = "") }
                                 }
                             )
                             HorizontalDivider(color = Color.White.copy(alpha = 0.055f))
@@ -519,14 +523,14 @@ internal fun OsdColumnCustomizationCard(
                                 title = "Garis pemisah kolom",
                                 subtitle = "Garis vertikal tipis antar kolom",
                                 checked = config.columnDivider,
-                                onCheckedChange = { store.setOsdColumnDivider(it) }
+                                onCheckedChange = { checked -> applyCfg { it.copy(columnDivider = checked) } }
                             )
                             HorizontalDivider(color = Color.White.copy(alpha = 0.055f))
                             ColumnSwitchRow(
                                 title = "Garis pemisah baris",
                                 subtitle = "Garis horizontal tipis antar baris",
                                 checked = config.rowDivider,
-                                onCheckedChange = { store.setOsdRowDivider(it) }
+                                onCheckedChange = { checked -> applyCfg { it.copy(rowDivider = checked) } }
                             )
                             HorizontalDivider(color = Color.White.copy(alpha = 0.055f))
                             SmartResetSliderRow(
@@ -536,10 +540,10 @@ internal fun OsdColumnCustomizationCard(
                                 range = 4f..20f,
                                 isDirty = config.columnGapDp != 9,
                                 defaultLabel = "9 dp",
-                                onValueChange = { store.setOsdColumnGapDp(it.roundToInt()) },
+                                onValueChange = { v -> applyCfg { it.copy(columnGapDp = v.roundToInt()) } },
                                 onReset = {
                                     onBeforeMutate("Jarak kolom kembali 9 dp")
-                                    store.setOsdColumnGapDp(9)
+                                    applyCfg { it.copy(columnGapDp = 9) }
                                 }
                             )
                             HorizontalDivider(color = Color.White.copy(alpha = 0.055f))
@@ -550,10 +554,24 @@ internal fun OsdColumnCustomizationCard(
                                 range = 0f..8f,
                                 isDirty = config.rowGapDp != 2,
                                 defaultLabel = "2 dp",
-                                onValueChange = { store.setOsdRowGapDp(it.roundToInt()) },
+                                onValueChange = { v -> applyCfg { it.copy(rowGapDp = v.roundToInt()) } },
                                 onReset = {
                                     onBeforeMutate("Jarak baris kembali 2 dp")
-                                    store.setOsdRowGapDp(2)
+                                    applyCfg { it.copy(rowGapDp = 2) }
+                                }
+                            )
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.055f))
+                            SmartResetSliderRow(
+                                label = "Lebar minimum kolom",
+                                valueText = "${config.colMinWidthDp} dp",
+                                value = config.colMinWidthDp.toFloat(),
+                                range = 44f..116f,
+                                isDirty = config.colMinWidthDp != 68,
+                                defaultLabel = "68 dp",
+                                onValueChange = { v -> applyCfg { it.copy(colMinWidthDp = ((v / 2f).roundToInt() * 2).coerceIn(44, 116)) } },
+                                onReset = {
+                                    onBeforeMutate("Lebar minimum kolom kembali 68 dp")
+                                    applyCfg { it.copy(colMinWidthDp = 68) }
                                 }
                             )
 
@@ -569,7 +587,18 @@ internal fun OsdColumnCustomizationCard(
                                         visible = true,
                                         onClick = {
                                             onBeforeMutate("Format & jarak kolom dipulihkan")
-                                            store.resetOsdColumnFormat()
+                                            applyCfg {
+                                                it.copy(
+                                                    columnAlign = HudOsdColumnAlign.BETWEEN,
+                                                    labelMode = HudOsdLabelMode.SHORT,
+                                                    tidyGrid = true,
+                                                    columnDivider = true,
+                                                    rowDivider = false,
+                                                    columnGapDp = 9,
+                                                    rowGapDp = 2,
+                                                    colMinWidthDp = 68
+                                                )
+                                            }
                                         }
                                     )
                                 }
@@ -616,7 +645,7 @@ internal fun OsdColumnCustomizationCard(
                             Surface(
                                 onClick = {
                                     onBeforeMutate("${spec.tidyLabel} dipindah ke Kolom ${ci + 1}")
-                                    store.setOsdColumnPlanCsv(HudOsdPolicy.moveMetricToColumn(config, moveKey, ci))
+                                    applyCfg { it.copy(columnPlanCsv = HudOsdPolicy.moveMetricToColumn(it, moveKey, ci)) }
                                     onSelectCol(ci)
                                     movingSpecKey = null
                                 },
@@ -661,8 +690,10 @@ internal fun OsdColumnCustomizationCard(
                     Surface(
                         onClick = {
                             onBeforeMutate("${spec.tidyLabel} disembunyikan")
-                            if (spec.metric == HudMetric.FPS) store.setOsdShowFps(false)
-                            else store.select(spec.metric.key, false)
+                            applyCfg { cur ->
+                                if (spec.metric == HudMetric.FPS) cur.copy(showFps = false)
+                                else cur.copy(selectedKeys = cur.selectedKeys - spec.metric.key)
+                            }
                             movingSpecKey = null
                         },
                         shape = RoundedCornerShape(13.dp),
@@ -721,14 +752,11 @@ internal fun OsdColumnCustomizationCard(
                         Surface(
                             onClick = {
                                 onBeforeMutate("${spec.tidyLabel} ditambah ke Kolom ${safeActiveCol + 1}")
-                                val nextKeys = config.selectedKeys.toMutableSet()
-                                if (spec.metric == HudMetric.FPS) store.setOsdShowFps(true)
-                                else {
-                                    nextKeys.add(spec.metric.key)
-                                    store.select(spec.metric.key, true)
+                                applyCfg { cur ->
+                                    val nextCfg = if (spec.metric == HudMetric.FPS) cur.copy(showFps = true)
+                                    else cur.copy(selectedKeys = cur.selectedKeys + spec.metric.key)
+                                    nextCfg.copy(columnPlanCsv = HudOsdPolicy.moveMetricToColumn(nextCfg, spec.metric.key, safeActiveCol))
                                 }
-                                val nextCfg = if (spec.metric == HudMetric.FPS) config.copy(showFps = true) else config.copy(selectedKeys = nextKeys)
-                                store.setOsdColumnPlanCsv(HudOsdPolicy.moveMetricToColumn(nextCfg, spec.metric.key, safeActiveCol))
                                 showAddSheet = false
                             },
                             shape = RoundedCornerShape(13.dp),
