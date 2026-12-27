@@ -127,7 +127,7 @@ data class HudPreferences(
     val handleDoubleTapAction: String = "none",
     val telemetryPollMs: Long = 750L,
     val autoHideLauncher: Boolean = false,
-    val autoDimIdle: Boolean = true,
+    val autoDimIdle: Boolean = false,
     val pauseOnClosed: Boolean = true,
     val osdLiveTestActive: Boolean = false,
     val osdSuppressLive: Boolean = false
@@ -245,7 +245,7 @@ class HudPreferencesStore(context: Context) {
         val handleDoubleTapAction = prefs.getString("hud_handle_double_tap", "none") ?: "none"
         val telemetryPollMs = prefs.getLong("hud_osd_poll_ms", 750L).let { if (it in setOf(250L, 500L, 750L, 1000L, 2000L)) it else 750L }
         val autoHideLauncher = prefs.getBoolean("hud_osd_auto_hide_launcher", false)
-        val autoDimIdle = prefs.getBoolean("hud_osd_auto_dim_idle", true)
+        val autoDimIdle = prefs.getBoolean("hud_osd_auto_dim_idle", false)
         val pauseOnClosed = prefs.getBoolean("hud_osd_pause_on_closed", true)
         val osdLiveTestActive = prefs.getBoolean("hud_osd_live_test_active", false)
         val osdSuppressLive = prefs.getBoolean("hud_osd_suppress_live", false)

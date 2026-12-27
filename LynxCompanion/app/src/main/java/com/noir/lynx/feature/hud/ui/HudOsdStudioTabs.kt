@@ -203,7 +203,7 @@ internal fun OsdStudioStyleTab(
                 }
 
                 SmartResetSliderRow(
-                    label = "Kekuatan halo / bayangan",
+                    label = "Halo / Tepi teks (kepekatan)",
                     valueText = "${config.haloStrength}%",
                     value = config.haloStrength.toFloat(),
                     range = 0f..100f,
@@ -231,6 +231,12 @@ internal fun OsdStudioStyleTab(
                     defaultLabel = "94%",
                     onValueChange = { v -> onUpdate { it.copy(textOpacity = (v * 100f).roundToInt() / 100f) } },
                     onReset = { onUpdate { it.copy(textOpacity = def.textOpacity) } }
+                )
+                Text(
+                    text = "Batas opasitas Android adalah 100% (80% saat Tembus sentuhan di Android 12+). Naikkan Halo / Tepi teks atau Kepekatan latar untuk teks lebih pekat.",
+                    fontSize = 10.5.sp,
+                    color = colorScheme.onSurfaceVariant,
+                    lineHeight = 14.sp
                 )
 
                 StudioLabel("Warna latar")
@@ -990,8 +996,8 @@ internal fun OsdStudioPositionTab(
                     Text("Titik cepat (${if (isPortrait) "Potret" else "Lanskap"})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
                     Text("${(curX * 100f).roundToInt()}%, ${(curY * 100f).roundToInt()}%", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = colorScheme.onSurfaceVariant)
                 }
-                val xAnchors = listOf(defX, 0.50f, 0.985f)
-                val yAnchors = listOf(defY, 0.50f, 0.985f)
+                val xAnchors = listOf(0.0f, 0.50f, 1.0f)
+                val yAnchors = listOf(0.0f, 0.50f, 1.0f)
                 val rowNames = listOf("Atas", "Tengah", "Bawah")
                 val colNames = listOf("Kiri", "Tengah", "Kanan")
                 Column(

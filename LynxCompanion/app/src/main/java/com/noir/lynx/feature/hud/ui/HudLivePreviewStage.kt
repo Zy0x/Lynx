@@ -601,23 +601,28 @@ internal fun HudLivePreviewStage(
                         val latestOnPos = rememberUpdatedState(onPositionChanged)
                         val latestFracX = rememberUpdatedState(effFracX)
                         val latestFracY = rememberUpdatedState(effFracY)
+                        val latestUsableW = rememberUpdatedState(usableW)
+                        val latestUsableH = rememberUpdatedState(usableH)
                         val dragMod = if (config.clickThrough) {
                             Modifier
                         } else {
-                            Modifier.pointerInput(stageSize, osdSize, insetStartPx, insetTopPx) {
+                            // Do NOT key on osdSize: live FPS digit width jitter would cancel active drag!
+                            Modifier.pointerInput(stageSize) {
                                 var dragCurX = 0f
                                 var dragCurY = 0f
                                 detectDragGestures(
                                     onDragStart = {
-                                        dragCurX = usableW * latestFracX.value.coerceIn(0f, 1f)
-                                        dragCurY = usableH * latestFracY.value.coerceIn(0f, 1f)
+                                        dragCurX = latestUsableW.value * latestFracX.value.coerceIn(0f, 1f)
+                                        dragCurY = latestUsableH.value * latestFracY.value.coerceIn(0f, 1f)
                                     },
                                     onDrag = { change, dragAmount ->
                                         change.consume()
-                                        dragCurX = (dragCurX + dragAmount.x).coerceIn(0f, usableW.toFloat())
-                                        dragCurY = (dragCurY + dragAmount.y).coerceIn(0f, usableH.toFloat())
-                                        val nextX = if (usableW > 0) (dragCurX / usableW.toFloat()).coerceIn(0f, 1f) else 0f
-                                        val nextY = if (usableH > 0) (dragCurY / usableH.toFloat()).coerceIn(0f, 1f) else 0f
+                                        val uw = latestUsableW.value
+                                        val uh = latestUsableH.value
+                                        dragCurX = (dragCurX + dragAmount.x).coerceIn(0f, uw.toFloat())
+                                        dragCurY = (dragCurY + dragAmount.y).coerceIn(0f, uh.toFloat())
+                                        val nextX = if (uw > 0) (dragCurX / uw.toFloat()).coerceIn(0f, 1f) else 0f
+                                        val nextY = if (uh > 0) (dragCurY / uh.toFloat()).coerceIn(0f, 1f) else 0f
                                         val cb = latestOnPos.value
                                         if (cb != null) cb(nextX, nextY)
                                         else {

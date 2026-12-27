@@ -79,8 +79,14 @@ internal class HudRtssOsdWindow(
     }
 
     private val posPrefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (attached && key != null && (key.startsWith("hud_osd_x_") || key.startsWith("hud_osd_y_"))) {
-            host?.post { restorePosition() }
+        if (!dragging && attached && key != null && (key.startsWith("hud_osd_x_") || key.startsWith("hud_osd_y_"))) {
+            host?.post {
+                if (!dragging && attached) {
+                    bounds = readHudBadgeBounds(windows, null, bypassCutout, bypassStatusBar)
+                    landscape = bounds.frame.right - bounds.frame.left > bounds.frame.bottom - bounds.frame.top
+                    restorePosition()
+                }
+            }
         }
     }
 
@@ -129,7 +135,7 @@ internal class HudRtssOsdWindow(
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (currentClickThrough) return false
             val density = resources.displayMetrics.density
-            val dragSlop = maxOf(ViewConfiguration.get(context).scaledTouchSlop.toFloat(), 10f * density)
+            val dragSlop = maxOf(ViewConfiguration.get(context).scaledTouchSlop.toFloat(), 6f * density)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX
@@ -137,11 +143,20 @@ internal class HudRtssOsdWindow(
                     startX = params.x
                     startY = params.y
                     dragging = false
+                    super.dispatchTouchEvent(event)
+                    // Always claim ACTION_DOWN in Geser mode so ViewRootImpl keeps delivering MOVE/UP
+                    // even when zeroChrome hides all clickable child buttons.
+                    return true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
-                    if (!dragging && hypot(dx, dy) >= dragSlop) dragging = true
+                    if (!dragging && hypot(dx, dy) >= dragSlop) {
+                        dragging = true
+                        val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                        super.dispatchTouchEvent(cancel)
+                        cancel.recycle()
+                    }
                     if (dragging) {
                         val pt = bounds.place(
                             (startX + dx).roundToInt(),
@@ -152,14 +167,23 @@ internal class HudRtssOsdWindow(
                         params.x = pt.x
                         params.y = pt.y
                         runCatching { windows.updateViewLayout(this, params) }
+                    } else {
+                        super.dispatchTouchEvent(event)
                     }
+                    return true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (dragging) savePosition()
+                    val wasDragging = dragging
                     dragging = false
+                    if (wasDragging) {
+                        savePosition()
+                    } else {
+                        super.dispatchTouchEvent(event)
+                    }
+                    return true
                 }
             }
-            return if (dragging) true else super.dispatchTouchEvent(event)
+            return true
         }
     }
 
@@ -233,6 +257,7 @@ internal class HudRtssOsdWindow(
                     HudRtssOsdContent(
                         snapshot = sample,
                         config = config,
+                        disableIdleDim = prefs.osdLiveTestActive,
                         onHide = onHideRequested
                     )
                 }
@@ -240,10 +265,11 @@ internal class HudRtssOsdWindow(
         }
         newHost.addView(newCompose)
         newHost.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
-            if (r - l != oldR - oldL || b - t != oldB - oldT) restorePosition()
+            if (!dragging && (r - l != oldR - oldL || b - t != oldB - oldT)) restorePosition()
         }
         newHost.setOnApplyWindowInsetsListener { _, insets ->
-            updateBounds()
+            // Moving via updateViewLayout() re-dispatches window insets; never snap back mid-drag.
+            if (!dragging) updateBounds()
             insets
         }
         bounds = readHudBadgeBounds(windows, null, bypassCutout, bypassStatusBar)
@@ -292,8 +318,8 @@ internal class HudRtssOsdWindow(
                         attach()
                     } else {
                         if (clickThrough != currentClickThrough) applyClickThrough(clickThrough)
-                        if (boundsModeChanged) updateBounds()
-                        else restorePosition()
+                        if (boundsModeChanged) updateBounds(forceRestore = true)
+                        else if (!dragging) restorePosition()
                     }
                 } else {
                     detach()
@@ -302,10 +328,13 @@ internal class HudRtssOsdWindow(
         }
     }
 
-    fun updateBounds() {
-        bounds = readHudBadgeBounds(windows, null, bypassCutout, bypassStatusBar)
-        landscape = bounds.frame.right - bounds.frame.left > bounds.frame.bottom - bounds.frame.top
-        if (attached) restorePosition()
+    fun updateBounds(forceRestore: Boolean = false) {
+        val nextBounds = readHudBadgeBounds(windows, null, bypassCutout, bypassStatusBar)
+        val nextLandscape = nextBounds.frame.right - nextBounds.frame.left > nextBounds.frame.bottom - nextBounds.frame.top
+        val changed = nextBounds != bounds || nextLandscape != landscape
+        bounds = nextBounds
+        landscape = nextLandscape
+        if (attached && !dragging && (forceRestore || changed)) restorePosition()
     }
 
     fun close() {

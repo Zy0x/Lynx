@@ -137,7 +137,7 @@ data class HudOsdConfig(
     val handleDoubleTapAction: String = "none",
     val telemetryPollMs: Long = 750L,
     val autoHideLauncher: Boolean = false,
-    val autoDimIdle: Boolean = true,
+    val autoDimIdle: Boolean = false,
     val pauseOnClosed: Boolean = true
 ) {
     companion object {
