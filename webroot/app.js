@@ -137,7 +137,7 @@ function renderUI(state) {
         smartLimitSlider.disabled = !isAutoCut;
         smartLimitSlider.style.opacity = isAutoCut ? '1' : '0.45';
         if (!smartLimitSlider.matches(':active')) {
-            const lim = (state.charging && state.charging.max_battery_percent != null) ? state.charging.max_battery_percent : 80;
+            const lim = (state.charging && state.charging.max_battery_percent != null) ? state.charging.max_battery_percent : 100;
             smartLimitSlider.value = lim;
             if (smartLimitVal) {
                 if (!isAutoCut) {

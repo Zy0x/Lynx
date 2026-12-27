@@ -44,7 +44,8 @@
     "extreme_charging_enabled": false,
     "temp_cutoff_c": 45,
     "limit_current_ma": 4500,
-    "max_battery_percent": 80,
+    "max_battery_percent": 100,
+    "high_current_target_percent": 100,
     "auto_cut_enabled": false
   },
   "uclamp": {

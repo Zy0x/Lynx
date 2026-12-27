@@ -1629,7 +1629,7 @@ private fun ProfileEditorDialog(
                                     ) {
                                         SettingOptionChips(
                                             title = "BATAS KAPASITAS AUTOCUT",
-                                            currentValue = customSettings["charging.max_battery_percent"] ?: "80",
+                                            currentValue = customSettings["charging.max_battery_percent"] ?: "100",
                                             options = listOf(
                                                 "70" to "70%",
                                                 "80" to "80% (Awet)",
