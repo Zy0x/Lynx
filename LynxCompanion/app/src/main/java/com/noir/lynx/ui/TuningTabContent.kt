@@ -62,6 +62,8 @@ import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -462,7 +464,15 @@ fun TuningTabContent(
                             val cat = TuningCategory.fromId(currentCategory) ?: TuningCategory.CPU
                             val addonHdr = if (currentCategory == "addons") com.noir.lynx.feature.hud.ui.addonDetailHeader(activeAddonId) else null
                             val topBarTitle = addonHdr?.first ?: cat.title
-                            val topBarSubtitle = addonHdr?.second ?: cat.subtitle
+                            val topBarSubtitle = when {
+                                addonHdr != null -> addonHdr.second
+                                currentCategory == "hud" -> if (uiState.isGameHudActive) {
+                                    "Aktif · siaga di tepi layar"
+                                } else {
+                                    "Nonaktif · ketuk sakelar kanan"
+                                }
+                                else -> cat.subtitle
+                            }
 
                             Column(
                                 modifier = Modifier
@@ -489,7 +499,25 @@ fun TuningTabContent(
                                     categoryIcon = cat.icon,
                                     categoryAccent = MaterialTheme.colorScheme.primary
                                 ) {
-                                    if (currentCategory == "profiles") {
+                                    if (currentCategory == "hud") {
+                                        val hudToggleDesc = com.noir.lynx.core.locale.localizedUiText(
+                                            if (uiState.isGameHudActive) "Nonaktifkan Overlay Game" else "Aktifkan Overlay Game"
+                                        )
+                                        androidx.compose.material3.Switch(
+                                            checked = uiState.isGameHudActive,
+                                            onCheckedChange = { viewModel.toggleGameHud(context, it) },
+                                            modifier = Modifier.semantics {
+                                                contentDescription = hudToggleDesc
+                                            },
+                                            colors = androidx.compose.material3.SwitchDefaults.colors(
+                                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                uncheckedBorderColor = MaterialTheme.colorScheme.outline
+                                            )
+                                        )
+                                    } else if (currentCategory == "profiles") {
                                         val feedbackMuted = com.noir.lynx.data.ModeFeedbackCatalog.normalizeStyle(uiState.modeFeedbackStyle) ==
                                             com.noir.lynx.data.ModeFeedbackCatalog.STYLE_DISABLED
                                         IconButton(

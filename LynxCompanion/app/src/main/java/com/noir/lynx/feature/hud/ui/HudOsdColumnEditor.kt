@@ -6,6 +6,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,16 +39,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -66,8 +72,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.designsystem.controls.SafeSlider
 import com.noir.lynx.feature.hud.data.HudMetric
 import com.noir.lynx.feature.hud.data.HudPreferencesStore
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -538,9 +547,10 @@ internal fun OsdColumnCustomizationCard(
                                 valueText = "${config.columnGapDp} dp",
                                 value = config.columnGapDp.toFloat(),
                                 range = 4f..20f,
+                                step = 1f,
                                 isDirty = config.columnGapDp != 9,
                                 defaultLabel = "9 dp",
-                                onValueChange = { v -> applyCfg { it.copy(columnGapDp = v.roundToInt()) } },
+                                onValueChange = { v -> applyCfg { it.copy(columnGapDp = v.roundToInt().coerceIn(4, 20)) } },
                                 onReset = {
                                     onBeforeMutate("Jarak kolom kembali 9 dp")
                                     applyCfg { it.copy(columnGapDp = 9) }
@@ -552,9 +562,10 @@ internal fun OsdColumnCustomizationCard(
                                 valueText = "${config.rowGapDp} dp",
                                 value = config.rowGapDp.toFloat(),
                                 range = 0f..8f,
+                                step = 1f,
                                 isDirty = config.rowGapDp != 2,
                                 defaultLabel = "2 dp",
-                                onValueChange = { v -> applyCfg { it.copy(rowGapDp = v.roundToInt()) } },
+                                onValueChange = { v -> applyCfg { it.copy(rowGapDp = v.roundToInt().coerceIn(0, 8)) } },
                                 onReset = {
                                     onBeforeMutate("Jarak baris kembali 2 dp")
                                     applyCfg { it.copy(rowGapDp = 2) }
@@ -566,9 +577,10 @@ internal fun OsdColumnCustomizationCard(
                                 valueText = "${config.colMinWidthDp} dp",
                                 value = config.colMinWidthDp.toFloat(),
                                 range = 44f..116f,
+                                step = 1f,
                                 isDirty = config.colMinWidthDp != 68,
                                 defaultLabel = "68 dp",
-                                onValueChange = { v -> applyCfg { it.copy(colMinWidthDp = ((v / 2f).roundToInt() * 2).coerceIn(44, 116)) } },
+                                onValueChange = { v -> applyCfg { it.copy(colMinWidthDp = v.roundToInt().coerceIn(44, 116)) } },
                                 onReset = {
                                     onBeforeMutate("Lebar minimum kolom kembali 68 dp")
                                     applyCfg { it.copy(colMinWidthDp = 68) }
@@ -841,7 +853,13 @@ internal fun OsdFullscreenNotchCard(
     }
 }
 
-/** Reusable Smart Inline Reset Slider Row (↺ appears ONLY when value differs from default, plus double-tap value!) */
+/**
+ * Swipe-safe precision slider row with:
+ * - Flanking `−` / `+` 44×44 dp stepper buttons (exact 1-unit `step`, hold to auto-repeat).
+ * - `SafeSlider` pointer ownership + `LocalOsdPagerSwipeGuard` lock so horizontal dragging
+ *   or tapping steppers NEVER accidentally switches `HorizontalPager` tabs (vertical scroll still works!).
+ * - Smart inline `↺` reset button (hidden when at default) + double-tap value reset.
+ */
 @Composable
 internal fun SmartResetSliderRow(
     label: String,
@@ -852,9 +870,41 @@ internal fun SmartResetSliderRow(
     defaultLabel: String,
     onValueChange: (Float) -> Unit,
     onReset: () -> Unit,
+    step: Float = 1f,
     enabled: Boolean = true
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val swipeGuard = LocalOsdPagerSwipeGuard.current
+    val safeStep = step.takeIf { it.isFinite() && it > 0f } ?: 1f
+    val clampedValue = value.coerceIn(range.start, range.endInclusive)
+    val latestValue by rememberUpdatedState(clampedValue)
+    val latestOnChange by rememberUpdatedState(onValueChange)
+
+    val stepBy: (Float) -> Unit = { delta ->
+        val next = (kotlin.math.round(((latestValue + delta) - range.start) / safeStep) * safeStep + range.start)
+            .coerceIn(range.start, range.endInclusive)
+        if (kotlin.math.abs(next - latestValue) >= safeStep * 0.1f) {
+            latestOnChange(next)
+        }
+    }
+
+    val guardMod = if (swipeGuard != null && enabled) {
+        Modifier.pointerInput(swipeGuard, enabled) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val release = swipeGuard.acquire()
+                try {
+                    do {
+                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    } while (ev.changes.any { it.pressed })
+                } finally {
+                    release()
+                }
+            }
+        }
+    } else Modifier
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -867,7 +917,7 @@ internal fun SmartResetSliderRow(
         ) {
             Text(
                 text = label,
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
@@ -882,7 +932,7 @@ internal fun SmartResetSliderRow(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(26.dp)
                                 .clip(CircleShape)
                                 .background(colorScheme.surfaceContainerHigh),
                             contentAlignment = Alignment.Center
@@ -890,8 +940,8 @@ internal fun SmartResetSliderRow(
                             Icon(
                                 imageVector = Icons.Rounded.RestartAlt,
                                 contentDescription = null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp)
+                                tint = colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
@@ -900,25 +950,126 @@ internal fun SmartResetSliderRow(
                     text = valueText,
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onSurface,
                     modifier = Modifier.pointerInput(isDirty, enabled, onReset) {
                         detectTapGestures(onDoubleTap = { if (isDirty && enabled) onReset() })
                     }
                 )
             }
         }
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onValueChange,
-            valueRange = range,
-            enabled = enabled,
-            colors = SliderDefaults.colors(
-                thumbColor = colorScheme.primary,
-                activeTrackColor = colorScheme.primary,
-                inactiveTrackColor = colorScheme.surfaceContainerHighest
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(guardMod),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            SliderStepperButton(
+                isIncrement = false,
+                enabled = enabled && clampedValue > range.start + safeStep * 0.1f,
+                contentDesc = "Kurangi $label",
+                onTick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    stepBy(-safeStep)
+                }
             )
-        )
+            SafeSlider(
+                value = clampedValue,
+                onValueChange = { raw ->
+                    val snapped = (kotlin.math.round((raw - range.start) / safeStep) * safeStep + range.start)
+                        .coerceIn(range.start, range.endInclusive)
+                    latestOnChange(snapped)
+                },
+                valueRange = range,
+                enabled = enabled,
+                colors = SliderDefaults.colors(
+                    thumbColor = colorScheme.primary,
+                    activeTrackColor = colorScheme.primary,
+                    inactiveTrackColor = colorScheme.surfaceContainerHighest
+                ),
+                modifier = Modifier.weight(1f)
+            )
+            SliderStepperButton(
+                isIncrement = true,
+                enabled = enabled && clampedValue < range.endInclusive - safeStep * 0.1f,
+                contentDesc = "Tambah $label",
+                onTick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    stepBy(safeStep)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SliderStepperButton(
+    isIncrement: Boolean,
+    enabled: Boolean,
+    contentDesc: String,
+    onTick: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val latestOnTick by rememberUpdatedState(onTick)
+    val latestEnabled by rememberUpdatedState(enabled)
+    var isHeld by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose { isHeld = false }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = when {
+            !enabled -> colorScheme.surfaceContainerLow
+            isHeld -> colorScheme.primaryContainer
+            else -> colorScheme.surfaceContainerHigh
+        },
+        border = BorderStroke(
+            0.8.dp,
+            if (isHeld) colorScheme.primary else Color.White.copy(alpha = if (enabled) 0.09f else 0.03f)
+        ),
+        modifier = Modifier
+            .size(44.dp)
+            .semantics { contentDescription = contentDesc }
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    isHeld = true
+                    latestOnTick()
+                    val repeatJob = scope.launch {
+                        delay(360L)
+                        while (isHeld && latestEnabled) {
+                            latestOnTick()
+                            delay(55L)
+                        }
+                    }
+                    try {
+                        do {
+                            val ev = awaitPointerEvent()
+                        } while (ev.changes.any { it.pressed })
+                    } finally {
+                        isHeld = false
+                        repeatJob.cancel()
+                    }
+                }
+            }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = if (isIncrement) Icons.Rounded.Add else Icons.Rounded.Remove,
+                contentDescription = null,
+                tint = when {
+                    !enabled -> colorScheme.onSurfaceVariant.copy(alpha = 0.32f)
+                    isHeld -> colorScheme.onPrimaryContainer
+                    else -> colorScheme.onSurface
+                },
+                modifier = Modifier.size(19.dp)
+            )
+        }
     }
 }
 

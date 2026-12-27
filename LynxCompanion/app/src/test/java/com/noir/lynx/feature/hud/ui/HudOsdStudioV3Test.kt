@@ -146,4 +146,75 @@ class HudOsdStudioV3Test {
         assertEquals("autoskip,record", restored.drawerHiddenTilesCsv)
         assertEquals(HudAutoContrast.MODE_SAMPLE_ROOT, restored.osdAutoContrastMode)
     }
+
+    @Test
+    fun smartPreviewCollapseDisablesAutoSlimOnUserExpandAndAvoidsBounceLoop() {
+        val c = HudPreviewCollapseController(slimThresholdPx = 96, expandTopPx = 8, cooldownMs = 350L)
+        assertEquals(HudPreviewCollapseMode.EXPANDED, c.mode)
+        assertFalse(c.autoSlimSuppressed)
+
+        // Small jitter scroll does not collapse
+        assertFalse(c.onScroll(0, 40, isScrollingForward = true, isScrollingBackward = false, hasOverflow = true, nowMs = 1000L))
+        assertEquals(HudPreviewCollapseMode.EXPANDED, c.mode)
+
+        // Intentional downward scroll past threshold auto-slims
+        assertTrue(c.onScroll(0, 120, isScrollingForward = true, isScrollingBackward = false, hasOverflow = true, nowMs = 1100L))
+        assertEquals(HudPreviewCollapseMode.AUTO_SLIMMED, c.mode)
+
+        // Layout shrink bounce to top while NOT scrolling backward inside cooldown must NOT re-expand!
+        assertFalse(c.onScroll(0, 0, isScrollingForward = false, isScrollingBackward = false, hasOverflow = false, nowMs = 1200L))
+        assertFalse(c.onScroll(0, 0, isScrollingForward = false, isScrollingBackward = false, hasOverflow = false, nowMs = 2000L))
+        assertEquals(HudPreviewCollapseMode.AUTO_SLIMMED, c.mode)
+
+        // User intentionally taps "Buka" -> expands AND turns OFF auto-collapse!
+        assertTrue(c.onUserExpand(nowMs = 2100L))
+        assertEquals(HudPreviewCollapseMode.EXPANDED, c.mode)
+        assertTrue(c.autoSlimSuppressed)
+
+        // Subsequent downward scrolls do NOT auto-collapse again
+        assertFalse(c.onScroll(2, 240, isScrollingForward = true, isScrollingBackward = false, hasOverflow = true, nowMs = 3000L))
+        assertEquals(HudPreviewCollapseMode.EXPANDED, c.mode)
+
+        // Switching tabs preserves `autoSlimSuppressed`
+        c.onTabChanged(nowMs = 3500L)
+        assertTrue(c.autoSlimSuppressed)
+        assertEquals(HudPreviewCollapseMode.EXPANDED, c.mode)
+
+        // Re-enabling auto-slim restores scroll collapse
+        c.onReenableAutoSlim(nowMs = 4000L)
+        assertFalse(c.autoSlimSuppressed)
+        assertTrue(c.onScroll(1, 140, isScrollingForward = true, isScrollingBackward = false, hasOverflow = true, nowMs = 4500L))
+        assertEquals(HudPreviewCollapseMode.AUTO_SLIMMED, c.mode)
+
+        // Tab switch gently re-expands an auto-slimmed preview
+        c.onTabChanged(nowMs = 5000L)
+        assertEquals(HudPreviewCollapseMode.EXPANDED, c.mode)
+
+        // Manual fold is respected across scrolls and tab switches
+        c.onUserFold(nowMs = 5500L)
+        assertEquals(HudPreviewCollapseMode.MANUAL_FOLDED, c.mode)
+        assertFalse(c.onScroll(0, 0, isScrollingForward = false, isScrollingBackward = true, hasOverflow = true, nowMs = 6000L))
+        c.onTabChanged(nowMs = 6500L)
+        assertEquals(HudPreviewCollapseMode.MANUAL_FOLDED, c.mode)
+    }
+
+    @Test
+    fun previewZoomMathClampsPanAndAutoFocusesOsd() {
+        assertEquals(1.0f, HudPreviewZoomMath.stepZoom(1.0f, -0.25f), 0.001f)
+        assertEquals(1.25f, HudPreviewZoomMath.stepZoom(1.0f, 0.25f), 0.001f)
+        assertEquals(3.0f, HudPreviewZoomMath.stepZoom(2.9f, 0.25f), 0.001f)
+
+        val zeroPan = HudPreviewZoomMath.clampPan(50f, -50f, 1.0f, 100f, 200f)
+        assertEquals(0f, zeroPan.first, 0.001f)
+        assertEquals(0f, zeroPan.second, 0.001f)
+
+        val clamped = HudPreviewZoomMath.clampPan(999f, -999f, 2.0f, 100f, 200f)
+        assertEquals(50f, clamped.first, 0.001f)
+        assertEquals(-100f, clamped.second, 0.001f)
+
+        // Top-left OSD should auto-focus toward positive translation (shifting top-left into center)
+        val focus = HudPreviewZoomMath.autoFocusPan(0.0f, 0.0f, isPortrait = true, zoom = 2.0f, stageW = 104f, stageH = 224f)
+        assertTrue(focus.first > 0f)
+        assertTrue(focus.second > 0f)
+    }
 }

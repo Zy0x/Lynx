@@ -340,7 +340,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                 }
                 val nowMs = System.currentTimeMillis()
                 val shouldHideHandle = activeModeFlow.value == 0 && !open.value && (
-                    (eff.handleHideOnIme && ime) || nowMs < hideUntil
+                    (eff.handleHideOnIme && ime) || nowMs < hideUntil || (p.osdSuppressLive && !handleDragging.value)
                     )
                 mainHandler.post {
                     view?.visibility = if (shouldHideHandle) View.GONE else View.VISIBLE

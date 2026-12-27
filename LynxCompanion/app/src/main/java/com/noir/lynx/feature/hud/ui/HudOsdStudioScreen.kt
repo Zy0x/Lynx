@@ -7,9 +7,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.FlingBehavior
@@ -33,7 +35,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -71,32 +78,40 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.feature.hud.data.HudAppCatalog
@@ -104,24 +119,23 @@ import com.noir.lynx.feature.hud.data.HudMetric
 import com.noir.lynx.feature.hud.data.HudOsdOverrideStore
 import com.noir.lynx.feature.hud.data.HudOsdUndoToken
 import com.noir.lynx.feature.hud.data.HudPreferencesStore
-import com.noir.lynx.feature.hud.data.OSD_DEFAULT_X_LAND
-import com.noir.lynx.feature.hud.data.OSD_DEFAULT_X_PORT
-import com.noir.lynx.feature.hud.data.OSD_DEFAULT_Y_LAND
-import com.noir.lynx.feature.hud.data.OSD_DEFAULT_Y_PORT
 import com.noir.lynx.ui.LynxViewModel
 import com.noir.lynx.ui.toggleGameHud
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
- * OSD Studio v2 — 1:1 port of approved HTML prototype:
- * - Pinned Scope Dropdown Chip + `Pratinjau | Langsung` mode switch (NO `Mini` mode).
- * - Anchored floating app picker overlay (`HudOsdScopePopover`, NOT a bottom sheet), 100% dynamic via `HudAppCatalog`.
- * - Physically pinned `HudLivePreviewStage` OUTSIDE `LazyColumn` (0 px shift on scroll!).
- * - Landscape 2-column Studio (41% pinned preview / 59% scrollable controls).
- * - Single-layer 8-tab underline bar: Preset | Metrik | Kolom | Gaya | Grafik | Posisi | Tepi | Performa.
+ * OSD Studio v3 — Paket C (Compact, Spacious, Swipe-Safe):
+ * - HUD master switch lives in `LynxSubscreenTopBar` (+64 dp permanent space!).
+ * - Pinned Scope Dropdown Chip (44 dp) + `Pratinjau | Langsung` switch (44 dp).
+ * - Side-by-Side Portrait preview with inline Zoom (100%–300%) + Fullscreen Inspect Modal.
+ * - Smart Auto-Slim preview on scroll; manually tapping `Buka` disables auto-collapse (`autoSlimSuppressed = true`).
+ * - 6 spacious tabs (`Preset | Metrik | Gaya | Grafik | Posisi | Sidebar`) with swipeable `HorizontalPager`,
+ *   independent `LazyListState` per tab, and `LocalOsdPagerSwipeGuard` protecting sliders & steppers.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HudOsdStudioScreen(
     uiState: LynxUiState,
@@ -135,6 +149,7 @@ internal fun HudOsdStudioScreen(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val density = LocalDensity.current
 
     val store = remember(context) { HudPreferencesStore(context) }
     val overrideStore = remember(context) { HudOsdOverrideStore(context) }
@@ -151,37 +166,81 @@ internal fun HudOsdStudioScreen(
 
     var selectedScope by rememberSaveable { mutableStateOf(HudOsdOverrideStore.GLOBAL_SCOPE) }
     var scopePopoverOpen by remember { mutableStateOf(false) }
+    var zoomModalOpen by rememberSaveable { mutableStateOf(false) }
     var liveMode by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var subMetrikTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Metrik, 1 = Kolom
+    var subSidebarTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Bilah & Gestur, 1 = Performa
     var activeCol by rememberSaveable { mutableIntStateOf(0) }
     var activeCustomPresetId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedScene by rememberSaveable { mutableStateOf(HudSceneBackdrop.TWILIGHT) }
+    var inlineZoom by rememberSaveable { mutableFloatStateOf(1f) }
+    var previewIdle by rememberSaveable { mutableStateOf(false) }
+    var spikeSignal by remember { mutableIntStateOf(0) }
+
+    // Smart Auto-Slim preview state (persisted across rotation/recreation via rememberSaveable)
+    var savedCollapseModeName by rememberSaveable { mutableStateOf(HudPreviewCollapseMode.EXPANDED.name) }
+    var savedAutoSlimSuppressed by rememberSaveable { mutableStateOf(false) }
+    val slimThresholdPx = with(density) { 42.dp.roundToPx() }
+    val expandTopPx = with(density) { 4.dp.roundToPx() }
+    val collapseController = remember(slimThresholdPx, expandTopPx) {
+        HudPreviewCollapseController(
+            initialMode = runCatching { HudPreviewCollapseMode.valueOf(savedCollapseModeName) }
+                .getOrDefault(HudPreviewCollapseMode.EXPANDED),
+            initialAutoSlimSuppressed = savedAutoSlimSuppressed,
+            slimThresholdPx = slimThresholdPx,
+            expandTopPx = expandTopPx
+        )
+    }
+    var collapseMode by remember { mutableStateOf(collapseController.mode) }
+    var autoSlimSuppressed by remember { mutableStateOf(collapseController.autoSlimSuppressed) }
+    val syncCollapseState: () -> Unit = {
+        collapseMode = collapseController.mode
+        autoSlimSuppressed = collapseController.autoSlimSuppressed
+        savedCollapseModeName = collapseController.mode.name
+        savedAutoSlimSuppressed = collapseController.autoSlimSuppressed
+    }
+
+    // HorizontalPager swipe guard counter (sliders, steppers, popovers, modal)
+    var pagerSwipeLocks by remember { mutableIntStateOf(0) }
+    val swipeGuard = remember {
+        object : OsdPagerSwipeGuard {
+            override fun acquire(): () -> Unit {
+                pagerSwipeLocks += 1
+                var released = false
+                return {
+                    if (!released) {
+                        released = true
+                        pagerSwipeLocks = (pagerSwipeLocks - 1).coerceAtLeast(0)
+                    }
+                }
+            }
+        }
+    }
 
     val deviceIsPortrait = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
     var isPortrait by rememberSaveable { mutableStateOf(deviceIsPortrait) }
     LaunchedEffect(deviceIsPortrait) { isPortrait = deviceIsPortrait }
 
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    // Suppress real overlay ONLY while inside Studio preview OR while the floating app picker is open,
-    // and immediately restore real overlay when switching to `Langsung`, backgrounding, or leaving!
-    DisposableEffect(liveMode, scopePopoverOpen, store, lifecycleOwner) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(liveMode, scopePopoverOpen, zoomModalOpen, store, lifecycleOwner) {
         val syncFlags: (Boolean) -> Unit = { resumed ->
             if (!resumed) {
                 store.setOsdSuppressLive(false)
                 store.setOsdLiveTestActive(false)
             } else {
-                val suppress = !liveMode || scopePopoverOpen
+                val suppress = !liveMode || scopePopoverOpen || zoomModalOpen
                 store.setOsdSuppressLive(suppress)
-                store.setOsdLiveTestActive(liveMode && !scopePopoverOpen)
+                store.setOsdLiveTestActive(liveMode && !scopePopoverOpen && !zoomModalOpen)
             }
         }
-        syncFlags(lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
-        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+        syncFlags(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+        val obs = LifecycleEventObserver { _, event ->
             when (event) {
-                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> syncFlags(true)
-                androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
-                androidx.lifecycle.Lifecycle.Event.ON_STOP,
-                androidx.lifecycle.Lifecycle.Event.ON_DESTROY -> syncFlags(false)
+                Lifecycle.Event.ON_RESUME -> syncFlags(true)
+                Lifecycle.Event.ON_PAUSE,
+                Lifecycle.Event.ON_STOP,
+                Lifecycle.Event.ON_DESTROY -> syncFlags(false)
                 else -> Unit
             }
         }
@@ -193,7 +252,9 @@ internal fun HudOsdStudioScreen(
         }
     }
 
-    if (scopePopoverOpen) {
+    if (zoomModalOpen) {
+        BackHandler { zoomModalOpen = false }
+    } else if (scopePopoverOpen) {
         BackHandler { scopePopoverOpen = false }
     }
 
@@ -242,11 +303,8 @@ internal fun HudOsdStudioScreen(
     val mutateConfig: ((HudOsdConfig) -> HudOsdConfig) -> Unit = { transform ->
         val next = transform(effectiveCfg)
         activeCustomPresetId = null
-        if (isGlobalScope) {
-            store.applyOsdConfigGlobal(next)
-        } else {
-            overrideStore.saveOverride(selectedScope, next)
-        }
+        if (isGlobalScope) store.applyOsdConfigGlobal(next)
+        else overrideStore.saveOverride(selectedScope, next)
     }
 
     val metricGroups = remember {
@@ -295,18 +353,100 @@ internal fun HudOsdStudioScreen(
     val curHandleY = if (isPortrait) prefs.handleYPortraitFraction else prefs.handleYLandscapeFraction
     val curHandleX = if (isPortrait) prefs.handleFreeXPort else prefs.handleFreeXLand
     val effPreviewDockRight = HudOsdPolicy.resolveEffectiveDockRight(prefs.dockRight, effectiveCfg.handleDockSide)
+
+    val tabLabels = remember { listOf("Preset", "Metrik", "Gaya", "Grafik", "Posisi", "Sidebar") }
+    val pagerState = rememberPagerState(initialPage = selectedTab.coerceIn(0, tabLabels.lastIndex), pageCount = { tabLabels.size })
+    val pageListStates: List<LazyListState> = List(tabLabels.size) { rememberLazyListState() }
+
+    val activeTabIndex = pagerState.currentPage
     val highlightCol = if (
-        selectedTab == 2 &&
+        activeTabIndex == 1 && subMetrikTab == 1 &&
         effectiveCfg.layout != HudOsdLayout.HORIZONTAL &&
         effectiveCfg.layout != HudOsdLayout.PILL &&
         effectiveCfg.columns > 1
     ) activeCol.coerceIn(0, effectiveCfg.columns - 1) else -1
+    val highlightEdge = activeTabIndex == 5 && subSidebarTab == 0
 
-    val tabLabels = remember { listOf("Preset", "Metrik", "Kolom", "Gaya", "Grafik", "Posisi", "Tepi", "Performa") }
-    val listState = rememberLazyListState()
-    LaunchedEffect(selectedTab) { listState.scrollToItem(0) }
+    // Sync tab clicks <-> pager swipes + smart collapse state on tab switch
+    LaunchedEffect(pagerState.settledPage) {
+        val settled = pagerState.settledPage.coerceIn(0, tabLabels.lastIndex)
+        if (settled != selectedTab) {
+            selectedTab = settled
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            collapseController.onTabChanged(System.currentTimeMillis())
+            syncCollapseState()
+        }
+    }
+
+    val activeListState = pageListStates.getOrElse(activeTabIndex) { pageListStates[0] }
+    val isLandscapeWide = LocalConfiguration.current.screenWidthDp >= 600
+
+    // Smart Auto-Slim scroll observer (ONLY in portrait stack mode; never fights manual fold or user-pinned open)
+    LaunchedEffect(activeListState, liveMode, isLandscapeWide, collapseController) {
+        if (liveMode || isLandscapeWide) return@LaunchedEffect
+        var prevIndex = activeListState.firstVisibleItemIndex
+        var prevOffset = activeListState.firstVisibleItemScrollOffset
+        snapshotFlow {
+            Triple(
+                activeListState.firstVisibleItemIndex,
+                activeListState.firstVisibleItemScrollOffset,
+                activeListState.canScrollForward || activeListState.canScrollBackward
+            )
+        }
+            .distinctUntilChanged()
+            .collect { (idx, off, hasOverflow) ->
+                val scrollingForward = idx > prevIndex || (idx == prevIndex && off > prevOffset + 2)
+                val scrollingBackward = idx < prevIndex || (idx == prevIndex && off < prevOffset - 2)
+                prevIndex = idx
+                prevOffset = off
+                if (activeListState.isScrollInProgress &&
+                    collapseController.onScroll(
+                        firstVisibleIndex = idx,
+                        firstVisibleOffsetPx = off,
+                        isScrollingForward = scrollingForward,
+                        isScrollingBackward = scrollingBackward,
+                        hasOverflow = hasOverflow,
+                        nowMs = System.currentTimeMillis()
+                    )
+                ) {
+                    syncCollapseState()
+                }
+            }
+    }
+
+    val onUnfoldPreview: () -> Unit = {
+        val newlySuppressed = collapseController.onUserExpand(System.currentTimeMillis())
+        syncCollapseState()
+        if (newlySuppressed) {
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val res = snackbarHostState.showSnackbar(
+                    message = "Auto-lipat dimatikan agar pratinjau tetap terbuka",
+                    actionLabel = "Aktifkan",
+                    duration = SnackbarDuration.Short
+                )
+                if (res == SnackbarResult.ActionPerformed) {
+                    collapseController.onReenableAutoSlim(System.currentTimeMillis())
+                    syncCollapseState()
+                }
+            }
+        }
+    }
+    val onFoldPreview: () -> Unit = {
+        collapseController.onUserFold(System.currentTimeMillis())
+        syncCollapseState()
+    }
+    val onReenableAutoSlim: () -> Unit = {
+        collapseController.onReenableAutoSlim(System.currentTimeMillis())
+        syncCollapseState()
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar("Auto-lipat saat scroll aktif lagi", duration = SnackbarDuration.Short)
+        }
+    }
 
     val previewBlock: @Composable (Modifier) -> Unit = { m ->
+        val isSlimNow = !isLandscapeWide && collapseMode != HudPreviewCollapseMode.EXPANDED
         Surface(
             color = colorScheme.surfaceContainerLowest,
             shadowElevation = 0.dp,
@@ -332,230 +472,287 @@ internal fun HudOsdStudioScreen(
                 handleYFrac = curHandleY,
                 handleFreeXFrac = curHandleX,
                 onHandleYChanged = { y -> store.setHandleYFraction(!isPortrait, y) },
-                highlightEdgeHandle = selectedTab == 6,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                highlightEdgeHandle = highlightEdge,
+                slim = isSlimNow,
+                autoSlimSuppressed = autoSlimSuppressed,
+                onUnfoldFromSlim = onUnfoldPreview,
+                onFoldPreview = onFoldPreview,
+                onReenableAutoSlim = onReenableAutoSlim,
+                onExpandModal = { zoomModalOpen = true },
+                zoom = inlineZoom,
+                onZoomChanged = { inlineZoom = it },
+                isIdleExternal = previewIdle,
+                onIdleChanged = { previewIdle = it },
+                spikeSignal = spikeSignal,
+                onTriggerSpike = { previewIdle = false; spikeSignal += 1 },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = if (isSlimNow) 4.dp else 8.dp)
             )
+        }
+    }
+
+    val scopeBanner: @Composable () -> Unit = {
+        if (!isGlobalScope) {
+            Surface(
+                shape = RoundedCornerShape(13.dp),
+                color = if (hasScopeOverride) Color(0x1F7DDA9B) else colorScheme.surfaceContainer,
+                border = BorderStroke(0.7.dp, if (hasScopeOverride) Color(0x557DDA9B) else Color.White.copy(alpha = 0.08f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (hasScopeOverride) "Override khusus: $selectedScopeLabel"
+                        else "$selectedScopeLabel mengikuti Global",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (hasScopeOverride) Color(0xFFA7F3D0) else colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        onClick = {
+                            if (hasScopeOverride) {
+                                notifyUndo("Override $selectedScopeLabel dihapus", captureUndoToken(selectedScope))
+                                overrideStore.deleteOverride(selectedScope)
+                            } else {
+                                overrideStore.saveOverride(selectedScope, globalCfg)
+                            }
+                        },
+                        shape = RoundedCornerShape(9.dp),
+                        color = if (hasScopeOverride) colorScheme.surfaceContainerHigh else colorScheme.primaryContainer,
+                        modifier = Modifier.heightIn(min = 40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 11.dp)) {
+                            Text(
+                                text = if (hasScopeOverride) "Ikut Global" else "Override",
+                                fontSize = 10.8.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasScopeOverride) colorScheme.onSurface else colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
     val controlsPane: @Composable (Modifier) -> Unit = { m ->
         Column(modifier = m.fillMaxSize()) {
-            // Single-layer underline tab bar (pinned above LazyColumn)
+            // Spacious 48 dp underline tab bar (auto-scrolls active tab into view on swipe)
             StudioUnderlineTabBar(
                 labels = tabLabels,
-                selectedIndex = selectedTab,
-                onSelect = {
+                selectedIndex = pagerState.currentPage,
+                onSelect = { target ->
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    selectedTab = it
+                    if (target != pagerState.currentPage) {
+                        collapseController.onTabChanged(System.currentTimeMillis())
+                        syncCollapseState()
+                        scope.launch { pagerState.animateScrollToPage(target, animationSpec = tween(240)) }
+                    }
                 }
             )
 
-            // Scrollable control list — Preview pane OUTSIDE LazyColumn => 0 px shift!
-            LazyColumn(
-                state = listState,
-                flingBehavior = subscreenFling,
-                contentPadding = PaddingValues(
-                    start = 14.dp,
-                    end = 14.dp,
-                    top = 11.dp,
-                    bottom = if (liveMode) 116.dp else 80.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            ) {
-                // Scope status banner for per-app override
-                if (!isGlobalScope) {
-                    item(key = "scope_banner") {
-                        Surface(
-                            shape = RoundedCornerShape(13.dp),
-                            color = if (hasScopeOverride) Color(0x1F7DDA9B) else colorScheme.surfaceContainer,
-                            border = BorderStroke(0.7.dp, if (hasScopeOverride) Color(0x557DDA9B) else Color.White.copy(alpha = 0.08f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = if (hasScopeOverride) "Override khusus: $selectedScopeLabel"
-                                    else "$selectedScopeLabel mengikuti Global",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (hasScopeOverride) Color(0xFFA7F3D0) else colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Surface(
-                                    onClick = {
-                                        if (hasScopeOverride) {
-                                            notifyUndo("Override $selectedScopeLabel dihapus", captureUndoToken(selectedScope))
-                                            overrideStore.deleteOverride(selectedScope)
-                                        } else {
-                                            overrideStore.saveOverride(selectedScope, globalCfg)
+            // Swipeable 6-page HorizontalPager — protected against slider/stepper/popover/modal conflicts!
+            CompositionLocalProvider(LocalOsdPagerSwipeGuard provides swipeGuard) {
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = !scopePopoverOpen && !zoomModalOpen && pagerSwipeLocks == 0,
+                    beyondViewportPageCount = 1,
+                    key = { it },
+                    flingBehavior = PagerDefaults.flingBehavior(
+                        state = pagerState,
+                        pagerSnapDistance = PagerSnapDistance.atMost(1)
+                    ),
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                ) { page ->
+                    val listState = pageListStates[page]
+                    LazyColumn(
+                        state = listState,
+                        flingBehavior = subscreenFling,
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 10.dp,
+                            bottom = if (liveMode) 116.dp else 80.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        if (!isGlobalScope) {
+                            item(key = "scope_banner_p$page") { scopeBanner() }
+                        }
+                        item(key = "studio_page_$page") {
+                            when (page) {
+                                0 -> StudioPresetTab(
+                                    pinned = prefs.pinned,
+                                    onTogglePin = { store.pin(it) },
+                                    config = effectiveCfg,
+                                    customPresets = customPresets,
+                                    activeCustomId = activeCustomPresetId,
+                                    onApplyBuiltIn = { preset, title ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        notifyUndo("Preset $title diterapkan", captureUndoToken(selectedScope))
+                                        val p = HudOsdPolicy.presetSpec(preset)
+                                        activeCustomPresetId = null
+                                        mutateConfig { cur ->
+                                            cur.copy(
+                                                layout = p.layout,
+                                                colorScheme = p.colorScheme,
+                                                graphMode = p.graphMode,
+                                                clickThrough = p.clickThrough,
+                                                tidyGrid = p.tidyGrid,
+                                                zeroChrome = p.zeroChrome,
+                                                showFps = p.showFps,
+                                                scale = p.scale,
+                                                bgOpacity = p.bgOpacity,
+                                                textOpacity = p.textOpacity,
+                                                selectedKeys = p.selectedKeys,
+                                                columns = p.columns,
+                                                columnAlign = p.columnAlign,
+                                                labelMode = p.labelMode,
+                                                columnDivider = p.columnDivider,
+                                                rowDivider = p.rowDivider,
+                                                columnGapDp = p.columnGapDp,
+                                                rowGapDp = p.rowGapDp,
+                                                columnPlanCsv = ""
+                                            )
+                                        }
+                                        activeCol = 0
+                                    },
+                                    onApplyCustom = { cp ->
+                                        runCatching {
+                                            val parsed = HudOsdPolicy.fromJson(JSONObject(cp.configJson), effectiveCfg)
+                                            notifyUndo("Preset ${cp.name} diterapkan", captureUndoToken(selectedScope))
+                                            activeCustomPresetId = cp.id
+                                            if (isGlobalScope) store.applyOsdConfigGlobal(parsed)
+                                            else overrideStore.saveOverride(selectedScope, parsed)
                                         }
                                     },
-                                    shape = RoundedCornerShape(9.dp),
-                                    color = if (hasScopeOverride) colorScheme.surfaceContainerHigh else colorScheme.primaryContainer
-                                ) {
-                                    Text(
-                                        text = if (hasScopeOverride) "Ikut Global" else "Override",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (hasScopeOverride) colorScheme.onSurface else colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    onSaveCustom = { name ->
+                                        val saved = overrideStore.addCustomPreset(name, effectiveCfg)
+                                        activeCustomPresetId = saved.id
+                                    },
+                                    onDeleteCustom = { id ->
+                                        if (activeCustomPresetId == id) activeCustomPresetId = null
+                                        overrideStore.deleteCustomPreset(id)
+                                    },
+                                    onImportJson = { imported ->
+                                        notifyUndo("JSON diterapkan", captureUndoToken(selectedScope))
+                                        activeCustomPresetId = null
+                                        if (isGlobalScope) store.applyOsdConfigGlobal(imported)
+                                        else overrideStore.saveOverride(selectedScope, imported)
+                                    },
+                                    onRestoreAllDefaults = {
+                                        notifyUndo("Setelan dikembalikan ke awal", captureUndoToken(selectedScope))
+                                        activeCustomPresetId = null
+                                        if (isGlobalScope) {
+                                            store.applyOsdConfigGlobal(HudOsdConfig())
+                                            store.resetOsdPosition()
+                                        } else {
+                                            overrideStore.saveOverride(selectedScope, HudOsdConfig())
+                                        }
+                                        activeCol = 0
+                                    },
+                                    onOpenExtensions = onOpenExtensions
+                                )
+                                1 -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    StudioSubSegmentRow(
+                                        leftLabel = "Metrik",
+                                        rightLabel = "Kolom",
+                                        selectedIndex = subMetrikTab,
+                                        onSelect = { subMetrikTab = it }
                                     )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item(key = "studio_tab_$selectedTab") {
-                    when (selectedTab) {
-                        0 -> StudioPresetTab(
-                            pinned = prefs.pinned,
-                            onTogglePin = { store.pin(it) },
-                            config = effectiveCfg,
-                            customPresets = customPresets,
-                            activeCustomId = activeCustomPresetId,
-                            onApplyBuiltIn = { preset, title ->
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                notifyUndo("Preset $title diterapkan", captureUndoToken(selectedScope))
-                                val p = HudOsdPolicy.presetSpec(preset)
-                                activeCustomPresetId = null
-                                mutateConfig { cur ->
-                                    cur.copy(
-                                        layout = p.layout,
-                                        colorScheme = p.colorScheme,
-                                        graphMode = p.graphMode,
-                                        clickThrough = p.clickThrough,
-                                        tidyGrid = p.tidyGrid,
-                                        zeroChrome = p.zeroChrome,
-                                        showFps = p.showFps,
-                                        scale = p.scale,
-                                        bgOpacity = p.bgOpacity,
-                                        textOpacity = p.textOpacity,
-                                        selectedKeys = p.selectedKeys,
-                                        columns = p.columns,
-                                        columnAlign = p.columnAlign,
-                                        labelMode = p.labelMode,
-                                        columnDivider = p.columnDivider,
-                                        rowDivider = p.rowDivider,
-                                        columnGapDp = p.columnGapDp,
-                                        rowGapDp = p.rowGapDp,
-                                        columnPlanCsv = ""
-                                    )
-                                }
-                                activeCol = 0
-                            },
-                            onApplyCustom = { cp ->
-                                runCatching {
-                                    val parsed = HudOsdPolicy.fromJson(JSONObject(cp.configJson), effectiveCfg)
-                                    notifyUndo("Preset ${cp.name} diterapkan", captureUndoToken(selectedScope))
-                                    activeCustomPresetId = cp.id
-                                    if (isGlobalScope) store.applyOsdConfigGlobal(parsed)
-                                    else overrideStore.saveOverride(selectedScope, parsed)
-                                }
-                            },
-                            onSaveCustom = { name ->
-                                val saved = overrideStore.addCustomPreset(name, effectiveCfg)
-                                activeCustomPresetId = saved.id
-                            },
-                            onDeleteCustom = { id ->
-                                if (activeCustomPresetId == id) activeCustomPresetId = null
-                                overrideStore.deleteCustomPreset(id)
-                            },
-                            onImportJson = { imported ->
-                                notifyUndo("JSON diterapkan", captureUndoToken(selectedScope))
-                                activeCustomPresetId = null
-                                if (isGlobalScope) store.applyOsdConfigGlobal(imported)
-                                else overrideStore.saveOverride(selectedScope, imported)
-                            },
-                            onRestoreAllDefaults = {
-                                notifyUndo("Setelan dikembalikan ke awal", captureUndoToken(selectedScope))
-                                activeCustomPresetId = null
-                                if (isGlobalScope) {
-                                    store.applyOsdConfigGlobal(HudOsdConfig())
-                                    store.resetOsdPosition()
-                                } else {
-                                    overrideStore.saveOverride(selectedScope, HudOsdConfig())
-                                }
-                                activeCol = 0
-                            },
-                            onOpenExtensions = onOpenExtensions
-                        )
-                        1 -> OsdStudioMetricsTab(
-                            config = effectiveCfg,
-                            groups = metricGroups,
-                            onUpdate = mutateConfig,
-                            onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) }
-                        )
-                        2 -> OsdColumnCustomizationCard(
-                            config = effectiveCfg,
-                            store = store,
-                            activeCol = activeCol,
-                            onSelectCol = { activeCol = it },
-                            onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) },
-                            onMutateConfig = mutateConfig
-                        )
-                        3 -> OsdStudioStyleTab(
-                            config = effectiveCfg,
-                            onUpdate = mutateConfig,
-                            onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) }
-                        )
-                        4 -> OsdStudioGraphTab(
-                            config = effectiveCfg,
-                            onUpdate = mutateConfig,
-                            onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) }
-                        )
-                        5 -> OsdStudioPositionTab(
-                            config = effectiveCfg,
-                            curX = curPosX,
-                            curY = curPosY,
-                            isPortrait = isPortrait,
-                            onSetPos = { x, y -> store.setOsdPositionFraction(!isPortrait, x, y) },
-                            onResetPos = { store.resetOsdPosition() },
-                            onUpdate = mutateConfig,
-                            onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) }
-                        )
-                        6 -> OsdStudioEdgeTab(
-                            config = effectiveCfg,
-                            dockRight = prefs.dockRight,
-                            handleYLand = prefs.handleYLandscapeFraction,
-                            handleYPort = prefs.handleYPortraitFraction,
-                            handleXLand = prefs.handleFreeXLand,
-                            handleXPort = prefs.handleFreeXPort,
-                            isGlobalScope = isGlobalScope,
-                            isPortrait = isPortrait,
-                            onSetDockRight = { store.setDockRight(it) },
-                            onSetHandleY = { land, y -> store.setHandleYFraction(land, y) },
-                            onSetHandleX = { land, x -> store.setHandleFreeXFraction(land, x) },
-                            onUpdate = mutateConfig,
-                            onResetEdge = {
-                                store.resetSidebarEdge()
-                                if (!isGlobalScope) {
-                                    mutateConfig {
-                                        it.copy(
-                                            handleWidthDp = 5, handleLengthDp = 56, handleOpacityPct = 85,
-                                            handleColorHex = "#FFFFFF", handleFadeSec = 0,
-                                            handleSingleTapAction = "sidebar", handleDoubleTapAction = "none",
-                                            handleLongPressAction = "drag", handleSwipeInAction = "sidebar",
-                                            handleFreeFloat = false, handleLocked = false, handleHideOnIme = true,
-                                            handleDockSide = "global", drawerBgOpacityPct = 94, drawerHiddenTilesCsv = "",
-                                            bypassCutout = true, bypassStatusBar = true
+                                    if (subMetrikTab == 0) {
+                                        OsdStudioMetricsTab(
+                                            config = effectiveCfg,
+                                            groups = metricGroups,
+                                            onUpdate = mutateConfig,
+                                            onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) }
+                                        )
+                                    } else {
+                                        OsdColumnCustomizationCard(
+                                            config = effectiveCfg,
+                                            store = store,
+                                            activeCol = activeCol,
+                                            onSelectCol = { activeCol = it },
+                                            onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) },
+                                            onMutateConfig = mutateConfig
                                         )
                                     }
                                 }
-                            },
-                            onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) }
-                        )
-                        else -> OsdStudioPerfTab(
-                            config = effectiveCfg,
-                            onUpdate = mutateConfig
-                        )
+                                2 -> OsdStudioStyleTab(
+                                    config = effectiveCfg,
+                                    onUpdate = mutateConfig,
+                                    onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) }
+                                )
+                                3 -> OsdStudioGraphTab(
+                                    config = effectiveCfg,
+                                    onUpdate = mutateConfig,
+                                    onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) }
+                                )
+                                4 -> OsdStudioPositionTab(
+                                    config = effectiveCfg,
+                                    curX = curPosX,
+                                    curY = curPosY,
+                                    isPortrait = isPortrait,
+                                    onSetPos = { x, y -> store.setOsdPositionFraction(!isPortrait, x, y) },
+                                    onResetPos = { store.resetOsdPosition() },
+                                    onUpdate = mutateConfig,
+                                    onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) }
+                                )
+                                else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    StudioSubSegmentRow(
+                                        leftLabel = "Bilah & Gestur",
+                                        rightLabel = "Performa",
+                                        selectedIndex = subSidebarTab,
+                                        onSelect = { subSidebarTab = it }
+                                    )
+                                    if (subSidebarTab == 0) {
+                                        OsdStudioEdgeTab(
+                                            config = effectiveCfg,
+                                            dockRight = prefs.dockRight,
+                                            handleYLand = prefs.handleYLandscapeFraction,
+                                            handleYPort = prefs.handleYPortraitFraction,
+                                            handleXLand = prefs.handleFreeXLand,
+                                            handleXPort = prefs.handleFreeXPort,
+                                            isGlobalScope = isGlobalScope,
+                                            isPortrait = isPortrait,
+                                            onSetDockRight = { store.setDockRight(it) },
+                                            onSetHandleY = { land, y -> store.setHandleYFraction(land, y) },
+                                            onSetHandleX = { land, x -> store.setHandleFreeXFraction(land, x) },
+                                            onUpdate = mutateConfig,
+                                            onResetEdge = {
+                                                store.resetSidebarEdge()
+                                                if (!isGlobalScope) {
+                                                    mutateConfig {
+                                                        it.copy(
+                                                            handleWidthDp = 5, handleLengthDp = 56, handleOpacityPct = 85,
+                                                            handleColorHex = "#FFFFFF", handleFadeSec = 0,
+                                                            handleSingleTapAction = "sidebar", handleDoubleTapAction = "none",
+                                                            handleLongPressAction = "drag", handleSwipeInAction = "sidebar",
+                                                            handleFreeFloat = false, handleLocked = false, handleHideOnIme = true,
+                                                            handleDockSide = "global", drawerBgOpacityPct = 94, drawerHiddenTilesCsv = "",
+                                                            bypassCutout = true, bypassStatusBar = true
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            onBeforeMutate = { msg -> notifyUndo(msg, captureUndoToken(selectedScope)) }
+                                        )
+                                    } else {
+                                        OsdStudioPerfTab(
+                                            config = effectiveCfg,
+                                            onUpdate = mutateConfig
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -564,62 +761,8 @@ internal fun HudOsdStudioScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // 1. Compact 1-Line Master Switch Bar (frees ~80dp vertical tuning space vs stacked hero card!)
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = colorScheme.surfaceContainerLow,
-                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.08f)),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(
-                            value = uiState.isGameHudActive,
-                            role = Role.Switch,
-                            onValueChange = { viewModel.toggleGameHud(context, it) }
-                        )
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(if (uiState.isGameHudActive) Color(0xFF7DDA9B) else colorScheme.outline)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (uiState.isGameHudActive) "Overlay Game aktif" else "Overlay Game nonaktif",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = if (uiState.isGameHudActive) "Siaga di tepi layar · izin lengkap" else "Ketuk untuk mengaktifkan bilah tepi",
-                            fontSize = 10.5.sp,
-                            color = colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Switch(
-                        checked = uiState.isGameHudActive,
-                        onCheckedChange = null,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colorScheme.onPrimary,
-                            checkedTrackColor = colorScheme.primary,
-                            uncheckedThumbColor = colorScheme.onSurfaceVariant,
-                            uncheckedTrackColor = colorScheme.surfaceContainerHighest,
-                            uncheckedBorderColor = colorScheme.outline
-                        )
-                    )
-                }
-            }
-
-            // 2. Scope Dropdown Chip + Clean 2-Mode Switch (`Pratinjau | Langsung`)
+            // 1. Scope Dropdown Chip (44 dp) + `Pratinjau | Langsung` Switch (44 dp)
+            //    (Master HUD Switch now lives in `LynxSubscreenTopBar`, saving ~64 dp permanently!)
             val caretAngle by animateFloatAsState(
                 targetValue = if (scopePopoverOpen) 180f else 0f,
                 animationSpec = spring(stiffness = 500f, dampingRatio = 0.8f),
@@ -629,7 +772,7 @@ internal fun HudOsdStudioScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colorScheme.surfaceContainerLowest)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -642,13 +785,13 @@ internal fun HudOsdStudioScreen(
                         if (hasScopeOverride || scopePopoverOpen) colorScheme.primary else colorScheme.outlineVariant
                     ),
                     modifier = Modifier
-                        .height(38.dp)
+                        .height(44.dp)
                         .widthIn(max = 210.dp)
                         .weight(1f, fill = false)
                         .semantics { contentDescription = "Pilih preset aplikasi: $selectedScopeLabel" }
                 ) {
                     Row(
-                        modifier = Modifier.padding(start = 11.dp, end = 8.dp),
+                        modifier = Modifier.padding(start = 12.dp, end = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -686,12 +829,11 @@ internal fun HudOsdStudioScreen(
 
                 Spacer(Modifier.width(8.dp))
 
-                // Pinned `Pratinjau | Langsung` Switch (never clipped!)
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = colorScheme.surfaceContainerLow,
                     border = BorderStroke(1.dp, colorScheme.outlineVariant),
-                    modifier = Modifier.height(38.dp)
+                    modifier = Modifier.height(44.dp)
                 ) {
                     Row(
                         modifier = Modifier.padding(3.dp),
@@ -708,7 +850,7 @@ internal fun HudOsdStudioScreen(
             }
             HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
 
-            // 3. Workspace: Pinned Preview + Scrollable Studio Tabs (Portrait stack / Landscape 2-col)
+            // 2. Workspace: Pinned Preview + Swipeable 6-Tab Studio
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 val totalW = maxWidth
                 val isWide = totalW >= 600.dp
@@ -746,7 +888,7 @@ internal fun HudOsdStudioScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .padding(start = 14.dp, end = 14.dp, top = 6.dp)
+                                .padding(start = 12.dp, end = 12.dp, top = 6.dp)
                                 .clickable(
                                     indication = null,
                                     interactionSource = remember { MutableInteractionSource() }
@@ -812,46 +954,80 @@ internal fun HudOsdStudioScreen(
                         Surface(
                             onClick = { mutateConfig { it.copy(clickThrough = !it.clickThrough) } },
                             shape = CircleShape,
-                            color = colorScheme.surfaceContainerHighest
+                            color = colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.heightIn(min = 38.dp)
                         ) {
-                            Text(
-                                text = if (effectiveCfg.clickThrough) "Tembus ✓" else "Geser",
-                                fontSize = 10.8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 11.dp)) {
+                                Text(
+                                    text = if (effectiveCfg.clickThrough) "Tembus ✓" else "Geser",
+                                    fontSize = 10.8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onSurface
+                                )
+                            }
                         }
                     } else {
                         Surface(
                             onClick = { viewModel.toggleGameHud(context, true) },
                             shape = CircleShape,
-                            color = colorScheme.primaryContainer
+                            color = colorScheme.primaryContainer,
+                            modifier = Modifier.heightIn(min = 38.dp)
                         ) {
-                            Text(
-                                text = "Aktifkan",
-                                fontSize = 10.8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 11.dp)) {
+                                Text(
+                                    text = "Aktifkan",
+                                    fontSize = 10.8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
                     }
                     Surface(
                         onClick = { liveMode = false },
                         shape = CircleShape,
-                        color = colorScheme.primary
+                        color = colorScheme.primary,
+                        modifier = Modifier.heightIn(min = 38.dp)
                     ) {
-                        Text(
-                            text = "Selesai",
-                            fontSize = 10.8.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 13.dp)) {
+                            Text(
+                                text = "Selesai",
+                                fontSize = 10.8.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.onPrimary
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        // Fullscreen Preview Inspect Modal (`⤢`)
+        AnimatedVisibility(
+            visible = zoomModalOpen,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            HudPreviewZoomModal(
+                config = effectiveCfg,
+                pinned = prefs.pinned,
+                isPortrait = isPortrait,
+                selectedScene = selectedScene,
+                posXFrac = curPosX,
+                posYFrac = curPosY,
+                dockRight = effPreviewDockRight,
+                handleYFrac = curHandleY,
+                handleFreeXFrac = curHandleX,
+                highlightColumnIndex = highlightCol,
+                highlightEdgeHandle = highlightEdge,
+                onPositionChanged = { x, y -> store.setOsdPositionFraction(!isPortrait, x, y) },
+                onHandleYChanged = { y -> store.setHandleYFraction(!isPortrait, y) },
+                onToggleOrientation = { isPortrait = !isPortrait },
+                onSelectScene = { selectedScene = it },
+                onToggleClickThrough = { mutateConfig { it.copy(clickThrough = !it.clickThrough) } },
+                onDismiss = { zoomModalOpen = false }
+            )
         }
 
         SnackbarHost(
@@ -861,6 +1037,47 @@ internal fun HudOsdStudioScreen(
                 .navigationBarsPadding()
                 .padding(bottom = if (liveMode) 68.dp else 12.dp, start = 16.dp, end = 16.dp)
         )
+    }
+}
+
+@Composable
+private fun StudioSubSegmentRow(
+    leftLabel: String,
+    rightLabel: String,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(13.dp),
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.06f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            listOf(leftLabel, rightLabel).forEachIndexed { idx, label ->
+                val sel = selectedIndex == idx
+                Surface(
+                    onClick = { onSelect(idx) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (sel) colorScheme.surfaceContainerHighest else Color.Transparent,
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text(
+                            text = label,
+                            fontSize = 11.8.sp,
+                            fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (sel) colorScheme.onSurface else colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -881,7 +1098,7 @@ private fun ModeSegButton(label: String, selected: Boolean, isLivePill: Boolean,
         onClick = onClick,
         shape = RoundedCornerShape(9.dp),
         color = bg,
-        modifier = Modifier.height(30.dp)
+        modifier = Modifier.height(38.dp)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 11.dp)) {
             Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
@@ -897,40 +1114,54 @@ private fun StudioUnderlineTabBar(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
+    val tabOffsets = remember(labels.size) { MutableList(labels.size) { 0 to 0 } }
+    val density = LocalDensity.current
+    val marginPx = with(density) { 24.dp.roundToPx() }
+
+    LaunchedEffect(selectedIndex) {
+        val (left, width) = tabOffsets.getOrNull(selectedIndex) ?: return@LaunchedEffect
+        if (width <= 0) return@LaunchedEffect
+        val target = (left - marginPx).coerceIn(0, scroll.maxValue)
+        scroll.animateScrollTo(target)
+    }
+
     Column(modifier = Modifier.fillMaxWidth().background(colorScheme.surfaceContainerLowest)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(scroll)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             labels.forEachIndexed { idx, label ->
                 val isSel = idx == selectedIndex
                 val indW by animateDpAsState(
-                    targetValue = if (isSel) 26.dp else 0.dp,
+                    targetValue = if (isSel) 28.dp else 0.dp,
                     animationSpec = spring(stiffness = 500f, dampingRatio = 0.8f),
                     label = "studioTabInd"
                 )
                 Column(
                     modifier = Modifier
-                        .heightIn(min = 42.dp)
+                        .heightIn(min = 48.dp)
+                        .onGloballyPositioned { coords ->
+                            tabOffsets[idx] = coords.positionInParent().x.roundToInt() to coords.size.width
+                        }
                         .clickable { onSelect(idx) }
-                        .padding(horizontal = 7.5.dp),
+                        .padding(horizontal = 11.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = label,
-                        fontSize = 11.sp,
+                        fontSize = 11.8.sp,
                         fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                         color = if (isSel) colorScheme.onSurface else colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
                     Box(
                         modifier = Modifier
-                            .padding(top = 5.dp)
+                            .padding(top = 6.dp)
                             .height(2.5.dp)
                             .width(indW)
                             .clip(CircleShape)

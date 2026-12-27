@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -171,7 +173,12 @@ internal fun OsdStudioStyleTab(
                     }, Modifier.weight(1f))
                 }
 
-                StudioLabel("Kontras otomatis latar")
+                var showContrastInfo by remember { mutableStateOf(false) }
+                StudioInfoLabel(
+                    text = "Kontras otomatis latar",
+                    expanded = showContrastInfo,
+                    onToggle = { showContrastInfo = !showContrastInfo }
+                )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StudioPill("Manual", config.osdAutoContrastMode == HudAutoContrast.MODE_OFF, {
                         onUpdate { it.copy(osdAutoContrastMode = HudAutoContrast.MODE_OFF) }
@@ -183,16 +190,23 @@ internal fun OsdStudioStyleTab(
                         onUpdate { it.copy(osdAutoContrastMode = HudAutoContrast.MODE_SAMPLE_ROOT) }
                     }, Modifier.weight(1f))
                 }
-                Text(
-                    text = when (config.osdAutoContrastMode) {
-                        HudAutoContrast.MODE_ADAPTIVE -> "0% beban GPU: latar kapsul adaptif + ketebalan tepi otomatis mengikuti kecerahan layar."
-                        HudAutoContrast.MODE_SAMPLE_ROOT -> "Eksperimental (Root): membaca kecerahan area belakang OSD tiap 1,8 dtk saat bermain, lalu menukar tinta gelap/terang otomatis."
-                        else -> "Mengikuti opasitas latar & halo manual tanpa penyesuaian otomatis."
-                    },
-                    fontSize = 10.5.sp,
-                    color = colorScheme.onSurfaceVariant,
-                    lineHeight = 14.sp
-                )
+                AnimatedVisibility(visible = showContrastInfo) {
+                    Text(
+                        text = when (config.osdAutoContrastMode) {
+                            HudAutoContrast.MODE_ADAPTIVE -> "0% beban GPU: latar kapsul adaptif + ketebalan tepi otomatis mengikuti kecerahan layar."
+                            HudAutoContrast.MODE_SAMPLE_ROOT -> "Eksperimental (Root): membaca kecerahan area luar sekitar OSD tiap 1,8 dtk saat bermain, lalu menukar tinta gelap/terang otomatis."
+                            else -> "Mengikuti opasitas latar & halo manual tanpa penyesuaian otomatis."
+                        },
+                        fontSize = 10.8.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        lineHeight = 15.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colorScheme.surfaceContainerLow)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
 
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                 StudioSwitchRow("Tampilkan satuan", "°C, ms, M, G, W", config.showUnits) { v ->
@@ -217,9 +231,10 @@ internal fun OsdStudioStyleTab(
                     valueText = "${String.format(java.util.Locale.US, "%.2f", config.scale)}×",
                     value = config.scale,
                     range = 0.55f..1.40f,
-                    isDirty = abs(config.scale - def.scale) >= 0.02f,
+                    step = 0.01f,
+                    isDirty = abs(config.scale - def.scale) >= 0.008f,
                     defaultLabel = "0.90×",
-                    onValueChange = { v -> onUpdate { it.copy(scale = (v * 20f).roundToInt() / 20f) } },
+                    onValueChange = { v -> onUpdate { it.copy(scale = ((v * 100f).roundToInt() / 100f).coerceIn(0.55f, 1.40f)) } },
                     onReset = { onUpdate { it.copy(scale = def.scale) } }
                 )
 
@@ -231,23 +246,25 @@ internal fun OsdStudioStyleTab(
                 }
 
                 SmartResetSliderRow(
-                    label = "Halo / Tepi teks (kepekatan)",
+                    label = "Halo / Tepi teks",
                     valueText = "${config.haloStrength}%",
                     value = config.haloStrength.toFloat(),
                     range = 0f..100f,
+                    step = 1f,
                     isDirty = config.haloStrength != def.haloStrength,
                     defaultLabel = "85%",
-                    onValueChange = { v -> onUpdate { it.copy(haloStrength = ((v / 5f).roundToInt() * 5).coerceIn(0, 100)) } },
+                    onValueChange = { v -> onUpdate { it.copy(haloStrength = v.roundToInt().coerceIn(0, 100)) } },
                     onReset = { onUpdate { it.copy(haloStrength = def.haloStrength) } }
                 )
                 SmartResetSliderRow(
                     label = "Kepekatan latar",
-                    valueText = if (config.bgOpacity <= 0.02f) "Transparan" else "${(config.bgOpacity * 100f).roundToInt()}%",
+                    valueText = if (config.bgOpacity <= 0.005f) "Transparan" else "${(config.bgOpacity * 100f).roundToInt()}%",
                     value = config.bgOpacity,
                     range = 0f..0.90f,
-                    isDirty = config.bgOpacity > 0.02f,
+                    step = 0.01f,
+                    isDirty = config.bgOpacity > 0.005f,
                     defaultLabel = "Transparan",
-                    onValueChange = { v -> onUpdate { it.copy(bgOpacity = (v * 20f).roundToInt() / 20f) } },
+                    onValueChange = { v -> onUpdate { it.copy(bgOpacity = ((v * 100f).roundToInt() / 100f).coerceIn(0f, 0.90f)) } },
                     onReset = { onUpdate { it.copy(bgOpacity = def.bgOpacity) } }
                 )
                 SmartResetSliderRow(
@@ -255,19 +272,31 @@ internal fun OsdStudioStyleTab(
                     valueText = "${(config.textOpacity * 100f).roundToInt()}%",
                     value = config.textOpacity,
                     range = 0.35f..1.00f,
-                    isDirty = abs(config.textOpacity - def.textOpacity) >= 0.02f,
+                    step = 0.01f,
+                    isDirty = abs(config.textOpacity - def.textOpacity) >= 0.008f,
                     defaultLabel = "94%",
-                    onValueChange = { v -> onUpdate { it.copy(textOpacity = (v * 100f).roundToInt() / 100f) } },
+                    onValueChange = { v -> onUpdate { it.copy(textOpacity = ((v * 100f).roundToInt() / 100f).coerceIn(0.35f, 1.00f)) } },
                     onReset = { onUpdate { it.copy(textOpacity = def.textOpacity) } }
                 )
-                Text(
-                    text = "Batas opasitas Android adalah 100% (80% saat Tembus sentuhan di Android 12+). Naikkan Halo / Tepi teks atau Kepekatan latar untuk teks lebih pekat.",
-                    fontSize = 10.5.sp,
-                    color = colorScheme.onSurfaceVariant,
-                    lineHeight = 14.sp
+                var showAlphaInfo by remember { mutableStateOf(false) }
+                StudioInfoLabel(
+                    text = "Warna latar",
+                    expanded = showAlphaInfo,
+                    onToggle = { showAlphaInfo = !showAlphaInfo }
                 )
-
-                StudioLabel("Warna latar")
+                AnimatedVisibility(visible = showAlphaInfo) {
+                    Text(
+                        text = "Batas opasitas Android 100% (80% saat Tembus sentuhan di Android 12+). Naikkan Halo / Tepi teks atau Kepekatan latar untuk teks lebih pekat.",
+                        fontSize = 10.8.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        lineHeight = 15.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colorScheme.surfaceContainerLow)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
                 SwatchRow(
                     colors = tints,
                     selected = config.bgTintHex,
@@ -280,9 +309,10 @@ internal fun OsdStudioStyleTab(
                     valueText = "${config.cornerRadiusDp} dp",
                     value = config.cornerRadiusDp.toFloat(),
                     range = 0f..22f,
+                    step = 1f,
                     isDirty = config.cornerRadiusDp != def.cornerRadiusDp,
                     defaultLabel = "8 dp",
-                    onValueChange = { v -> onUpdate { it.copy(cornerRadiusDp = v.roundToInt()) } },
+                    onValueChange = { v -> onUpdate { it.copy(cornerRadiusDp = v.roundToInt().coerceIn(0, 22)) } },
                     onReset = { onUpdate { it.copy(cornerRadiusDp = def.cornerRadiusDp) } }
                 )
                 SmartResetSliderRow(
@@ -290,9 +320,10 @@ internal fun OsdStudioStyleTab(
                     valueText = "${config.padHDp} dp",
                     value = config.padHDp.toFloat(),
                     range = 2f..14f,
+                    step = 1f,
                     isDirty = config.padHDp != def.padHDp,
                     defaultLabel = "7 dp",
-                    onValueChange = { v -> onUpdate { it.copy(padHDp = v.roundToInt()) } },
+                    onValueChange = { v -> onUpdate { it.copy(padHDp = v.roundToInt().coerceIn(2, 14)) } },
                     onReset = { onUpdate { it.copy(padHDp = def.padHDp) } }
                 )
                 SmartResetSliderRow(
@@ -300,9 +331,10 @@ internal fun OsdStudioStyleTab(
                     valueText = "${String.format(java.util.Locale.US, "%.1f", config.borderWidthDp)} dp",
                     value = config.borderWidthDp,
                     range = 0f..2f,
-                    isDirty = abs(config.borderWidthDp - def.borderWidthDp) >= 0.1f,
+                    step = 0.1f,
+                    isDirty = abs(config.borderWidthDp - def.borderWidthDp) >= 0.05f,
                     defaultLabel = "0.0 dp",
-                    onValueChange = { v -> onUpdate { it.copy(borderWidthDp = ((v * 2f).roundToInt() / 2f).coerceIn(0f, 2f)) } },
+                    onValueChange = { v -> onUpdate { it.copy(borderWidthDp = ((v * 10f).roundToInt() / 10f).coerceIn(0f, 2f)) } },
                     onReset = { onUpdate { it.copy(borderWidthDp = def.borderWidthDp) } }
                 )
             }
@@ -386,9 +418,10 @@ internal fun OsdStudioGraphTab(
                             valueText = "${config.graphHeightDp} dp",
                             value = config.graphHeightDp.toFloat(),
                             range = 10f..36f,
+                            step = 1f,
                             isDirty = config.graphHeightDp != def.graphHeightDp,
                             defaultLabel = "18 dp",
-                            onValueChange = { v -> onUpdate { it.copy(graphHeightDp = ((v / 2f).roundToInt() * 2).coerceIn(10, 36)) } },
+                            onValueChange = { v -> onUpdate { it.copy(graphHeightDp = v.roundToInt().coerceIn(10, 36)) } },
                             onReset = { onUpdate { it.copy(graphHeightDp = def.graphHeightDp) } }
                         )
 
@@ -517,9 +550,10 @@ internal fun OsdStudioEdgeTab(
                         valueText = "${(curX * 100f).roundToInt()}%",
                         value = curX,
                         range = 0f..1f,
-                        isDirty = abs(curX - 0.02f) >= 0.01f,
+                        step = 0.01f,
+                        isDirty = abs(curX - 0.02f) >= 0.008f,
                         defaultLabel = "2%",
-                        onValueChange = { onSetHandleX(!isPortrait, it) },
+                        onValueChange = { onSetHandleX(!isPortrait, ((it * 100f).roundToInt() / 100f).coerceIn(0f, 1f)) },
                         onReset = { onSetHandleX(!isPortrait, 0.02f) }
                     )
                 }
@@ -529,9 +563,10 @@ internal fun OsdStudioEdgeTab(
                     valueText = "${(curY * 100f).roundToInt()}%",
                     value = curY,
                     range = 0.05f..0.95f,
-                    isDirty = abs(curY - defY) >= 0.01f,
+                    step = 0.01f,
+                    isDirty = abs(curY - defY) >= 0.008f,
                     defaultLabel = "${(defY * 100f).roundToInt()}%",
-                    onValueChange = { onSetHandleY(!isPortrait, it) },
+                    onValueChange = { onSetHandleY(!isPortrait, ((it * 100f).roundToInt() / 100f).coerceIn(0.05f, 0.95f)) },
                     onReset = { onSetHandleY(!isPortrait, defY) }
                 )
 
@@ -549,9 +584,10 @@ internal fun OsdStudioEdgeTab(
                     valueText = "${config.handleWidthDp} dp",
                     value = config.handleWidthDp.toFloat(),
                     range = 3f..10f,
+                    step = 1f,
                     isDirty = config.handleWidthDp != def.handleWidthDp,
                     defaultLabel = "5 dp",
-                    onValueChange = { v -> onUpdate { it.copy(handleWidthDp = v.roundToInt()) } },
+                    onValueChange = { v -> onUpdate { it.copy(handleWidthDp = v.roundToInt().coerceIn(3, 10)) } },
                     onReset = { onUpdate { it.copy(handleWidthDp = def.handleWidthDp) } }
                 )
                 SmartResetSliderRow(
@@ -559,9 +595,10 @@ internal fun OsdStudioEdgeTab(
                     valueText = "${config.handleLengthDp} dp",
                     value = config.handleLengthDp.toFloat(),
                     range = 36f..120f,
+                    step = 1f,
                     isDirty = config.handleLengthDp != def.handleLengthDp,
                     defaultLabel = "56 dp",
-                    onValueChange = { v -> onUpdate { it.copy(handleLengthDp = ((v / 4f).roundToInt() * 4).coerceIn(36, 120)) } },
+                    onValueChange = { v -> onUpdate { it.copy(handleLengthDp = v.roundToInt().coerceIn(36, 120)) } },
                     onReset = { onUpdate { it.copy(handleLengthDp = def.handleLengthDp) } }
                 )
                 SmartResetSliderRow(
@@ -569,9 +606,10 @@ internal fun OsdStudioEdgeTab(
                     valueText = "${config.handleOpacityPct}%",
                     value = config.handleOpacityPct.toFloat(),
                     range = 20f..100f,
+                    step = 1f,
                     isDirty = config.handleOpacityPct != def.handleOpacityPct,
                     defaultLabel = "85%",
-                    onValueChange = { v -> onUpdate { it.copy(handleOpacityPct = ((v / 5f).roundToInt() * 5).coerceIn(20, 100)) } },
+                    onValueChange = { v -> onUpdate { it.copy(handleOpacityPct = v.roundToInt().coerceIn(20, 100)) } },
                     onReset = { onUpdate { it.copy(handleOpacityPct = def.handleOpacityPct) } }
                 )
 
@@ -633,9 +671,10 @@ internal fun OsdStudioEdgeTab(
                     valueText = "${config.drawerBgOpacityPct}%",
                     value = config.drawerBgOpacityPct.toFloat(),
                     range = 65f..100f,
+                    step = 1f,
                     isDirty = config.drawerBgOpacityPct != def.drawerBgOpacityPct,
                     defaultLabel = "94%",
-                    onValueChange = { v -> onUpdate { it.copy(drawerBgOpacityPct = ((v / 5f).roundToInt() * 5).coerceIn(65, 100)) } },
+                    onValueChange = { v -> onUpdate { it.copy(drawerBgOpacityPct = v.roundToInt().coerceIn(65, 100)) } },
                     onReset = { onUpdate { it.copy(drawerBgOpacityPct = def.drawerBgOpacityPct) } }
                 )
                 StudioLabel("Tombol cepat yang tampil")
@@ -1226,13 +1265,15 @@ internal fun OsdStudioPositionTab(
                 }
                 SmartResetSliderRow(
                     label = "Geser mendatar", valueText = "${(curX * 100f).roundToInt()}%", value = curX, range = 0f..1f,
+                    step = 0.01f,
                     isDirty = abs(curX - defX) >= 0.008f, defaultLabel = "${(defX * 100f).roundToInt()}%",
-                    onValueChange = { onSetPos(it, curY) }, onReset = { onSetPos(defX, curY) }
+                    onValueChange = { onSetPos(((it * 100f).roundToInt() / 100f).coerceIn(0f, 1f), curY) }, onReset = { onSetPos(defX, curY) }
                 )
                 SmartResetSliderRow(
                     label = "Geser vertikal", valueText = "${(curY * 100f).roundToInt()}%", value = curY, range = 0f..1f,
+                    step = 0.01f,
                     isDirty = abs(curY - defY) >= 0.008f, defaultLabel = "${(defY * 100f).roundToInt()}%",
-                    onValueChange = { onSetPos(curX, it) }, onReset = { onSetPos(curX, defY) }
+                    onValueChange = { onSetPos(curX, ((it * 100f).roundToInt() / 100f).coerceIn(0f, 1f)) }, onReset = { onSetPos(curX, defY) }
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StudioPill("Uji di atas tombol", false, { onSetPos(0.96f, 0.86f) }, Modifier.weight(1f))
@@ -1251,6 +1292,7 @@ internal fun OsdStudioPositionTab(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SwatchRow(
     colors: List<String>,
@@ -1259,7 +1301,10 @@ private fun SwatchRow(
     onSelect: (String) -> Unit
 ) {
     val normSel = selected.uppercase()
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
         colors.forEach { hex ->
             val isSel = normSel == hex.uppercase()
             val bgModifier = if (hex.isEmpty() && includeAuto) {
@@ -1269,17 +1314,24 @@ private fun SwatchRow(
             }
             Box(
                 modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .then(bgModifier)
-                    .border(if (isSel) 2.dp else 1.dp, if (isSel) Color.White else Color.White.copy(alpha = 0.18f), RoundedCornerShape(9.dp))
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable { onSelect(hex) }
                     .semantics { contentDescription = if (hex.isEmpty()) "Warna otomatis" else "Warna $hex" },
                 contentAlignment = Alignment.Center
             ) {
-                if (isSel && hex.isNotEmpty()) {
-                    val isLight = hex.uppercase() in setOf("#FFFFFF", "#FBBF24", "#00F5A0", "#D0BCFF")
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = if (isLight) Color(0xFF1A1624) else Color.White, modifier = Modifier.size(14.dp))
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .then(bgModifier)
+                        .border(if (isSel) 2.dp else 1.dp, if (isSel) Color.White else Color.White.copy(alpha = 0.20f), RoundedCornerShape(9.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSel && hex.isNotEmpty()) {
+                        val isLight = hex.uppercase() in setOf("#FFFFFF", "#FBBF24", "#00F5A0", "#D0BCFF")
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = if (isLight) Color(0xFF1A1624) else Color.White, modifier = Modifier.size(14.dp))
+                    }
                 }
             }
         }
@@ -1314,13 +1366,44 @@ private fun StudioLabel(text: String) {
 }
 
 @Composable
+private fun StudioInfoLabel(text: String, expanded: Boolean, onToggle: () -> Unit) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .heightIn(min = 36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onToggle)
+            .padding(end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text(text, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurfaceVariant)
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(if (expanded) colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent)
+                .border(0.9.dp, if (expanded) colorScheme.primary else colorScheme.onSurfaceVariant.copy(alpha = 0.45f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Info,
+                contentDescription = if (expanded) "Sembunyikan penjelasan $text" else "Lihat penjelasan $text",
+                tint = if (expanded) colorScheme.primary else colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(13.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun StudioPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colorScheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(11.dp),
         color = if (selected) colorScheme.primary else colorScheme.surfaceContainerHigh,
-        modifier = modifier.heightIn(min = 42.dp)
+        modifier = modifier.heightIn(min = 44.dp)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
             Text(
@@ -1338,8 +1421,8 @@ private fun StudioPill(label: String, selected: Boolean, onClick: () -> Unit, mo
 @Composable
 private fun MiniHeaderPill(label: String, onClick: () -> Unit) {
     val colorScheme = MaterialTheme.colorScheme
-    Surface(onClick = onClick, shape = RoundedCornerShape(10.dp), color = colorScheme.surfaceContainer, modifier = Modifier.heightIn(min = 38.dp)) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(10.dp), color = colorScheme.surfaceContainer, modifier = Modifier.heightIn(min = 44.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)) {
             Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurfaceVariant)
         }
     }
