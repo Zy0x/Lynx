@@ -54,7 +54,11 @@ fun HudSidebar(
     onSetAutoSkipMode: (com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode) -> Unit = {},
     onToggleAutoSkip: () -> Unit = {},
     onSnapshotScene: (com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine.SceneCaptureCategory) -> Unit = {},
-    sceneResult: com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine.SceneSnapshotResult? = null
+    sceneResult: com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine.SceneSnapshotResult? = null,
+    panelBgOpacityPct: Int = 94,
+    osdClickThrough: Boolean = true,
+    onToggleOsdClickThrough: (() -> Unit)? = null,
+    hiddenTileKeys: Set<String> = emptySet()
 ) {
     val prefs by preferences.changes.collectAsState(initial = preferences.read())
     SideEffect {
@@ -114,6 +118,7 @@ fun HudSidebar(
                 viewport = viewport, dockRight = dockRight, page = page, title = title,
                 snapshot = snapshot, action = action, bypassActive = bypassStatus.enabled || bypassStatus.active,
                 canNavigateBack = manageApps || page != HudPage.Summary || monitorSubpage != null || toolPage != null || boostSubpage != null,
+                panelBgOpacityPct = panelBgOpacityPct,
                 appDock = if (!manageApps) {
                     {
                         HudAppDock(
@@ -164,7 +169,10 @@ fun HudSidebar(
                             when (page) {
                                 HudPage.Summary -> HudHomePage(
                                     viewport.landscape, snapshot, action, prefs, preferences, focusActive, onProfile,
-                                    { page = HudPage.Details }, onCapture, onBoostRam, onToggleFocus, { onOpen(false) }
+                                    { page = HudPage.Details }, onCapture, onBoostRam, onToggleFocus, { onOpen(false) },
+                                    osdClickThrough = osdClickThrough,
+                                    onToggleOsdClickThrough = onToggleOsdClickThrough,
+                                    hiddenTileKeys = hiddenTileKeys
                                 )
                                 HudPage.Details -> HudDetails(
                                     snapshot = snapshot,
