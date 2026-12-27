@@ -1,6 +1,8 @@
 package com.noir.lynx.ui
 
 import android.content.Context
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -476,7 +478,9 @@ fun HudSwipeableSubscreen(
     val prefs by store.changes.collectAsState(initial = store.read())
     var selectedHudTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedScene by rememberSaveable { mutableStateOf(com.noir.lynx.feature.hud.ui.HudSceneBackdrop.TWILIGHT) }
-    var isPortrait by rememberSaveable { mutableStateOf(false) }
+    val deviceIsPortrait = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
+    var isPortrait by rememberSaveable { mutableStateOf(deviceIsPortrait) }
+    LaunchedEffect(deviceIsPortrait) { isPortrait = deviceIsPortrait }
     val page0State = rememberLazyListState()
     val page1State = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }

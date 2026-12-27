@@ -25,6 +25,10 @@ import com.noir.lynx.designsystem.theme.LynxDisplayScale
 import com.noir.lynx.feature.hud.data.HudPreferences
 import com.noir.lynx.feature.hud.data.HudPreferencesStore
 import com.noir.lynx.feature.hud.data.HudSnapshot
+import com.noir.lynx.feature.hud.data.OSD_DEFAULT_X_LAND
+import com.noir.lynx.feature.hud.data.OSD_DEFAULT_X_PORT
+import com.noir.lynx.feature.hud.data.OSD_DEFAULT_Y_LAND
+import com.noir.lynx.feature.hud.data.OSD_DEFAULT_Y_PORT
 import com.noir.lynx.feature.hud.ui.HudOsdConfig
 import com.noir.lynx.feature.hud.ui.HudRtssOsdContent
 import kotlinx.coroutines.CoroutineScope
@@ -109,6 +113,8 @@ internal class HudRtssOsdWindow(
     private fun applyClickThrough(clickThrough: Boolean) {
         currentClickThrough = clickThrough
         params.flags = baseFlags(clickThrough)
+        // Android 12+ enforces alpha <= 0.80f on FLAG_NOT_TOUCHABLE overlay windows.
+        params.alpha = if (clickThrough) 0.80f else 1.0f
         applyFullscreenOverlayWindowFlags(params)
         val currentHost = host
         if (attached && currentHost != null) {
@@ -155,8 +161,8 @@ internal class HudRtssOsdWindow(
     }
 
     private fun restorePosition() {
-        val defaultX = 0.015f
-        val defaultY = if (landscape) 0.015f else 0.03f
+        val defaultX = if (landscape) OSD_DEFAULT_X_LAND else OSD_DEFAULT_X_PORT
+        val defaultY = if (landscape) OSD_DEFAULT_Y_LAND else OSD_DEFAULT_Y_PORT
         val pt = bounds.fromFractions(
             rawPrefs.getFloat(xKey(), defaultX),
             rawPrefs.getFloat(yKey(), defaultY),
@@ -183,6 +189,7 @@ internal class HudRtssOsdWindow(
         bypassCutout = initPrefs.osdBypassCutout
         bypassStatusBar = initPrefs.osdBypassStatusBar
         params.flags = baseFlags(currentClickThrough)
+        params.alpha = if (currentClickThrough) 0.80f else 1.0f
         applyFullscreenOverlayWindowFlags(params)
         val newHost = createHost().apply {
             setViewTreeLifecycleOwner(lifecycle)
@@ -275,6 +282,7 @@ internal class HudRtssOsdWindow(
                     } else {
                         if (clickThrough != currentClickThrough) applyClickThrough(clickThrough)
                         if (boundsModeChanged) updateBounds()
+                        else restorePosition()
                     }
                 } else {
                     detach()

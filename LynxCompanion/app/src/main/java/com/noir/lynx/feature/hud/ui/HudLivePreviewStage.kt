@@ -76,6 +76,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import android.content.res.Configuration
+import android.os.Build
+import android.util.DisplayMetrics
+import android.view.WindowManager
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import com.noir.lynx.designsystem.theme.LynxDisplayScale
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -273,6 +282,37 @@ internal fun HudLivePreviewStage(
     }
 
     val density = LocalDensity.current
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val deviceIsPortrait = configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+    val (realShortPx, realLongPx, realEffDensity) = remember(context, density.density, density.fontScale, configuration.densityDpi) {
+        val wm = context.getSystemService(WindowManager::class.java)
+        val dm = context.resources.displayMetrics
+        val (wPx, hPx) = if (Build.VERSION.SDK_INT >= 30 && wm != null) {
+            val b = wm.currentWindowMetrics.bounds
+            b.width().coerceAtLeast(1) to b.height().coerceAtLeast(1)
+        } else {
+            val real = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            wm?.defaultDisplay?.getRealMetrics(real)
+            val rw = if (real.widthPixels > 0) real.widthPixels else dm.widthPixels.coerceAtLeast(1)
+            val rh = if (real.heightPixels > 0) real.heightPixels else dm.heightPixels.coerceAtLeast(1)
+            rw to rh
+        }
+        val effD = LynxDisplayScale.computeDensity(
+            context = context,
+            systemDensity = Density(dm.density, configuration.fontScale),
+            mode = LynxDisplayScale.MODE_STABILIZED
+        ).density.coerceAtLeast(1f)
+        Triple(minOf(wPx, hPx), maxOf(wPx, hPx), effD)
+    }
+    val targetScreenW = if (activePortrait) realShortPx else realLongPx
+    val targetScreenH = if (activePortrait) realLongPx else realShortPx
+    val targetAspect = (targetScreenW.toFloat() / targetScreenH.toFloat()).let { raw ->
+        if (activePortrait) raw.coerceIn(0.42f, 0.58f) else raw.coerceIn(1.75f, 2.30f)
+    }
+    val targetScreenWidthInOverlayDp = targetScreenW.toFloat() / realEffDensity
+
     val caretAngle by animateFloatAsState(
         targetValue = if (sceneMenuOpen) 180f else 0f,
         animationSpec = spring(stiffness = 500f, dampingRatio = 0.8f),
@@ -301,12 +341,12 @@ internal fun HudLivePreviewStage(
             ) {
                 val stageMod = if (activePortrait) {
                     Modifier
-                        .width(142.dp)
-                        .aspectRatio(9f / 17f)
+                        .width(148.dp)
+                        .aspectRatio(targetAspect)
                 } else {
                     Modifier
                         .fillMaxWidth()
-                        .aspectRatio(20f / 9f)
+                        .aspectRatio(targetAspect)
                 }
 
                 BoxWithConstraints(
@@ -320,11 +360,7 @@ internal fun HudLivePreviewStage(
                         }
                 ) {
                     val stageWidthDp = maxWidth.value
-                    val previewScale = if (activePortrait) {
-                        (stageWidthDp / 270f).coerceIn(0.48f, 0.72f)
-                    } else {
-                        (stageWidthDp / 490f).coerceIn(0.62f, 0.96f)
-                    }
+                    val previewScale = (stageWidthDp / targetScreenWidthInOverlayDp.coerceAtLeast(1f)).coerceIn(0.32f, 1.15f)
 
                     // Smooth crossfade scene backdrop (cached lightweight drawables)
                     Crossfade(
@@ -558,20 +594,34 @@ internal fun HudLivePreviewStage(
                         val posX = insetStartPx + (usableW * effFracX.coerceIn(0f, 1f)).roundToInt()
                         val posY = insetTopPx + (usableH * effFracY.coerceIn(0f, 1f)).roundToInt()
 
+                        val latestOnPos = rememberUpdatedState(onPositionChanged)
+                        val latestFracX = rememberUpdatedState(effFracX)
+                        val latestFracY = rememberUpdatedState(effFracY)
                         val dragMod = if (config.clickThrough) {
                             Modifier
                         } else {
-                            Modifier.pointerInput(stageSize, osdSize, insetStartPx, insetTopPx, onPositionChanged) {
-                                detectDragGestures { change, dragAmount ->
-                                    change.consume()
-                                    val nextX = if (usableW > 0) ((posX - insetStartPx + dragAmount.x) / usableW.toFloat()).coerceIn(0f, 1f) else 0f
-                                    val nextY = if (usableH > 0) ((posY - insetTopPx + dragAmount.y) / usableH.toFloat()).coerceIn(0f, 1f) else 0f
-                                    if (onPositionChanged != null) onPositionChanged(nextX, nextY)
-                                    else {
-                                        localFracX = nextX
-                                        localFracY = nextY
+                            Modifier.pointerInput(stageSize, osdSize, insetStartPx, insetTopPx) {
+                                var dragCurX = 0f
+                                var dragCurY = 0f
+                                detectDragGestures(
+                                    onDragStart = {
+                                        dragCurX = usableW * latestFracX.value.coerceIn(0f, 1f)
+                                        dragCurY = usableH * latestFracY.value.coerceIn(0f, 1f)
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        dragCurX = (dragCurX + dragAmount.x).coerceIn(0f, usableW.toFloat())
+                                        dragCurY = (dragCurY + dragAmount.y).coerceIn(0f, usableH.toFloat())
+                                        val nextX = if (usableW > 0) (dragCurX / usableW.toFloat()).coerceIn(0f, 1f) else 0f
+                                        val nextY = if (usableH > 0) (dragCurY / usableH.toFloat()).coerceIn(0f, 1f) else 0f
+                                        val cb = latestOnPos.value
+                                        if (cb != null) cb(nextX, nextY)
+                                        else {
+                                            localFracX = nextX
+                                            localFracY = nextY
+                                        }
                                     }
-                                }
+                                )
                             }
                         }
 
@@ -614,10 +664,9 @@ internal fun HudLivePreviewStage(
             }
         }
 
-        // Line 1: Live proportional OSD size estimate + calm status readout
+        // Line 1: Live proportional OSD size estimate using REAL device resolution & DPI
         val sizeLabel = if (pinned && !folded && osdSize.width > 0 && stageSize.width > 0 && stageSize.height > 0) {
-            val refW = if (activePortrait) 1080f else 2460f
-            val ratio = refW / stageSize.width.toFloat()
+            val ratio = targetScreenW.toFloat() / stageSize.width.toFloat()
             val realW = (osdSize.width * ratio).roundToInt()
             val realH = (osdSize.height * ratio).roundToInt()
             val pct = (osdSize.width.toFloat() * osdSize.height.toFloat()) /
@@ -631,10 +680,15 @@ internal fun HudLivePreviewStage(
             "—"
         }
 
+        val orientNote = if (activePortrait != deviceIsPortrait) {
+            if (activePortrait) "Potret (layar Lanskap)" else "Lanskap (layar Potret)"
+        } else {
+            if (activePortrait) "Potret" else "Lanskap"
+        }
         val statusSummary = buildString {
             append(activeScene.label)
             append(" · ")
-            append(if (activePortrait) "Potret" else "Lanskap")
+            append(orientNote)
             append(" · ")
             append(
                 when {

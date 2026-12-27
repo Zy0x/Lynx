@@ -1,3 +1,21 @@
+# Lynx [Live Overlay Sync Audit Fixes, Handle Y Live Update, Real DPI Preview Scale & Alpha Cap Fix] 7.0.0-RC648 / Companion v3.4.236
+Released on: 2026-12-27 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.236` (`versionCode: 20261682`, `12,383,541 B`, SHA-256: `b88870d13de3a5c60e5b418e28c43a966652132ed5e442300b106d86cd9e7d1b`)
+
+### Perbaikan & Optimasi Terbaru
+- **Sinkronisasi Live Bilah Tepi (`LynxFloatingHudService.kt`)**:
+  - Memperbaiki listener `hud_y_landscape_fraction` / `hud_y_portrait_fraction` yang sebelumnya tidak ada serta memperbaiki logika `clamp()` yang sebelumnya menahan nilai `p.y` lama — kini slider dan seret pegangan langsung memindahkan bilah tepi asli secara instan.
+- **Kesesuaian Orientasi & Skala Pratinjau Nyata (`TuningTabSubscreenPagers.kt`, `HudLivePreviewStage.kt`)**:
+  - Pratinjau kini otomatis mengikuti orientasi layar aktif perangkat (`Potret` saat HP tegak, `Lanskap` saat mendatar) agar pengguna tidak tanpa sengaja mengubah koordinat orientasi yang salah.
+  - Menampilkan peringatan kontekstual bila orientasi pratinjau sengaja dibalik berbeda dari layar aktif.
+  - Menghitung rasio & skala pratinjau dari resolusi fisik serta kepadatan `LynxDisplayScale` nyata perangkat (bukan angka tetap `2460 px` / `490 dp`).
+- **Sinkronisasi Lintas-Proses Atomik & Default Konsisten (`HudPreferenceSync.kt`, `HudPreferences.kt`, `HudRtssOsdWindow.kt`)**:
+  - Menyatukan snapshot awal dari proses UI ke `:hud` dalam 1 siaran atomik (termasuk penghapusan kunci lama saat reset) agar state usang di `:hud` tidak menimpa perubahan pengguna.
+  - Menyamakan default posisi Potret (`0.03f, 0.02f`) dan Lanskap (`0.015f, 0.015f`) di `HudRtssOsdWindow` dan `HudPreferences`.
+- **Android 12+ Opasitas Tembus Sentuhan & Perbaikan Gestur Seret**:
+  - Menetapkan `params.alpha = 0.80f` secara eksplisit saat `FLAG_NOT_TOUCHABLE` aktif dan memperbaiki kondisi peringatan di sub-tab **Tampilan** (sebelumnya terbalik).
+  - Memperbaiki bug gestur seret (`pointerInput`) pada `HudLivePreviewStage` dan `EngineSidebarEdgeCard` agar tidak terhenti/kembali ke titik awal saat digeser.
+
 # Lynx [Overlay Game 1:1 Redesign, Scene Crossfade, Focused Column Editor & Smart Resets] 7.0.0-RC648 / Companion v3.4.235
 Released on: 2026-12-27 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.235` (`versionCode: 20261681`, `12,378,852 B`, SHA-256: `14f255f268cb0950c0fd1c961954fd1466ba836a63d1d6b84b6cb5beedb52f09`)

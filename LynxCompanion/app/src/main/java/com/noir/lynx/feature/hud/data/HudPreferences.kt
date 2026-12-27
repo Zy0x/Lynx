@@ -11,6 +11,12 @@ import org.json.JSONObject
 data class HudAppSize(val width: Int, val height: Int)
 
 internal val DEFAULT_TIMER_PRESETS = listOf(30, 60, 120, 180)
+internal const val OSD_DEFAULT_X_LAND = 0.015f
+internal const val OSD_DEFAULT_Y_LAND = 0.015f
+internal const val OSD_DEFAULT_X_PORT = 0.03f
+internal const val OSD_DEFAULT_Y_PORT = 0.02f
+internal const val HANDLE_DEFAULT_Y_LAND = 0.28f
+internal const val HANDLE_DEFAULT_Y_PORT = 0.40f
 
 internal fun parseTimerPresetsCsv(raw: String?): List<Int> {
     if (raw.isNullOrBlank()) return DEFAULT_TIMER_PRESETS
@@ -179,13 +185,13 @@ class HudPreferencesStore(context: Context) {
         val osdColumnPlanCsv = prefs.getString("hud_osd_column_plan_csv", "") ?: ""
         val osdBypassCutout = prefs.getBoolean("hud_bypass_cutout", true)
         val osdBypassStatusBar = prefs.getBoolean("hud_bypass_status_bar", true)
-        val osdPosXLand = prefs.getFloat("hud_osd_x_land", 0.015f).coerceIn(0f, 1f)
-        val osdPosYLand = prefs.getFloat("hud_osd_y_land", 0.015f).coerceIn(0f, 1f)
-        val osdPosXPort = prefs.getFloat("hud_osd_x_port", 0.03f).coerceIn(0f, 1f)
-        val osdPosYPort = prefs.getFloat("hud_osd_y_port", 0.02f).coerceIn(0f, 1f)
+        val osdPosXLand = prefs.getFloat("hud_osd_x_land", OSD_DEFAULT_X_LAND).coerceIn(0f, 1f)
+        val osdPosYLand = prefs.getFloat("hud_osd_y_land", OSD_DEFAULT_Y_LAND).coerceIn(0f, 1f)
+        val osdPosXPort = prefs.getFloat("hud_osd_x_port", OSD_DEFAULT_X_PORT).coerceIn(0f, 1f)
+        val osdPosYPort = prefs.getFloat("hud_osd_y_port", OSD_DEFAULT_Y_PORT).coerceIn(0f, 1f)
         val dockRight = prefs.getBoolean("hud_dock_right", false)
-        val handleYLand = prefs.getFloat("hud_y_landscape_fraction", 0.28f).coerceIn(0.05f, 0.95f)
-        val handleYPort = prefs.getFloat("hud_y_portrait_fraction", 0.40f).coerceIn(0.05f, 0.95f)
+        val handleYLand = prefs.getFloat("hud_y_landscape_fraction", HANDLE_DEFAULT_Y_LAND).coerceIn(0.05f, 0.95f)
+        val handleYPort = prefs.getFloat("hud_y_portrait_fraction", HANDLE_DEFAULT_Y_PORT).coerceIn(0.05f, 0.95f)
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom, autoSkipChoiceRank, autoPickupEnabled, autoPickupCollectAll,

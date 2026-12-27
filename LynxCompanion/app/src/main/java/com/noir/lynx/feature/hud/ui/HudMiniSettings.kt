@@ -91,6 +91,10 @@ import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.feature.hud.data.HudMetric
 import com.noir.lynx.feature.hud.data.HudPreferences
 import com.noir.lynx.feature.hud.data.HudPreferencesStore
+import com.noir.lynx.feature.hud.data.OSD_DEFAULT_X_LAND
+import com.noir.lynx.feature.hud.data.OSD_DEFAULT_X_PORT
+import com.noir.lynx.feature.hud.data.OSD_DEFAULT_Y_LAND
+import com.noir.lynx.feature.hud.data.OSD_DEFAULT_Y_PORT
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -1107,9 +1111,9 @@ private fun OsdStyleSubTab(
             }
         }
 
-        // Contextual Android 12+ untrusted touch passthrough warning
+        // Contextual Android 12+ FLAG_NOT_TOUCHABLE alpha cap notice (accurate condition!)
         AnimatedVisibility(
-            visible = !osdConfig.clickThrough && osdConfig.textOpacity > 0.80f,
+            visible = osdConfig.clickThrough && osdConfig.textOpacity > 0.80f,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically()
         ) {
@@ -1131,7 +1135,7 @@ private fun OsdStyleSubTab(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Android 12+ dapat memblokir sentuhan saat monitor tidak tembus dan opasitas teks di atas 80%.",
+                        text = "Android 12+ membatasi opasitas jendela tembus sentuhan maksimal 80%. Nilai di atas 80% otomatis diredupkan sistem.",
                         fontSize = 11.sp,
                         color = Color(0xFFF6D8A2),
                         lineHeight = 15.sp
@@ -1152,14 +1156,37 @@ private fun OsdPositionSubTab(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
-    val defX = if (isPortrait) 0.03f else 0.015f
-    val defY = if (isPortrait) 0.02f else 0.015f
+    val deviceIsPortrait = androidx.compose.ui.platform.LocalConfiguration.current.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val defX = if (isPortrait) OSD_DEFAULT_X_PORT else OSD_DEFAULT_X_LAND
+    val defY = if (isPortrait) OSD_DEFAULT_Y_PORT else OSD_DEFAULT_Y_LAND
     val curX = if (isPortrait) prefs.osdPosXPort else prefs.osdPosXLand
     val curY = if (isPortrait) prefs.osdPosYPort else prefs.osdPosYLand
     val posFlagsDirty = !osdConfig.clickThrough || !osdConfig.bypassCutout || !osdConfig.bypassStatusBar
     val posDirty = abs(curX - defX) >= 0.008f || abs(curY - defY) >= 0.008f
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (isPortrait != deviceIsPortrait) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0x1FE9BB6A),
+                border = BorderStroke(0.7.dp, Color(0x55E9BB6A)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.Info, contentDescription = null, tint = Color(0xFFF6D8A2), modifier = Modifier.size(16.dp))
+                    Text(
+                        text = "Anda sedang mengatur posisi ${if (isPortrait) "Potret" else "Lanskap"}, sementara layar aktif sekarang ${if (deviceIsPortrait) "Potret" else "Lanskap"}. Overlay aktif baru mengikuti setelah layar diputar.",
+                        fontSize = 11.sp,
+                        color = Color(0xFFF6D8A2),
+                        lineHeight = 15.sp
+                    )
+                }
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

@@ -67,7 +67,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -618,11 +620,13 @@ internal fun EngineSidebarEdgeCard(
                         .border(0.8.dp, Color.White.copy(alpha = 0.18f), CircleShape)
                 )
 
-                // Draggable Edge Handle Pill
+                // Draggable Edge Handle Pill (stable gesture key — does NOT cancel mid-drag!)
                 val handleH = 44.dp
                 val hPx = with(androidx.compose.ui.platform.LocalDensity.current) { handleH.roundToPx() }
                 val usableH = (stageSize.height - hPx).coerceAtLeast(1)
                 val yOffsetPx = (usableH * curY.coerceIn(0.05f, 0.95f)).roundToInt()
+                val latestCurY = rememberUpdatedState(curY)
+                val latestIsPortrait = rememberUpdatedState(isPortrait)
 
                 Box(
                     modifier = Modifier
@@ -634,12 +638,19 @@ internal fun EngineSidebarEdgeCard(
                         .offset { IntOffset(0, yOffsetPx) }
                         .width(26.dp)
                         .height(handleH)
-                        .pointerInput(isPortrait, stageSize, curY) {
-                            detectDragGestures { change, dragAmount ->
-                                change.consume()
-                                val next = ((yOffsetPx + dragAmount.y) / usableH.toFloat()).coerceIn(0.05f, 0.95f)
-                                store.setHandleYFraction(!isPortrait, next)
-                            }
+                        .pointerInput(stageSize, hPx) {
+                            var dragY = 0f
+                            detectDragGestures(
+                                onDragStart = {
+                                    dragY = usableH * latestCurY.value.coerceIn(0.05f, 0.95f)
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    dragY = (dragY + dragAmount.y).coerceIn(usableH * 0.05f, usableH * 0.95f)
+                                    val next = (dragY / usableH.toFloat()).coerceIn(0.05f, 0.95f)
+                                    store.setHandleYFraction(!latestIsPortrait.value, next)
+                                }
+                            )
                         }
                         .semantics { contentDescription = "Seret pegangan bilah tepi" },
                     contentAlignment = if (prefs.dockRight) Alignment.CenterEnd else Alignment.CenterStart
@@ -789,6 +800,24 @@ internal fun EngineSidebarEdgeCard(
             bypassStatusBar = prefs.osdBypassStatusBar,
             store = store
         )
+
+        val deviceIsPortrait = LocalConfiguration.current.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (isPortrait != deviceIsPortrait) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0x1FE9BB6A),
+                border = BorderStroke(0.7.dp, Color(0x55E9BB6A)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Mengatur posisi pegangan ${if (isPortrait) "Potret" else "Lanskap"} — layar aktif sekarang ${if (deviceIsPortrait) "Potret" else "Lanskap"}.",
+                    fontSize = 11.sp,
+                    color = Color(0xFFF6D8A2),
+                    lineHeight = 15.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                )
+            }
+        }
 
         // Compact honest note
         Surface(

@@ -252,11 +252,16 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         activeModeFlow.value = 0
         dockRight.value = prefs.getBoolean("hud_dock_right", false)
         dockPrefListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-            if (key == "hud_dock_right") {
-                val nextRight = sp.getBoolean("hud_dock_right", false)
-                if (dockRight.value != nextRight) {
-                    dockRight.value = nextRight
-                    mainHandler.post { clamp() }
+            when (key) {
+                "hud_dock_right" -> {
+                    val nextRight = sp.getBoolean("hud_dock_right", false)
+                    if (dockRight.value != nextRight) {
+                        dockRight.value = nextRight
+                        mainHandler.post { clamp() }
+                    }
+                }
+                "hud_y_landscape_fraction", "hud_y_portrait_fraction" -> {
+                    mainHandler.post { applySavedHandleY() }
                 }
             }
         }
@@ -645,6 +650,26 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         return pref.getFloat(key, defaultFraction).coerceIn(0.05f, 0.95f)
     }
 
+    private fun applySavedHandleY() {
+        if (isDrawerDragging || activeModeFlow.value != 0 || open.value) return
+        val v = view ?: return
+        val p = params ?: return
+        val density = effHudDensity()
+        val handleHeight = if (v.height in 1..(120f * density).toInt()) v.height else (72f * density).roundToInt()
+        val maxY = (safeTop + safeHeight - handleHeight).coerceAtLeast(safeTop)
+        val nextY = (safeTop + safeHeight * getSavedHandleYFraction()).roundToInt().coerceIn(safeTop, maxY)
+        val nextGravity = Gravity.TOP or if (dockRight.value) Gravity.RIGHT else Gravity.LEFT
+        val nextX = if (dockRight.value) safeRight else safeLeft
+        if (p.y != nextY || p.x != nextX || p.gravity != nextGravity) {
+            p.gravity = nextGravity
+            p.x = nextX
+            p.y = nextY
+            runCatching { windows.updateViewLayout(v, p) }
+            updateExclusionRects(v)
+            publishSidebarBounds()
+        }
+    }
+
     private fun clamp() {
         if (isDrawerDragging) return
         val v = view ?: return
@@ -661,12 +686,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             } else {
                 val handleHeight = if (v.height in 1..(120f * density).toInt()) v.height else (72f * density).roundToInt()
                 val maxY = (safeTop + safeHeight - handleHeight).coerceAtLeast(safeTop)
-                val currentY = if (p.y <= safeTop + 2) {
-                    (safeTop + safeHeight * getSavedHandleYFraction()).roundToInt()
-                } else {
-                    p.y
-                }
-                nextY = currentY.coerceIn(safeTop, maxY)
+                nextY = (safeTop + safeHeight * getSavedHandleYFraction()).roundToInt().coerceIn(safeTop, maxY)
             }
         } else {
             nextGravity = Gravity.TOP or Gravity.LEFT
