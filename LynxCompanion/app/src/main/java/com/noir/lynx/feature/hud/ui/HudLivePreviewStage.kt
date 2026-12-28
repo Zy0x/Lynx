@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.OpenWith
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.TrendingDown
@@ -191,6 +192,7 @@ internal fun HudLivePreviewStage(
     onFoldPreview: (() -> Unit)? = null,
     onReenableAutoSlim: (() -> Unit)? = null,
     onExpandModal: (() -> Unit)? = null,
+    onEnterLiveMode: (() -> Unit)? = null,
     zoom: Float = 1f,
     onZoomChanged: ((Float) -> Unit)? = null,
     isIdleExternal: Boolean? = null,
@@ -506,65 +508,98 @@ internal fun HudLivePreviewStage(
         )
     }
 
-    // SIDE-BY-SIDE PORTRAIT LAYOUT (eliminates ~140dp dead black gutters!)
+    // SIDE-BY-SIDE PORTRAIT LAYOUT — Opsi 1 (128dp phone + balanced right column, dH ≈ 0!)
     if (activePortrait && !compactControls) {
+        val pvWidthDp = 128.dp
+        val pvHeightDp = (128f / screenSpec.targetAspect).dp
         Row(
             modifier = modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
             viewportBlock(
                 Modifier
-                    .width(112.dp)
-                    .aspectRatio(screenSpec.targetAspect)
+                    .width(pvWidthDp)
+                    .height(pvHeightDp)
             )
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(pvHeightDp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Readout + optional 1-tap re-enable auto-slim chip when user pinned preview open
-                Surface(
-                    shape = RoundedCornerShape(11.dp),
-                    color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.06f)),
-                    modifier = Modifier.fillMaxWidth()
+                // Readout + primary Live CTA in one crisp 44dp row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Surface(
+                        shape = RoundedCornerShape(11.dp),
+                        color = colorScheme.surfaceContainerLow,
+                        border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.06f)),
+                        modifier = Modifier.weight(1f).height(44.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = sizeShort,
-                                fontSize = 10.8.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                color = colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (autoSlimSuppressed && onReenableAutoSlim != null) "Terkunci · $modeShort" else modeShort,
-                                fontSize = 9.8.sp,
-                                color = if (autoSlimSuppressed) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                Text(
+                                    text = sizeShort,
+                                    fontSize = 10.4.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (autoSlimSuppressed && onReenableAutoSlim != null) "Terkunci" else "Rasio 1:1",
+                                    fontSize = 9.4.sp,
+                                    color = if (autoSlimSuppressed) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                            if (autoSlimSuppressed && onReenableAutoSlim != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(colorScheme.primary.copy(alpha = 0.14f))
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onReenableAutoSlim()
+                                        }
+                                        .semantics { contentDescription = "Aktifkan kembali auto-lipat saat scroll" },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.PushPin, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(14.dp))
+                                }
+                            }
                         }
-                        if (autoSlimSuppressed && onReenableAutoSlim != null) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(colorScheme.primary.copy(alpha = 0.14f))
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onReenableAutoSlim()
-                                    }
-                                    .semantics { contentDescription = "Aktifkan kembali auto-lipat saat scroll" },
-                                contentAlignment = Alignment.Center
+                    }
+                    if (onEnterLiveMode != null) {
+                        Surface(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onEnterLiveMode()
+                            },
+                            shape = RoundedCornerShape(11.dp),
+                            color = colorScheme.primaryContainer,
+                            border = BorderStroke(0.9.dp, colorScheme.primary.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .height(44.dp)
+                                .semantics { contentDescription = "Buka mode uji langsung di layar" }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(Icons.Rounded.PushPin, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
+                                Text("Live", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onPrimaryContainer, maxLines = 1)
                             }
                         }
                     }
@@ -580,29 +615,32 @@ internal fun HudLivePreviewStage(
                     fillWidth = true
                 )
 
-                // 2×3 Labeled Control Grid (all >=44dp, crisp at 360dp & 412dp!)
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(modifier = Modifier.weight(1f)) {
+                // 2×3 Labeled Control Grid stretched flush to bottom of phone preview (dH = 0, >=44dp!)
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             PreviewLabeledBtn(
                                 label = activeScene.label,
                                 icon = activeScene.icon,
                                 active = false,
                                 onClick = triggerSceneMenu,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxSize().heightIn(min = 44.dp)
                             )
                             sceneDropdown()
                         }
                         PreviewLabeledBtn(
-                            label = "Lanskap",
+                            label = "Putar",
                             icon = null,
                             customIcon = { HudPhoneOrientIcon(orientAngle, if (activePortrait) colorScheme.primary else colorScheme.onSurfaceVariant) },
                             active = false,
                             onClick = triggerOrient,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp)
                         )
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         val isDragMode = !config.clickThrough
                         PreviewLabeledBtn(
                             label = if (config.clickThrough) "Tembus" else "Geser",
@@ -611,18 +649,18 @@ internal fun HudLivePreviewStage(
                             activeBg = Color(0x2EE9BB6A),
                             activeFg = Color(0xFFF6D8A2),
                             onClick = onToggleClickThrough,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp)
                         )
                         PreviewLabeledBtn(
-                            label = if (hasLiveDeviceData) "Live" else "Drop FPS",
+                            label = if (hasLiveDeviceData) "Live" else "Drop",
                             icon = Icons.Rounded.TrendingDown,
                             active = spikePulse.value > 0.05f,
                             enabled = !hasLiveDeviceData,
                             onClick = triggerSpike,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp)
                         )
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         PreviewLabeledBtn(
                             label = "Jeda",
                             icon = Icons.Rounded.Bedtime,
@@ -630,14 +668,14 @@ internal fun HudLivePreviewStage(
                             activeBg = Color(0x2978A5F5),
                             activeFg = Color(0xFFB8CDF7),
                             onClick = toggleIdle,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp)
                         )
                         PreviewLabeledBtn(
                             label = "Lipat",
                             icon = Icons.Rounded.ExpandLess,
                             active = false,
                             onClick = triggerFold,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp)
                         )
                     }
                 }
@@ -646,191 +684,137 @@ internal fun HudLivePreviewStage(
         return
     }
 
-    // LANDSCAPE (OR COMPACT) LAYOUT — Full-width viewport + inline zoom bar + connected M3 toolbar
+    // LANDSCAPE (OR COMPACT) LAYOUT — Opsi 1: Full-width viewport + 2 zero-gap equal rows!
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        viewportBlock(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(screenSpec.targetAspect)
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = sizeLabel,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = statusSummary + if (autoSlimSuppressed && onReenableAutoSlim != null) " · Terkunci" else "",
-                    fontSize = 10.2.sp,
-                    color = colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            viewportBlock(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(screenSpec.targetAspect)
+            )
+            if (!compactControls && pinned && sizeShort.isNotEmpty() && sizeShort != "—") {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xD10C0B10),
+                    border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.16f)),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp)
+                ) {
+                    Text(
+                        text = if (autoSlimSuppressed && onReenableAutoSlim != null) "$sizeShort · Terkunci" else sizeShort,
+                        fontSize = 9.2.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE6E1E5),
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
+                    )
+                }
             }
-            if (!compactControls) {
+        }
+
+        // Row 1: Zoom- | 100% | Zoom+ | ⤢ | Live (full-width zero middle gap!)
+        if (!compactControls) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 HudPreviewZoomBar(
                     zoom = effZoom,
                     onZoomOut = { setZoom(HudPreviewZoomMath.stepZoom(effZoom, -HudPreviewZoomMath.ZOOM_STEP)) },
                     onZoomReset = { setZoom(1f) },
                     onZoomIn = { setZoom(HudPreviewZoomMath.stepZoom(effZoom, HudPreviewZoomMath.ZOOM_STEP)) },
                     onExpand = onExpandModal,
-                    fillWidth = false
+                    fillWidth = true,
+                    modifier = Modifier.weight(1f)
                 )
+                if (onEnterLiveMode != null) {
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onEnterLiveMode()
+                        },
+                        shape = RoundedCornerShape(11.dp),
+                        color = colorScheme.primaryContainer,
+                        border = BorderStroke(0.9.dp, colorScheme.primary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .widthIn(min = 82.dp)
+                            .height(44.dp)
+                            .semantics { contentDescription = "Buka mode uji langsung di layar" }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
+                            Text("Live", fontSize = 11.2.sp, fontWeight = FontWeight.Bold, color = colorScheme.onPrimaryContainer, maxLines = 1)
+                        }
+                    }
+                }
             }
         }
 
+        // Row 2: 6 equal-width icon+label tiles (zero wrap, zero dead gap on 360dp & 412dp!)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = colorScheme.surfaceContainer,
-                border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.06f))
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box {
-                        Row(
-                            modifier = Modifier
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .clickable(onClick = triggerSceneMenu)
-                                .padding(start = 8.dp, end = 6.dp)
-                                .semantics { contentDescription = "Skena latar ${activeScene.label}. Ketuk untuk memilih skena" },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(activeScene.drawableRes),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .border(1.4.dp, activeScene.ringColor, RoundedCornerShape(7.dp))
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = caretAngle }
-                            )
-                        }
-                        sceneDropdown()
-                    }
-                    ToolbarHairline()
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .clickable(onClick = triggerOrient)
-                            .semantics {
-                                contentDescription = if (activePortrait) "Orientasi Potret. Ketuk untuk Lanskap" else "Orientasi Lanskap. Ketuk untuk Potret"
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        HudPhoneOrientIcon(orientAngle, colorScheme.primary)
-                    }
-                }
+            Box(modifier = Modifier.weight(1f)) {
+                PreviewLandTile(
+                    label = activeScene.label,
+                    icon = activeScene.icon,
+                    active = false,
+                    onClick = triggerSceneMenu,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                sceneDropdown()
             }
-
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = colorScheme.surfaceContainer,
-                border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.06f))
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val isDragMode = !config.clickThrough
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(if (isDragMode) Color(0x2EE9BB6A) else Color.White.copy(alpha = 0.07f))
-                            .clickable(onClick = onToggleClickThrough)
-                            .semantics {
-                                contentDescription = if (config.clickThrough) "Mode tembus sentuhan aktif" else "Mode geser aktif"
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (config.clickThrough) Icons.Rounded.TouchApp else Icons.Rounded.OpenWith,
-                            contentDescription = null,
-                            tint = if (isDragMode) Color(0xFFF6D8A2) else colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    if (!compactControls && !hasLiveDeviceData) {
-                        ToolbarHairline()
-                        val pulseVal = spikePulse.value
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(Color(0x4DE9BB6A).copy(alpha = pulseVal * 0.42f))
-                                .clickable(onClick = triggerSpike)
-                                .semantics { contentDescription = "Picu simulasi drop FPS" },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.TrendingDown,
-                                contentDescription = null,
-                                tint = if (pulseVal > 0.05f) Color(0xFFFFD089) else colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp).graphicsLayer {
-                                    val sc = 1f + pulseVal * 0.14f
-                                    scaleX = sc; scaleY = sc
-                                }
-                            )
-                        }
-                    }
-                    ToolbarHairline()
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(if (isIdle) Color(0x2978A5F5) else Color.Transparent)
-                            .clickable(onClick = toggleIdle)
-                            .semantics { contentDescription = "Simulasikan jeda di luar game" },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Bedtime,
-                            contentDescription = null,
-                            tint = if (isIdle) Color(0xFFB8CDF7) else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            Surface(
+            PreviewLandTile(
+                label = if (activePortrait) "Lanskap" else "Potret",
+                icon = null,
+                customIcon = { HudPhoneOrientIcon(orientAngle, colorScheme.primary, Modifier.size(15.dp)) },
+                active = false,
+                onClick = triggerOrient,
+                modifier = Modifier.weight(1f)
+            )
+            PreviewLandTile(
+                label = if (config.clickThrough) "Tembus" else "Geser",
+                icon = if (config.clickThrough) Icons.Rounded.TouchApp else Icons.Rounded.OpenWith,
+                active = !config.clickThrough,
+                activeBg = Color(0x2EE9BB6A),
+                activeFg = Color(0xFFF6D8A2),
+                onClick = onToggleClickThrough,
+                modifier = Modifier.weight(1f)
+            )
+            PreviewLandTile(
+                label = if (hasLiveDeviceData) "Live" else "Drop",
+                icon = Icons.Rounded.TrendingDown,
+                active = spikePulse.value > 0.05f,
+                enabled = !hasLiveDeviceData,
+                onClick = triggerSpike,
+                modifier = Modifier.weight(1f)
+            )
+            PreviewLandTile(
+                label = "Jeda",
+                icon = Icons.Rounded.Bedtime,
+                active = isIdle,
+                activeBg = Color(0x2978A5F5),
+                activeFg = Color(0xFFB8CDF7),
+                onClick = toggleIdle,
+                modifier = Modifier.weight(1f)
+            )
+            PreviewLandTile(
+                label = "Lipat",
+                icon = Icons.Rounded.ExpandLess,
+                active = false,
                 onClick = triggerFold,
-                shape = RoundedCornerShape(14.dp),
-                color = colorScheme.surfaceContainer,
-                border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.06f)),
-                modifier = Modifier
-                    .size(44.dp)
-                    .semantics { contentDescription = "Lipat pratinjau game" }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.ExpandLess, contentDescription = null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                }
-            }
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
@@ -1666,7 +1650,7 @@ private fun PreviewLabeledBtn(
         shape = RoundedCornerShape(12.dp),
         color = bg,
         border = BorderStroke(0.8.dp, if (active) fg.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.07f)),
-        modifier = modifier.height(44.dp)
+        modifier = modifier.heightIn(min = 44.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp),
@@ -1681,6 +1665,56 @@ private fun PreviewLabeledBtn(
             Text(
                 text = label,
                 fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviewLandTile(
+    label: String,
+    icon: ImageVector?,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    activeBg: Color? = null,
+    activeFg: Color? = null,
+    customIcon: (@Composable () -> Unit)? = null
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val bg = if (active) activeBg ?: colorScheme.primaryContainer else colorScheme.surfaceContainer
+    val fg = when {
+        !enabled -> colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
+        active -> activeFg ?: colorScheme.onPrimaryContainer
+        else -> colorScheme.onSurface
+    }
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(11.dp),
+        color = bg,
+        border = BorderStroke(0.7.dp, if (active) fg.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.07f)),
+        modifier = modifier.height(44.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (customIcon != null) {
+                customIcon()
+            } else if (icon != null) {
+                Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(15.dp))
+            }
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = label,
+                fontSize = 9.4.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = fg,
                 maxLines = 1,

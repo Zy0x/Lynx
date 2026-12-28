@@ -46,6 +46,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bolt
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -66,6 +68,7 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -114,6 +117,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
 import com.noir.lynx.feature.hud.data.HudAppCatalog
 import com.noir.lynx.feature.hud.data.HudMetric
 import com.noir.lynx.feature.hud.data.HudOsdOverrideStore
@@ -127,13 +131,13 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 /**
- * OSD Studio v3 — Paket C (Compact, Spacious, Swipe-Safe):
- * - HUD master switch lives in `LynxSubscreenTopBar` (+64 dp permanent space!).
- * - Pinned Scope Dropdown Chip (44 dp) + `Pratinjau | Langsung` switch (44 dp).
- * - Side-by-Side Portrait preview with inline Zoom (100%–300%) + Fullscreen Inspect Modal.
- * - Smart Auto-Slim preview on scroll; manually tapping `Buka` disables auto-collapse (`autoSlimSuppressed = true`).
- * - 6 spacious tabs (`Preset | Metrik | Gaya | Grafik | Posisi | Sidebar`) with swipeable `HorizontalPager`,
- *   independent `LazyListState` per tab, and `LocalOsdPagerSwipeGuard` protecting sliders & steppers.
+ * OSD Studio v4 — Opsi 1 (Header-Free, Equal-Width Tabs, Full-Height Scope Overlay, Docked Live Strip):
+ * - Unified `LynxSubscreenTopBar` houses clickable `Global [N] ⌄ · Aktif` scope selector + master HUD Switch.
+ * - Eliminates the middle `[Global ⌄] [Pratinjau | Langsung]` bar (+56 dp vertical gain!).
+ * - Portrait Side-by-Side (`128 dp` phone + `Live` button + `2×3` flush grid) & Landscape zero-gap 2 rows.
+ * - Docked slim Live Mode strip replaces the old bottom floating pill so `‹ Pratinjau` is unmistakable.
+ * - Full-height `HudOsdScopePopover` overlay (~95% screen height) mounted at root `Box`.
+ * - 6 equal-width tabs (`Preset | Metrik | Gaya | Grafik | Posisi | Sidebar`) with zero right dead gap.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -142,6 +146,8 @@ internal fun HudOsdStudioScreen(
     viewModel: LynxViewModel,
     context: Context,
     subscreenFling: FlingBehavior,
+    onBack: (() -> Unit)? = null,
+    categoryIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onOpenExtensions: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -256,6 +262,8 @@ internal fun HudOsdStudioScreen(
         BackHandler { zoomModalOpen = false }
     } else if (scopePopoverOpen) {
         BackHandler { scopePopoverOpen = false }
+    } else if (liveMode) {
+        BackHandler { liveMode = false }
     }
 
     val globalCfg = remember(prefs) { HudOsdConfig.fromPreferences(prefs) }
@@ -479,6 +487,10 @@ internal fun HudOsdStudioScreen(
                 onFoldPreview = onFoldPreview,
                 onReenableAutoSlim = onReenableAutoSlim,
                 onExpandModal = { zoomModalOpen = true },
+                onEnterLiveMode = {
+                    liveMode = true
+                    if (!prefs.pinned) store.pin(true)
+                },
                 zoom = inlineZoom,
                 onZoomChanged = { inlineZoom = it },
                 isIdleExternal = previewIdle,
@@ -578,7 +590,7 @@ internal fun HudOsdStudioScreen(
                             start = 12.dp,
                             end = 12.dp,
                             top = 10.dp,
-                            bottom = if (liveMode) 116.dp else 80.dp
+                            bottom = 80.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxSize()
@@ -759,98 +771,104 @@ internal fun HudOsdStudioScreen(
         }
     }
 
+    val caretAngle by animateFloatAsState(
+        targetValue = if (scopePopoverOpen) 180f else 0f,
+        animationSpec = spring(stiffness = 500f, dampingRatio = 0.8f),
+        label = "scopeCaret"
+    )
+    val hudToggleDesc = com.noir.lynx.core.locale.localizedUiText(
+        if (uiState.isGameHudActive) "Nonaktifkan Overlay Game" else "Aktifkan Overlay Game"
+    )
+    val scopeChipDesc = com.noir.lynx.core.locale.localizedUiText("Pilih preset aplikasi: $selectedScopeLabel")
+
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // 1. Scope Dropdown Chip (44 dp) + `Pratinjau | Langsung` Switch (44 dp)
-            //    (Master HUD Switch now lives in `LynxSubscreenTopBar`, saving ~64 dp permanently!)
-            val caretAngle by animateFloatAsState(
-                targetValue = if (scopePopoverOpen) 180f else 0f,
-                animationSpec = spring(stiffness = 500f, dampingRatio = 0.8f),
-                label = "scopeCaret"
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colorScheme.surfaceContainerLowest)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Surface(
-                    onClick = { scopePopoverOpen = !scopePopoverOpen },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (hasScopeOverride) colorScheme.primaryContainer else colorScheme.surfaceContainer,
-                    border = BorderStroke(
-                        1.dp,
-                        if (hasScopeOverride || scopePopoverOpen) colorScheme.primary else colorScheme.outlineVariant
-                    ),
-                    modifier = Modifier
-                        .height(44.dp)
-                        .widthIn(max = 210.dp)
-                        .weight(1f, fill = false)
-                        .semantics { contentDescription = "Pilih preset aplikasi: $selectedScopeLabel" }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 12.dp, end = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // 1. Unified MD3 TopBar: Scope selector embedded in subtitle (44dp hitbox) + master HUD Switch
+            LynxSubscreenTopBar(
+                title = "Overlay Game (HUD)",
+                onBack = {
+                    if (liveMode) liveMode = false else onBack?.invoke()
+                },
+                backContentDescription = if (liveMode) "Kembali ke mode Pratinjau" else "Kembali ke Pusat Tuning",
+                categoryIcon = categoryIcon,
+                categoryAccent = colorScheme.primary,
+                subtitleContent = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { scopePopoverOpen = !scopePopoverOpen }
+                            .semantics { contentDescription = scopeChipDesc },
+                        verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = selectedScopeLabel,
-                            fontSize = 12.sp,
+                            text = "Overlay Game (HUD)",
+                            color = colorScheme.onSurface,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (hasScopeOverride) colorScheme.onPrimaryContainer else colorScheme.onSurface,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            overflow = TextOverflow.Ellipsis
                         )
-                        if (hasScopeOverride || (isGlobalScope && overridePkgs.isNotEmpty())) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (hasScopeOverride) Color(0x33381E72) else Color.White.copy(alpha = 0.12f)
-                            ) {
-                                Text(
-                                    text = if (hasScopeOverride) "Khusus" else "${overridePkgs.size}",
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (hasScopeOverride) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = selectedScopeLabel,
+                                fontSize = 11.4.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (hasScopeOverride || (isGlobalScope && overridePkgs.isNotEmpty())) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = colorScheme.primary.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = if (hasScopeOverride) "Khusus" else "${overridePkgs.size}",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colorScheme.primary,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
                             }
-                        }
-                        Icon(
-                            Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = if (hasScopeOverride) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = caretAngle }
-                        )
-                    }
-                }
-
-                Spacer(Modifier.width(8.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
-                    modifier = Modifier.height(44.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ModeSegButton("Pratinjau", !liveMode, isLivePill = false) { liveMode = false }
-                        ModeSegButton("Langsung", liveMode, isLivePill = true) {
-                            liveMode = true
-                            if (!prefs.pinned) store.pin(true)
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = colorScheme.primary,
+                                modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = caretAngle }
+                            )
+                            Text(
+                                text = if (uiState.isGameHudActive) "· Aktif" else "· Nonaktif",
+                                fontSize = 10.6.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
+            ) {
+                Switch(
+                    checked = uiState.isGameHudActive,
+                    onCheckedChange = { viewModel.toggleGameHud(context, it) },
+                    modifier = Modifier.semantics { contentDescription = hudToggleDesc },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = colorScheme.onPrimary,
+                        checkedTrackColor = colorScheme.primary,
+                        uncheckedThumbColor = colorScheme.onSurfaceVariant,
+                        uncheckedTrackColor = colorScheme.surfaceContainerHighest,
+                        uncheckedBorderColor = colorScheme.outline
+                    )
+                )
             }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
 
-            // 2. Workspace: Pinned Preview + Swipeable 6-Tab Studio
+            // 2. Workspace: Pinned Preview (or docked Live return strip) + Swipeable 6-Tab Studio
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 val totalW = maxWidth
                 val isWide = totalW >= 600.dp
@@ -862,142 +880,73 @@ internal fun HudOsdStudioScreen(
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        if (!liveMode) {
+                        if (liveMode) {
+                            LiveModeDockedStrip(
+                                isHudActive = uiState.isGameHudActive,
+                                clickThrough = effectiveCfg.clickThrough,
+                                onToggleClickThrough = { mutateConfig { it.copy(clickThrough = !it.clickThrough) } },
+                                onActivateHud = { viewModel.toggleGameHud(context, true) },
+                                onBackToPreview = { liveMode = false }
+                            )
+                        } else {
                             previewBlock(Modifier.fillMaxWidth())
                             HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                         }
                         controlsPane(Modifier.weight(1f))
                     }
                 }
-
-                // Anchored Floating App Picker Overlay (NOT a Bottom Sheet!)
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = scopePopoverOpen,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.44f))
-                            .clickable(
-                                indication = null,
-                                interactionSource = remember { MutableInteractionSource() }
-                            ) { scopePopoverOpen = false }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 12.dp, end = 12.dp, top = 6.dp)
-                                .clickable(
-                                    indication = null,
-                                    interactionSource = remember { MutableInteractionSource() }
-                                ) { /* consume clicks inside popover */ }
-                        ) {
-                            HudOsdScopePopover(
-                                selectedScope = selectedScope,
-                                installedApps = installedApps,
-                                manualApps = manualApps,
-                                overridePackages = overridePkgs,
-                                onSelectScope = { nextScope ->
-                                    selectedScope = nextScope
-                                    scopePopoverOpen = false
-                                },
-                                onResetOverride = { pkg ->
-                                    val label = installedApps.firstOrNull { it.packageName.equals(pkg, true) }?.label ?: pkg
-                                    notifyUndo("Override $label dihapus", captureUndoToken(pkg))
-                                    overrideStore.deleteOverride(pkg)
-                                },
-                                onAddManualPackage = { pkg, label ->
-                                    overrideStore.addManualPackage(pkg, label) != null
-                                },
-                                onRefreshApps = {
-                                    HudAppCatalog.invalidateCache()
-                                    refreshTrigger += 1
-                                },
-                                onDismiss = { scopePopoverOpen = false }
-                            )
-                        }
-                    }
-                }
             }
         }
 
-        // Bottom `Langsung` floating control pill
-        AnimatedVisibility(
-            visible = liveMode,
+        // 3. Full-height spacious Preset App Picker Overlay (~95% screen height, NOT cramped half-sheet!)
+        androidx.compose.animation.AnimatedVisibility(
+            visible = scopePopoverOpen,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 14.dp, start = 16.dp, end = 16.dp)
+            modifier = Modifier.fillMaxSize()
         ) {
-            Surface(
-                shape = CircleShape,
-                color = colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                shadowElevation = 10.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xB806050A))
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { scopePopoverOpen = false }
+                    .navigationBarsPadding()
+                    .padding(horizontal = 6.dp, vertical = 8.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ) { /* consume clicks inside overlay */ }
                 ) {
-                    Text(
-                        text = if (uiState.isGameHudActive) "Overlay nyata aktif" else "HUD belum aktif",
-                        fontSize = 11.2.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface
+                    HudOsdScopePopover(
+                        selectedScope = selectedScope,
+                        installedApps = installedApps,
+                        manualApps = manualApps,
+                        overridePackages = overridePkgs,
+                        onSelectScope = { nextScope ->
+                            selectedScope = nextScope
+                            scopePopoverOpen = false
+                        },
+                        onResetOverride = { pkg ->
+                            val label = installedApps.firstOrNull { it.packageName.equals(pkg, true) }?.label ?: pkg
+                            notifyUndo("Override $label dihapus", captureUndoToken(pkg))
+                            overrideStore.deleteOverride(pkg)
+                        },
+                        onAddManualPackage = { pkg, label ->
+                            overrideStore.addManualPackage(pkg, label) != null
+                        },
+                        onRefreshApps = {
+                            HudAppCatalog.invalidateCache()
+                            refreshTrigger += 1
+                        },
+                        onDismiss = { scopePopoverOpen = false }
                     )
-                    if (uiState.isGameHudActive) {
-                        Surface(
-                            onClick = { mutateConfig { it.copy(clickThrough = !it.clickThrough) } },
-                            shape = CircleShape,
-                            color = colorScheme.surfaceContainerHighest,
-                            modifier = Modifier.heightIn(min = 38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 11.dp)) {
-                                Text(
-                                    text = if (effectiveCfg.clickThrough) "Tembus ✓" else "Geser",
-                                    fontSize = 10.8.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.onSurface
-                                )
-                            }
-                        }
-                    } else {
-                        Surface(
-                            onClick = { viewModel.toggleGameHud(context, true) },
-                            shape = CircleShape,
-                            color = colorScheme.primaryContainer,
-                            modifier = Modifier.heightIn(min = 38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 11.dp)) {
-                                Text(
-                                    text = "Aktifkan",
-                                    fontSize = 10.8.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
-                    Surface(
-                        onClick = { liveMode = false },
-                        shape = CircleShape,
-                        color = colorScheme.primary,
-                        modifier = Modifier.heightIn(min = 38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 13.dp)) {
-                            Text(
-                                text = "Selesai",
-                                fontSize = 10.8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colorScheme.onPrimary
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -1035,8 +984,152 @@ internal fun HudOsdStudioScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = if (liveMode) 68.dp else 12.dp, start = 16.dp, end = 16.dp)
+                .padding(bottom = 12.dp, start = 16.dp, end = 16.dp)
         )
+    }
+}
+
+@Composable
+private fun LiveModeDockedStrip(
+    isHudActive: Boolean,
+    clickThrough: Boolean,
+    onToggleClickThrough: () -> Unit,
+    onActivateHud: () -> Unit,
+    onBackToPreview: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val isNarrow = LocalConfiguration.current.screenWidthDp < 380
+    val stripBg = if (isHudActive) Color(0x7A1F2A23) else Color(0x6B2D2314)
+    val stripBorder = if (isHudActive) Color(0x427DDA9B) else Color(0x47E9BB6A)
+    val dotColor = if (isHudActive) Color(0xFF7DDA9B) else Color(0xFFE9BB6A)
+
+    Column(modifier = Modifier.fillMaxWidth().background(stripBg)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(dotColor.copy(alpha = 0.22f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isHudActive) "Overlay nyata aktif" else "HUD belum aktif",
+                        fontSize = if (isNarrow) 11.sp else 11.6.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = when {
+                            !isHudActive -> "Aktifkan untuk uji nyata"
+                            clickThrough -> "Sentuhan tembus ke game"
+                            else -> "Siap digeser di layar"
+                        },
+                        fontSize = 9.8.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (isHudActive) {
+                Surface(
+                    onClick = onToggleClickThrough,
+                    shape = RoundedCornerShape(11.dp),
+                    color = if (!clickThrough) Color(0x2EE9BB6A) else colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(
+                        0.8.dp,
+                        if (!clickThrough) Color(0x7AE9BB6A) else Color.White.copy(alpha = 0.12f)
+                    ),
+                    modifier = Modifier.height(44.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = if (isNarrow) 8.dp else 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (clickThrough) Icons.Rounded.TouchApp else Icons.Rounded.OpenWith,
+                            contentDescription = null,
+                            tint = if (!clickThrough) Color(0xFFF6D8A2) else colorScheme.onSurface,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = if (clickThrough) "Tembus" else "Geser",
+                            fontSize = if (isNarrow) 10.2.sp else 10.8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (!clickThrough) Color(0xFFF6D8A2) else colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    onClick = onActivateHud,
+                    shape = RoundedCornerShape(11.dp),
+                    color = Color(0x2EE9BB6A),
+                    border = BorderStroke(0.8.dp, Color(0x7AE9BB6A)),
+                    modifier = Modifier.height(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                        Text(
+                            text = "Aktifkan",
+                            fontSize = if (isNarrow) 10.2.sp else 10.8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFF6D8A2),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                onClick = onBackToPreview,
+                shape = RoundedCornerShape(11.dp),
+                color = colorScheme.primary,
+                modifier = Modifier
+                    .height(44.dp)
+                    .semantics { contentDescription = "Kembali ke mode Pratinjau" }
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 6.dp, end = if (isNarrow) 9.dp else 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                        contentDescription = null,
+                        tint = colorScheme.onPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Pratinjau",
+                        fontSize = if (isNarrow) 10.2.sp else 10.8.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onPrimary,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        HorizontalDivider(color = stripBorder, thickness = 1.dp)
     }
 }
 
@@ -1082,82 +1175,45 @@ private fun StudioSubSegmentRow(
 }
 
 @Composable
-private fun ModeSegButton(label: String, selected: Boolean, isLivePill: Boolean, onClick: () -> Unit) {
-    val colorScheme = MaterialTheme.colorScheme
-    val bg = when {
-        selected && isLivePill -> colorScheme.primary
-        selected -> colorScheme.surfaceContainerHighest
-        else -> Color.Transparent
-    }
-    val fg = when {
-        selected && isLivePill -> colorScheme.onPrimary
-        selected -> colorScheme.onSurface
-        else -> colorScheme.onSurfaceVariant
-    }
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(9.dp),
-        color = bg,
-        modifier = Modifier.height(38.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 11.dp)) {
-            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
-        }
-    }
-}
-
-@Composable
 private fun StudioUnderlineTabBar(
     labels: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val scroll = rememberScrollState()
-    val tabOffsets = remember(labels.size) { MutableList(labels.size) { 0 to 0 } }
-    val density = LocalDensity.current
-    val marginPx = with(density) { 24.dp.roundToPx() }
-
-    LaunchedEffect(selectedIndex) {
-        val (left, width) = tabOffsets.getOrNull(selectedIndex) ?: return@LaunchedEffect
-        if (width <= 0) return@LaunchedEffect
-        val target = (left - marginPx).coerceIn(0, scroll.maxValue)
-        scroll.animateScrollTo(target)
-    }
+    val isNarrow = LocalConfiguration.current.screenWidthDp < 380
 
     Column(modifier = Modifier.fillMaxWidth().background(colorScheme.surfaceContainerLowest)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(scroll)
-                .padding(horizontal = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                .padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             labels.forEachIndexed { idx, label ->
                 val isSel = idx == selectedIndex
                 val indW by animateDpAsState(
-                    targetValue = if (isSel) 28.dp else 0.dp,
+                    targetValue = if (isSel) 32.dp else 0.dp,
                     animationSpec = spring(stiffness = 500f, dampingRatio = 0.8f),
                     label = "studioTabInd"
                 )
                 Column(
                     modifier = Modifier
+                        .weight(1f)
                         .heightIn(min = 48.dp)
-                        .onGloballyPositioned { coords ->
-                            tabOffsets[idx] = coords.positionInParent().x.roundToInt() to coords.size.width
-                        }
                         .clickable { onSelect(idx) }
-                        .padding(horizontal = 11.dp),
+                        .padding(horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = label,
-                        fontSize = 11.8.sp,
+                        fontSize = if (isNarrow) 10.5.sp else 11.4.sp,
                         fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                         color = if (isSel) colorScheme.onSurface else colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Box(
                         modifier = Modifier

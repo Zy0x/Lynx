@@ -471,6 +471,8 @@ fun HudSwipeableSubscreen(
     viewModel: LynxViewModel,
     context: Context,
     subscreenFling: FlingBehavior,
+    onBack: (() -> Unit)? = null,
+    categoryIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onOpenExtensions: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -479,6 +481,8 @@ fun HudSwipeableSubscreen(
         viewModel = viewModel,
         context = context,
         subscreenFling = subscreenFling,
+        onBack = onBack,
+        categoryIcon = categoryIcon,
         onOpenExtensions = onOpenExtensions,
         modifier = modifier
     )

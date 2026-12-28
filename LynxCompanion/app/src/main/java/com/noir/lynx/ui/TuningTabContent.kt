@@ -480,63 +480,48 @@ fun TuningTabContent(
                                     .statusBarsPadding()
                             ) {
                                 // Unified MD3 Subscreen TopBar (>= 48dp touch targets)
-                                LynxSubscreenTopBar(
-                                    title = topBarTitle,
-                                    subtitle = topBarSubtitle,
-                                    onBack = {
-                                        if (currentCategory == "addons" && activeAddonId != null) {
-                                            activeAddonId = null
+                                // HUD subscreen owns its own TopBar so its scope selector and full-height picker share state.
+                                if (currentCategory != "hud") {
+                                    LynxSubscreenTopBar(
+                                        title = topBarTitle,
+                                        subtitle = topBarSubtitle,
+                                        onBack = {
+                                            if (currentCategory == "addons" && activeAddonId != null) {
+                                                activeAddonId = null
+                                            } else {
+                                                android.util.Log.i("LynxNavigation", "header-back category=$selectedCategory")
+                                                onSelectedCategoryChange(null)
+                                            }
+                                        },
+                                        backContentDescription = if (currentCategory == "addons" && activeAddonId != null) {
+                                            "Kembali ke Lynx Add-ons"
                                         } else {
-                                            android.util.Log.i("LynxNavigation", "header-back category=$selectedCategory")
-                                            onSelectedCategoryChange(null)
-                                        }
-                                    },
-                                    backContentDescription = if (currentCategory == "addons" && activeAddonId != null) {
-                                        "Kembali ke Lynx Add-ons"
-                                    } else {
-                                        "Kembali ke Pusat Tuning"
-                                    },
-                                    categoryIcon = cat.icon,
-                                    categoryAccent = MaterialTheme.colorScheme.primary
-                                ) {
-                                    if (currentCategory == "hud") {
-                                        val hudToggleDesc = com.noir.lynx.core.locale.localizedUiText(
-                                            if (uiState.isGameHudActive) "Nonaktifkan Overlay Game" else "Aktifkan Overlay Game"
-                                        )
-                                        androidx.compose.material3.Switch(
-                                            checked = uiState.isGameHudActive,
-                                            onCheckedChange = { viewModel.toggleGameHud(context, it) },
-                                            modifier = Modifier.semantics {
-                                                contentDescription = hudToggleDesc
-                                            },
-                                            colors = androidx.compose.material3.SwitchDefaults.colors(
-                                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                                uncheckedBorderColor = MaterialTheme.colorScheme.outline
-                                            )
-                                        )
-                                    } else if (currentCategory == "profiles") {
-                                        val feedbackMuted = com.noir.lynx.data.ModeFeedbackCatalog.normalizeStyle(uiState.modeFeedbackStyle) ==
-                                            com.noir.lynx.data.ModeFeedbackCatalog.STYLE_DISABLED
-                                        IconButton(
-                                            onClick = { showProfilesFeedbackSheet = true },
-                                            modifier = Modifier.size(48.dp)
-                                        ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                border = BorderStroke(0.8.dp, BorderSubtle),
-                                                modifier = Modifier.size(38.dp)
+                                            "Kembali ke Pusat Tuning"
+                                        },
+                                        categoryIcon = cat.icon,
+                                        categoryAccent = MaterialTheme.colorScheme.primary
+                                    ) {
+                                        if (currentCategory == "profiles") {
+                                            val feedbackMuted = com.noir.lynx.data.ModeFeedbackCatalog.normalizeStyle(uiState.modeFeedbackStyle) ==
+                                                com.noir.lynx.data.ModeFeedbackCatalog.STYLE_DISABLED
+                                            IconButton(
+                                                onClick = { showProfilesFeedbackSheet = true },
+                                                modifier = Modifier.size(48.dp)
                                             ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = if (feedbackMuted) Icons.Default.NotificationsOff else Icons.Default.NotificationsActive,
-                                                        contentDescription = com.noir.lynx.core.locale.localizedUiText("Gaya Feedback Notifikasi Lynx Engine"),
-                                                        tint = if (feedbackMuted) TextSecondary else MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
+                                                Surface(
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                    border = BorderStroke(0.8.dp, BorderSubtle),
+                                                    modifier = Modifier.size(38.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(
+                                                            imageVector = if (feedbackMuted) Icons.Default.NotificationsOff else Icons.Default.NotificationsActive,
+                                                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Gaya Feedback Notifikasi Lynx Engine"),
+                                                            tint = if (feedbackMuted) TextSecondary else MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -614,6 +599,11 @@ fun TuningTabContent(
                                         viewModel = viewModel,
                                         context = context,
                                         subscreenFling = subscreenFling,
+                                        onBack = {
+                                            android.util.Log.i("LynxNavigation", "header-back category=$selectedCategory")
+                                            onSelectedCategoryChange(null)
+                                        },
+                                        categoryIcon = cat.icon,
                                         onOpenExtensions = { onSelectedCategoryChange("addons") },
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )

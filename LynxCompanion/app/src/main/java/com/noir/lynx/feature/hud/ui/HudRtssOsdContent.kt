@@ -47,7 +47,8 @@ internal fun HudRtssOsdContent(
     autoContrastState: HudAutoContrastState = HudAutoContrastState(),
     onHide: (() -> Unit)? = null
 ) {
-    val effScale = (config.scale * previewScaleMultiplier).coerceIn(0.45f, 1.45f)
+    val minEffScale = if (previewScaleMultiplier < 0.99f) 0.25f else 0.45f
+    val effScale = (config.scale * previewScaleMultiplier).coerceIn(minEffScale, 1.45f)
     val autoAdj = remember(config.osdAutoContrastMode, config.bgOpacity, autoContrastState) {
         HudAutoContrast.resolveAdjustment(config.osdAutoContrastMode, config.bgOpacity, autoContrastState)
     }

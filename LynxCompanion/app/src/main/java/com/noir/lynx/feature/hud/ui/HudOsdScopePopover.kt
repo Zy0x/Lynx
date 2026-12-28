@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -74,9 +74,9 @@ internal data class ScopeAppItem(
 )
 
 /**
- * Anchored floating overlay popover for selecting Global vs per-app OSD preset.
- * Deliberately NOT a bottom sheet: opens right under the dropdown chip with scrim,
- * adapts to 2-column grid in Landscape, and reads 100% live from `HudAppCatalog` + manual entries.
+ * Full-height spacious overlay rack for selecting Global vs per-app OSD preset (~95% screen height).
+ * Replaces the cramped half-height dropdown, adapts to a 2-column grid in Landscape,
+ * enforces >= 44dp touch targets, and reads 100% live from `HudAppCatalog` + manual entries.
  */
 @Composable
 internal fun HudOsdScopePopover(
@@ -141,22 +141,18 @@ internal fun HudOsdScopePopover(
         maybeValidQueryPkg != null && mergedApps.any { it.packageName == maybeValidQueryPkg }
     }
 
-    val popoverWidth = if (isLandscape) 600.dp else 440.dp
-    val maxPopoverHeight = if (isLandscape) 268.dp else 468.dp
-
     Surface(
-        modifier = modifier
-            .widthIn(max = popoverWidth)
-            .fillMaxWidth(if (isLandscape) 0.92f else 1f)
-            .heightIn(max = maxPopoverHeight),
-        shape = RoundedCornerShape(18.dp),
-        color = colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-        shadowElevation = 16.dp
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(22.dp),
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+        shadowElevation = 20.dp
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Header
             Row(
@@ -166,39 +162,56 @@ internal fun HudOsdScopePopover(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Text(
                         text = "Preset aplikasi",
-                        fontSize = 13.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSurface
+                        color = colorScheme.onSurface,
+                        maxLines = 1
                     )
                     Surface(
                         shape = CircleShape,
-                        color = colorScheme.surfaceContainer
+                        color = colorScheme.surfaceContainerHigh
                     ) {
                         Text(
                             text = if (overrideCount > 0) "${mergedApps.size} app · $overrideCount khusus" else "${mergedApps.size} app",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Surface(
                         onClick = onRefreshApps,
-                        modifier = Modifier.size(34.dp).semantics { contentDescription = "Muat ulang daftar aplikasi" }
+                        shape = RoundedCornerShape(12.dp),
+                        color = colorScheme.surfaceContainer,
+                        border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.08f)),
+                        modifier = Modifier.size(44.dp).semantics { contentDescription = "Muat ulang daftar aplikasi" }
                     ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = colorScheme.onSurface, modifier = Modifier.size(18.dp))
+                        }
                     }
-                    IconButton(
+                    Surface(
                         onClick = onDismiss,
-                        modifier = Modifier.size(34.dp).semantics { contentDescription = "Tutup pemilih aplikasi" }
+                        shape = RoundedCornerShape(12.dp),
+                        color = colorScheme.surfaceContainer,
+                        border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.08f)),
+                        modifier = Modifier.size(44.dp).semantics { contentDescription = "Tutup pemilih aplikasi" }
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Close, contentDescription = null, tint = colorScheme.onSurface, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -288,14 +301,15 @@ internal fun HudOsdScopePopover(
                 HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
             }
 
-            // App list (1-col portrait / 2-col landscape)
+            // App list (1-col portrait / 2-col landscape) — expands to fill full overlay height!
             if (filteredApps.isEmpty()) {
                 Column(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                        .padding(vertical = 24.dp, horizontal = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.Center
                 ) {
                     Text(
                         text = when {
@@ -303,11 +317,12 @@ internal fun HudOsdScopePopover(
                             filter == "custom" -> "Belum ada aplikasi dengan setelan khusus."
                             else -> "Memuat daftar aplikasi perangkat..."
                         },
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                     if (maybeValidQueryPkg != null && !queryAlreadyExists) {
+                        Spacer(Modifier.height(10.dp))
                         Surface(
                             onClick = {
                                 if (onAddManualPackage(maybeValidQueryPkg, maybeValidQueryPkg.substringAfterLast('.'))) {
@@ -315,16 +330,17 @@ internal fun HudOsdScopePopover(
                                     onSelectScope(maybeValidQueryPkg)
                                 }
                             },
-                            shape = RoundedCornerShape(9.dp),
-                            color = colorScheme.primaryContainer
+                            shape = RoundedCornerShape(11.dp),
+                            color = colorScheme.primaryContainer,
+                            modifier = Modifier.heightIn(min = 44.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = null, tint = colorScheme.onPrimaryContainer, modifier = Modifier.size(14.dp))
-                                Text("Tambah $maybeValidQueryPkg", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colorScheme.onPrimaryContainer)
+                                Icon(Icons.Rounded.Add, contentDescription = null, tint = colorScheme.onPrimaryContainer, modifier = Modifier.size(15.dp))
+                                Text("Tambah $maybeValidQueryPkg", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.onPrimaryContainer)
                             }
                         }
                     }
@@ -335,7 +351,7 @@ internal fun HudOsdScopePopover(
                     contentPadding = PaddingValues(vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.weight(1f, fill = false).heightIn(max = 126.dp)
+                    modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
                     items(filteredApps, key = { it.packageName }) { app ->
                         ScopeAppRow(
@@ -351,7 +367,7 @@ internal fun HudOsdScopePopover(
                 LazyColumn(
                     contentPadding = PaddingValues(vertical = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
-                    modifier = Modifier.weight(1f, fill = false).heightIn(max = 220.dp)
+                    modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
                     items(filteredApps, key = { it.packageName }) { app ->
                         ScopeAppRow(
@@ -436,18 +452,20 @@ internal fun HudOsdScopePopover(
                 Spacer(Modifier.width(8.dp))
                 Surface(
                     onClick = { showAddForm = !showAddForm; addError = "" },
-                    shape = RoundedCornerShape(9.dp),
-                    color = colorScheme.surfaceContainer
+                    shape = RoundedCornerShape(11.dp),
+                    color = colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.8.dp, colorScheme.primary.copy(alpha = 0.34f)),
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        if (!showAddForm) Icon(Icons.Rounded.Add, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(13.dp))
+                        if (!showAddForm) Icon(Icons.Rounded.Add, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(15.dp))
                         Text(
-                            text = if (showAddForm) "Tutup" else "Paket",
-                            fontSize = 10.5.sp,
+                            text = if (showAddForm) "Tutup form" else "Paket",
+                            fontSize = 11.2.sp,
                             fontWeight = FontWeight.Bold,
                             color = colorScheme.primary
                         )
@@ -468,14 +486,15 @@ private fun ScopeFilterChip(
     val colorScheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(9.dp),
+        shape = RoundedCornerShape(11.dp),
         color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainer,
-        modifier = modifier.height(30.dp)
+        border = BorderStroke(0.7.dp, if (selected) colorScheme.primary.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.06f)),
+        modifier = modifier.height(44.dp)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
             Text(
                 text = label,
-                fontSize = 10.sp,
+                fontSize = 10.6.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -502,34 +521,34 @@ private fun ScopeAppRow(
     }
     Surface(
         onClick = onSelect,
-        shape = RoundedCornerShape(11.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (selected) colorScheme.surfaceContainer else Color.Transparent,
         border = if (selected) BorderStroke(1.2.dp, colorScheme.primary) else null,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             if (app.icon != null) {
                 Image(
                     bitmap = app.icon.asImageBitmap(),
                     contentDescription = null,
-                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))
+                    modifier = Modifier.size(30.dp).clip(RoundedCornerShape(9.dp))
                 )
             } else {
                 Box(
-                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(accent),
+                    modifier = Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(accent),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(initials, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text(initials, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = app.label,
-                    fontSize = 11.8.sp,
+                    fontSize = 12.2.sp,
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface,
                     maxLines = 1,
@@ -537,7 +556,7 @@ private fun ScopeAppRow(
                 )
                 Text(
                     text = app.packageName,
-                    fontSize = 9.5.sp,
+                    fontSize = 9.6.sp,
                     fontFamily = FontFamily.Monospace,
                     color = colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -551,14 +570,14 @@ private fun ScopeAppRow(
             if (hasOverride) {
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Color.White.copy(alpha = 0.08f))
                         .clickable(onClick = onReset)
                         .semantics { contentDescription = "Reset override ${app.label}" },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                 }
             }
         }
