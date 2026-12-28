@@ -1377,10 +1377,16 @@ private fun HudPreviewGameViewport(
                     }
                 }
             } else {
-                val usableW = (stageSize.width - insetStartPx - osdSize.width).coerceAtLeast(0)
-                val usableH = (stageSize.height - insetTopPx - osdSize.height).coerceAtLeast(0)
-                val posX = insetStartPx + (usableW * posXFrac.coerceIn(0f, 1f)).roundToInt()
-                val posY = insetTopPx + (usableH * posYFrac.coerceIn(0f, 1f)).roundToInt()
+                // Keep OSD inside the preview frame's rounded corners even at (0,0) or (1,1).
+                val cornerSafePx = with(density) { (if (isModal) 8.dp else 6.dp).roundToPx() }
+                val effInsetStartPx = maxOf(insetStartPx, cornerSafePx)
+                val effInsetEndPx = cornerSafePx
+                val effInsetTopPx = maxOf(insetTopPx, cornerSafePx)
+                val effInsetBottomPx = cornerSafePx
+                val usableW = (stageSize.width - effInsetStartPx - effInsetEndPx - osdSize.width).coerceAtLeast(0)
+                val usableH = (stageSize.height - effInsetTopPx - effInsetBottomPx - osdSize.height).coerceAtLeast(0)
+                val posX = effInsetStartPx + (usableW * posXFrac.coerceIn(0f, 1f)).roundToInt()
+                val posY = effInsetTopPx + (usableH * posYFrac.coerceIn(0f, 1f)).roundToInt()
 
                 val latestOnPos = rememberUpdatedState(onPositionChanged)
                 val latestUsableW = rememberUpdatedState(usableW)

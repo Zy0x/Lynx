@@ -47,8 +47,11 @@ internal fun HudRtssOsdContent(
     autoContrastState: HudAutoContrastState = HudAutoContrastState(),
     onHide: (() -> Unit)? = null
 ) {
-    val minEffScale = if (previewScaleMultiplier < 0.99f) 0.25f else 0.45f
+    val isMiniaturePreview = previewScaleMultiplier < 0.99f
+    val minEffScale = if (isMiniaturePreview) 0.25f else 0.45f
     val effScale = (config.scale * previewScaleMultiplier).coerceIn(minEffScale, 1.45f)
+    val gapScale = if (isMiniaturePreview) effScale else max(0.8f, effScale)
+    val graphScaleMul = if (isMiniaturePreview) effScale else max(0.72f, effScale)
     val autoAdj = remember(config.osdAutoContrastMode, config.bgOpacity, autoContrastState) {
         HudAutoContrast.resolveAdjustment(config.osdAutoContrastMode, config.bgOpacity, autoContrastState)
     }
@@ -78,8 +81,9 @@ internal fun HudRtssOsdContent(
     }
     val tintColor = if (useDarkInk && config.bgOpacity <= 0.18f) Color(0xFFF3F5F8) else baseTint
     val haloFrac = ((config.haloStrength / 100f) * autoAdj.haloBoost).coerceIn(0f, 1f)
-    val strokePx = remember(haloFrac, effScale, autoAdj.strokeBoost) {
-        val base = if (haloFrac >= 0.08f) (1.2f + 2.6f * haloFrac) * effScale.coerceAtLeast(0.75f) else 0f
+    val strokePx = remember(haloFrac, effScale, autoAdj.strokeBoost, isMiniaturePreview) {
+        val minStrokeScale = if (isMiniaturePreview) 0.35f else 0.75f
+        val base = if (haloFrac >= 0.08f) (1.2f + 2.6f * haloFrac) * effScale.coerceAtLeast(minStrokeScale) else 0f
         (base * autoAdj.strokeBoost).coerceAtMost(6.5f)
     }
     val outlineColor = if (useDarkInk) Color.White.copy(alpha = 0.88f) else Color.Black.copy(alpha = 0.92f)
@@ -153,8 +157,8 @@ internal fun HudRtssOsdContent(
     val padH = ((if (isPill) max(10f, config.padHDp + 3f) else config.padHDp.toFloat()) * effScale).dp
     val padV = ((if (isPill) 4f else 4.5f) * effScale).dp
     val dividerColor = Color.White.copy(alpha = if (isGhost) 0.28f else 0.16f)
-    val colGap = (config.columnGapDp.toFloat() * max(0.8f, effScale)).dp
-    val rowGap = (config.rowGapDp.toFloat() * max(0.8f, effScale)).dp
+    val colGap = (config.columnGapDp.toFloat() * gapScale).dp
+    val rowGap = (config.rowGapDp.toFloat() * gapScale).dp
 
     Surface(
         modifier = modifier.graphicsLayer { alpha = effectiveAlpha },
@@ -282,7 +286,9 @@ internal fun HudRtssOsdContent(
                                     config = config,
                                     isGhost = isGhost,
                                     width = ((if (isPill) 54f else 74f) * effScale).dp,
-                                    height = (config.graphHeightDp.toFloat() * max(0.72f, effScale)).dp
+                                    height = (config.graphHeightDp.toFloat() * graphScaleMul).dp,
+                                    isMiniaturePreview = isMiniaturePreview,
+                                    effScale = effScale
                                 )
                             }
                         }
@@ -317,7 +323,10 @@ internal fun HudRtssOsdContent(
                                     labelStyle = labelStyle,
                                     dividerColor = dividerColor,
                                     effScale = effScale,
-                                    graphOnTop = true
+                                    graphOnTop = true,
+                                    isMiniaturePreview = isMiniaturePreview,
+                                    gapScale = gapScale,
+                                    graphScaleMul = graphScaleMul
                                 )
                             }
 
@@ -338,7 +347,9 @@ internal fun HudRtssOsdContent(
                                 useDarkInk = useDarkInk,
                                 effScale = effScale,
                                 dividerColor = if (useDarkInk) Color.Black.copy(alpha = 0.22f) else dividerColor,
-                                isGhost = isGhost
+                                isGhost = isGhost,
+                                isMiniaturePreview = isMiniaturePreview,
+                                gapScale = gapScale
                             )
 
                             if (config.graphMode != HudOsdGraphMode.OFF && config.graphPos != "top") {
@@ -351,7 +362,10 @@ internal fun HudRtssOsdContent(
                                     labelStyle = labelStyle,
                                     dividerColor = dividerColor,
                                     effScale = effScale,
-                                    graphOnTop = false
+                                    graphOnTop = false,
+                                    isMiniaturePreview = isMiniaturePreview,
+                                    gapScale = gapScale,
+                                    graphScaleMul = graphScaleMul
                                 )
                             }
                         }
@@ -380,7 +394,9 @@ private fun OsdMultiColumnTable(
     dividerColor: Color,
     isGhost: Boolean,
     originalColumnIndices: List<Int> = emptyList(),
-    highlightColumnIndex: Int = -1
+    highlightColumnIndex: Int = -1,
+    isMiniaturePreview: Boolean = false,
+    gapScale: Float = max(0.8f, effScale)
 ) {
     if (columns.isEmpty()) return
     val baseMinW = config.colMinWidthDp.toFloat().coerceIn(44f, 116f)
@@ -391,7 +407,8 @@ private fun OsdMultiColumnTable(
         else -> (baseMinW * effScale).dp
     }
     val rowCount = columns.maxOfOrNull { it.size } ?: 0
-    val halfGap = (colGap / 2f).coerceAtLeast(2.dp)
+    val halfGap = (colGap / 2f).coerceAtLeast(if (isMiniaturePreview) 0.6.dp else 2.dp)
+    val cellVertPad = (if (isMiniaturePreview) 0.8f * effScale else 0.8f).dp
 
     Column(modifier = Modifier.fillMaxWidth()) {
         for (r in 0 until rowCount) {
@@ -446,10 +463,11 @@ private fun OsdMultiColumnTable(
                             useDarkInk = useDarkInk,
                             isGhost = isGhost,
                             effScale = effScale,
+                            gapScale = gapScale,
                             modifier = Modifier
                                 .then(focusMod)
                                 .widthIn(min = cellMinWidth)
-                                .padding(start = startPad, end = endPad, top = 0.8.dp, bottom = 0.8.dp)
+                                .padding(start = startPad, end = endPad, top = cellVertPad, bottom = cellVertPad)
                         )
                     } else {
                         Spacer(
@@ -522,6 +540,7 @@ private fun OsdTableCell(
     useDarkInk: Boolean = false,
     isGhost: Boolean,
     effScale: Float,
+    gapScale: Float = max(0.8f, effScale),
     modifier: Modifier = Modifier
 ) {
     val labelText = HudOsdPolicy.resolveLabelText(spec, labelMode, override)
@@ -575,7 +594,7 @@ private fun OsdTableCell(
                     strokePx = strokePx * 0.85f,
                     outlineColor = outlineColor
                 )
-                Spacer(Modifier.width((5f * max(0.8f, effScale)).dp))
+                Spacer(Modifier.width((5f * gapScale).dp))
             }
             OsdCrispText(
                 text = valueText,
@@ -647,7 +666,10 @@ private fun OsdGraphSection(
     labelStyle: TextStyle,
     dividerColor: Color,
     effScale: Float,
-    graphOnTop: Boolean
+    graphOnTop: Boolean,
+    isMiniaturePreview: Boolean = false,
+    gapScale: Float = max(0.8f, effScale),
+    graphScaleMul: Float = max(0.72f, effScale)
 ) {
     val ftVal = currentFtMs?.takeIf { it.isFinite() && it > 0f } ?: (1000f / targetHz.coerceAtLeast(30f))
     val showMeta = config.graphMeta || !config.zeroChrome
@@ -655,24 +677,24 @@ private fun OsdGraphSection(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                top = if (graphOnTop) 0.dp else (4f * max(0.8f, effScale)).dp,
-                bottom = if (graphOnTop) (4f * max(0.8f, effScale)).dp else 0.dp
+                top = if (graphOnTop) 0.dp else (4f * gapScale).dp,
+                bottom = if (graphOnTop) (4f * gapScale).dp else 0.dp
             )
     ) {
         if (!graphOnTop) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(0.75.dp)
+                    .height(if (isMiniaturePreview) 0.5.dp else 0.75.dp)
                     .background(dividerColor)
             )
-            Spacer(Modifier.height((3f * max(0.8f, effScale)).dp))
+            Spacer(Modifier.height((3f * gapScale).dp))
         }
         if (showMeta) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 2.dp),
+                    .padding(bottom = (if (isMiniaturePreview) 2f * gapScale else 2f).dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
@@ -696,14 +718,16 @@ private fun OsdGraphSection(
             config = config,
             isGhost = isGhost,
             width = null,
-            height = (config.graphHeightDp.toFloat() * max(0.72f, effScale)).dp
+            height = (config.graphHeightDp.toFloat() * graphScaleMul).dp,
+            isMiniaturePreview = isMiniaturePreview,
+            effScale = effScale
         )
         if (graphOnTop) {
-            Spacer(Modifier.height((3f * max(0.8f, effScale)).dp))
+            Spacer(Modifier.height((3f * gapScale).dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(0.75.dp)
+                    .height(if (isMiniaturePreview) 0.5.dp else 0.75.dp)
                     .background(dividerColor)
             )
         }
@@ -718,7 +742,9 @@ private fun FrametimeSparkline(
     config: HudOsdConfig,
     isGhost: Boolean,
     width: Dp?,
-    height: Dp
+    height: Dp,
+    isMiniaturePreview: Boolean = false,
+    effScale: Float = 1f
 ) {
     val maxSampleCount = config.graphSamples.coerceIn(30, 120)
     val cleanSamples = remember(samples, currentFtMs, maxSampleCount) {
@@ -745,7 +771,7 @@ private fun FrametimeSparkline(
             "50" -> 50f
             else -> max(24f, max(idealMs * 2.2f, cleanSamples.maxOrNull() ?: 24f))
         }
-        val padY = 2.dp.toPx()
+        val padY = (if (isMiniaturePreview) 2f * effScale.coerceAtLeast(0.35f) else 2f).dp.toPx()
         val plotH = (h - padY * 2f).coerceAtLeast(2f)
 
         val targetLineMs = if (config.graphTargetFps > 0) 1000f / config.graphTargetFps.toFloat() else idealMs
@@ -798,7 +824,7 @@ private fun FrametimeSparkline(
             drawPath(
                 path = linePath,
                 color = strokeColor,
-                style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                style = Stroke(width = (if (isMiniaturePreview) 1.6f * effScale.coerceAtLeast(0.45f) else 1.6f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
         }
     }
