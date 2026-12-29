@@ -579,7 +579,7 @@ object LogDiagnosticsRepository {
                         AndroidCrashIncident(
                             id = "anr_$name",
                             tag = "data_app_anr",
-                            timestamp = name.removePrefix("anr_").take(19),
+                            timestamp = normalizeIncidentTimestamp(name.removePrefix("anr_").take(19)),
                             packageName = pkg,
                             processName = cmd,
                             pid = pid,
@@ -746,11 +746,30 @@ object LogDiagnosticsRepository {
     /**
      * Collects real surrounding timeline events (±10s) from the incident log, dmesg, and logcat.
      */
+    private fun normalizeIncidentTimestamp(raw: String): String {
+        val t = raw.trim()
+        val m = Regex("""^(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})-(\d{2})$""").matchEntire(t)
+        return if (m != null) {
+            "${m.groupValues[1]} ${m.groupValues[2]}:${m.groupValues[3]}:${m.groupValues[4]}"
+        } else t
+    }
+
+    private fun isIncidentRecentForLiveLogs(timestamp: String): Boolean {
+        val norm = normalizeIncidentTimestamp(timestamp)
+        val parsedMs = runCatching {
+            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).parse(norm.take(19))?.time
+        }.getOrNull() ?: return true
+        val ageMs = System.currentTimeMillis() - parsedMs
+        return ageMs in -60_000L..(24L * 60L * 60L * 1000L)
+    }
+
     suspend fun buildIncidentTimeline(incident: AndroidCrashIncident): List<TimelineEvent> =
         withContext(Dispatchers.IO) {
             val events = mutableListOf<TimelineEvent>()
-            val timePart = Regex("""(\d{2}:\d{2}:\d{2})""").find(incident.timestamp)?.groupValues?.getOrNull(1)
+            val normTs = normalizeIncidentTimestamp(incident.timestamp)
+            val timePart = Regex("""(\d{2}:\d{2}:\d{2})""").find(normTs)?.groupValues?.getOrNull(1)
             val pkgToken = incident.packageName.substringAfterLast('.').ifBlank { incident.packageName }
+            val recent = isIncidentRecentForLiveLogs(normTs)
 
             // 1. Add key lines from the incident's own fullLog
             incident.fullLog.lines().map { it.trim() }.filter { line ->
@@ -771,41 +790,43 @@ object LogDiagnosticsRepository {
                 )
             }
 
-            // 2. Check logcat for package or crash markers
-            val lcFilter = ShellEscape.quote(pkgToken)
-            val lcLines = runShellOut("logcat -d -v threadtime -t 600 2>/dev/null | grep -iF -- $lcFilter | tail -n 8")
-            for (line in lcLines) {
-                val m = LOGCAT_LINE_REGEX.find(line.trim())
-                val t = m?.groupValues?.getOrNull(1)?.substringAfter(' ')?.take(12) ?: (timePart ?: "-")
-                val lvl = m?.groupValues?.getOrNull(4) ?: "I"
-                val tag = m?.groupValues?.getOrNull(5)?.trim().orEmpty()
-                val msg = m?.groupValues?.getOrNull(6)?.trim().orEmpty().ifBlank { line.trim() }
-                events.add(
-                    TimelineEvent(
-                        time = t,
-                        source = if (tag.isNotBlank()) tag.take(12) else "LOGCAT",
-                        severity = when (lvl) {
-                            "E", "F", "A" -> "err"
-                            "W" -> "warn"
-                            else -> "info"
-                        },
-                        text = msg.take(140)
+            // 2. Attach live logcat & kernel markers ONLY when incident is within 24h so old crashes aren't mixed with unrelated events
+            if (recent) {
+                val lcFilter = ShellEscape.quote(pkgToken)
+                val lcLines = runShellOut("logcat -d -v threadtime -t 600 2>/dev/null | grep -iF -- $lcFilter | tail -n 8")
+                for (line in lcLines) {
+                    val m = LOGCAT_LINE_REGEX.find(line.trim())
+                    val t = m?.groupValues?.getOrNull(1)?.substringAfter(' ')?.take(12) ?: (timePart ?: "-")
+                    val lvl = m?.groupValues?.getOrNull(4) ?: "I"
+                    val tag = m?.groupValues?.getOrNull(5)?.trim().orEmpty()
+                    val msg = m?.groupValues?.getOrNull(6)?.trim().orEmpty().ifBlank { line.trim() }
+                    events.add(
+                        TimelineEvent(
+                            time = t,
+                            source = if (tag.isNotBlank()) tag.take(12) else "LOGCAT",
+                            severity = when (lvl) {
+                                "E", "F", "A" -> "err"
+                                "W" -> "warn"
+                                else -> "info"
+                            },
+                            text = msg.take(140)
+                        )
                     )
-                )
-            }
+                }
 
-            // 3. Check dmesg for OOM / thermal / kill markers
-            val dmLines = runShellOut("dmesg -T 2>/dev/null | grep -iE -- 'lowmemorykiller|oom|kill process|thermal|panic|watchdog|gpu.*hang' | tail -n 6")
-            for (line in dmLines) {
-                val parsed = parseDmesgLine(line, wallClock = true)
-                events.add(
-                    TimelineEvent(
-                        time = parsed.wallTime.ifBlank { parsed.bootTime },
-                        source = "KERNEL",
-                        severity = if (parsed.severity == "err") "err" else "warn",
-                        text = parsed.body.take(140)
+                // 3. Check dmesg for OOM / thermal / kill markers
+                val dmLines = runShellOut("dmesg -T 2>/dev/null | grep -iE -- 'lowmemorykiller|oom|kill process|thermal|panic|watchdog|gpu.*hang' | tail -n 6")
+                for (line in dmLines) {
+                    val parsed = parseDmesgLine(line, wallClock = true)
+                    events.add(
+                        TimelineEvent(
+                            time = parsed.wallTime.ifBlank { parsed.bootTime },
+                            source = "KERNEL",
+                            severity = if (parsed.severity == "err") "err" else "warn",
+                            text = parsed.body.take(140)
+                        )
                     )
-                )
+                }
             }
 
             events.take(18)

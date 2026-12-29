@@ -3,6 +3,8 @@ package com.noir.lynx.feature.flasher.ui
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import android.os.StatFs
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -182,7 +184,22 @@ fun FlasherSubscreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var activeSlot by remember { mutableStateOf("") }
     var slotAvb by remember { mutableStateOf(SlotAndAvbStatus()) }
-    var envStatus by remember { mutableStateOf(FlashEnvironmentStatus(batteryPercent = uiState.batteryDetails?.level?.takeIf { it in 1..100 } ?: -1)) }
+    val initialDataStats = remember {
+        runCatching {
+            val s = StatFs(Environment.getDataDirectory().path)
+            val bytes = s.availableBytes
+            bytes to (bytes / (1024.0 * 1024.0 * 1024.0)).toFloat()
+        }.getOrDefault(-1L to -1f)
+    }
+    var envStatus by remember {
+        mutableStateOf(
+            FlashEnvironmentStatus(
+                batteryPercent = uiState.batteryDetails?.level?.takeIf { it in 1..100 } ?: -1,
+                dataFreeBytes = initialDataStats.first,
+                dataFreeGb = initialDataStats.second
+            )
+        )
+    }
     var partitions by remember { mutableStateOf<List<PartitionBlockInfo>>(emptyList()) }
     var discoveredFiles by remember { mutableStateOf<List<DiscoveredFlashFile>>(emptyList()) }
     var savedBackups by remember { mutableStateOf<List<SavedBootBackup>>(emptyList()) }
@@ -224,17 +241,23 @@ fun FlasherSubscreen(
     suspend fun refreshDataInternal(forceRefresh: Boolean = false) {
         isLoadingData = true
         withContext(Dispatchers.IO) {
-            val avb = FlasherManager.probeSlotAndAvbStatus(forceRefresh)
             val env = FlasherManager.checkEnvironmentStatus(context)
-            val parts = FlasherManager.inspectPartitions(forceRefresh)
-            val files = FlasherManager.scanDiscoveredFiles()
-            val backups = FlasherManager.listBackups()
+            withContext(Dispatchers.Main) { envStatus = env }
+
+            val avb = FlasherManager.probeSlotAndAvbStatus(forceRefresh)
             withContext(Dispatchers.Main) {
                 slotAvb = avb
                 activeSlot = avb.activeSlot
-                envStatus = env
-                partitions = parts
-                discoveredFiles = files
+            }
+
+            val parts = FlasherManager.inspectPartitions(forceRefresh)
+            withContext(Dispatchers.Main) { partitions = parts }
+
+            val files = FlasherManager.scanDiscoveredFiles()
+            withContext(Dispatchers.Main) { discoveredFiles = files }
+
+            val backups = FlasherManager.listBackups()
+            withContext(Dispatchers.Main) {
                 savedBackups = backups
                 isLoadingData = false
             }
@@ -538,7 +561,7 @@ fun FlasherSubscreen(
         ) {
             LynxSubscreenTopBar(
                 title = L("Flasher & partisi boot", "Flasher & boot partitions"),
-                subtitle = L("Pasang kernel & cadangkan partisi", "Install kernels & back up partitions"),
+                subtitle = L("Kernel & cadangan partisi", "Kernel & partition backups"),
                 onBack = onBack,
                 backContentDescription = L("Kembali ke Alat", "Back to Tools"),
                 categoryIcon = Icons.Rounded.Bolt,

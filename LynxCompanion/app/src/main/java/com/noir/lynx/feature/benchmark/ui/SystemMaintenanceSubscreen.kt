@@ -245,8 +245,6 @@ fun SystemMaintenanceSubscreen(
 
     LaunchedEffect(Unit) {
         refreshSummary()
-        refreshTempScan()
-        refreshArtScan()
     }
 
     val cleanableMb = remember(tempScan) {
@@ -267,7 +265,7 @@ fun SystemMaintenanceSubscreen(
     ) {
         LynxSubscreenTopBar(
             title = L("Pemeliharaan sistem", "System maintenance"),
-            subtitle = L("Penyimpanan, memori, layanan & pemulihan", "Storage, memory, services & recovery"),
+            subtitle = L("Penyimpanan, RAM & pemulihan", "Storage, RAM & recovery"),
             onBack = onBack,
             backContentDescription = L("Kembali ke Alat", "Back to Tools"),
             categoryIcon = Icons.Rounded.Build,
@@ -276,8 +274,8 @@ fun SystemMaintenanceSubscreen(
                 IconButton(
                     onClick = {
                         refreshSummary()
-                        refreshTempScan()
-                        refreshArtScan()
+                        if (tempScan != null && !isScanningTemp) refreshTempScan()
+                        if (artScan != null && !isScanningArt && !isCompilingArt) refreshArtScan()
                         Toast.makeText(context, L("Kondisi perangkat diperbarui", "Device status refreshed"), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.size(44.dp)

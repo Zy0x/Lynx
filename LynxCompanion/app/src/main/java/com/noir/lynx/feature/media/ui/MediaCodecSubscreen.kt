@@ -306,8 +306,8 @@ fun MediaCodecSubscreen(
             .statusBarsPadding()
     ) {
         LynxSubscreenTopBar(
-            title = L("Akselerasi video & codec", "Video acceleration & codecs"),
-            subtitle = L("Mode decoder & info format", "Decoder mode & format info"),
+            title = L("Video & codec", "Video & codecs"),
+            subtitle = L("Akselerasi decoder & info format", "Decoder acceleration & formats"),
             onBack = onBack,
             backContentDescription = L("Kembali ke Alat", "Back to Tools"),
             categoryIcon = Icons.Rounded.Movie,

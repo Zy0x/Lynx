@@ -1,3 +1,17 @@
+# Lynx [Instant Lazy Scans, Clean Headers & Honest Crash Timeline] 7.0.0-RC648 / Companion v3.4.254
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.254` (`versionCode: 20261700`)
+
+### Perbaikan & Optimasi Hasil Uji Langsung di RN7
+- **Responsivitas & Antrean Root (`SystemMaintenanceSubscreen`, `FlasherSubscreen`)**:
+  - Mengubah pemindaian berat **Berkas sementara** dan **Kompilasi aplikasi (ART)** menjadi *lazy scan* (baru dijalankan saat pengguna mengetuk **Tinjau** / **Kelola** atau menekan segarkan setelah pernah dipindai), sehingga membuka **Pemeliharaan sistem**, **Flasher**, dan **Video & codec** terasa instan tanpa antre di shell root global.
+  - Membaca ruang kosong `/data` secara langsung lewat `StatFs` sejak frame pertama di **Flasher & partisi boot**, serta memperbarui status slot/AVB, partisi, berkas terbaru, dan daftar cadangan secara bertahap.
+- **Akurasi Lini Masa & Format Timestamp (`LogDiagnosticsRepository`, `LogDiagnosticsSubscreen`)**:
+  - Menormalkan format waktu berkas ANR (`YYYY-MM-DD-HH-mm-ss` → `YYYY-MM-DD HH:mm:ss`) dan merapikan baris metadata kartu **Crash & ANR** agar tetap 1 baris bersih tanpa patah baris `±10 dtk`.
+  - Membatasi penambahan baris *logcat*/*dmesg* live pada lini masa kejadian hanya untuk insiden dalam 24 jam terakhir agar crash lama tidak tercampur dengan event kernel hari ini dan tampil seketika.
+- **Header Ringkas Bebas Potong (`LynxDialogsAndSheets`, `FlasherSubscreen`, `SystemMaintenanceSubscreen`, `MediaCodecSubscreen`)**:
+  - Merapatkan jarak antar elemen header pada `LynxSubscreenTopBar` dan menyingkat judul/subjudul yang panjang agar tampil utuh di layar 1080px maupun 360dp.
+
 # Lynx [Full Tools Suite Overhaul, Gesture Guard, Temp Cleaner & ART Manager] 7.0.0-RC648 / Companion v3.4.253
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.253` (`versionCode: 20261699`)

@@ -1571,7 +1571,7 @@ fun LogDiagnosticsSubscreen(
             }
 
             Text(
-                text = bi(isEn, "Lini masa ±10 detik sebelum kejadian", "Timeline ±10s around event"),
+                text = bi(isEn, "Lini masa kejadian", "Event timeline"),
                 color = cs.onSurface,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
@@ -2416,10 +2416,12 @@ private fun CrashAndAnrTabContent(
                                 lineHeight = 15.sp
                             )
                             Text(
-                                "${inc.timestamp} · ${bi(isEn, "ketuk untuk lini masa ±10 dtk", "tap for ±10s timeline")}",
+                                "${inc.timestamp.replace(Regex("""^(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})-(\d{2})$"""), "$1 $2:$3:$4")} · ${bi(isEn, "Lini masa", "Timeline")}",
                                 color = cs.onSurfaceVariant.copy(alpha = 0.78f),
                                 fontSize = 10.5.sp,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Icon(Icons.Rounded.ChevronRight, null, tint = cs.onSurfaceVariant)
