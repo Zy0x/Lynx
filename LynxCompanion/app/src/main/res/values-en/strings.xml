@@ -8188,6 +8188,8 @@
     <string name="settings_v2_row_export_sub">System logs, crashes &amp; device info · saves to Download/</string>
     <string name="settings_v2_export_share_chooser">Share Lynx diagnostic package</string>
     <string name="settings_v2_export_dest_hint">Destination: Download/</string>
+    <string name="settings_v2_export_manual_upload_hint">The file saves to Download/ — if reporting on GitHub Issues or Telegram, attach it manually.</string>
+    <string name="settings_v2_export_manual_upload_done">When reporting on GitHub Issues or Telegram, select and attach %1$s manually.</string>
     <string name="settings_v2_export_done_title">Diagnostic package ready</string>
     <string name="settings_v2_export_done_meta">%1$s · %2$d files</string>
     <string name="settings_v2_export_saved_label">Saved location</string>
@@ -8259,10 +8261,16 @@
     <string name="settings_v2_report_attach_zip_sub">Includes system logs, crash history &amp; device info (sensitive IDs redacted)</string>
     <string name="settings_v2_report_uploading">Sending report...</string>
     <string name="settings_v2_report_send">Send report</string>
-    <string name="settings_v2_report_server_busy">The server is busy right now. Please try sending via GitHub Issues.</string>
+    <string name="settings_v2_report_server_busy">Automatic sending is unavailable right now. Your draft is saved — please send it via GitHub Issues or Telegram chat.</string>
     <string name="settings_v2_report_sent_ok">Report %1$s sent. Thank you!</string>
+    <string name="settings_v2_report_progress_manual_hint">Saving archive to Download/ — once finished, attach this file manually on GitHub Issues.</string>
+    <string name="settings_v2_report_github_ready_title">Next step</string>
+    <string name="settings_v2_report_github_manual_steps">Open GitHub Issues, then manually attach this archive file:</string>
     <string name="settings_v2_report_open_github">Send via GitHub Issues</string>
-    <string name="settings_v2_report_github_zip_ready">Diagnostic file saved at %1$s — attach it in GitHub.</string>
+    <string name="settings_v2_report_open_github_now">Open GitHub Issues</string>
+    <string name="settings_v2_report_chat_telegram">Telegram chat</string>
+    <string name="settings_v2_report_telegram_copied">Draft saved &amp; summary copied — paste it in Telegram chat.</string>
+    <string name="settings_v2_report_telegram_copied_zip">Draft saved &amp; summary copied. Attach %1$s manually in Telegram chat.</string>
     <string name="settings_v2_report_zip_failed">Failed to build diagnostic package.</string>
     <string name="settings_v2_report_err_title">Title must be at least 3 characters.</string>
     <string name="settings_v2_report_err_desc">Please enter report details or your suggestion first.</string>

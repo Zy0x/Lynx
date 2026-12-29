@@ -8212,6 +8212,8 @@
     <string name="settings_v2_row_export_sub">Log sistem, crash &amp; info perangkat · simpan ke Download/</string>
     <string name="settings_v2_export_share_chooser">Bagikan paket diagnostik Lynx</string>
     <string name="settings_v2_export_dest_hint">Tujuan: Download/</string>
+    <string name="settings_v2_export_manual_upload_hint">File akan disimpan ke Download/ — jika melapor via GitHub Issues atau Telegram, lampirkan file tersebut secara manual.</string>
+    <string name="settings_v2_export_manual_upload_done">Saat melapor lewat GitHub Issues atau Telegram, pilih dan unggah manual file %1$s.</string>
     <string name="settings_v2_export_done_title">Paket diagnostik siap</string>
     <string name="settings_v2_export_done_meta">%1$s · %2$d berkas</string>
     <string name="settings_v2_export_saved_label">Lokasi simpan</string>
@@ -8283,10 +8285,16 @@
     <string name="settings_v2_report_attach_zip_sub">Termasuk log sistem, riwayat crash &amp; info perangkat (data sensitif disensor)</string>
     <string name="settings_v2_report_uploading">Mengirim laporan...</string>
     <string name="settings_v2_report_send">Kirim laporan</string>
-    <string name="settings_v2_report_server_busy">Server sedang sibuk saat ini. Silakan coba kirim melalui GitHub Issues.</string>
+    <string name="settings_v2_report_server_busy">Pengiriman otomatis belum tersedia saat ini. Draft Anda tetap tersimpan — silakan kirim melalui GitHub Issues atau chat Telegram.</string>
     <string name="settings_v2_report_sent_ok">Laporan %1$s terkirim. Terima kasih!</string>
+    <string name="settings_v2_report_progress_manual_hint">Menyimpan arsip ke Download/ — setelah selesai, Anda perlu mengunggah file tersebut secara manual di GitHub Issues.</string>
+    <string name="settings_v2_report_github_ready_title">Langkah selanjutnya</string>
+    <string name="settings_v2_report_github_manual_steps">Buka GitHub Issues, lalu lampirkan secara manual file arsip berikut:</string>
     <string name="settings_v2_report_open_github">Kirim via GitHub Issues</string>
-    <string name="settings_v2_report_github_zip_ready">File diagnostik siap di %1$s — pilih di lampiran GitHub.</string>
+    <string name="settings_v2_report_open_github_now">Buka GitHub Issues</string>
+    <string name="settings_v2_report_chat_telegram">Chat Telegram</string>
+    <string name="settings_v2_report_telegram_copied">Draft tetap tersimpan &amp; ringkasan disalin — tinggal tempel di chat Telegram.</string>
+    <string name="settings_v2_report_telegram_copied_zip">Draft tetap tersimpan &amp; ringkasan disalin. Lampirkan manual file %1$s di chat Telegram.</string>
     <string name="settings_v2_report_zip_failed">Gagal membuat paket diagnostik.</string>
     <string name="settings_v2_report_err_title">Judul minimal 3 karakter.</string>
     <string name="settings_v2_report_err_desc">Mohon isi detail laporan atau saran terlebih dahulu.</string>

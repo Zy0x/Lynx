@@ -59,6 +59,7 @@ object LynxFeedbackClient {
 
     const val GITHUB_PROFILE_URL = "https://github.com/Zy0x"
     const val GITHUB_ISSUES_NEW_URL = "https://github.com/Zy0x/Lynx/issues/new"
+    const val TELEGRAM_SUPPORT_URL = "https://t.me/thuandmuda"
     const val DONATE_KOFI_URL = "https://ko-fi.com/zy0x_noir"
     const val DONATE_SAWERIA_URL = "https://saweria.co/zy0x"
     const val DONATE_PAYPAL_URL = "https://paypal.me/theamagenta"

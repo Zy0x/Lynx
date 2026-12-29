@@ -553,6 +553,12 @@ internal fun ExportProgressSheetContent(
                             )
                         }
                     }
+                    Text(
+                        text = stringResource(R.string.settings_v2_export_manual_upload_hint),
+                        color = cs.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
+                    )
                 }
 
                 result != null -> {
@@ -617,6 +623,16 @@ internal fun ExportProgressSheetContent(
                             }
                         }
                     }
+
+                    Text(
+                        text = stringResource(
+                            R.string.settings_v2_export_manual_upload_done,
+                            result.displayLocation
+                        ),
+                        color = cs.onSurfaceVariant,
+                        fontSize = 11.8.sp,
+                        lineHeight = 16.5.sp
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1037,7 +1053,11 @@ internal fun ReportBugSheetContent(
     var isWorking by remember { mutableStateOf(false) }
     var progressFrac by remember { mutableFloatStateOf(0f) }
     var progressLabel by remember { mutableStateOf("") }
+    var progressPurposeGithub by remember { mutableStateOf(false) }
     var statusState by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var showFallbackChannels by remember { mutableStateOf(false) }
+    var pendingGithubUrl by remember { mutableStateOf<String?>(null) }
+    var pendingGithubZipPath by remember { mutableStateOf<String?>(null) }
 
     val androidRelease = remember { android.os.Build.VERSION.RELEASE.orEmpty() }
     val isEn = AppLocale.isEnglish(context)
@@ -1286,6 +1306,105 @@ internal fun ReportBugSheetContent(
                     modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
                     strokeCap = StrokeCap.Round
                 )
+                if (progressPurposeGithub || attachFullZip) {
+                    Text(
+                        text = stringResource(R.string.settings_v2_report_progress_manual_hint),
+                        color = cs.onSurfaceVariant,
+                        fontSize = 11.2.sp,
+                        lineHeight = 15.5.sp
+                    )
+                }
+            }
+        }
+    }
+
+    // Pinned handoff card when diagnostic ZIP for GitHub Issues finishes building
+    if (pendingGithubUrl != null && pendingGithubZipPath != null && !isWorking) {
+        val ghUrl = pendingGithubUrl!!
+        val zipPath = pendingGithubZipPath!!
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = cs.primaryContainer.copy(alpha = 0.72f),
+            border = BorderStroke(0.8.dp, cs.primary.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FolderOpen,
+                        contentDescription = null,
+                        tint = cs.onPrimaryContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_v2_report_github_ready_title),
+                        color = cs.onPrimaryContainer,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.settings_v2_report_github_manual_steps),
+                    color = cs.onPrimaryContainer.copy(alpha = 0.90f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = settingsSheetCardColor(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = zipPath,
+                        color = cs.onSurface,
+                        fontSize = 11.2.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { openExternalUrl(context, ghUrl) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_github),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(cs.onPrimary),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.settings_v2_report_open_github_now),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("Lynx Archive Path", zipPath))
+                            onToastMessage(false, context.getString(R.string.settings_v2_export_path_copied, zipPath))
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.heightIn(min = 46.dp)
+                    ) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(stringResource(R.string.settings_v2_export_copy_path), fontSize = 12.sp, maxLines = 1)
+                    }
+                }
             }
         }
     }
@@ -1330,18 +1449,24 @@ internal fun ReportBugSheetContent(
                 return@Button
             }
             if (!LynxFeedbackClient.isEdgeConfigured) {
+                // Keep all draft fields untouched and offer direct fallback channels.
+                showFallbackChannels = true
                 statusState = true to msgServerBusy
                 return@Button
             }
             isWorking = true
+            progressPurposeGithub = false
             progressFrac = 0.04f
             statusState = null
+            showFallbackChannels = false
+            pendingGithubUrl = null
+            pendingGithubZipPath = null
             scope.launch {
                 val zipResult = if (attachFullZip) {
                     val created = LogDiagnosticsRepository.buildDiagnosticZipDetailed(
                         context = context,
                         includeFullDevicePassport = true,
-                        mirrorToDownloads = false,
+                        mirrorToDownloads = true,
                         onProgress = { frac, _, _, stepLabel ->
                             progressFrac = frac * 0.72f
                             progressLabel = stepLabel
@@ -1350,7 +1475,8 @@ internal fun ReportBugSheetContent(
                     if (created == null) {
                         isWorking = false
                         progressLabel = ""
-                        statusState = true to msgZipFailed
+                        showFallbackChannels = true
+                        statusState = true to msgServerBusy
                         return@launch
                     }
                     FeedbackDraftStore.lastZipDisplayPath = created.displayLocation
@@ -1391,10 +1517,12 @@ internal fun ReportBugSheetContent(
                     is FeedbackSubmitResult.Success -> {
                         val msg = context.getString(R.string.settings_v2_report_sent_ok, result.reportId)
                         statusState = false to msg
+                        showFallbackChannels = false
                         onToastMessage(false, msg)
                         FeedbackDraftStore.clearAfterSubmit()
                     }
                     FeedbackSubmitResult.NotConfigured -> {
+                        showFallbackChannels = true
                         statusState = true to msgServerBusy
                     }
                     is FeedbackSubmitResult.Error -> {
@@ -1402,7 +1530,10 @@ internal fun ReportBugSheetContent(
                             "zip_too_large" -> errZipLarge
                             "title_short" -> errTitleShort
                             "desc_empty" -> errDescEmpty
-                            else -> msgServerBusy
+                            else -> {
+                                showFallbackChannels = true
+                                msgServerBusy
+                            }
                         }
                         statusState = true to text
                     }
@@ -1424,7 +1555,7 @@ internal fun ReportBugSheetContent(
         )
     }
 
-    // GitHub Issues: auto-prepares ZIP in Download/ (top of file picker) & opens pre-filled issue page
+    // Fallback channels: GitHub Issues (auto-prepares ZIP in Download/ + explicit manual attach steps) & Telegram Chat
     OutlinedButton(
         onClick = {
             val validation = LynxFeedbackClient.validateInput(title, description)
@@ -1445,8 +1576,11 @@ internal fun ReportBugSheetContent(
                 return@OutlinedButton
             }
             isWorking = true
+            progressPurposeGithub = true
             progressFrac = 0.05f
             statusState = null
+            pendingGithubUrl = null
+            pendingGithubZipPath = null
             scope.launch {
                 val created = LogDiagnosticsRepository.buildDiagnosticZipDetailed(
                     context = context,
@@ -1458,17 +1592,8 @@ internal fun ReportBugSheetContent(
                     }
                 )
                 isWorking = false
+                progressPurposeGithub = false
                 progressLabel = ""
-                if (created != null) {
-                    FeedbackDraftStore.lastZipDisplayPath = created.displayLocation
-                    FeedbackDraftStore.lastZipFileName = created.cacheFile.name
-                    statusState = false to context.getString(
-                        R.string.settings_v2_report_github_zip_ready,
-                        created.displayLocation
-                    )
-                } else {
-                    statusState = true to msgZipFailed
-                }
                 val url = LynxFeedbackClient.buildGitHubIssueUrl(
                     kind = kind,
                     title = title,
@@ -1477,10 +1602,20 @@ internal fun ReportBugSheetContent(
                     zipFileName = created?.cacheFile?.name,
                     includeSystemInfo = includeSysInfo
                 )
-                openExternalUrl(context, url)
+                if (created != null) {
+                    FeedbackDraftStore.lastZipDisplayPath = created.displayLocation
+                    FeedbackDraftStore.lastZipFileName = created.cacheFile.name
+                    pendingGithubUrl = url
+                    pendingGithubZipPath = created.displayLocation
+                    statusState = null
+                } else {
+                    statusState = true to msgZipFailed
+                    openExternalUrl(context, url)
+                }
             }
         },
         enabled = !isWorking,
+        border = if (showFallbackChannels) BorderStroke(1.2.dp, cs.primary) else BorderStroke(1.dp, cs.outline),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -1495,6 +1630,52 @@ internal fun ReportBugSheetContent(
         Spacer(Modifier.width(8.dp))
         Text(
             text = stringResource(R.string.settings_v2_report_open_github),
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = cs.onSurface
+        )
+    }
+
+    OutlinedButton(
+        onClick = {
+            if (title.isNotBlank() || description.isNotBlank()) {
+                val plain = LynxFeedbackClient.formatPlainReport(
+                    kind = kind,
+                    title = title,
+                    description = description,
+                    systemSummary = systemSummary,
+                    zipFileName = FeedbackDraftStore.lastZipDisplayPath,
+                    includeSystemInfo = includeSysInfo
+                )
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("Lynx Report", plain))
+                val notice = if (FeedbackDraftStore.lastZipDisplayPath != null) {
+                    context.getString(
+                        R.string.settings_v2_report_telegram_copied_zip,
+                        FeedbackDraftStore.lastZipDisplayPath.orEmpty()
+                    )
+                } else {
+                    context.getString(R.string.settings_v2_report_telegram_copied)
+                }
+                statusState = false to notice
+            }
+            openExternalUrl(context, LynxFeedbackClient.TELEGRAM_SUPPORT_URL)
+        },
+        enabled = !isWorking,
+        border = if (showFallbackChannels) BorderStroke(1.2.dp, Color(0xFF26A5E4)) else BorderStroke(1.dp, cs.outline),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_telegram),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.settings_v2_report_chat_telegram),
             fontSize = 13.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = cs.onSurface
