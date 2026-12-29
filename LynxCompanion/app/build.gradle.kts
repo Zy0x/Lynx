@@ -17,8 +17,8 @@ val bundledLynxdRev = if (modulePropFile.exists()) {
 val moduleId = if (modulePropFile.exists()) {
     modulePropFile.readLines().firstOrNull { it.startsWith("id=") }?.substringAfter("=")?.trim() ?: "Lynx"
 } else "Lynx"
-val companionVersionCode = 20261691
-val companionVersionName = "3.4.245"
+val companionVersionCode = 20261692
+val companionVersionName = "3.4.246"
 
 fun sha256HexFile(f: java.io.File): String {
     val md = MessageDigest.getInstance("SHA-256")
@@ -163,8 +163,20 @@ android {
         targetSdk = 34
         versionCode = companionVersionCode
         versionName = companionVersionName
+        val feedbackProps = Properties().apply {
+            val f = rootProject.file("local.properties")
+            if (f.exists()) f.inputStream().use { load(it) }
+        }
+        val feedbackEdgeUrl = (System.getenv("LYNX_FEEDBACK_EDGE_URL")
+            ?: feedbackProps.getProperty("lynx.feedbackEdgeUrl")
+            ?: "").trim().replace("\\", "\\\\").replace("\"", "\\\"")
+        val feedbackAnonKey = (System.getenv("LYNX_FEEDBACK_ANON_KEY")
+            ?: feedbackProps.getProperty("lynx.feedbackAnonKey")
+            ?: "").trim().replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "MODULE_VERSION_NAME", "\"$moduleVersionName\"")
         buildConfigField("int", "BUNDLED_LYNXD_REV", bundledLynxdRev.toString())
+        buildConfigField("String", "FEEDBACK_EDGE_URL", "\"$feedbackEdgeUrl\"")
+        buildConfigField("String", "FEEDBACK_ANON_KEY", "\"$feedbackAnonKey\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

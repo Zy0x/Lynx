@@ -1,11 +1,13 @@
 package com.noir.lynx.feature.system.data
 
 import android.content.Context
+import com.noir.lynx.BuildConfig
+import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.LynxSystemControlRepository
+import com.noir.lynx.feature.deviceinfo.data.DeviceInfoSnapshotCollector
+import com.noir.lynx.feature.settings.data.LynxFeedbackClient
 import com.noir.lynx.feature.system.model.AndroidCrashIncident
-import com.noir.lynx.feature.system.model.AndroidCrashState
 import com.noir.lynx.feature.system.model.KernelPanicDetails
-import com.noir.lynx.feature.system.model.LynxDaemonLogState
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -245,23 +247,105 @@ object LogDiagnosticsRepository {
         }
     }
 
-    suspend fun generateDiagnosticZip(context: Context): String? = withContext(Dispatchers.IO) {
-        try {
-            val diagDir = File("/storage/emulated/0/Lynx/Diagnostics")
-            if (!diagDir.exists()) {
-                diagDir.mkdirs()
-            }
-            val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-            val zipFile = File(diagDir, "Lynx_Diag_Report_$timeStamp.zip")
+    private const val MAX_ENTRY_BYTES = 1_200_000
 
-            val bootReason = Shell.cmd("getprop sys.boot.reason; getprop sys.boot.reason.last; getprop ro.boot.bootreason; uptime").exec().out.joinToString("\n")
-            val lastKmsg = Shell.cmd("dumpsys dropbox --print SYSTEM_LAST_KMSG 2>/dev/null || cat /sys/fs/pstore/console-ramoops-0 2>/dev/null").exec().out.joinToString("\n")
-            val dropboxCrashes = Shell.cmd("dumpsys dropbox 2>/dev/null | tail -n 60").exec().out.joinToString("\n")
+    private fun capUtf8(raw: String, maxBytes: Int = MAX_ENTRY_BYTES): String {
+        val redacted = LynxFeedbackClient.redactSecrets(raw)
+        val bytes = redacted.toByteArray(Charsets.UTF_8)
+        if (bytes.size <= maxBytes) return redacted
+        return String(bytes, 0, maxBytes, Charsets.UTF_8) +
+            "\n\n[... dipotong otomatis di ${maxBytes / 1024} KB agar arsip tetap ringan ...]"
+    }
+
+    private fun resolveDiagnosticZipTarget(context: Context): File {
+        val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val fileName = "Lynx_Diag_Report_$timeStamp.zip"
+        val cacheDir = File(context.cacheDir, "diagnostics")
+        if (!cacheDir.exists()) cacheDir.mkdirs()
+        // Keep only the 3 most recent cached archives so app cache stays tiny.
+        runCatching {
+            cacheDir.listFiles()
+                ?.filter { it.isFile && it.name.endsWith(".zip") }
+                ?.sortedByDescending { it.lastModified() }
+                ?.drop(2)
+                ?.forEach { it.delete() }
+        }
+        return File(cacheDir, fileName)
+    }
+
+    /**
+     * Generates a complete, redacted-safe diagnostic archive containing:
+     * - Summary & boot/panic status
+     * - Kernel last_kmsg / ramoops / pstore
+     * - Dropbox index + full Android crash / ANR / system_server / watchdog stacks
+     * - Active lynxd.log tail, dmesg snapshot, recent logcat
+     * - Redacted config.json & app_rules.json
+     * - Runtime telemetry JSON / getprop
+     * - Full 10-tab Device Passport (Markdown & JSON, sensitive IDs redacted)
+     */
+    suspend fun buildDiagnosticZip(
+        context: Context,
+        includeFullDevicePassport: Boolean = true,
+        onProgress: ((String) -> Unit)? = null
+    ): File? = withContext(Dispatchers.IO) {
+        try {
+            val english = AppLocale.isEnglish(context)
+            // Always write into private cacheDir/diagnostics/ (FileProvider-backed, immune to Scoped Storage EACCES).
+            val zipFile = resolveDiagnosticZipTarget(context)
+
+            val warnings = mutableListOf<String>()
+
+            onProgress?.invoke(if (english) "Reading kernel & crash logs..." else "Membaca log kernel & crash...")
+            val bootReason = Shell.cmd(
+                "getprop sys.boot.reason; getprop sys.boot.reason.last; getprop ro.boot.bootreason; uname -a; uptime"
+            ).exec().out.joinToString("\n")
+            val lastKmsg = Shell.cmd(
+                "dumpsys dropbox --print SYSTEM_LAST_KMSG 2>/dev/null || " +
+                    "cat /sys/fs/pstore/console-ramoops-0 2>/dev/null || " +
+                    "cat /sys/fs/pstore/dmesg-ramoops-0 2>/dev/null || " +
+                    "cat /proc/last_kmsg 2>/dev/null"
+            ).exec().out.joinToString("\n")
+            val dropboxIndex = Shell.cmd("dumpsys dropbox 2>/dev/null | tail -n 120").exec().out.joinToString("\n")
+
+            val crashIncidents = runCatching { readAndroidCrashes() }.getOrElse { err ->
+                warnings += "Android crashes read failed: ${err.message}"
+                emptyList()
+            }
+            val fullCrashDump = if (crashIncidents.isEmpty()) {
+                "[No dropbox crash/ANR/system_server_crash/watchdog records found]"
+            } else {
+                buildString {
+                    appendLine("Total recorded incidents (latest ${crashIncidents.size}): ${crashIncidents.size}")
+                    appendLine()
+                    crashIncidents.forEachIndexed { idx, inc ->
+                        appendLine("================ INCIDENT #${idx + 1}: ${inc.tag} ================")
+                        appendLine("Timestamp : ${inc.timestamp}")
+                        appendLine("Package   : ${inc.packageName}")
+                        appendLine("Process   : ${inc.processName} (PID: ${inc.pid})")
+                        if (inc.subject.isNotBlank()) appendLine("Subject   : ${inc.subject}")
+                        appendLine("--- Log ---")
+                        appendLine(inc.fullLog)
+                        appendLine()
+                    }
+                }
+            }
+
+            onProgress?.invoke(if (english) "Collecting daemon, dmesg & logcat..." else "Mengumpulkan log mesin, dmesg & logcat...")
             val daemonLogTarget = candidateDaemonLogPaths().firstOrNull { path ->
                 Shell.cmd("[ -s '$path' ]").exec().isSuccess
             } ?: candidateDaemonLogPaths().last()
-            val daemonLog = Shell.cmd("tail -n 500 '$daemonLogTarget' 2>/dev/null").exec().out.joinToString("\n")
-            val dmesgSnapshot = Shell.cmd("dmesg 2>/dev/null | tail -n 500").exec().out.joinToString("\n")
+            val daemonLog = Shell.cmd("tail -n 1000 '$daemonLogTarget' 2>/dev/null").exec().out.joinToString("\n")
+            val dmesgSnapshot = Shell.cmd("dmesg 2>/dev/null | tail -n 1000").exec().out.joinToString("\n")
+            val logcatRecent = Shell.cmd("logcat -d -v threadtime -t 1200 2>/dev/null").exec().out.joinToString("\n")
+
+            val configJson = Shell.cmd(
+                "if [ -s /data/adb/modules/Lynx/config.json ]; then cat /data/adb/modules/Lynx/config.json; " +
+                    "elif [ -s /data/adb/lynx/config.json ]; then cat /data/adb/lynx/config.json; fi"
+            ).exec().out.joinToString("\n")
+            val appRulesJson = Shell.cmd(
+                "if [ -s /data/adb/lynx/app_rules.json ]; then cat /data/adb/lynx/app_rules.json; fi"
+            ).exec().out.joinToString("\n")
+
             val lynxdBin = LynxSystemControlRepository.resolveNetworkBinary()
             val hardwareSpec = if (lynxdBin != null) {
                 Shell.cmd("'$lynxdBin' status --json 2>/dev/null || getprop").exec().out.joinToString("\n")
@@ -269,28 +353,93 @@ object LogDiagnosticsRepository {
                 Shell.cmd("getprop").exec().out.joinToString("\n")
             }
 
+            val passport = if (includeFullDevicePassport) {
+                runCatching {
+                    DeviceInfoSnapshotCollector.collectFullRedactedPassport(
+                        context = context,
+                        english = english,
+                        includeApps = true,
+                        includeKernelDump = true,
+                        onProgress = { label ->
+                            onProgress?.invoke(if (english) "Device info: $label" else "Info perangkat: $label")
+                        }
+                    )
+                }.onFailure { err ->
+                    warnings += "Device Passport collector failed: ${err.message}"
+                }.getOrNull()
+            } else {
+                null
+            }
+            if (passport != null) warnings.addAll(passport.warnings)
+
+            val summary = buildString {
+                appendLine("===================================================")
+                appendLine("LYNX DIAGNOSTIC & FORENSIC PACKAGE")
+                appendLine("===================================================")
+                appendLine("App Version    : Lynx v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                appendLine("Module Version : ${BuildConfig.MODULE_VERSION_NAME} (rev ${BuildConfig.BUNDLED_LYNXD_REV})")
+                appendLine("Generated At   : ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(Date())}")
+                appendLine("Crash Entries  : ${crashIncidents.size}")
+                appendLine("Daemon Log Src : $daemonLogTarget")
+                if (passport != null) {
+                    appendLine("Device Passport: ${passport.okTabs}/${passport.totalTabs} tabs (redacted-safe)")
+                } else {
+                    appendLine("Device Passport: skipped")
+                }
+                appendLine("Privacy Mode   : Secrets, tokens, IMEI/IMSI/serial/MAC/WAN IP redacted")
+                appendLine()
+                appendLine("--- Boot Reason & Uptime ---")
+                appendLine(bootReason)
+            }
+
+            onProgress?.invoke(if (english) "Compressing ZIP archive..." else "Membuat arsip ZIP...")
             ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
                 fun addEntry(name: String, content: String) {
                     val entry = ZipEntry(name)
                     zos.putNextEntry(entry)
-                    zos.write(content.toByteArray(Charsets.UTF_8))
+                    zos.write(capUtf8(content).toByteArray(Charsets.UTF_8))
                     zos.closeEntry()
                 }
 
-                addEntry("00_BOOT_REASON_AND_UPTIME.txt", bootReason)
-                addEntry("01_KERNEL_LAST_KMSG.txt", lastKmsg)
-                addEntry("02_ANDROID_DROPBOX_CRASHES.txt", dropboxCrashes)
-                addEntry("03_LYNX_DAEMON.log", daemonLog)
-                addEntry("04_DMESG_SNAPSHOT.txt", dmesgSnapshot)
-                addEntry("05_DEVICE_TELEMETRY.json", hardwareSpec)
+                addEntry("00_REPORT_SUMMARY.txt", summary)
+                addEntry("01_KERNEL_LAST_KMSG.txt", lastKmsg.ifBlank { "[Tidak ada log last_kmsg / ramoops tersimpan]" })
+                addEntry("02_ANDROID_DROPBOX_INDEX.txt", dropboxIndex.ifBlank { "[Dropbox kosong atau tidak dapat diakses]" })
+                addEntry("02b_ANDROID_CRASHES_AND_ANR.txt", fullCrashDump)
+                addEntry("03_LYNX_DAEMON.log", daemonLog.ifBlank { "[Log daemon lynxd kosong]" })
+                addEntry("04_DMESG_SNAPSHOT.txt", dmesgSnapshot.ifBlank { "[dmesg kosong atau tidak dapat diakses]" })
+                addEntry("05_LOGCAT_RECENT.txt", logcatRecent.ifBlank { "[logcat kosong atau tidak dapat diakses]" })
+                addEntry("06_LYNX_CONFIG_REDACTED.json", configJson.ifBlank { "{}" })
+                addEntry("06b_LYNX_APP_RULES_REDACTED.json", appRulesJson.ifBlank { "{}" })
+                addEntry("07_DEVICE_TELEMETRY.json", hardwareSpec)
+                if (passport != null) {
+                    addEntry("08_DEVICE_PASSPORT_FULL.md", passport.markdown)
+                    addEntry("08b_DEVICE_PASSPORT_FULL.json", passport.json)
+                }
+                addEntry(
+                    "09_COLLECTOR_WARNINGS.txt",
+                    if (warnings.isEmpty()) "[No warnings — all probes completed cleanly]"
+                    else warnings.joinToString("\n")
+                )
             }
 
-            Shell.cmd("chmod 640 '${zipFile.absolutePath}' 2>/dev/null").exec()
-            zipFile.absolutePath
+            // Best-effort mirror to /sdcard/Lynx/Diagnostics/ via root for manual browsing.
+            runCatching {
+                val publicCopy = "/storage/emulated/0/Lynx/Diagnostics/${zipFile.name}"
+                Shell.cmd(
+                    "mkdir -p /storage/emulated/0/Lynx/Diagnostics 2>/dev/null && " +
+                        "cp -f '${zipFile.absolutePath}' '$publicCopy' 2>/dev/null && " +
+                        "chmod 640 '$publicCopy' 2>/dev/null || true"
+                ).exec()
+            }
+            zipFile
         } catch (e: Exception) {
+            android.util.Log.e("LynxDiag", "buildDiagnosticZip failed", e)
             null
         }
     }
+
+    suspend fun generateDiagnosticZip(context: Context): String? =
+        buildDiagnosticZip(context, includeFullDevicePassport = true)?.absolutePath
 
     suspend fun generateQuickSummary(): String = withContext(Dispatchers.IO) {
         try {

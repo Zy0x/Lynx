@@ -74,6 +74,11 @@ object AppLocale {
         }
     }
 
+    fun isEnglish(context: Context): Boolean {
+        val loc = wrap(context).resources.configuration.locales[0] ?: Locale.getDefault()
+        return loc.language.equals("en", ignoreCase = true)
+    }
+
     fun getString(context: Context, @StringRes resourceId: Int, vararg formatArgs: Any): String {
         val resources = wrap(context).resources
         return formatLocalizedString(
