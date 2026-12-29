@@ -47,6 +47,13 @@ enum class ToolsCategory(
         icon = Icons.Default.Terminal,
         accentColor = StaticAccentBlue
     ),
+    MAINTENANCE(
+        id = "maintenance",
+        title = "Pemeliharaan Sistem",
+        subtitle = "Penyimpanan, RAM, Audio & Reset",
+        icon = Icons.Default.Build,
+        accentColor = StaticAccentCyan
+    ),
     MEDIA_CODEC(
         id = "media_codec",
         title = "Akselerasi Video & Codec",

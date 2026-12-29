@@ -890,7 +890,7 @@ data class LynxBenchmarkResult(
     val avgGpuLoadPct: Int = 0,
     val avgBatteryTempC: Float = 0f,
     val avgBatteryWatt: Float = 0f,
-    val activeProfile: String = "extreme",
+    val activeProfile: String = "",
     val timestamp: Long = System.currentTimeMillis()
 )
 

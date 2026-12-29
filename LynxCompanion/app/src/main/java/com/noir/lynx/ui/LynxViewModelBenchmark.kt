@@ -11,19 +11,18 @@ import kotlinx.coroutines.flow.update
     fun LynxViewModel.openBenchmarkDialog(targetPkg: String? = null) {
         viewModelScope.launch {
             val detectedPkg = if (!targetPkg.isNullOrBlank()) targetPkg else {
-                val topApp = LynxRepository.getTopAppPackage()
-                if (topApp.isNotBlank() && !topApp.contains("com.noir.lynx") && !topApp.contains("launcher")) {
-                    topApp
-                } else {
-                    "com.HoYoverse.hkrpgoversea"
-                }
+                LynxRepository.getTopAppPackage()
             }
-            val appName = try {
-                val pm = com.noir.lynx.LynxApp.instance.packageManager
-                val ai = pm.getApplicationInfo(detectedPkg, 0)
-                pm.getApplicationLabel(ai).toString()
-            } catch (_: Exception) {
-                detectedPkg.substringAfterLast('.')
+            val appName = if (detectedPkg.isNotBlank()) {
+                try {
+                    val pm = com.noir.lynx.LynxApp.instance.packageManager
+                    val ai = pm.getApplicationInfo(detectedPkg, 0)
+                    pm.getApplicationLabel(ai).toString()
+                } catch (_: Exception) {
+                    detectedPkg.substringAfterLast('.')
+                }
+            } else {
+                ""
             }
 
             _uiState.update {

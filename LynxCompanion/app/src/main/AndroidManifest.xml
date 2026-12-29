@@ -116,6 +116,16 @@
         </service>
 
         <service
+            android:name=".service.LynxBenchmarkService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Read-only frame pacing, process, crash, dmesg, and shader cache recorder for benchmarks" />
+        </service>
+
+        <service
             android:name=".service.LynxProfileTileService"
             android:exported="true"
             android:label="@string/tile_profile_label"

@@ -8318,6 +8318,10 @@
     <string name="tools_hub_val_backups">%1$d backups</string>
     <string name="tools_hub_val_empty">Empty</string>
     <string name="tools_hub_val_crashes">%1$d crashes</string>
+    <string name="tools_hub_maint_title">System maintenance</string>
+    <string name="tools_hub_maint_sub">Storage, RAM, audio &amp; reset</string>
+    <string name="tools_hub_val_ready">Ready</string>
+    <string name="tools_hub_val_busy">Busy</string>
     <string name="bat_lab_notif_channel">Battery Lab Recording</string>
     <string name="bat_lab_notif_title">Lynx · Recording charging</string>
     <string name="bat_lab_notif_screen_off">Stays active with screen off</string>

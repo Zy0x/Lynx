@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Movie
@@ -74,7 +75,9 @@ import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.feature.battery.lab.BatteryLabSessionManager
 import com.noir.lynx.feature.battery.ui.lab.BatteryLabSubscreen
+import com.noir.lynx.feature.benchmark.BenchmarkSessionManager
 import com.noir.lynx.feature.benchmark.ui.BenchmarkLabSubscreen
+import com.noir.lynx.feature.benchmark.ui.SystemMaintenanceSubscreen
 import com.noir.lynx.feature.flasher.ui.FlasherSubscreen
 import com.noir.lynx.feature.navigation.model.ToolsCategory
 import com.noir.lynx.feature.settings.ui.SettingsGroupCard
@@ -105,9 +108,12 @@ fun ToolsTabContent(
     val sem = LocalLynxSemanticColors.current
     val isTonalIcons = uiState.iconStyle == "tonal"
     val batSessionState by BatteryLabSessionManager.sessionState.collectAsState()
+    val benchLiveState by BenchmarkSessionManager.liveState.collectAsState()
+    val benchSavedSessions by BenchmarkSessionManager.savedSessions.collectAsState()
 
     LaunchedEffect(Unit) {
         BatteryLabSessionManager.loadSessions(context)
+        BenchmarkSessionManager.loadSessions(context)
     }
 
     LaunchedEffect(selectedCategory) {
@@ -175,7 +181,8 @@ fun ToolsTabContent(
                     val health = uiState.batteryHealthStats
                     val crashCount = uiState.diagnosticHubState.androidCrashes.incidents.size
                     val isPanic = uiState.diagnosticHubState.kernelPanic.isAbnormalReboot
-                    val totalBenchSessions = uiState.savedLabSessions.size
+                    val totalBenchSessions = benchSavedSessions.size + uiState.savedLabSessions.size
+                    val isFrameRec = benchLiveState.isRunning || uiState.isLabRecording
 
                     // Contextual live banners
                     if (batSessionState.isRunning) {
@@ -193,7 +200,7 @@ fun ToolsTabContent(
                         }
                     }
 
-                    if (uiState.isLabRecording) {
+                    if (isFrameRec) {
                         item(key = "banner_frame_rec") {
                             ToolsContextBanner(
                                 title = stringResource(R.string.tools_hub_rec_frame_title),
@@ -275,14 +282,14 @@ fun ToolsTabContent(
                                 title = stringResource(R.string.tools_hub_bench_title),
                                 subtitle = stringResource(R.string.tools_hub_bench_sub),
                                 icon = Icons.Rounded.ShowChart,
-                                trailingText = if (uiState.isLabRecording) {
+                                trailingText = if (isFrameRec) {
                                     stringResource(R.string.tools_hub_val_recording)
                                 } else {
                                     stringResource(R.string.tools_hub_val_sessions, totalBenchSessions)
                                 },
-                                trailingColor = if (uiState.isLabRecording) cs.error else cs.onSurfaceVariant,
+                                trailingColor = if (isFrameRec) cs.error else cs.onSurfaceVariant,
                                 isTonal = isTonalIcons,
-                                tone = if (uiState.isLabRecording) ToolsIconTone.ERR else ToolsIconTone.NORMAL,
+                                tone = if (isFrameRec) ToolsIconTone.ERR else ToolsIconTone.NORMAL,
                                 onClick = { onSelectedCategoryChange(ToolsCategory.BENCHMARK.id) }
                             )
                         }
@@ -332,6 +339,21 @@ fun ToolsTabContent(
                                 tone = logTone,
                                 onClick = { onSelectedCategoryChange(ToolsCategory.LOG_CENTER.id) }
                             )
+                            SettingsInsetDivider(startPadding = dividerPad)
+                            ToolsHubRow(
+                                title = stringResource(R.string.tools_hub_maint_title),
+                                subtitle = stringResource(R.string.tools_hub_maint_sub),
+                                icon = Icons.Rounded.Build,
+                                trailingText = if (uiState.isMaintenanceExecuting) {
+                                    stringResource(R.string.tools_hub_val_busy)
+                                } else {
+                                    stringResource(R.string.tools_hub_val_ready)
+                                },
+                                trailingColor = cs.onSurfaceVariant,
+                                isTonal = isTonalIcons,
+                                tone = ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.MAINTENANCE.id) }
+                            )
                         }
                     }
 
@@ -365,6 +387,18 @@ fun ToolsTabContent(
                 viewModel = viewModel,
                 onBack = { onSelectedCategoryChange(null) },
                 onNavigateToTuningBattery = { onNavigateToTuning("charging") }
+            )
+        } else if (currentCategory == ToolsCategory.BENCHMARK.id) {
+            BenchmarkLabSubscreen(
+                uiState = uiState,
+                viewModel = viewModel,
+                onBack = { onSelectedCategoryChange(null) },
+                onNavigateToMaintenance = { onSelectedCategoryChange(ToolsCategory.MAINTENANCE.id) }
+            )
+        } else if (currentCategory == ToolsCategory.MAINTENANCE.id) {
+            SystemMaintenanceSubscreen(
+                viewModel = viewModel,
+                onBack = { onSelectedCategoryChange(null) }
             )
         } else if (currentCategory == ToolsCategory.LOG_CENTER.id) {
             com.noir.lynx.feature.system.ui.LogDiagnosticsSubscreen(

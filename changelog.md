@@ -1,3 +1,19 @@
+# Lynx [Benchmark Lab Overhaul, Zero-Miss Recorder & Dedicated System Maintenance] 7.0.0-RC648 / Companion v3.4.252
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.252` (`versionCode: 20261698`)
+
+### Perbaikan & Fitur Baru
+- **Lab benchmark & frame (`BenchmarkLabSubscreen`, `LynxBenchmarkService`, `BenchmarkSessionManager`, `LynxBenchmarkRepository`)**:
+  - Tata letak baru 2 tab (`Uji frame` & `Riwayat`) yang senada dengan **Pengaturan** dan **Lab baterai**, lengkap dengan header tersemat, panduan cepat `?`, serta kamus singkat pada 4 metrik utama.
+  - Satu kartu uji terpadu untuk **Durasi otomatis** (`10–120 dtk`) dan **Rekam bebas** yang tetap aktif saat berpindah ke game atau layar mati melalui notifikasi langsung dengan tombol **Berhenti**.
+  - Perekaman dua lapis hemat sumber daya: memantau frame, siklus proses & RAM, perubahan *dmesg*, deteksi *crash*/ANR/*tombstone* baru, dan perbandingan cache shader/blob sebelum vs sesudah sesi.
+  - Pemilih aplikasi target kini murni membaca daftar aplikasi terpasang di perangkat (filter **Semua | Game**, pencarian, input paket kustom, dan **Deteksi otomatis** tanpa target game bawaan).
+  - Memperbaiki perhitungan histogram frame *SurfaceFlinger* agar rata-rata FPS, *1% low*, *0.1% low*, dan persentase *jank* akurat sesuai bobot aslinya.
+  - Riwayat pengujian terpadu tanpa pemotongan daftar, pill perbandingan otomatis antar sesi, serta ekspor laporan lengkap `.zip` (10 berkas) dan salin teks.
+- **Pemeliharaan sistem (`SystemMaintenanceSubscreen`, `ToolsCategory.MAINTENANCE`, `ToolsTabContent`)**:
+  - Dipisahkan dari **Lab benchmark & frame** menjadi halaman sendiri di grup **Sistem & pemeliharaan** pada tab **Alat**.
+  - Menampilkan ringkasan sumber daya langsung (`RAM bebas`, `Swap`, `/data`), status sibuk per tombol, waktu terakhir dijalankan, serta dialog konfirmasi aman untuk aksi sensitif (sambil tetap menjaga cache shader vendor).
+
 # Lynx [Battery Lab Live Ticker, Sparkline, Dmesg Filter & Micro-Ohm Normalization] 7.0.0-RC648 / Companion v3.4.251
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.251` (`versionCode: 20261697`)
