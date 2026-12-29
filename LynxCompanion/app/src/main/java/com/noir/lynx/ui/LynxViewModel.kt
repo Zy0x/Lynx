@@ -110,6 +110,9 @@ class LynxViewModel : ViewModel() {
         val savedMode = prefs.getString("theme_mode", "system")?.lowercase()?.takeIf {
             it in setOf("system", "light", "dark")
         } ?: "system"
+        val savedIconStyle = prefs.getString("icon_style", "neutral")?.lowercase()?.takeIf {
+            it in setOf("neutral", "tonal")
+        } ?: "neutral"
         val savedSeed = prefs.getString("custom_seed_hex", "#0061A4")
             ?.let { com.noir.lynx.designsystem.theme.normalizeSeedHex(it) }
             ?: "#0061A4"
@@ -122,6 +125,7 @@ class LynxViewModel : ViewModel() {
             it.copy(
                 selectedAccent = resolvedAccent,
                 themeMode = savedMode,
+                iconStyle = savedIconStyle,
                 customSeedHex = savedSeed
             )
         }

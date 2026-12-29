@@ -56,27 +56,28 @@ import com.noir.lynx.R
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 
 @Composable
-internal fun settingsSheetCardColor(): Color {
+fun settingsSheetCardColor(): Color {
     val isDark = LocalLynxThemeDark.current
     val cs = MaterialTheme.colorScheme
     return if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
 }
 
 @Composable
-internal fun settingsControlTrackColor(): Color {
+fun settingsControlTrackColor(): Color {
     val isDark = LocalLynxThemeDark.current
     val cs = MaterialTheme.colorScheme
     return if (isDark) cs.surfaceContainerHigh else cs.surfaceContainer
 }
 
 @Composable
-internal fun SettingsGroupLabel(
+fun SettingsGroupLabel(
     text: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    color: Color? = null
 ) {
     Text(
         text = text,
-        color = MaterialTheme.colorScheme.primary,
+        color = color ?: MaterialTheme.colorScheme.primary,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.25.sp,
@@ -87,7 +88,7 @@ internal fun SettingsGroupLabel(
 }
 
 @Composable
-internal fun SettingsGroupCard(
+fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -108,16 +109,16 @@ internal fun SettingsGroupCard(
 }
 
 @Composable
-internal fun SettingsInsetDivider(fullWidth: Boolean = false) {
+fun SettingsInsetDivider(fullWidth: Boolean = false, startPadding: androidx.compose.ui.unit.Dp = 54.dp) {
     HorizontalDivider(
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
         thickness = 0.6.dp,
-        modifier = Modifier.padding(start = if (fullWidth) 0.dp else 54.dp, end = 0.dp)
+        modifier = Modifier.padding(start = if (fullWidth) 0.dp else startPadding, end = 0.dp)
     )
 }
 
 @Composable
-internal fun SettingsNavRow(
+fun SettingsNavRow(
     title: String,
     icon: ImageVector,
     onClick: () -> Unit,

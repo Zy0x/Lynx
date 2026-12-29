@@ -106,6 +106,16 @@
         </service>
 
         <service
+            android:name=".service.LynxBatteryLabService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Read-only charging telemetry session recorder that stays active when screen is off" />
+        </service>
+
+        <service
             android:name=".service.LynxProfileTileService"
             android:exported="true"
             android:label="@string/tile_profile_label"

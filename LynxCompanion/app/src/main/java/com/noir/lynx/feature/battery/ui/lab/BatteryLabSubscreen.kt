@@ -1,19 +1,80 @@
 package com.noir.lynx.feature.battery.ui.lab
 
-import androidx.compose.animation.core.*
+import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,1591 +82,299 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import com.noir.lynx.core.locale.LynxText as Text
-import com.noir.lynx.core.locale.localizeUiText
-import com.noir.lynx.core.locale.localizedUiText
+import com.noir.lynx.R
+import com.noir.lynx.core.locale.AppLocale
+import com.noir.lynx.data.BatteryDetails
+import com.noir.lynx.data.ChargingConfig
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.data.WakelockItem
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
-import com.noir.lynx.designsystem.controls.LynxSwitch
-import com.noir.lynx.designsystem.theme.*
+import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
+import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
+import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
+import com.noir.lynx.feature.battery.lab.BatteryLabEvent
 import com.noir.lynx.feature.battery.lab.BatteryLabSessionManager
-import com.noir.lynx.feature.battery.lab.BatteryLabSessionState
+import com.noir.lynx.feature.battery.lab.BatteryMinuteBucket
 import com.noir.lynx.feature.battery.lab.SavedBatteryLabSession
 import com.noir.lynx.feature.battery.ui.ChargingSparklineWaveform
-import com.noir.lynx.ui.*
-import java.util.Locale
+import com.noir.lynx.feature.settings.ui.SettingsGroupCard
+import com.noir.lynx.feature.settings.ui.SettingsGroupLabel
+import com.noir.lynx.feature.settings.ui.SettingsInsetDivider
+import com.noir.lynx.feature.settings.ui.SettingsNavRow
+import com.noir.lynx.feature.settings.ui.settingsControlTrackColor
+import com.noir.lynx.feature.settings.ui.settingsSheetCardColor
+import com.noir.lynx.service.LynxBatteryLabService
+import com.noir.lynx.ui.LynxViewModel
+import com.noir.lynx.ui.refreshWakelocks
+import com.noir.lynx.ui.toggleAggressiveDoze
+import com.noir.lynx.ui.toggleWakelockBlocked
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.abs
+
+private data class WlHumanInfo(
+    val title: String,
+    val role: String,
+    val impact: String,
+    val risky: Boolean
+)
+
+private fun describeWakelock(name: String, en: Boolean): WlHumanInfo {
+    val low = name.lowercase(Locale.ROOT)
+    return when {
+        low.contains("qcom_rx") || (low.contains("rx") && low.contains("wake")) -> WlHumanInfo(
+            if (en) "Mobile & network data" else "Penerimaan data / jaringan",
+            if (en) "Briefly wakes the phone for incoming data packets (chat, email, alerts)." else "Membangunkan HP sebentar saat ada paket data masuk (chat, email, notifikasi).",
+            if (en) "Incoming messages may arrive delayed while the screen stays off." else "Notifikasi pesan bisa masuk terlambat saat layar lama mati.",
+            true
+        )
+        low.contains("alarmtimer") || low.contains("alarm") -> WlHumanInfo(
+            if (en) "System alarms & timers" else "Alarm & pengingat sistem",
+            if (en) "Keeps morning alarms, calendar reminders, and scheduled tasks on time." else "Menjaga jadwal alarm pagi, pengingat kalender, dan tugas berkala.",
+            if (en) "Alarms or reminders may ring late or be skipped." else "Alarm atau pengingat bisa berbunyi terlambat atau terlewat.",
+            true
+        )
+        low.contains("powermanagerservice") -> WlHumanInfo(
+            if (en) "Android power manager" else "Manajemen daya Android",
+            if (en) "Core Android wakelock coordinating active apps and services." else "Wakelock utama Android yang mengatur banyak aplikasi sekaligus.",
+            if (en) "Best left normal so core services remain stable." else "Sebaiknya dibiarkan normal agar layanan inti tidak terganggu.",
+            true
+        )
+        low.contains("wlan") || low.contains("wifi") -> WlHumanInfo(
+            if (en) "Wi-Fi wake-on-packet" else "Bangun lewat Wi-Fi",
+            if (en) "Listens for incoming Wi-Fi events (calls, chat, sync) during sleep." else "Menerima sinyal Wi-Fi (panggilan, chat, sync) saat HP tidur.",
+            if (en) "Wi-Fi alerts or calls may be delayed while the screen is off." else "Notifikasi atau panggilan Wi-Fi bisa tertunda saat layar mati.",
+            true
+        )
+        low.contains("bluetooth") || low.contains("hal_bt") -> WlHumanInfo(
+            if (en) "Bluetooth service" else "Layanan Bluetooth",
+            if (en) "Maintains links to watches, earbuds, or other Bluetooth devices." else "Menjaga koneksi smartwatch, TWS, atau perangkat Bluetooth lain.",
+            if (en) "Usually safe if you don't use Bluetooth accessories while sleeping." else "Relatif aman bila tidak memakai aksesori Bluetooth saat tidur.",
+            false
+        )
+        low.contains("netlink") -> WlHumanInfo(
+            if (en) "Internal network link" else "Koneksi jaringan internal",
+            if (en) "Brief status messages between Android's internal network modules." else "Komunikasi singkat antar modul jaringan di dalam sistem Android.",
+            if (en) "Generally safe to test unless using network monitoring apps." else "Umumnya aman dicoba bila tidak dipakai aplikasi pemantau jaringan.",
+            false
+        )
+        else -> WlHumanInfo(
+            name,
+            if (en) "Briefly keeps the phone awake in the background." else "Menahan HP tetap terjaga sejenak di latar belakang.",
+            if (en) "If notifications or sync act up, switch back to Normal." else "Bila muncul kendala notifikasi atau koneksi, kembalikan ke Normal.",
+            low.contains("rx") || low.contains("timer") || low.contains("modem") || low.contains("ril")
+        )
+    }
+}
+
+private fun fmtMsHuman(ms: Long, en: Boolean): String {
+    if (ms < 1000L) return if (en) "< 1s" else "< 1 dtk"
+    val sec = (ms / 1000L).coerceAtLeast(1L)
+    if (sec < 60L) return if (en) "${sec}s" else "$sec dtk"
+    val m = sec / 60L
+    val s = sec % 60L
+    return if (en) "${m}m${if (s > 0) " ${s}s" else ""}" else "$m mnt${if (s > 0) " $s dtk" else ""}"
+}
+
+private fun fmtMah(v: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("id-ID")).format(v)
+
+private sealed interface BatSheet {
+    data object Guide : BatSheet
+    data class Metric(val key: String) : BatSheet
+    data object Stages : BatSheet
+    data object Milestones : BatSheet
+    data object TuningInfo : BatSheet
+    data class Events(val list: List<BatteryLabEvent>, val subtitle: String) : BatSheet
+    data class Wakelock(val item: WakelockItem) : BatSheet
+    data class SessionDetail(val session: SavedBatteryLabSession) : BatSheet
+    data class SessionReport(val session: SavedBatteryLabSession) : BatSheet
+}
 
 /**
- * BatteryLabSubscreen — Studio Lab Baterai & Daya Terpadu.
- * Menyajikan telemetri pengisian daya real-time, audit kapasitas fisik,
- * manajemen deep sleep, dan riwayat sesi pengujian.
+ * BatteryLabSubscreen — Human-first 2-tab Battery & Power Lab matching Settings v3.4.249.
+ * Zero checkmark slop, zero hardcoded IC names, zero fake 1000 mAh fallbacks.
+ * Recording runs independently inside LynxBatteryLabService so screen-off & app-close never drop data.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BatteryLabSubscreen(
     uiState: LynxUiState,
     viewModel: LynxViewModel,
-    onNavigateToTuningBattery: () -> Unit = {},
-    modifier: Modifier = Modifier
+    onBack: () -> Unit,
+    onNavigateToTuningBattery: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val snackbarHostState = LocalLynxSnackbar.current
+    val cs = MaterialTheme.colorScheme
+    val isDark = LocalLynxThemeDark.current
+    val sem = LocalLynxSemanticColors.current
+    val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val en = AppLocale.isEnglish(context)
+    fun L(id: String, enTxt: String) = if (en) enTxt else id
+
     val sessionState by BatteryLabSessionManager.sessionState.collectAsState()
     val savedSessions by BatteryLabSessionManager.savedSessions.collectAsState()
     val details = uiState.batteryDetails
     val health = uiState.batteryHealthStats
+    val chgCfg: ChargingConfig = uiState.state.charging
 
-    var inspectedSession by remember { mutableStateOf<SavedBatteryLabSession?>(null) }
-    var showClearAllConfirm by remember { mutableStateOf(false) }
+    var activeTab by rememberSaveable { mutableIntStateOf(0) }
+    var chartMode by rememberSaveable { mutableStateOf("live") } // live | watt | temp
+    var chartView by rememberSaveable { mutableStateOf("summary") } // summary | scroll
+    var selMinIdx by remember { mutableStateOf<Int?>(null) }
+    var wlExpanded by rememberSaveable { mutableStateOf(false) }
+    var pipeTech by remember { mutableStateOf(false) }
+    var activeSheet by remember { mutableStateOf<BatSheet?>(null) }
     var sessionToDelete by remember { mutableStateOf<SavedBatteryLabSession?>(null) }
+    var showClearAll by remember { mutableStateOf(false) }
+    var isExportingZip by remember { mutableStateOf(false) }
+    var displayElapsedSec by remember { mutableStateOf(sessionState.elapsedSeconds) }
 
     LaunchedEffect(Unit) {
         BatteryLabSessionManager.loadSessions(context)
     }
 
-    LaunchedEffect(details?.currentMa, details?.voltageMv, details?.level, details?.tempC) {
-        if (sessionState.isRunning) {
-            BatteryLabSessionManager.updateTelemetry(context, details, health)
+    LaunchedEffect(sessionState.isRunning, sessionState.startTimestampMs, sessionState.elapsedSeconds) {
+        if (!sessionState.isRunning || sessionState.startTimestampMs <= 0L) {
+            displayElapsedSec = sessionState.elapsedSeconds
+        } else {
+            while (true) {
+                displayElapsedSec = ((System.currentTimeMillis() - sessionState.startTimestampMs) / 1000L).coerceAtLeast(0L)
+                kotlinx.coroutines.delay(1000L)
+            }
         }
+    }
+
+    val isCharging = details?.isCharging == true || (details?.currentMa ?: 0) > 50
+    val curLevel = details?.level ?: 0
+    val curVolt = details?.voltageMv ?: 0
+    val curMa = details?.currentMa ?: 0
+    val curTemp = details?.tempC ?: 0f
+    val liveWatt = BatteryLabSessionManager.computeWatt(details, curVolt, curMa)
+    val tempHigh = curTemp >= 43f
+    val tempWarm = curTemp in 39f..42.99f
+    val isLoading = details == null
+
+    val statusLine = when {
+        isLoading -> L("Membaca sensor baterai...", "Reading battery sensors...")
+        tempHigh -> L("Suhu cukup tinggi — hindari main game atau lepas casing tebal.", "Temp is high — pause gaming or remove thick cases.")
+        isCharging -> L("Pengisian normal, suhu aman.", "Charging normally, temp is safe.")
+        else -> L("Baterai sedang dipakai. Colokkan charger untuk menguji kecepatan.", "On battery power. Plug in a charger to test speed.")
+    }
+
+    val activeStageTitle = BatteryLabSessionManager.resolveStageName(curLevel, curMa, details?.isPlugged == true)
+    val limitSummary = run {
+        val mode = when {
+            chgCfg.bypassEnabled -> L("Mode bypass", "Bypass mode")
+            chgCfg.extremeChargingEnabled -> L("Mode ekstrem", "Extreme mode")
+            else -> L("Mode otomatis", "Auto mode")
+        }
+        L("Aktif: Batas ${chgCfg.maxBatteryPercent}% · $mode", "Active: ${chgCfg.maxBatteryPercent}% limit · $mode")
     }
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(if (isDark) Color.Transparent else cs.surfaceContainerHigh)
+            .statusBarsPadding()
     ) {
-        // ── 1. Studio Pengujian Pengisian Daya & Stopwatch ─────────────────
-        LiveChargingSessionCard(
-            sessionState = sessionState,
-            uiState = uiState,
-            onStart = { BatteryLabSessionManager.startSession(details, health) },
-            onStop = { BatteryLabSessionManager.stopSession(context, details, health) },
-            onReset = { BatteryLabSessionManager.resetSession() }
-        )
-
-        // ── 2. Audit Kapasitas & Kesehatan Sel Baterai ─────────────────────
-        BatteryTrueCapacityAuditCard(
-            uiState = uiState
-        )
-
-        // ── 3. Audit Efisiensi Siaga & Deep Sleep ──────────────────────────
-        BatteryDeepSleepStandbyCard(
-            uiState = uiState,
-            viewModel = viewModel
-        )
-
-        // ── 4. Alur Regulasi Tahapan Pengisian ─────────────────────────────
-        IntelligentChargingPipelineCard(
-            sessionState = sessionState,
-            uiState = uiState
-        )
-
-        // ── 5. Milestone Capaian Pengisian ─────────────────────────────────
-        if (sessionState.milestones.isNotEmpty()) {
-            ChargingMilestonesCard(sessionState = sessionState)
-        }
-
-        // ── 6. Riwayat Arsip Sesi Pengujian ────────────────────────────────
-        SavedSessionsHistoryCard(
-            savedSessions = savedSessions,
-            onInspect = { inspectedSession = it },
-            onDelete = { sessionToDelete = it },
-            onClearAll = { showClearAllConfirm = true }
-        )
-
-        // ── 7. Ekspor Laporan Telemetri ────────────────────────────────────
-        ChargingExportReportCard(
-            onExport = {
-                val ok = BatteryLabSessionManager.exportReportToClipboard(context, health, details)
-                if (ok) {
-                    scope.launch {
-                        snackbarHostState?.showSnackbar(localizeUiText(context, "Laporan telemetri baterai disalin ke papan klip"))
-                    }
-                }
-            }
-        )
-
-        // ── 8. Navigasi Cepat ke Tab Tuning ────────────────────────────────
-        NonRedundantTuningLinkCard(
-            onNavigate = onNavigateToTuningBattery
-        )
-
-        Spacer(Modifier.height(8.dp))
-    }
-
-    // ── Dialog Detail Inspeksi Sesi ─────────────────────────────────────────
-    if (inspectedSession != null) {
-        BatterySessionDetailDialog(
-            session = inspectedSession!!,
-            health = health,
-            onDismiss = { inspectedSession = null },
-            onExport = {
-                val ok = BatteryLabSessionManager.exportSavedSessionReport(context, inspectedSession!!, health)
-                if (ok) {
-                    scope.launch {
-                        snackbarHostState?.showSnackbar(localizeUiText(context, "Laporan sesi #${inspectedSession!!.sessionNumber} disalin ke papan klip"))
-                    }
-                }
-            }
-        )
-    }
-
-    // ── Dialog Konfirmasi Pembersihan Riwayat ──────────────────────────────
-    if (showClearAllConfirm) {
-        LynxConfirmDialog(
-            title = "Bersihkan Seluruh Riwayat?",
-            message = "Semua catatan pengujian baterai (${savedSessions.size} sesi) akan dihapus permanen.",
-            confirmLabel = "Bersihkan",
-            isDestructive = true,
-            icon = Icons.Default.DeleteSweep,
-            onConfirm = {
-                BatteryLabSessionManager.clearAllSessions(context)
-                showClearAllConfirm = false
-            },
-            onDismiss = { showClearAllConfirm = false }
-        )
-    }
-
-    // ── Dialog Konfirmasi Hapus Sesi Tunggal ───────────────────────────────
-    if (sessionToDelete != null) {
-        val s = sessionToDelete!!
-        LynxConfirmDialog(
-            title = "Hapus Sesi #${s.sessionNumber}?",
-            message = "Catatan sesi #${s.sessionNumber} (${s.dateFormatted}, ${s.startLevel}% → ${s.endLevel}%) akan dihapus permanen.",
-            confirmLabel = "Hapus",
-            isDestructive = true,
-            icon = Icons.Default.DeleteOutline,
-            onConfirm = {
-                BatteryLabSessionManager.deleteSession(context, s.id)
-                sessionToDelete = null
-            },
-            onDismiss = { sessionToDelete = null }
-        )
-    }
-}
-
-// ============================================================================
-// 1. Live Charging Session Card with Waveform Sparkline
-// ============================================================================
-@Composable
-private fun LiveChargingSessionCard(
-    sessionState: BatteryLabSessionState,
-    uiState: LynxUiState,
-    onStart: () -> Unit,
-    onStop: () -> Unit,
-    onReset: () -> Unit
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val details = uiState.batteryDetails
-    val isRunning = sessionState.isRunning
-    val isCharging = details?.isCharging == true || (details?.currentMa ?: 0) > 0
-    val curVolt = details?.voltageMv ?: 0
-    val curMa = details?.currentMa ?: 0
-    val tempC = details?.tempC ?: 0f
-    val liveWatt = if ((details?.chargerWatt ?: 0f) > 0f) details!!.chargerWatt else ((curVolt * curMa) / 1_000_000f)
-    val haptic = LocalHapticFeedback.current
-
-    val infiniteTransition = rememberInfiniteTransition(label = "charging_dot_pulse")
-    val dotAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "charging_dot_alpha"
-    )
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.8.dp, if (isRunning) SemanticSafe.copy(alpha = 0.5f) else BorderSubtle),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isRunning) SemanticSafe.copy(alpha = 0.14f) else BgElevated)
-                            .border(
-                                BorderStroke(0.8.dp, if (isRunning) SemanticSafe.copy(alpha = 0.45f) else BorderSubtle),
-                                RoundedCornerShape(12.dp)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isCharging) Icons.Default.Bolt else Icons.Default.BatteryChargingFull,
-                            contentDescription = null,
-                            tint = if (isRunning) SemanticSafe else primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "STUDIO PENGUJIAN PENGISIAN",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isRunning) SemanticSafe else TextSecondary,
-                            letterSpacing = 0.5.sp
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isRunning) SemanticSafe.copy(alpha = dotAlpha)
-                                        else TextSecondary.copy(alpha = 0.4f)
-                                    )
-                            )
-                            Text(
-                                text = if (isRunning) "Merekam Alur Daya Real-time" else "Siaga Pengujian Lab",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = if (isCharging) SemanticSafe.copy(alpha = 0.14f) else BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, if (isCharging) SemanticSafe.copy(alpha = 0.4f) else BorderSubtle)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (isCharging) {
-                            Icon(Icons.Default.Bolt, null, tint = SemanticSafe, modifier = Modifier.size(12.dp))
-                        }
-                        Text(
-                            text = if (isCharging) "PENGISIAN" else "KONSUMSI",
-                            color = if (isCharging) SemanticSafe else TextSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-
-            // Stopwatch Banner Utama
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = BgSurfaceLowest,
-                border = BorderStroke(0.8.dp, if (isRunning) SemanticSafe.copy(alpha = 0.35f) else BorderSubtle),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp, horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "DURASI PENGUJIAN AKTIF",
-                        color = TextTertiary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = BatteryLabSessionManager.formatDuration(sessionState.elapsedSeconds),
-                        color = if (isRunning) SemanticSafe else TextPrimary,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 2.sp
-                    )
-
-                    if (sessionState.startLevel > 0) {
-                        Spacer(Modifier.height(4.dp))
-                        val delta = sessionState.currentLevel - sessionState.startLevel
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.6.dp, BorderSubtle)
-                        ) {
-                            Text(
-                                text = "Progres: ${sessionState.startLevel}% → ${sessionState.currentLevel}% (${if (delta >= 0) "+$delta" else "$delta"}%)",
-                                color = primary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Grafik Gelombang Arus Real-Time
-            val currentSamples = details?.currentHistorySamples ?: emptyList()
-            if (currentSamples.isNotEmpty()) {
-                ChargingSparklineWaveform(
-                    samples = currentSamples,
-                    currentMa = curMa,
-                    accentColor = if (isCharging) SemanticSafe else primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            // Grid Metrik 2x2
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                MetricMiniTile(
-                    title = "Daya Baterai",
-                    value = "${String.format(Locale.US, "%.1f", liveWatt.coerceAtLeast(0f))} W",
-                    subtitle = if (sessionState.peakWatt > 0f) "Puncak: ${String.format(Locale.US, "%.1f", sessionState.peakWatt)} W" else "Daya Pengisian",
-                    accent = primary,
-                    icon = Icons.Default.Bolt,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricMiniTile(
-                    title = if (isCharging) "Arus Masuk" else "Arus Keluar",
-                    value = "${if (curMa > 0) "+$curMa" else "$curMa"} mA",
-                    subtitle = if (sessionState.peakCurrentMa > 0) "Puncak: ${sessionState.peakCurrentMa} mA" else if (isCharging) "Arus Sel" else "Beban Standby",
-                    accent = TextPrimary,
-                    icon = Icons.Default.Speed,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                MetricMiniTile(
-                    title = "Tegangan Sel",
-                    value = "${String.format(Locale.US, "%.2f", curVolt / 1000f)} V",
-                    subtitle = "Tegangan Kerja",
-                    accent = TextPrimary,
-                    icon = Icons.Default.FlashOn,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricMiniTile(
-                    title = "Suhu & Energi",
-                    value = "${String.format(Locale.US, "%.1f", tempC)}°C",
-                    subtitle = "Energi: +${sessionState.absorbedMah} mAh",
-                    accent = when {
-                        tempC >= 43f -> SemanticDanger
-                        tempC >= 39f -> SemanticWarn
-                        else -> TextPrimary
-                    },
-                    icon = Icons.Default.Thermostat,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Tombol Aksi Utama
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (!isRunning) {
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onStart()
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 50.dp)
-                    ) {
-                        Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Mulai Sesi Uji Lab", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    if (sessionState.elapsedSeconds > 0) {
-                        OutlinedButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onReset()
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(0.8.dp, BorderGlass),
-                            colors = ButtonDefaults.outlinedButtonColors(containerColor = BgElevated),
-                            modifier = Modifier
-                                .heightIn(min = 50.dp)
-                                .defaultMinSize(minWidth = 50.dp)
-                        ) {
-                            Icon(Icons.Default.Refresh, localizedUiText("Reset"), tint = TextSecondary, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                } else {
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onStop()
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SemanticDanger,
-                            contentColor = LocalLynxSemanticColors.current.onDanger
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 50.dp)
-                    ) {
-                        Icon(Icons.Default.Stop, null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Hentikan & Catat Sesi", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            sessionState.lastCompletedSessionSummary?.let { summary ->
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.CheckCircle, null, tint = SemanticSafe, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = summary,
-                            color = TextPrimary,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ============================================================================
-// 2. True Battery Capacity & Label Audit Card
-// ============================================================================
-@Composable
-private fun BatteryTrueCapacityAuditCard(
-    uiState: LynxUiState
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val health = uiState.batteryHealthStats
-    val details = uiState.batteryDetails
-
-    val hasDesign = health.designedCapacityMah > 0
-    val hasMeasuredActual = health.actualCapacityMah > 0
-    val designMah = health.designedCapacityMah
-    val actualMah = health.actualCapacityMah
-    val healthPct = if (hasDesign && hasMeasuredActual) {
-        ((actualMah.toFloat() / designMah.toFloat()) * 100f).toInt().coerceIn(1, 100)
-    } else 0
-    val isPartial = !hasMeasuredActual || !hasDesign
-    val isDegraded = !isPartial && healthPct < 80
-    val statusColor = when {
-        isPartial -> primary
-        isDegraded -> SemanticWarn
-        else -> SemanticSafe
-    }
-    val badgeLabel = when {
-        isPartial -> "PARSIAL"
-        isDegraded -> "ADAPTIF"
-        else -> "PRIMA"
-    }
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.8.dp, if (isDegraded) SemanticWarn.copy(alpha = 0.4f) else BorderSubtle),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(statusColor.copy(alpha = 0.14f))
-                            .border(
-                                BorderStroke(0.8.dp, statusColor.copy(alpha = 0.38f)),
-                                RoundedCornerShape(12.dp)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isDegraded) Icons.Default.ShieldMoon else Icons.Default.VerifiedUser,
-                            contentDescription = null,
-                            tint = statusColor,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "KESEHATAN & KAPASITAS SEL",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary,
-                            letterSpacing = 0.5.sp
-                        )
-                        Text(
-                            text = "Audit Fuel Gauge Kernel",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = statusColor.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, statusColor.copy(alpha = 0.4f))
-                ) {
-                    Text(
-                        text = badgeLabel,
-                        color = statusColor,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = BgSurfaceLowest,
-                border = BorderStroke(0.8.dp, BorderSubtle),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(statusColor)
-                            )
-                            Text(
-                                text = when {
-                                    isPartial -> "Pembacaan Fuel Gauge Terbatas"
-                                    healthPct >= 90 -> "Kondisi Baterai Sangat Prima"
-                                    healthPct >= 80 -> "Kondisi Baterai Sehat Normal"
-                                    else -> "Kapasitas Sel Beroperasi Adaptif"
-                                },
-                                color = statusColor,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = if (isPartial) {
-                                "Kernel hanya mengekspor sebagian node fuel gauge"
-                            } else {
-                                "Integritas $healthPct% • Proteksi Suhu & Arus Aktif"
-                            },
-                            color = TextSecondary,
-                            fontSize = 11.5.sp
-                        )
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = BgElevated,
-                        border = BorderStroke(0.8.dp, BorderSubtle)
-                    ) {
-                        Text(
-                            text = "${details?.level ?: 0}%",
-                            color = primary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("Kapasitas Desain", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            if (hasDesign) "$designMah mAh" else "Tidak terbaca",
-                            color = TextPrimary,
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text("Standar pabrik / OEM", color = TextSecondary, fontSize = 11.sp)
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, if (isDegraded) SemanticWarn.copy(alpha = 0.35f) else BorderSubtle),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("Kapasitas Aktual", color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (hasMeasuredActual) "$actualMah mAh" else "Tidak diekspos",
-                            color = if (hasMeasuredActual) statusColor else TextSecondary,
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            if (hasMeasuredActual) "Sensor fuel gauge" else "Node charge_full terkunci",
-                            color = TextSecondary,
-                            fontSize = 11.sp
-                        )
-                    }
-                }
-            }
-
-            Column(Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Rasio Integritas Sel Nyata", color = TextSecondary, fontSize = 11.5.sp)
-                    Text(
-                        if (isPartial) "N/A" else "$healthPct%",
-                        color = statusColor,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                LinearProgressIndicator(
-                    progress = { if (isPartial) 0f else (healthPct / 100f).coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(CircleShape),
-                    color = statusColor,
-                    trackColor = BgElevated
-                )
-            }
-
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgSurfaceLowest,
-                border = BorderStroke(0.8.dp, if (isDegraded) SemanticWarn.copy(alpha = 0.25f) else BorderSubtle),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isDegraded || isPartial) Icons.Default.Info else Icons.Default.Verified,
-                        contentDescription = null,
-                        tint = statusColor,
-                        modifier = Modifier.size(16.dp).padding(top = 2.dp)
-                    )
-                    Text(
-                        text = when {
-                            isPartial -> "Kernel tidak mengekspos register charge_full secara langsung. Metrik voltase, arus mA, dan suhu sel tetap dipantau akurat."
-                            isDegraded -> "Kapasitas terbaca $actualMah mAh (~$healthPct%). Batas arus adaptif aktif melindungi baterai dari panas berlebih."
-                            else -> "Fuel gauge terkalibrasi akurat ($actualMah / $designMah mAh, ~$healthPct%). Proteksi sel aktif menjaga kondisi aman."
-                        },
-                        color = TextSecondary,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp
-                    )
-                }
-            }
-        }
-    }
-}
-
-// ============================================================================
-// 3. Efisiensi Siaga & Deep Sleep (Uses LynxSwitch)
-// ============================================================================
-@Composable
-private fun BatteryDeepSleepStandbyCard(
-    uiState: LynxUiState,
-    viewModel: LynxViewModel
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val wlInfo = uiState.wakelockBlockerInfo
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.8.dp, BorderSubtle),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(BgElevated)
-                            .border(
-                                BorderStroke(0.8.dp, BorderSubtle),
-                                RoundedCornerShape(12.dp)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Bedtime,
-                            contentDescription = null,
-                            tint = primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "EFISIENSI SIAGA & DEEP SLEEP",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary,
-                            letterSpacing = 0.5.sp
-                        )
-                        Text(
-                            text = "Manajemen Daya Layar Mati",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = SemanticSafe.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, SemanticSafe.copy(alpha = 0.4f))
-                ) {
-                    Text(
-                        "OPTIMAL",
-                        color = SemanticSafe,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.8.dp, BorderSubtle),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Bedtime,
-                        contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Kernel mengelola C-States otomatis saat layar mati untuk menekan konsumsi siaga.",
-                        color = TextSecondary,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp
-                    )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgElevated,
-                border = BorderStroke(0.8.dp, BorderSubtle),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                LynxSwitch(
-                    label = "Aggressive Doze (Siaga Hemat Daya)",
-                    subLabel = "Masuk ke status deep sleep segera setelah layar dimatikan",
-                    checked = wlInfo.aggressiveDozeEnabled,
-                    onCheckedChange = { viewModel.toggleAggressiveDoze(it) },
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Sumber Bangun Latar Belakang (${uiState.topWakelocks.size})",
-                    color = TextPrimary,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
+        LynxSubscreenTopBar(
+            title = L("Lab baterai & daya", "Battery & power lab"),
+            subtitle = L("Uji pengisian & kesehatan baterai", "Charging tests & battery health"),
+            onBack = onBack,
+            backContentDescription = L("Kembali ke Alat", "Back to Tools"),
+            categoryIcon = Icons.Rounded.BatteryChargingFull,
+            categoryAccent = cs.primary,
+            actions = {
                 IconButton(
-                    onClick = { viewModel.refreshWakelocks() },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(Icons.Default.Refresh, localizedUiText("Segarkan"), tint = primary, modifier = Modifier.size(20.dp))
-                }
-            }
-
-            if (uiState.topWakelocks.isEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Default.CheckCircle, null, tint = SemanticSafe, modifier = Modifier.size(18.dp))
-                        Text(
-                            text = "Tidak ada wakelock yang menahan sistem. Konsumsi daya siaga optimal.",
-                            color = TextSecondary,
-                            fontSize = 11.5.sp
-                        )
-                    }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    uiState.topWakelocks.take(4).forEach { wl ->
-                        val isBlocked = wlInfo.blockedWakelocks.contains(wl.name)
-                        val sub = buildString {
-                            append("${wl.activeCount}x bangun")
-                            if (wl.preventSuspendMs > 0) append(" • ${wl.preventSuspendMs}ms aktif")
-                            if (isBlocked) append(" • DIBATASI")
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.8.dp, if (isBlocked) SemanticWarn.copy(alpha = 0.45f) else BorderSubtle),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            if (wlInfo.isDriverSupported) {
-                                LynxSwitch(
-                                    label = wl.name,
-                                    subLabel = sub,
-                                    checked = isBlocked,
-                                    onCheckedChange = { viewModel.toggleWakelockBlocked(wl.name, it) },
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            } else {
-                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                    Text(
-                                        text = wl.name,
-                                        color = if (isBlocked) SemanticWarn else TextPrimary,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = sub,
-                                        color = TextSecondary,
-                                        fontSize = 11.sp,
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ============================================================================
-// 4. Alur Regulasi Tahapan Pengisian (Multi-Stage Pipeline)
-// ============================================================================
-@Composable
-private fun IntelligentChargingPipelineCard(
-    sessionState: BatteryLabSessionState,
-    uiState: LynxUiState
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val details = uiState.batteryDetails
-    val curLevel = details?.level ?: 0
-    val isCharging = details?.isCharging == true || (details?.currentMa ?: 0) > 0
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.8.dp, BorderSubtle),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(BgElevated)
-                        .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
+                    onClick = { activeSheet = BatSheet.Guide },
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
-                        Icons.Default.Hub,
-                        contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "ALUR REGULASI PENGISIAN DAYA",
-                        color = TextSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.5.sp
-                    )
-                    Text(
-                        text = "Batas Arus Adaptif Multi-Tahap",
-                        color = TextPrimary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold
+                        imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                        contentDescription = stringResource(R.string.bat_lab_guide_cd),
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
+        )
 
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = primary.copy(alpha = 0.08f),
-                border = BorderStroke(0.8.dp, primary.copy(alpha = 0.3f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "STATUS REGULASI AKTIF:",
-                            color = primary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (isCharging) {
-                            Surface(
-                                shape = CircleShape,
-                                color = SemanticSafe.copy(alpha = 0.16f),
-                                border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.4f))
-                            ) {
-                                Text(
-                                    text = "CHARGING",
-                                    color = SemanticSafe,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    val liveStageTitle = when {
-                        sessionState.isRunning -> sessionState.activeStageName
-                        isCharging && curLevel >= 100 -> "Pemutusan Otomatis (AutoCut)"
-                        isCharging && curLevel >= 92 -> "Penjenuhan Halus (CV Tapering)"
-                        isCharging && curLevel >= 85 -> "Regulasi Adaptif (Balanced CC)"
-                        isCharging -> "Arus Puncak Cepat (Rapid CC)"
-                        else -> sessionState.activeStageName
-                    }
-                    val liveStageDetail = when {
-                        sessionState.isRunning -> sessionState.activeStageDetail
-                        isCharging -> "Pengisi daya terhubung pada kapasitas $curLevel%. Tahap regulasi menjaga sel tetap stabil dan aman."
-                        else -> sessionState.activeStageDetail
-                    }
-                    Text(
-                        text = liveStageTitle,
-                        color = TextPrimary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = liveStageDetail,
-                        color = TextSecondary,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp
-                    )
-                }
-            }
-
-            val stages = listOf(
-                ChargingStageInfo(
-                    step = 1,
-                    title = "Arus Puncak Cepat (Rapid CC)",
-                    desc = "0% – 85% • Pengisian optimal sesuai batas charger",
-                    tag = "Maksimal",
-                    isCurrent = isCharging && curLevel < 85
-                ),
-                ChargingStageInfo(
-                    step = 2,
-                    title = "Regulasi Adaptif (Balanced CC)",
-                    desc = "85% – 92% • Penyesuaian suhu dan beban termal sel",
-                    tag = "Adaptif",
-                    isCurrent = isCharging && curLevel in 85..91
-                ),
-                ChargingStageInfo(
-                    step = 3,
-                    title = "Penjenuhan Halus (CV Tapering)",
-                    desc = "92% – 100% • Penurunan arus bertahap menjaga sel",
-                    tag = "Tapering",
-                    isCurrent = isCharging && curLevel in 92..99
-                ),
-                ChargingStageInfo(
-                    step = 4,
-                    title = "Pemutusan Otomatis (AutoCut)",
-                    desc = "100% • Arus diputus saat penuh mencegah overcharge",
-                    tag = "Penuh",
-                    isCurrent = curLevel >= 100
-                )
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                stages.forEach { stage ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (stage.isCurrent) primary.copy(alpha = 0.12f) else BgElevated,
-                        border = BorderStroke(
-                            0.8.dp,
-                            if (stage.isCurrent) primary.copy(alpha = 0.55f) else BorderSubtle
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f).padding(end = 8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(if (stage.isCurrent) primary else BgSurfaceLowest)
-                                        .border(BorderStroke(0.8.dp, if (stage.isCurrent) primary else BorderSubtle), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "${stage.step}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (stage.isCurrent) MaterialTheme.colorScheme.onPrimary else TextSecondary
-                                    )
-                                }
-                                Column {
-                                    Text(
-                                        text = stage.title,
-                                        color = if (stage.isCurrent) primary else TextPrimary,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = if (stage.isCurrent) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                    Text(
-                                        text = stage.desc,
-                                        color = TextSecondary,
-                                        fontSize = 11.sp,
-                                        lineHeight = 15.sp
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = if (stage.isCurrent) primary.copy(alpha = 0.16f) else BgSurfaceLowest,
-                                border = BorderStroke(0.6.dp, if (stage.isCurrent) primary.copy(alpha = 0.4f) else BorderSubtle)
-                            ) {
-                                Text(
-                                    text = if (stage.isCurrent) "AKTIF" else stage.tag,
-                                    color = if (stage.isCurrent) primary else TextTertiary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private data class ChargingStageInfo(
-    val step: Int,
-    val title: String,
-    val desc: String,
-    val tag: String,
-    val isCurrent: Boolean
-)
-
-// ============================================================================
-// 5. Milestone Timeline Card
-// ============================================================================
-@Composable
-private fun ChargingMilestonesCard(
-    sessionState: BatteryLabSessionState
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.8.dp, BorderSubtle),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Timeline, null, tint = primary, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "Milestone Capaian Sesi (${sessionState.milestones.size})",
-                    color = TextPrimary,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            sessionState.milestones.forEach { m ->
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("${m.level}%", color = primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    BatteryLabSessionManager.formatDuration(m.elapsedSeconds),
-                                    color = TextPrimary,
-                                    fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                            Text(
-                                m.stage,
-                                color = TextSecondary,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                "${String.format(Locale.US, "%.1f", m.watt)} W",
-                                color = TextPrimary,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "${m.currentMa} mA  •  ${String.format(Locale.US, "%.1f", m.tempC)}°C",
-                                color = TextTertiary,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ============================================================================
-// 6. Saved Sessions History Card
-// ============================================================================
-@Composable
-private fun SavedSessionsHistoryCard(
-    savedSessions: List<SavedBatteryLabSession>,
-    onInspect: (SavedBatteryLabSession) -> Unit,
-    onDelete: (SavedBatteryLabSession) -> Unit,
-    onClearAll: () -> Unit
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val haptic = LocalHapticFeedback.current
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.8.dp, BorderSubtle),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(BgElevated)
-                            .border(BorderStroke(0.8.dp, BorderSubtle), RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.History,
-                            contentDescription = null,
-                            tint = primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "LOG RIWAYAT PENGUJIAN",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextSecondary,
-                                letterSpacing = 0.5.sp
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = BgElevated,
-                                border = BorderStroke(0.8.dp, BorderSubtle)
-                            ) {
-                                Text(
-                                    text = "${savedSessions.size} Sesi",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextSecondary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = "Daftar Riwayat Sesi Pengujian",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                    }
-                }
-
-                if (savedSessions.isNotEmpty()) {
-                    Surface(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onClearAll()
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = SemanticDanger.copy(alpha = 0.12f),
-                        border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.4f)),
-                        modifier = Modifier.defaultMinSize(minHeight = 44.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                        ) {
-                            Icon(Icons.Default.DeleteSweep, null, tint = SemanticDanger, modifier = Modifier.size(16.dp))
-                            Text("Bersihkan", fontSize = 11.5.sp, color = SemanticDanger, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = "Sesi pengujian yang dihentikan tersimpan otomatis secara lokal untuk ditinjau kapan saja.",
-                fontSize = 11.5.sp,
-                color = TextSecondary,
-                lineHeight = 16.sp
-            )
-
-            if (savedSessions.isEmpty()) {
+            // Segmented 2-Tab Bar
+            item(key = "seg_tabs") {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    color = settingsControlTrackColor(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.HourglassEmpty,
-                            contentDescription = null,
-                            tint = TextTertiary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Text(
-                            text = "Belum Ada Sesi Pengujian Tersimpan",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary
-                        )
-                        Text(
-                            text = "Mulai pengujian di atas lalu tekan 'Hentikan & Catat Sesi' untuk menyimpan riwayat.",
-                            fontSize = 11.5.sp,
-                            color = TextTertiary,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    savedSessions.forEach { session ->
-                        SavedSessionItemRow(
-                            session = session,
-                            onInspect = { onInspect(session) },
-                            onDelete = { onDelete(session) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SavedSessionItemRow(
-    session: SavedBatteryLabSession,
-    onInspect: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val haptic = LocalHapticFeedback.current
-    val deltaLevel = session.endLevel - session.startLevel
-    val formattedDuration = BatteryLabSessionManager.formatDuration(session.durationSeconds)
-
-    val metrics = listOf(
-        Triple("LEVEL", "${session.startLevel}%→${session.endLevel}%", if (deltaLevel >= 0) SemanticSafe else SemanticWarn),
-        Triple("DURASI", formattedDuration, TextPrimary),
-        Triple("PUNCAK", "${String.format(Locale.US, "%.1f", session.peakWatt)}W", primary),
-        Triple("TERSERAP", "${session.absorbedMah}mAh", TextPrimary)
-    )
-
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = BgElevated,
-        border = BorderStroke(0.8.dp, BorderSubtle),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onInspect()
-            }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.8.dp, BorderSubtle)
-                    ) {
-                        Text(
-                            text = "SESI #${session.sessionNumber}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextSecondary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                    Text(
-                        text = session.dateFormatted,
-                        fontSize = 11.5.sp,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onDelete()
-                    },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = localizedUiText("Hapus Sesi"),
-                        tint = SemanticDanger.copy(alpha = 0.85f),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            // Responsive 2x2 Metric Chips Grid
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                metrics.chunked(2).forEach { pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        pair.forEach { (label, value, color) ->
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = BgCard,
-                                border = BorderStroke(0.6.dp, BorderSubtle),
-                                modifier = Modifier.weight(1f)
+                        listOf(
+                            0 to stringResource(R.string.bat_lab_tab_charging),
+                            1 to stringResource(R.string.bat_lab_tab_health)
+                        ).forEach { (idx, label) ->
+                            val selected = activeTab == idx
+                            val bg by animateColorAsState(
+                                if (selected) (if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest) else Color.Transparent,
+                                tween(160),
+                                label = "bat_tab_bg"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(bg)
+                                    .clickable(role = Role.Tab) { activeTab = idx },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(horizontal = 6.dp)
                                 ) {
-                                    Text(label, fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Bold, maxLines = 1)
                                     Text(
-                                        value,
+                                        text = label,
+                                        color = if (selected) cs.onSurface else cs.onSurfaceVariant,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = color,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    if (idx == 1 && savedSessions.isNotEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(cs.primary.copy(alpha = 0.2f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = "${savedSessions.size}",
+                                                color = cs.primary,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                fontFamily = FontFamily.Monospace
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1613,352 +382,401 @@ private fun SavedSessionItemRow(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(SemanticSafe)
-                    )
-                    Text(
-                        text = session.activeStageName,
-                        fontSize = 11.sp,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+            if (activeTab == 0) {
+                // ── TAB 0: PENGISIAN ────────────────────────────────────────
+                item(key = "charging_hero") {
+                    val pulseAlpha = if (sessionState.isRunning) {
+                        rememberInfiniteTransition(label = "bat_rec_pulse").animateFloat(
+                            1f, 0.35f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "bat_rec_a"
+                        ).value
+                    } else 1f
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "Buka Detail",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = primary
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-// ============================================================================
-// 7. Ekspor Laporan Pengujian
-// ============================================================================
-@Composable
-private fun ChargingExportReportCard(
-    onExport: () -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.8.dp, BorderSubtle),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Ekspor Laporan Telemetri",
-                    color = TextPrimary,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Salin ringkasan daya, tegangan & audit kapasitas ke papan klip",
-                    color = TextSecondary,
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp
-                )
-            }
-
-            FilledTonalButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onExport()
-                },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Salin", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-// ============================================================================
-// 8. Navigasi Pintasan ke Tab Tuning
-// ============================================================================
-@Composable
-private fun NonRedundantTuningLinkCard(
-    onNavigate: () -> Unit
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    Surface(
-        onClick = onNavigate,
-        shape = RoundedCornerShape(22.dp),
-        color = BgElevated,
-        border = BorderStroke(0.8.dp, BorderSubtle),
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.Tune, null, tint = primary, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(
-                        "Konfigurasi Parameter Charging di Tuning Engine",
-                        color = TextPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        "Atur Bypass Charging, batas arus mA & AutoCut",
-                        color = TextSecondary,
-                        fontSize = 11.5.sp
-                    )
-                }
-            }
-
-            Icon(
-                Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = TextTertiary,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-// ============================================================================
-// Modal Dialog Detail Sesi Pengujian
-// ============================================================================
-@Composable
-private fun BatterySessionDetailDialog(
-    session: SavedBatteryLabSession,
-    health: com.noir.lynx.data.BatteryHealthStats,
-    onDismiss: () -> Unit,
-    onExport: () -> Unit
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val haptic = LocalHapticFeedback.current
-    val deltaLevel = session.endLevel - session.startLevel
-    val formattedDuration = BatteryLabSessionManager.formatDuration(session.durationSeconds)
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = BgModalSheet,
-            border = BorderStroke(0.8.dp, BorderSubtle),
-            modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.85f)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(18.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Analytics, null, tint = primary, modifier = Modifier.size(22.dp))
-                        Column {
-                            Text("Detail Sesi Pengujian #${session.sessionNumber}", color = TextPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
-                            Text(session.dateFormatted, color = TextSecondary, fontSize = 11.5.sp)
-                        }
-                    }
-
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Close, localizedUiText("Tutup"), tint = TextSecondary, modifier = Modifier.size(20.dp))
-                    }
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = BorderSubtle)
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.8.dp, BorderSubtle),
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest,
+                        border = when {
+                            sessionState.isRunning -> BorderStroke(1.dp, sem.safe.copy(alpha = 0.48f))
+                            !isDark -> BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f))
+                            else -> null
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceAround,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("LEVEL", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    "${session.startLevel}% → ${session.endLevel}%",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (deltaLevel >= 0) SemanticSafe else SemanticWarn
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = L("Uji pengisian daya", "Charging test"),
+                                        color = cs.onSurface,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    (if (sessionState.isRunning) sem.safe else cs.onSurfaceVariant.copy(alpha = 0.45f))
+                                                        .copy(alpha = pulseAlpha)
+                                                )
+                                        )
+                                        Text(
+                                            text = when {
+                                                sessionState.isRunning -> L("Sedang merekam...", "Recording...")
+                                                isLoading -> L("Menunggu data", "Waiting for data")
+                                                else -> L("Siap merekam", "Ready to record")
+                                            },
+                                            color = cs.onSurfaceVariant,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                                StatusPill(
+                                    text = when {
+                                        isLoading -> L("Memuat", "Loading")
+                                        isCharging -> L("Mengisi", "Charging")
+                                        else -> L("Dipakai", "On battery")
+                                    },
+                                    fg = when {
+                                        isLoading -> cs.onSurfaceVariant
+                                        tempHigh -> sem.warn
+                                        isCharging -> sem.safe
+                                        else -> cs.onSurfaceVariant
+                                    },
+                                    bg = when {
+                                        isLoading -> settingsControlTrackColor()
+                                        tempHigh -> sem.warn.copy(alpha = 0.14f)
+                                        isCharging -> sem.safe.copy(alpha = 0.14f)
+                                        else -> settingsControlTrackColor()
+                                    }
                                 )
-                                Text(if (deltaLevel >= 0) "+$deltaLevel%" else "$deltaLevel%", fontSize = 11.sp, color = TextSecondary)
                             }
 
-                            VerticalDivider(modifier = Modifier.height(36.dp), color = BorderSubtle)
-
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("DURASI", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(2.dp))
-                                Text(formattedDuration, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary, fontFamily = FontFamily.Monospace)
-                                Text("Aktif", fontSize = 11.sp, color = TextSecondary)
+                            // Plain-language status banner
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = when {
+                                    isLoading -> settingsControlTrackColor()
+                                    tempHigh -> sem.warn.copy(alpha = 0.14f)
+                                    isCharging -> sem.safe.copy(alpha = 0.12f)
+                                    else -> settingsControlTrackColor()
+                                },
+                                border = BorderStroke(
+                                    0.6.dp,
+                                    when {
+                                        isLoading -> Color.Transparent
+                                        tempHigh -> sem.warn.copy(alpha = 0.28f)
+                                        isCharging -> sem.safe.copy(alpha = 0.30f)
+                                        else -> Color.Transparent
+                                    }
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                ) {
+                                    if (tempHigh) {
+                                        Icon(Icons.Rounded.WarningAmber, null, tint = sem.warn, modifier = Modifier.size(17.dp))
+                                    } else {
+                                        Box(
+                                            Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isCharging && !isLoading) sem.safe else cs.onSurfaceVariant.copy(alpha = 0.5f))
+                                        )
+                                    }
+                                    Text(
+                                        text = statusLine,
+                                        color = if (tempHigh) sem.warn else if (isCharging && !isLoading) sem.safe else cs.onSurfaceVariant,
+                                        fontSize = 11.8.sp,
+                                        lineHeight = 16.sp
+                                    )
+                                }
                             }
 
-                            VerticalDivider(modifier = Modifier.height(36.dp), color = BorderSubtle)
-
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("ENERGI", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(2.dp))
-                                Text("+${session.absorbedMah} mAh", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = primary)
-                                Text("Terserap", fontSize = 11.sp, color = TextSecondary)
+                            // Timer box
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = settingsControlTrackColor(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = L("Durasi rekaman", "Recording time"),
+                                        color = cs.onSurfaceVariant,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = if (isLoading) "--:--" else BatteryLabSessionManager.formatDuration(displayElapsedSec),
+                                        color = if (sessionState.isRunning) sem.safe else cs.onSurface,
+                                        fontSize = 31.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = FontFamily.Monospace,
+                                        letterSpacing = 1.6.sp
+                                    )
+                                    if (!isLoading && (sessionState.elapsedSeconds > 0 || sessionState.isRunning)) {
+                                        val delta = sessionState.currentLevel - sessionState.startLevel
+                                        Spacer(Modifier.height(6.dp))
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
+                                        ) {
+                                            Text(
+                                                text = "${sessionState.startLevel}% → ${sessionState.currentLevel}% (${if (delta >= 0) "+$delta" else "$delta"}%)",
+                                                color = cs.primary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontFamily = FontFamily.Monospace,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                    if (sessionState.isRunning) {
+                                        Spacer(Modifier.height(8.dp))
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            StatusPill(
+                                                text = L("Tetap aktif saat layar mati", "Active with screen off"),
+                                                fg = sem.safe,
+                                                bg = sem.safe.copy(alpha = 0.14f)
+                                            )
+                                            Surface(
+                                                onClick = {
+                                                    activeSheet = BatSheet.Events(
+                                                        sessionState.liveEvents,
+                                                        L("Sesi sedang berjalan", "Active session")
+                                                    )
+                                                },
+                                                shape = CircleShape,
+                                                color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
+                                            ) {
+                                                Text(
+                                                    text = "${sessionState.liveEvents.size} ${L("event tercatat ›", "events logged ›")}",
+                                                    color = cs.primary,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
-                        }
-                    }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MetricMiniTile(
-                            title = "Daya Puncak",
-                            value = "${String.format(Locale.US, "%.1f", session.peakWatt)} W",
-                            subtitle = "Maksimal sesi",
-                            accent = primary,
-                            icon = Icons.Default.Bolt,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricMiniTile(
-                            title = "Arus Puncak",
-                            value = "${session.peakCurrentMa} mA",
-                            subtitle = "Arus masuk maks",
-                            accent = TextPrimary,
-                            icon = Icons.Default.Speed,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                            // Interactive lightweight chart box
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = settingsControlTrackColor(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest)
+                                            .padding(2.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        listOf(
+                                            "live" to L("Arus live", "Live current"),
+                                            "watt" to L("Daya / mnt", "Power / min"),
+                                            "temp" to L("Suhu / mnt", "Temp / min")
+                                        ).forEach { (id, lbl) ->
+                                            val sel = chartMode == id
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 30.dp)
+                                                    .clip(RoundedCornerShape(7.dp))
+                                                    .background(if (sel) cs.primaryContainer else Color.Transparent)
+                                                    .clickable { chartMode = id; selMinIdx = null },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = lbl,
+                                                    color = if (sel) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                                    fontSize = 10.8.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MetricMiniTile(
-                            title = "Tegangan Akhir",
-                            value = "${String.format(Locale.US, "%.2f", session.endVoltageMv / 1000f)} V",
-                            subtitle = "Awal: ${String.format(Locale.US, "%.2f", session.startVoltageMv / 1000f)} V",
-                            accent = TextPrimary,
-                            icon = Icons.Default.FlashOn,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricMiniTile(
-                            title = "Suhu Puncak",
-                            value = "${String.format(Locale.US, "%.1f", session.peakTempC)} °C",
-                            subtitle = "Rentang aman",
-                            accent = when {
-                                session.peakTempC >= 43f -> SemanticDanger
-                                session.peakTempC >= 39f -> SemanticWarn
-                                else -> TextPrimary
-                            },
-                            icon = Icons.Default.Thermostat,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                                    if (chartMode == "live") {
+                                        val samples = sessionState.liveCurrentSamples.ifEmpty { details?.currentHistorySamples.orEmpty() }
+                                        if (samples.size >= 2) {
+                                            ChargingSparklineWaveform(
+                                                samples = samples,
+                                                currentMa = curMa,
+                                                accentColor = if (tempHigh) cs.error else if (isCharging) sem.safe else cs.primary,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        } else {
+                                            Text(
+                                                text = L("Menunggu sampel arus real-time...", "Waiting for live current samples..."),
+                                                color = cs.onSurfaceVariant,
+                                                fontSize = 11.5.sp,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)
+                                            )
+                                        }
+                                    } else {
+                                        MinuteBarChart(
+                                            buckets = sessionState.liveBuckets,
+                                            mode = chartMode,
+                                            selectedIdx = selMinIdx,
+                                            onSelectIdx = { selMinIdx = it },
+                                            viewMode = chartView,
+                                            onViewModeChange = { chartView = it; selMinIdx = null },
+                                            isLive = true,
+                                            isCharging = isCharging,
+                                            curLevel = curLevel,
+                                            en = en
+                                        )
+                                    }
+                                }
+                            }
 
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = BgElevated,
-                        border = BorderStroke(0.8.dp, BorderSubtle),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text("TAHAPAN REGULASI AKHIR", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(4.dp))
-                            Text(session.activeStageName, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                            Text("Desain: ${health.designedCapacityMah} mAh • Aktual: ${health.actualCapacityMah} mAh", fontSize = 11.sp, color = TextSecondary)
-                        }
-                    }
+                            // 2x2 tappable metric tiles
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TappableMetricTile(
+                                    title = L("Daya", "Power"),
+                                    value = if (isLoading) "—" else String.format(Locale.US, "%.1f W", liveWatt),
+                                    sub = if (isLoading) "—" else when {
+                                        liveWatt >= 15f -> L("Cepat", "Fast")
+                                        liveWatt >= 5f -> L("Standar", "Standard")
+                                        else -> L("Ringan", "Light")
+                                    },
+                                    valueColor = if (isLoading) cs.onSurface else cs.primary,
+                                    onClick = { activeSheet = BatSheet.Metric("power") },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TappableMetricTile(
+                                    title = if (isLoading) L("Arus", "Current") else if (isCharging) L("Arus masuk", "Current in") else L("Arus keluar", "Current out"),
+                                    value = if (isLoading) "—" else "${if (curMa > 0) "+$curMa" else "$curMa"} mA",
+                                    sub = if (isLoading) "—" else if (isCharging) L("Masuk stabil", "Steady charge") else L("Pemakaian wajar", "Normal draw"),
+                                    valueColor = cs.onSurface,
+                                    onClick = { activeSheet = BatSheet.Metric("current") },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TappableMetricTile(
+                                    title = L("Tegangan", "Voltage"),
+                                    value = if (isLoading) "—" else String.format(Locale.US, "%.2f V", curVolt / 1000f),
+                                    sub = L("Normal (3.6–4.4 V)", "Normal (3.6–4.4 V)"),
+                                    valueColor = cs.onSurface,
+                                    onClick = { activeSheet = BatSheet.Metric("volt") },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TappableMetricTile(
+                                    title = L("Suhu", "Temp"),
+                                    value = if (isLoading) "—" else String.format(Locale.US, "%.1f°C", curTemp),
+                                    sub = if (isLoading) "—" else "${if (tempHigh) L("Panas", "Hot") else if (tempWarm) L("Hangat", "Warm") else L("Aman", "Safe")} · +${sessionState.absorbedMah} mAh",
+                                    valueColor = when {
+                                        isLoading -> cs.onSurface
+                                        tempHigh -> cs.error
+                                        tempWarm -> sem.warn
+                                        else -> cs.onSurface
+                                    },
+                                    onClick = { activeSheet = BatSheet.Metric("temp") },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
 
-                    if (session.milestones.isNotEmpty()) {
-                        Text("Capaian Milestone (${session.milestones.size})", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            session.milestones.forEach { m ->
+                            // Primary action button(s)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (!sessionState.isRunning) {
+                                    Button(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            LynxBatteryLabService.start(context, curLevel)
+                                        },
+                                        enabled = !isLoading,
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = cs.primary, contentColor = cs.onPrimary),
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(19.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = if (isLoading) L("Menunggu sensor...", "Waiting for sensors...") else L("Mulai rekam", "Start recording"),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    if (sessionState.elapsedSeconds > 0 && !isLoading) {
+                                        Surface(
+                                            onClick = {
+                                                BatteryLabSessionManager.resetSession()
+                                                Toast.makeText(context, L("Hitungan waktu direset", "Timer reset"), Toast.LENGTH_SHORT).show()
+                                            },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = settingsControlTrackColor(),
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
+                                            Row(
+                                                Modifier.padding(horizontal = 14.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Icon(Icons.Rounded.Refresh, null, tint = cs.onSurface, modifier = Modifier.size(17.dp))
+                                                Text(L("Reset", "Reset"), color = cs.onSurface, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            LynxBatteryLabService.stop(context, L("Manual", "Manual"))
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = cs.error, contentColor = cs.onError),
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Stop, null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(L("Berhenti & simpan", "Stop & save"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+
+                            sessionState.lastCompletedSessionSummary?.let { summary ->
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = BgSurfaceLowest,
-                                    border = BorderStroke(0.6.dp, BorderSubtle),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = sem.safe.copy(alpha = 0.12f),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text("${m.level}% (${BatteryLabSessionManager.formatDuration(m.elapsedSeconds)})", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = primary)
-                                        Text("${String.format(Locale.US, "%.1f", m.watt)}W • ${m.currentMa}mA • ${String.format(Locale.US, "%.1f", m.tempC)}°C", fontSize = 11.sp, color = TextSecondary)
+                                        Box(Modifier.size(7.dp).clip(CircleShape).background(sem.safe))
+                                        Text(summary, color = sem.safe, fontSize = 11.8.sp, lineHeight = 16.sp)
                                     }
                                 }
                             }
@@ -1966,77 +784,1258 @@ private fun BatterySessionDetailDialog(
                     }
                 }
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = BorderSubtle)
+                // Stages & Shortcuts group
+                item(key = "grp_shortcuts") {
+                    SettingsGroupLabel(L("Tahapan & pintasan", "Stages & shortcuts"))
+                    SettingsGroupCard {
+                        SettingsNavRow(
+                            title = L("Tahap pengisian saat ini", "Current charging stage"),
+                            subtitle = L("Lihat alur 4 tahap & detail teknis", "View 4 stages & technical detail"),
+                            icon = Icons.Rounded.Bolt,
+                            trailingText = BatteryLabSessionManager.friendlyStageName(activeStageTitle, en),
+                            trailingColor = if (isCharging) sem.safe else cs.onSurfaceVariant,
+                            onClick = { activeSheet = BatSheet.Stages }
+                        )
+                        SettingsInsetDivider()
+                        SettingsNavRow(
+                            title = L("Milestone sesi aktif", "Active session milestones"),
+                            subtitle = L("Catatan waktu per kenaikan persen", "Timestamps per percentage mark"),
+                            icon = Icons.Rounded.History,
+                            trailingText = "${sessionState.milestones.size}",
+                            trailingMono = true,
+                            onClick = { activeSheet = BatSheet.Milestones }
+                        )
+                        SettingsInsetDivider()
+                        SettingsNavRow(
+                            title = L("Atur batas & mode pengisian", "Charging limits & modes"),
+                            subtitle = limitSummary,
+                            icon = Icons.Rounded.Tune,
+                            onClick = { activeSheet = BatSheet.TuningInfo }
+                        )
+                    }
+                }
+            } else {
+                // ── TAB 1: KESEHATAN & RIWAYAT ──────────────────────────────
+                val hasDesign = health.designedCapacityMah > 0
+                val hasActual = health.actualCapacityMah > 0
+                val partial = !hasDesign || !hasActual
+                val healthPct = if (!partial) {
+                    ((health.actualCapacityMah.toFloat() / health.designedCapacityMah) * 100f).toInt().coerceIn(1, 100)
+                } else 0
+                val wlInfo = uiState.wakelockBlockerInfo
+                val topWl = uiState.topWakelocks
+                val blockedCount = wlInfo.blockedWakelocks.size
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(0.8.dp, BorderSubtle),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                item(key = "health_card") {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest,
+                        border = if (isDark) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Tutup", color = TextSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(L("Kesehatan baterai", "Battery health"), color = cs.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = if (partial) L("HP ini tidak menampilkan kapasitas penuh baterai", "This phone doesn't expose full battery capacity")
+                                        else L("Level baterai saat ini $curLevel%", "Current battery level $curLevel%"),
+                                        color = cs.onSurfaceVariant,
+                                        fontSize = 11.8.sp
+                                    )
+                                }
+                                StatusPill(
+                                    text = when {
+                                        partial -> L("Terbatas", "Limited")
+                                        healthPct >= 85 -> L("Sangat baik", "Great")
+                                        healthPct >= 75 -> L("Wajar", "Fair")
+                                        else -> L("Perlu cek", "Check")
+                                    },
+                                    fg = when {
+                                        partial -> cs.onPrimaryContainer
+                                        healthPct >= 85 -> sem.safe
+                                        else -> sem.warn
+                                    },
+                                    bg = when {
+                                        partial -> cs.primaryContainer
+                                        healthPct >= 85 -> sem.safe.copy(alpha = 0.14f)
+                                        else -> sem.warn.copy(alpha = 0.14f)
+                                    }
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                StaticMetricTile(
+                                    title = L("Kapasitas awal", "Original capacity"),
+                                    value = if (hasDesign) "${fmtMah(health.designedCapacityMah)} mAh" else stringResource(R.string.bat_lab_unavailable),
+                                    sub = L("Standar pabrik", "Factory rating"),
+                                    valueColor = cs.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StaticMetricTile(
+                                    title = L("Kapasitas sekarang", "Current capacity"),
+                                    value = if (hasActual) "${fmtMah(health.actualCapacityMah)} mAh" else stringResource(R.string.bat_lab_unavailable),
+                                    sub = if (hasActual) L("Terbaca sistem", "System reading") else L("Data dibatasi HP", "Restricted by phone"),
+                                    valueColor = if (hasActual) sem.safe else cs.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(L("Perkiraan sisa kapasitas", "Estimated capacity left"), color = cs.onSurfaceVariant, fontSize = 11.8.sp)
+                                    Text(
+                                        if (partial) "N/A" else "$healthPct%",
+                                        color = if (partial) cs.onSurfaceVariant else sem.safe,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { if (partial) 0f else (healthPct / 100f).coerceIn(0f, 1f) },
+                                    color = if (partial) cs.outlineVariant else if (healthPct >= 80) sem.safe else sem.warn,
+                                    trackColor = settingsControlTrackColor(),
+                                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
+                                )
+                            }
+                            if (partial) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = settingsControlTrackColor(),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = L("Pengukuran daya, arus, dan suhu tetap berjalan normal.", "Power, current, and temperature readings remain accurate."),
+                                        color = cs.onSurfaceVariant,
+                                        fontSize = 11.5.sp,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Siaga saat layar mati (collapsed, human-first wakelocks, NO inline switches!)
+                item(key = "grp_standby") {
+                    SettingsGroupLabel(L("Siaga saat layar mati", "Screen-off standby"))
+                    SettingsGroupCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.Bedtime, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(21.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = L("Hemat siaga agresif", "Aggressive standby saving"),
+                                    color = cs.onSurface,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = if (wlInfo.aggressiveDozeEnabled) {
+                                        L("Aktif — pesan bisa masuk sedikit lebih lambat saat layar lama mati.", "Active — messages may arrive slightly later on long screen-off.")
+                                    } else {
+                                        L("Langsung tidur dalam saat layar mati", "Enters deep sleep promptly when screen turns off")
+                                    },
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 11.6.sp,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                            Switch(
+                                checked = wlInfo.aggressiveDozeEnabled,
+                                onCheckedChange = { viewModel.toggleAggressiveDoze(it) }
+                            )
+                        }
+                        SettingsInsetDivider(fullWidth = true)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 58.dp)
+                                .clickable { wlExpanded = !wlExpanded }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = L("Penyebab HP terbangun", "What woke the phone"),
+                                    color = cs.onSurface,
+                                    fontSize = 13.8.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = L("${topWl.size} terdeteksi · Ketuk item untuk lihat fungsi & opsi batasi", "${topWl.size} detected · Tap any item to inspect or limit"),
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            StatusPill(
+                                text = when {
+                                    blockedCount > 0 -> L("$blockedCount dibatasi", "$blockedCount limited")
+                                    topWl.isEmpty() -> L("Bersih", "Clean")
+                                    else -> L("${topWl.size} aktif", "${topWl.size} active")
+                                },
+                                fg = if (blockedCount > 0) sem.warn else if (topWl.isEmpty()) sem.safe else cs.onSurfaceVariant,
+                                bg = if (blockedCount > 0) sem.warn.copy(alpha = 0.14f) else if (topWl.isEmpty()) sem.safe.copy(alpha = 0.14f) else settingsControlTrackColor()
+                            )
+                            Icon(
+                                imageVector = if (wlExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = cs.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        if (wlExpanded) {
+                            Column(
+                                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (wlInfo.isDriverSupported) {
+                                            L("Status Normal = dibiarkan · Dibatasi = ditahan", "Normal = allowed · Limited = held back")
+                                        } else {
+                                            L("Mode lihat saja (kernel tidak mendukung blokir)", "Read-only (blocking unsupported)")
+                                        },
+                                        color = cs.onSurfaceVariant,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = { viewModel.refreshWakelocks() },
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Refresh, L("Segarkan", "Refresh"), tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                if (topWl.isEmpty()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = settingsControlTrackColor(),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = L("Tidak ada penyebab bangun tercatat saat ini.", "No wake triggers recorded right now."),
+                                            color = cs.onSurfaceVariant,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(12.dp)
+                                        )
+                                    }
+                                } else {
+                                    topWl.forEach { wl ->
+                                        val desc = describeWakelock(wl.name, en)
+                                        val isBlocked = wlInfo.blockedWakelocks.contains(wl.name)
+                                        Surface(
+                                            onClick = { activeSheet = BatSheet.Wakelock(wl) },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = settingsControlTrackColor(),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .defaultMinSize(minHeight = 52.dp)
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = desc.title,
+                                                        color = cs.onSurface,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = "${wl.activeCount}× · ${fmtMsHuman(wl.preventSuspendMs, en)} · ${wl.name}",
+                                                        color = cs.onSurfaceVariant,
+                                                        fontSize = 10.8.sp,
+                                                        fontFamily = FontFamily.Monospace,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                StatusPill(
+                                                    text = if (isBlocked) L("Dibatasi", "Limited") else L("Normal", "Normal"),
+                                                    fg = if (isBlocked) sem.warn else cs.onSurfaceVariant,
+                                                    bg = if (isBlocked) sem.warn.copy(alpha = 0.16f) else (if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Riwayat pengujian (single-source .zip & text sharing!)
+                item(key = "grp_history") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 6.dp, top = 14.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = L("Riwayat pengujian (${savedSessions.size})", "Saved tests (${savedSessions.size})"),
+                            color = cs.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (savedSessions.isNotEmpty()) {
+                            Surface(
+                                onClick = { showClearAll = true },
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color.Transparent
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Rounded.DeleteOutline, null, tint = cs.error, modifier = Modifier.size(14.dp))
+                                    Text(L("Bersihkan", "Clear all"), color = cs.error, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (savedSessions.isEmpty()) {
+                    item(key = "empty_history") {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = settingsControlTrackColor(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = L("Belum ada rekaman tersimpan", "No saved tests yet"),
+                                    color = cs.onSurface,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = L("Mulai rekaman di tab Pengisian lalu tekan 'Berhenti & simpan'.", "Start a recording in the Charging tab, then tap 'Stop & save'."),
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 12.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(savedSessions.size, key = { savedSessions[it].id }) { idx ->
+                        val s = savedSessions[idx]
+                        val prev = savedSessions.getOrNull(idx + 1)
+                        val deltaBadge: Pair<String, Boolean>? = if (prev != null) {
+                            val dt = s.peakTempC - prev.peakTempC
+                            val dw = s.peakWatt - prev.peakWatt
+                            when {
+                                abs(dt) >= 1.5f -> (if (dt < 0) String.format(Locale.US, "%.1f°C %s", abs(dt), L("lebih adem", "cooler"))
+                                    else String.format(Locale.US, "+%.1f°C %s", dt, L("lebih hangat", "warmer"))) to (dt < 0)
+                                abs(dw) >= 1.0f -> (if (dw > 0) String.format(Locale.US, "+%.1fW %s", dw, L("lebih cepat", "faster"))
+                                    else String.format(Locale.US, "%.1fW %s", dw, L("lebih pelan", "slower"))) to (dw > 0)
+                                else -> null
+                            }
+                        } else null
+
+                        Surface(
+                            onClick = { activeSheet = BatSheet.SessionDetail(s) },
+                            shape = RoundedCornerShape(18.dp),
+                            color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest,
+                            border = if (isDark) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        StatusPill("#${s.sessionNumber}", cs.onSurfaceVariant, settingsControlTrackColor())
+                                        if (deltaBadge != null) {
+                                            StatusPill(
+                                                text = deltaBadge.first,
+                                                fg = if (deltaBadge.second) sem.safe else sem.warn,
+                                                bg = (if (deltaBadge.second) sem.safe else sem.warn).copy(alpha = 0.14f)
+                                            )
+                                        }
+                                        Text(
+                                            text = s.dateFormatted,
+                                            color = cs.onSurfaceVariant,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { activeSheet = BatSheet.SessionReport(s) },
+                                            modifier = Modifier.size(44.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Share, L("Bagikan", "Share"), tint = cs.primary, modifier = Modifier.size(18.dp))
+                                        }
+                                        IconButton(
+                                            onClick = { sessionToDelete = s },
+                                            modifier = Modifier.size(44.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.DeleteOutline, L("Hapus", "Delete"), tint = cs.error, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.padding(end = 8.dp).horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    StatChip("${s.startLevel}%→${s.endLevel}%", sem.safe)
+                                    StatChip(BatteryLabSessionManager.formatDuration(s.durationSeconds), cs.onSurface)
+                                    StatChip(String.format(Locale.US, "%.1fW", s.peakWatt), cs.primary)
+                                    StatChip("+${s.absorbedMah} mAh", cs.onSurface)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = BatteryLabSessionManager.friendlyStageName(s.activeStageName, en),
+                                        color = cs.onSurfaceVariant,
+                                        fontSize = 11.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = L("Detail ›", "Detail ›"),
+                                        color = cs.primary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "bottom_pad") {
+                Spacer(Modifier.height(28.dp).navigationBarsPadding())
+            }
+        }
+    }
+
+    // ── Progressive-disclosure Modal Bottom Sheets ───────────────────────────
+    activeSheet?.let { sheet ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { if (!isExportingZip) activeSheet = null },
+            sheetState = sheetState,
+            containerColor = if (isDark) cs.surfaceContainerLow else cs.surfaceContainerHigh,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when (sheet) {
+                    BatSheet.Guide -> {
+                        SheetTitle(
+                            L("Panduan cepat baterai", "Quick battery guide"),
+                            L("Pilih tujuan yang paling sesuai kebutuhan Anda", "Pick the scenario that fits you")
+                        )
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                GuideItem(
+                                    "1. " + L("Cek kabel atau charger masih sehat", "Check cable or charger speed"),
+                                    L("Colok charger, lalu tekan Mulai rekam 2–3 menit dan lihat daya (W) serta arus tertinggi.", "Plug in, tap Start recording for 2–3 min, then check peak W and mA."),
+                                    L("Buka tab Pengisian", "Open Charging tab")
+                                ) { activeTab = 0; activeSheet = null }
+                                SettingsInsetDivider(fullWidth = true)
+                                GuideItem(
+                                    "2. " + L("Baterai boros saat ditinggal tidur", "Battery drains overnight"),
+                                    L("Cek Penyebab HP terbangun dan nyalakan Hemat siaga agresif di tab Kesehatan & riwayat.", "Check wake triggers and enable Aggressive standby saving."),
+                                    L("Cek penyebab bangun", "Check wake triggers")
+                                ) { activeTab = 1; wlExpanded = true; activeSheet = null }
+                                SettingsInsetDivider(fullWidth = true)
+                                GuideItem(
+                                    "3. " + L("HP terasa panas saat mengisi", "Phone runs hot while charging"),
+                                    L("Lepas casing tebal, hindari bermain game, atau turunkan batas arus di Tuning → Baterai.", "Remove thick cases, pause gaming, or lower current limit in Tuning → Battery."),
+                                    L("Lihat penjelasan setelan", "Explain settings")
+                                ) { activeSheet = BatSheet.TuningInfo }
+                            }
+                        }
                     }
 
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onExport()
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        modifier = Modifier
-                            .weight(1.4f)
-                            .heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Salin Laporan", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    is BatSheet.Metric -> {
+                        val (title, what, normal, tip) = when (sheet.key) {
+                            "power" -> listOf(
+                                L("Daya (Watt / W)", "Power (Watt / W)"),
+                                L("Seberapa cepat energi masuk atau keluar dari baterai.", "How fast energy enters or leaves the battery."),
+                                L("5–14 W = Standar · 15 W+ = Cepat · < 5 W = Lambat atau pemakaian ringan.", "5–14 W = Standard · 15 W+ = Fast · < 5 W = Slow or light use."),
+                                L("Jika mendadak sangat rendah padahal charger cepat, coba ganti kabel atau kepala charger.", "If unusually low on a fast charger, try another cable or adapter.")
+                            )
+                            "current" -> listOf(
+                                L("Arus (mA)", "Current (mA)"),
+                                L("Jumlah arus listrik. Tanda '+' berarti energi masuk (mengisi), '-' berarti sedang dipakai.", "Electrical current flow. '+' means charging in, '-' means draining out."),
+                                L("+1000 mA ke atas = masuk stabil · −200 s/d −600 mA = pemakaian harian wajar.", "+1000 mA or higher = steady charge · −200 to −600 mA = normal use."),
+                                L("Arus negatif besar saat layar mati bisa menandakan ada aplikasi latar belakang yang boros.", "Large negative draw with screen off may mean background drain.")
+                            )
+                            "volt" -> listOf(
+                                L("Tegangan (Volt / V)", "Voltage (Volt / V)"),
+                                L("Tekanan listrik di dalam sel baterai. Nilainya naik alami saat baterai makin penuh.", "Electrical pressure in the battery cell. Rises naturally as charge increases."),
+                                L("3.6–4.4 V adalah rentang kerja normal.", "3.6–4.4 V is the normal operating range."),
+                                L("Tidak perlu diatur manual — sistem menjaga batas ini otomatis.", "No manual tuning needed — managed automatically by hardware.")
+                            )
+                            else -> listOf(
+                                L("Suhu baterai (°C)", "Battery temperature (°C)"),
+                                L("Panas baterai saat dipakai atau diisi. Suhu tinggi mempercepat penurunan kesehatan baterai.", "Cell temperature during use or charging. Excess heat speeds up wear."),
+                                L("Di bawah 39°C = Aman · 39–42°C = Hangat (wajar saat ngecas cepat) · 43°C+ = Panas.", "Under 39°C = Safe · 39–42°C = Warm · 43°C+ = Hot."),
+                                L("Jika 43°C+, hentikan game atau lepas casing agar baterai cepat mendingin.", "At 43°C+, pause gaming or remove thick cases to cool down.")
+                            )
+                        }
+                        SheetTitle(title)
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                DictRow(L("Apa artinya?", "What is this?"), cs.primary, what)
+                                SettingsInsetDivider(fullWidth = true)
+                                DictRow(L("Rentang normal", "Normal range"), sem.safe, normal)
+                                SettingsInsetDivider(fullWidth = true)
+                                DictRow(L("Kapan perlu diperhatikan?", "When to check?"), sem.warn, tip)
+                            }
+                        }
+                        SheetGhostBtn(L("Mengerti", "Got it")) { activeSheet = null }
+                    }
+
+                    BatSheet.Stages -> {
+                        val stages = listOf(
+                            StageRow(1, L("Isi cepat", "Fast charge"), "0–85%", L("Daya tinggi selama baterai masih adem.", "Higher power while the battery stays cool."), L("Fase arus puncak (CC / sesuai kemampuan IC perangkat).", "Peak current phase (CC / per device charger IC)."), isCharging && curLevel < 85),
+                            StageRow(2, L("Penyesuaian suhu", "Thermal adjust"), "85–92%", L("Daya diturunkan pelan agar suhu tetap nyaman.", "Power steps down gently to keep temps in check."), L("Balanced CC — penyesuaian suhu & resistansi sel.", "Balanced CC — thermal & cell resistance shaping."), isCharging && curLevel in 85..91),
+                            StageRow(3, L("Pengisian halus", "Gentle top-off"), "92–100%", L("Melambat mendekati penuh untuk menjaga umur baterai.", "Slows down near full to preserve battery lifespan."), L("CV tapering — menjaga tegangan puncak tetap stabil.", "CV tapering — stabilizing peak cell voltage."), isCharging && curLevel in 92..99),
+                            StageRow(4, L("Berhenti otomatis", "Auto stop"), "100%", L("Arus diputus saat sudah penuh agar tidak panas.", "Charging cuts off at full to avoid overcharging."), L("AutoCut / trickle termination saat penuh.", "AutoCut / trickle termination at full charge."), curLevel >= 100)
+                        )
+                        SheetTitle(L("Tahap pengisian baterai", "Charging stages"), BatteryLabSessionManager.friendlyStageName(activeStageTitle, en))
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                stages.forEach { st ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (st.active) cs.primaryContainer.copy(alpha = 0.55f) else settingsControlTrackColor(),
+                                        border = if (st.active) BorderStroke(0.8.dp, cs.primary.copy(alpha = 0.48f)) else null
+                                    ) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(10.dp),
+                                            verticalAlignment = Alignment.Top,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .size(24.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (st.active) cs.primary else if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("${st.step}", color = if (st.active) cs.onPrimary else cs.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                                            }
+                                            Column(Modifier.weight(1f)) {
+                                                Text("${st.title} · ${st.range}", color = cs.onSurface, fontSize = 12.8.sp, fontWeight = FontWeight.SemiBold)
+                                                Text(if (pipeTech) st.tech else st.plain, color = cs.onSurfaceVariant, fontSize = 11.6.sp, lineHeight = 16.sp)
+                                            }
+                                            if (st.active) StatusPill(L("Sekarang", "Now"), cs.onPrimaryContainer, cs.primaryContainer)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Surface(
+                            onClick = { pipeTech = !pipeTech },
+                            shape = RoundedCornerShape(12.dp),
+                            color = settingsControlTrackColor(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    if (pipeTech) L("Kembali ke penjelasan ringkas", "Back to plain explanation") else L("Lihat detail teknis (CC/CV)", "View technical details (CC/CV)"),
+                                    color = cs.onSurface,
+                                    fontSize = 12.2.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Icon(if (pipeTech) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = cs.onSurfaceVariant)
+                            }
+                        }
+                    }
+
+                    BatSheet.Milestones -> {
+                        SheetTitle(L("Milestone sesi aktif", "Active session milestones"), L("Dicatat otomatis tiap kenaikan level baterai", "Logged automatically as battery level rises"))
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (sessionState.milestones.isEmpty()) {
+                                    Text(L("Belum ada milestone tercatat pada sesi ini.", "No milestones logged in this session yet."), color = cs.onSurfaceVariant, fontSize = 12.2.sp)
+                                } else {
+                                    sessionState.milestones.forEachIndexed { i, m ->
+                                        if (i > 0) SettingsInsetDivider(fullWidth = true)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("${m.level}% · ${BatteryLabSessionManager.formatDuration(m.elapsedSeconds)}", color = cs.onSurfaceVariant, fontSize = 12.sp)
+                                            Text(String.format(Locale.US, "%.1f W · %d mA · %.1f°C", m.watt, m.currentMa, m.tempC), color = cs.onSurface, fontSize = 11.6.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        SheetGhostBtn(L("Tutup", "Close")) { activeSheet = null }
+                    }
+
+                    BatSheet.TuningInfo -> {
+                        SheetTitle(L("Setelan pengisian di Tuning", "Charging settings in Tuning"), limitSummary)
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                DictRow(L("Batas isi maksimal", "Max charge limit"), cs.primary, "${chgCfg.maxBatteryPercent}% — " + L("Default tetap 100% agar penuh normal. Turunkan ke 80–90% hanya bila HP sering dicolok semalaman.", "Defaults to 100% for full charges. Lower to 80–90% only if plugged in overnight often."))
+                                SettingsInsetDivider(fullWidth = true)
+                                DictRow("Bypass charging", cs.onSurface, L("Saat main game sambil ngecas, daya dialirkan langsung ke HP (bila didukung) agar baterai tetap adem.", "Powers the phone directly while gaming (if supported) to reduce battery heat."))
+                                SettingsInsetDivider(fullWidth = true)
+                                DictRow(L("Batas kecepatan / arus", "Current speed limit"), cs.onSurface, L("Pilih pengisian lebih pelan saat tidur atau ketika baterai cepat terasa hangat.", "Pick slower charging overnight or whenever the battery warms up quickly."))
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SheetGhostBtn(L("Tutup", "Close"), Modifier.weight(1f)) { activeSheet = null }
+                            Button(
+                                onClick = { activeSheet = null; onNavigateToTuningBattery() },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1.3f).heightIn(min = 46.dp)
+                            ) { Text(L("Buka Tuning → Baterai", "Open Tuning → Battery"), fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold) }
+                        }
+                    }
+
+                    is BatSheet.Events -> {
+                        SheetTitle(L("Log event tercatat", "Recorded event log"), sheet.subtitle)
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                if (sheet.list.isEmpty()) {
+                                    Text(L("Belum ada event tercatat.", "No events logged yet."), color = cs.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+                                } else {
+                                    sheet.list.forEachIndexed { i, ev ->
+                                        if (i > 0) SettingsInsetDivider(fullWidth = true)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            Text(
+                                                text = BatteryLabSessionManager.formatDuration(ev.elapsedSeconds),
+                                                color = cs.onSurfaceVariant,
+                                                fontSize = 10.8.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                modifier = Modifier.width(44.dp).padding(top = 1.dp)
+                                            )
+                                            Text(
+                                                text = ev.message,
+                                                color = when (ev.severity) {
+                                                    "err" -> cs.error
+                                                    "warn" -> sem.warn
+                                                    "ok" -> sem.safe
+                                                    else -> cs.onSurface
+                                                },
+                                                fontSize = 12.2.sp,
+                                                lineHeight = 16.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = L("Perubahan penting (arus, suhu, tegangan, selisih UI–FG) direkam otomatis meski di antara pergantian menit.", "Key changes (current, temp, voltage, UI–FG delta) are captured automatically between minutes."),
+                            color = cs.onSurfaceVariant,
+                            fontSize = 11.4.sp,
+                            lineHeight = 15.sp
+                        )
+                        SheetGhostBtn(L("Tutup", "Close")) { activeSheet = null }
+                    }
+
+                    is BatSheet.Wakelock -> {
+                        val wl = sheet.item
+                        val desc = describeWakelock(wl.name, en)
+                        val isBlocked = uiState.wakelockBlockerInfo.blockedWakelocks.contains(wl.name)
+                        val supported = uiState.wakelockBlockerInfo.isDriverSupported
+                        SheetTitle(desc.title)
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                KvRow(L("Kode sistem", "System ID"), wl.name, mono = true)
+                                SettingsInsetDivider(fullWidth = true)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(L("Status saat ini", "Current status"), color = cs.onSurfaceVariant, fontSize = 12.sp)
+                                    StatusPill(if (isBlocked) L("Dibatasi", "Limited") else L("Normal", "Normal"), if (isBlocked) sem.warn else sem.safe, (if (isBlocked) sem.warn else sem.safe).copy(alpha = 0.14f))
+                                }
+                                SettingsInsetDivider(fullWidth = true)
+                                KvRow(L("Aktivitas layar mati", "Screen-off activity"), "${wl.activeCount}× · ${fmtMsHuman(wl.preventSuspendMs, en)}", mono = true)
+                            }
+                        }
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(L("Apa fungsinya?", "What does it do?"), color = cs.onSurface, fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(3.dp))
+                                Text(desc.role, color = cs.onSurfaceVariant, fontSize = 12.4.sp, lineHeight = 17.sp)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (desc.risky) sem.warn.copy(alpha = 0.14f) else settingsControlTrackColor()
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                Text(L("Kalau dibatasi:", "If limited:"), color = if (desc.risky) sem.warn else cs.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(desc.impact, color = if (desc.risky) sem.warn else cs.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
+                            }
+                        }
+                        if (!supported) {
+                            Text(L("HP ini hanya mendukung mode lihat.", "Read-only on this phone."), color = cs.onSurfaceVariant, fontSize = 11.5.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                            SheetGhostBtn(L("Tutup", "Close")) { activeSheet = null }
+                        } else {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SheetGhostBtn(L("Tutup", "Close"), Modifier.weight(1f)) { activeSheet = null }
+                                Button(
+                                    onClick = {
+                                        viewModel.toggleWakelockBlocked(wl.name, !isBlocked)
+                                        activeSheet = null
+                                        Toast.makeText(
+                                            context,
+                                            if (isBlocked) L("${desc.title} dikembalikan normal", "${desc.title} set to Normal")
+                                            else L("${desc.title} dibatasi", "${desc.title} limited"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isBlocked) cs.primary else if (desc.risky) cs.error else cs.primaryContainer,
+                                        contentColor = if (isBlocked) cs.onPrimary else if (desc.risky) cs.onError else cs.onPrimaryContainer
+                                    ),
+                                    modifier = Modifier.weight(1.3f).heightIn(min = 46.dp)
+                                ) {
+                                    Text(if (isBlocked) L("Kembalikan normal", "Set back to Normal") else L("Batasi pemicu ini", "Limit this trigger"), fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+
+                    is BatSheet.SessionDetail -> {
+                        val s = sheet.session
+                        var shMode by remember { mutableStateOf("watt") }
+                        var shView by remember { mutableStateOf("summary") }
+                        var shSel by remember { mutableStateOf<Int?>(null) }
+                        val tempNote = when {
+                            s.peakTempC >= 43f -> L("Tinggi — perhatikan suhu", "High — watch temp")
+                            s.peakTempC >= 39f -> L("Hangat", "Warm")
+                            else -> L("Aman", "Safe")
+                        }
+                        val capNote = if (health.designedCapacityMah > 0 && health.actualCapacityMah > 0) {
+                            L("Kapasitas baterai saat ini: ${fmtMah(health.actualCapacityMah)} / ${fmtMah(health.designedCapacityMah)} mAh", "Current battery capacity: ${fmtMah(health.actualCapacityMah)} / ${fmtMah(health.designedCapacityMah)} mAh")
+                        } else {
+                            L("Kapasitas baterai saat ini: Tidak tersedia", "Current battery capacity: Unavailable")
+                        }
+                        SheetTitle(L("Detail sesi #${s.sessionNumber}", "Session #${s.sessionNumber} detail"), s.dateFormatted)
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                            Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                StaticMetricTile("Level", "${s.startLevel}→${s.endLevel}%", "${if (s.endLevel >= s.startLevel) "+" else ""}${s.endLevel - s.startLevel}%", sem.safe, Modifier.weight(1f))
+                                StaticMetricTile(L("Durasi", "Duration"), BatteryLabSessionManager.formatDuration(s.durationSeconds), L("Aktif", "Active"), cs.onSurface, Modifier.weight(1f))
+                                StaticMetricTile(L("Masuk", "Added"), "+${s.absorbedMah}", "mAh", cs.primary, Modifier.weight(1f))
+                            }
+                        }
+                        if (s.buckets.isNotEmpty()) {
+                            Surface(shape = RoundedCornerShape(16.dp), color = settingsControlTrackColor()) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text(L("Riwayat per menit", "Per-minute log"), color = cs.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest)
+                                                .padding(2.dp)
+                                        ) {
+                                            listOf("watt" to L("Daya", "Power"), "temp" to L("Suhu", "Temp")).forEach { (id, lbl) ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(if (shMode == id) cs.primaryContainer else Color.Transparent)
+                                                        .clickable { shMode = id; shSel = null }
+                                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                                ) {
+                                                    Text(lbl, color = if (shMode == id) cs.onPrimaryContainer else cs.onSurfaceVariant, fontSize = 10.8.sp, fontWeight = FontWeight.SemiBold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    MinuteBarChart(
+                                        buckets = s.buckets,
+                                        mode = shMode,
+                                        selectedIdx = shSel,
+                                        onSelectIdx = { shSel = it },
+                                        viewMode = shView,
+                                        onViewModeChange = { shView = it; shSel = null },
+                                        isLive = false,
+                                        isCharging = false,
+                                        curLevel = s.endLevel,
+                                        en = en
+                                    )
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StaticMetricTile(L("Daya tertinggi", "Peak power"), String.format(Locale.US, "%.1f W", s.peakWatt), "", cs.primary, Modifier.weight(1f))
+                            StaticMetricTile(L("Arus tertinggi", "Peak current"), "${s.peakCurrentMa} mA", "", cs.onSurface, Modifier.weight(1f))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StaticMetricTile(L("Tegangan akhir", "End voltage"), String.format(Locale.US, "%.2f V", s.endVoltageMv / 1000f), String.format(Locale.US, "%s: %.2f V", L("Awal", "Start"), s.startVoltageMv / 1000f), cs.onSurface, Modifier.weight(1f))
+                            StaticMetricTile(L("Suhu tertinggi", "Peak temp"), String.format(Locale.US, "%.1f°C", s.peakTempC), tempNote, if (s.peakTempC >= 43f) cs.error else if (s.peakTempC >= 39f) sem.warn else cs.onSurface, Modifier.weight(1f))
+                        }
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                            Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                                Text(L("Tahap akhir", "Final stage"), color = cs.onSurfaceVariant, fontSize = 11.2.sp)
+                                Text(BatteryLabSessionManager.friendlyStageName(s.activeStageName, en), color = cs.onSurface, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                                Text(capNote, color = cs.onSurfaceVariant, fontSize = 11.4.sp)
+                            }
+                        }
+                        if (s.events.isNotEmpty()) {
+                            Surface(
+                                onClick = { activeSheet = BatSheet.Events(s.events, L("Sesi #${s.sessionNumber} · ${s.dateFormatted}", "Session #${s.sessionNumber} · ${s.dateFormatted}")) },
+                                shape = RoundedCornerShape(16.dp),
+                                color = settingsSheetCardColor(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(13.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(L("Log event tercatat", "Recorded event log"), color = cs.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(L("Perubahan penting di antara pergantian menit", "Key changes captured between minutes"), color = cs.onSurfaceVariant, fontSize = 11.4.sp)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        StatusPill("${s.events.size}", cs.onSurfaceVariant, settingsControlTrackColor())
+                                        Icon(Icons.Rounded.ChevronRight, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                        if (s.milestones.isNotEmpty()) {
+                            Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Milestone (${s.milestones.size})", color = cs.onSurfaceVariant, fontSize = 11.4.sp)
+                                    s.milestones.forEach { m ->
+                                        KvRow("${m.level}% (${BatteryLabSessionManager.formatDuration(m.elapsedSeconds)})", String.format(Locale.US, "%.1fW · %dmA · %.1f°C", m.watt, m.currentMa, m.tempC), mono = true)
+                                    }
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SheetGhostBtn(L("Tutup", "Close"), Modifier.weight(1f)) { activeSheet = null }
+                            Button(
+                                onClick = { activeSheet = BatSheet.SessionReport(s) },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1.3f).heightIn(min = 46.dp)
+                            ) {
+                                Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(L("Bagikan", "Share"), fontSize = 12.6.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+
+                    is BatSheet.SessionReport -> {
+                        val s = sheet.session
+                        val reportText = remember(s.id, health, en) {
+                            BatteryLabSessionManager.buildBatteryReportText(s, health, details, chgCfg, en)
+                        }
+                        SheetTitle(L("Laporan lengkap sesi", "Full session report"), L("Sesi #${s.sessionNumber} · ${s.dateFormatted}", "Session #${s.sessionNumber} · ${s.dateFormatted}"))
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = settingsSheetCardColor(),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
+                        ) {
+                            Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+                                Text(
+                                    text = reportText,
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 10.6.sp,
+                                    lineHeight = 15.5.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                        Text(
+                            text = L("Ekspor menyimpan arsip lengkap (9 berkas) ke Download/Lynx_Battery_Sesi${s.sessionNumber}_*.zip", "Export saves the complete 9-file archive to Download/Lynx_Battery_Sesi${s.sessionNumber}_*.zip"),
+                            color = cs.onSurfaceVariant,
+                            fontSize = 11.4.sp
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    if (isExportingZip) return@Button
+                                    isExportingZip = true
+                                    scope.launch {
+                                        val res = BatteryLabSessionManager.exportSessionZip(context, s, health, details, chgCfg)
+                                        isExportingZip = false
+                                        if (res != null) {
+                                            Toast.makeText(
+                                                context,
+                                                L("Tersimpan di ${res.displayLocation} (${res.entryCount} berkas)", "Saved to ${res.displayLocation} (${res.entryCount} files)"),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                            activeSheet = null
+                                            BatteryLabSessionManager.shareZipFile(context, res.cacheFile)
+                                        } else {
+                                            Toast.makeText(context, L("Gagal membuat arsip .zip", "Failed to create .zip archive"), Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                enabled = !isExportingZip,
+                                colors = ButtonDefaults.buttonColors(containerColor = settingsControlTrackColor(), contentColor = cs.onSurface),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                            ) {
+                                Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(if (isExportingZip) L("Mengemas...", "Packing...") else L("Ekspor .zip", "Export .zip"), fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Button(
+                                onClick = {
+                                    if (BatteryLabSessionManager.copyReportToClipboard(context, s, health, details, chgCfg)) {
+                                        Toast.makeText(context, L("Laporan lengkap disalin", "Full report copied"), Toast.LENGTH_SHORT).show()
+                                    }
+                                    activeSheet = null
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(L("Salin teks", "Copy text"), fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
             }
         }
     }
+
+    if (showClearAll) {
+        LynxConfirmDialog(
+            title = L("Bersihkan semua riwayat?", "Clear all history?"),
+            message = L("Semua ${savedSessions.size} catatan pengujian baterai akan dihapus permanen.", "All ${savedSessions.size} battery test records will be deleted."),
+            confirmLabel = L("Bersihkan", "Clear"),
+            isDestructive = true,
+            icon = Icons.Rounded.DeleteOutline,
+            onConfirm = { BatteryLabSessionManager.clearAllSessions(context); showClearAll = false },
+            onDismiss = { showClearAll = false }
+        )
+    }
+
+    sessionToDelete?.let { s ->
+        LynxConfirmDialog(
+            title = L("Hapus sesi #${s.sessionNumber}?", "Delete session #${s.sessionNumber}?"),
+            message = L("Catatan sesi #${s.sessionNumber} (${s.dateFormatted}, ${s.startLevel}% → ${s.endLevel}%) akan dihapus permanen.", "Session #${s.sessionNumber} (${s.dateFormatted}, ${s.startLevel}% → ${s.endLevel}%) will be permanently deleted."),
+            confirmLabel = L("Hapus", "Delete"),
+            isDestructive = true,
+            icon = Icons.Rounded.DeleteOutline,
+            onConfirm = { BatteryLabSessionManager.deleteSession(context, s.id); sessionToDelete = null },
+            onDismiss = { sessionToDelete = null }
+        )
+    }
 }
 
-// ============================================================================
-// Helper Mini Tile
-// ============================================================================
+private data class StageRow(val step: Int, val title: String, val range: String, val plain: String, val tech: String, val active: Boolean)
+
 @Composable
-private fun MetricMiniTile(
-    title: String,
-    value: String,
-    subtitle: String,
-    accent: Color,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    modifier: Modifier = Modifier
+private fun MinuteBarChart(
+    buckets: List<BatteryMinuteBucket>,
+    mode: String,
+    selectedIdx: Int?,
+    onSelectIdx: (Int) -> Unit,
+    viewMode: String,
+    onViewModeChange: (String) -> Unit,
+    isLive: Boolean,
+    isCharging: Boolean,
+    curLevel: Int,
+    en: Boolean
 ) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = BgSurfaceLowest,
-        border = BorderStroke(0.8.dp, BorderSubtle),
-        modifier = modifier
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(title, color = TextTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (icon != null) {
-                    Icon(icon, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
+    val cs = MaterialTheme.colorScheme
+    val isDark = LocalLynxThemeDark.current
+    val sem = LocalLynxSemanticColors.current
+    fun L(id: String, e: String) = if (en) e else id
+
+    if (buckets.isEmpty()) {
+        Text(
+            text = L("Data per menit muncul setelah 1 menit rekaman.", "Per-minute data appears after 1 min."),
+            color = cs.onSurfaceVariant,
+            fontSize = 11.4.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+        )
+        return
+    }
+    val canScroll = buckets.size > 16
+    val effView = if (canScroll) viewMode else "summary"
+    val (items, step) = remember(buckets, effView) {
+        if (effView == "summary") BatteryLabSessionManager.groupMinuteBuckets(buckets, 12)
+        else BatteryLabSessionManager.groupMinuteBuckets(buckets, buckets.size)
+    }
+    val idx = (selectedIdx ?: items.lastIndex).coerceIn(0, items.lastIndex)
+    val cur = items[idx]
+    val isTemp = mode == "temp"
+    val minVal = if (isTemp) 28f else 0f
+    val maxVal = if (isTemp) maxOf(46f, items.maxOf { it.maxTempC }) else maxOf(1f, items.maxOf { it.avgWatt })
+    val avgW = buckets.map { it.watt }.average()
+    val avgMa = buckets.map { abs(it.ibatMa) }.average().toInt()
+    val readout = if (cur.minuteStart == cur.minuteEnd) {
+        String.format(Locale.US, "Mnt %d · %.1f W · +%d mA · %.1f°C · %d%%", cur.minuteStart, cur.avgWatt, cur.avgMa, cur.maxTempC, cur.levelEnd)
+    } else {
+        String.format(Locale.US, "Mnt %d–%d · avg %.1f W · maks %.1f°C · %d→%d%%", cur.minuteStart, cur.minuteEnd, cur.avgWatt, cur.maxTempC, cur.levelStart, cur.levelEnd)
+    }
+    val eta = if (isLive && isCharging && curLevel < 100) {
+        val est = ((100 - curLevel) * 1.15f).toInt().coerceAtLeast(5)
+        L("Est. penuh ~$est mnt", "Est. full ~${est}m")
+    } else {
+        L("${buckets.size} mnt tercatat", "${buckets.size} min logged")
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (canScroll) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (effView == "summary") L("$step mnt/batang · maks suhu dijaga", "${step}m/bar · keeps peak temp")
+                    else L("1 batang = 1 menit asli (geser →)", "1 bar = 1 real min (scroll →)"),
+                    color = cs.onSurfaceVariant,
+                    fontSize = 10.3.sp
+                )
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest)
+                        .padding(2.dp)
+                ) {
+                    listOf("summary" to L("Ringkas", "Fit"), "scroll" to L("Geser", "Scroll")).forEach { (id, lbl) ->
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (effView == id) cs.primaryContainer else Color.Transparent)
+                                .clickable { onViewModeChange(id) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(lbl, color = if (effView == id) cs.onPrimaryContainer else cs.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.height(4.dp))
-            Text(value, color = accent, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest)
+                .padding(horizontal = 9.dp, vertical = 6.dp)
+        ) {
+            Text(readout, color = cs.onSurface, fontSize = 10.8.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+
+        val scrollState = rememberScrollState()
+        LaunchedEffect(effView, items.size) {
+            if (effView == "scroll" && selectedIdx == null) scrollState.scrollTo(scrollState.maxValue)
+        }
+        val rowModifier = if (effView == "scroll") {
+            Modifier.horizontalScroll(scrollState).height(66.dp)
+        } else {
+            Modifier.fillMaxWidth().height(66.dp)
+        }
+        Row(modifier = rowModifier, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (effView == "scroll") 4.dp else 5.dp)) {
+            items.forEachIndexed { i, b ->
+                val v = if (isTemp) b.maxTempC else b.avgWatt
+                val frac = ((v - minVal) / (maxVal - minVal).coerceAtLeast(1f)).coerceIn(0.16f, 1f)
+                val barColor = if (isTemp) when {
+                    b.maxTempC >= 43f -> cs.error
+                    b.maxTempC >= 39f -> sem.warn
+                    else -> sem.safe
+                } else cs.primary
+                val showLbl = when {
+                    effView == "scroll" -> b.minuteStart == 1 || b.minuteStart % 5 == 0 || i == items.lastIndex
+                    step == 1 -> true
+                    else -> i == 0 || i == items.lastIndex || i % 3 == 0
+                }
+                val colMod = if (effView == "scroll") Modifier.width(18.dp).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight()
+                Column(
+                    modifier = colMod.clickable { onSelectIdx(i) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight(frac * 0.78f)
+                            .width(if (effView == "scroll") 14.dp else 22.dp)
+                            .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
+                            .background(barColor.copy(alpha = if (i == idx) 1f else 0.56f))
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = if (showLbl) "${b.minuteEnd}m" else "",
+                        color = if (i == idx) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.75f),
+                        fontSize = 9.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(String.format(Locale.US, "%s: %.1f W · +%d mA", L("Rata-rata", "Avg"), avgW, avgMa), color = cs.onSurfaceVariant, fontSize = 10.6.sp)
+            Text(eta, color = cs.onSurfaceVariant, fontSize = 10.6.sp)
+        }
+    }
+}
+
+@Composable
+private fun TappableMetricTile(
+    title: String,
+    value: String,
+    sub: String,
+    valueColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(13.dp),
+        color = settingsControlTrackColor(),
+        modifier = modifier
+    ) {
+        Column(Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = cs.onSurfaceVariant, fontSize = 10.6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(Icons.Rounded.Info, null, tint = cs.onSurfaceVariant.copy(alpha = 0.55f), modifier = Modifier.size(13.dp))
+            }
             Spacer(Modifier.height(2.dp))
-            Text(subtitle, color = TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = valueColor, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1)
+            Text(sub, color = cs.onSurfaceVariant.copy(alpha = 0.8f), fontSize = 10.2.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun StaticMetricTile(title: String, value: String, sub: String, valueColor: Color, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(13.dp), color = settingsControlTrackColor(), modifier = modifier) {
+        Column(Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+            Text(title, color = cs.onSurfaceVariant, fontSize = 10.4.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(2.dp))
+            Text(value, color = valueColor, fontSize = 13.8.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotBlank()) Text(sub, color = cs.onSurfaceVariant.copy(alpha = 0.8f), fontSize = 10.2.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(text: String, fg: Color, bg: Color) {
+    Box(Modifier.clip(CircleShape).background(bg).padding(horizontal = 8.dp, vertical = 3.dp)) {
+        Text(text, color = fg, fontSize = 10.4.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun StatChip(text: String, color: Color) {
+    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(settingsControlTrackColor()).padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SheetTitle(title: String, sub: String = "") {
+    val cs = MaterialTheme.colorScheme
+    Column {
+        Text(title, color = cs.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        if (sub.isNotBlank()) Text(sub, color = cs.onSurfaceVariant, fontSize = 11.8.sp)
+    }
+}
+
+@Composable
+private fun SheetGhostBtn(text: String, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = settingsControlTrackColor(), contentColor = cs.onSurface),
+        shape = RoundedCornerShape(14.dp),
+        modifier = modifier.heightIn(min = 46.dp)
+    ) { Text(text, fontSize = 12.6.sp, fontWeight = FontWeight.SemiBold) }
+}
+
+@Composable
+private fun DictRow(label: String, labelColor: Color, body: String) {
+    val cs = MaterialTheme.colorScheme
+    Column {
+        Text(label, color = labelColor, fontSize = 11.6.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(2.dp))
+        Text(body, color = cs.onSurface, fontSize = 12.4.sp, lineHeight = 17.sp)
+    }
+}
+
+@Composable
+private fun KvRow(k: String, v: String, mono: Boolean = false) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(k, color = cs.onSurfaceVariant, fontSize = 12.sp)
+        Text(v, color = cs.onSurface, fontSize = if (mono) 11.sp else 12.sp, fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun GuideItem(title: String, body: String, actionLabel: String, onAction: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, color = cs.onSurface, fontSize = 13.2.sp, fontWeight = FontWeight.Bold)
+        Text(body, color = cs.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
+        Surface(
+            onClick = onAction,
+            shape = RoundedCornerShape(10.dp),
+            color = cs.primaryContainer
+        ) {
+            Text(actionLabel, color = cs.onPrimaryContainer, fontSize = 11.8.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
         }
     }
 }

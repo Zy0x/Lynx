@@ -1377,6 +1377,18 @@ fun LynxViewModel.setThemeMode(mode: String) {
     _uiState.update { it.copy(themeMode = sanitized) }
 }
 
+fun LynxViewModel.setIconStyle(style: String) {
+    val sanitized = style.trim().lowercase().takeIf { it in setOf("neutral", "tonal") } ?: "neutral"
+    runCatching {
+        val ctx = LynxRepository.appContext ?: com.noir.lynx.LynxApp.instance
+        ctx.getSharedPreferences("lynx_app_preferences", android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString("icon_style", sanitized)
+            .apply()
+    }
+    _uiState.update { it.copy(iconStyle = sanitized) }
+}
+
 fun LynxViewModel.setCustomSeedHex(rawHex: String) {
     val normalized = com.noir.lynx.designsystem.theme.normalizeSeedHex(rawHex)
     runCatching {

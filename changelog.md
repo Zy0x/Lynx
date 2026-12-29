@@ -1,3 +1,34 @@
+# Lynx [Battery Lab Live Ticker, Sparkline, Dmesg Filter & Micro-Ohm Normalization] 7.0.0-RC648 / Companion v3.4.251
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.251` (`versionCode: 20261697`)
+
+### Perbaikan Hasil Uji Langsung di RN7
+- **Timer & Grafik Live (`BatteryLabSubscreen.kt`, `BatteryLabSessionManager.kt`)**:
+  - Menambahkan ticker tampilan 1 detik ringan di UI (tanpa polling root) agar durasi rekaman berjalan mulus sejak detik pertama.
+  - Menyimpan buffer lokal 24 sampel terakhir arus baterai agar grafik **Arus live** tampil real-time saat merekam.
+- **Akurasi Log Audit (`LynxBatteryLabService.kt`, `BatteryLabSessionManager.kt`)**:
+  - Memperbaiki penomoran menit pertama (`elapsed=60s` kini tercatat sebagai menit `1`, bukan `2`).
+  - Memperketat filter `dmesg` pengisian agar tidak menangkap baris unrelated (`apps`), serta memformat pesan perubahan arus jadi rentang langsung (`Arus -711 → -415 mA`).
+  - Menormalkan pembacaan resistansi baterai/kabel dari mikro-ohm (`µΩ`) ke miliohm (`mΩ`) pada laporan serta membulatkan nilai daya/suhu di `minutes.jsonl`.
+
+# Lynx [Tools Hub Redesign, Icon Style, Pinned Headers & Background-Safe Battery Lab] 7.0.0-RC648 / Companion v3.4.250
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.250` (`versionCode: 20261696`)
+
+### Perbaikan & Optimasi Terbaru
+- **Halaman Pengaturan (`SettingsTabContent.kt`, `SettingsComponents.kt`, `SettingsSheets.kt`)**:
+  - Header **Pengaturan** kini tetap tersemat di atas saat daftar digulir, dengan garis tipis pemisah saat halaman digulir.
+  - Menambahkan pilihan **Gaya ikon** (`Netral` sebagai default, dan `Tonal`) yang tersimpan otomatis dan langsung diterapkan ke halaman **Alat**.
+- **Halaman Alat (`ToolsTabContent.kt`)**:
+  - Tata letak ulang bergaya kartu terkelompok Material 3 yang senada dengan **Pengaturan** (3 grup: *Pengujian & lab*, *Sistem & pemeliharaan*, *Media*) dengan header **Alat** tetap tersemat di atas.
+  - Banner kontekstual langsung saat perekaman baterai, perekaman frame, panic, atau crash terdeteksi; menghapus kode yang tidak terpakai dan menyamakan judul **Akselerasi video & codec**.
+  - Sub-halaman *Lab benchmark*, *Flasher*, *Pusat log*, dan *Akselerasi video* tetap tidak diubah sesuai ruang lingkup.
+- **Lab Baterai & Daya (`BatteryLabSubscreen.kt`, `BatteryLabSessionManager.kt`, `LynxBatteryLabService.kt`)**:
+  - Antarmuka baru 2 tab (**Pengisian** | **Kesehatan & riwayat**) yang ramah pengguna awam, tombol `?` **Panduan cepat baterai**, kamus singkat 3 baris pada tiap angka metrik, dan grafik batang interaktif per menit (**Ringkas | Geser** otomatis untuk sesi panjang).
+  - Bagian **Siaga saat layar mati** dirapikan: daftar **Penyebab HP terbangun** terlipat rapi dengan nama yang mudah dipahami, durasi ramah baca, status `Normal` / `Dibatasi`, serta sheet penjelasan sebelum membatasi pemicu.
+  - Perekaman kini berjalan lewat layanan latar depan mandiri sehingga tetap aktif saat layar mati atau aplikasi ditutup, lengkap dengan notifikasi langsung beraksi **Berhenti** dan pemulihan sesi otomatis bila terputus.
+  - Berbagi laporan lengkap terpusat di **Riwayat pengujian** dalam arsip `.zip` ke `Download/` (9 berkas lengkap termasuk sampel per menit, log event antar menit, snapshot sensor awal/akhir, dan log pengisian) tanpa hardcode IC pengisi maupun nilai kapasitas palsu.
+
 # Lynx [Live Overlay Sync Audit Fixes, Handle Y Live Update, Real DPI Preview Scale & Alpha Cap Fix] 7.0.0-RC648 / Companion v3.4.236
 Released on: 2026-12-27 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.236` (`versionCode: 20261682`, `12,383,541 B`, SHA-256: `b88870d13de3a5c60e5b418e28c43a966652132ed5e442300b106d86cd9e7d1b`)

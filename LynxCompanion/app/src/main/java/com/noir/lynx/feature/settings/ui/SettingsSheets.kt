@@ -109,6 +109,7 @@ import kotlin.math.roundToInt
 
 internal enum class ActiveSettingsSheet {
     THEME,
+    ICON_STYLE,
     SCALE,
     LANGUAGE,
     FEEDBACK,
@@ -125,6 +126,27 @@ internal fun openExternalUrl(context: Context, url: String) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
+    }
+}
+
+@Composable
+internal fun IconStyleSheetContent(
+    activeStyle: String,
+    onSelect: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingsRadioRow(
+            title = stringResource(R.string.settings_v2_icon_style_neutral),
+            subtitle = stringResource(R.string.settings_v2_icon_style_neutral_sub),
+            selected = activeStyle != "tonal",
+            onClick = { onSelect("neutral") }
+        )
+        SettingsRadioRow(
+            title = stringResource(R.string.settings_v2_icon_style_tonal),
+            subtitle = stringResource(R.string.settings_v2_icon_style_tonal_sub),
+            selected = activeStyle == "tonal",
+            onClick = { onSelect("tonal") }
+        )
     }
 }
 

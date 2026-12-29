@@ -1,110 +1,92 @@
 package com.noir.lynx.ui
 
-import com.noir.lynx.designsystem.theme.*
-import com.noir.lynx.designsystem.card.*
-import com.noir.lynx.designsystem.controls.*
-import com.noir.lynx.designsystem.tweak.*
-import com.noir.lynx.designsystem.profile.*
-import com.noir.lynx.feature.battery.*
-import com.noir.lynx.feature.battery.ui.*
+import android.content.Intent
+import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.ShowChart
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.noir.lynx.R
+import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
+import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
+import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
+import com.noir.lynx.feature.battery.lab.BatteryLabSessionManager
 import com.noir.lynx.feature.battery.ui.lab.BatteryLabSubscreen
 import com.noir.lynx.feature.benchmark.ui.BenchmarkLabSubscreen
 import com.noir.lynx.feature.flasher.ui.FlasherSubscreen
-
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
-import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import com.noir.lynx.core.locale.LynxText as Text
-import com.noir.lynx.core.locale.localizedUiText
-import androidx.compose.runtime.*
-import androidx.compose.foundation.gestures.FlingBehavior
-import androidx.compose.foundation.gestures.ScrollableDefaults
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import com.noir.lynx.core.locale.AppLocale
-import com.noir.lynx.R
-import androidx.core.view.WindowCompat
-import androidx.compose.foundation.Image
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import com.noir.lynx.data.LynxUiState
-import com.noir.lynx.data.DeepTunable
-import com.noir.lynx.data.TunableType
-import com.noir.lynx.data.TunableOption
-import com.noir.lynx.data.AppProfileRule
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import com.noir.lynx.feature.cpu.ui.*
-import com.noir.lynx.feature.gpu.ui.*
-import com.noir.lynx.feature.thermal.ui.*
-import com.noir.lynx.feature.telemetry.ui.*
-import com.noir.lynx.feature.battery.ui.*
-import com.noir.lynx.feature.memory.ui.*
-import com.noir.lynx.feature.network.ui.*
-import com.noir.lynx.feature.system.ui.*
 import com.noir.lynx.feature.navigation.model.ToolsCategory
+import com.noir.lynx.feature.settings.ui.SettingsGroupCard
+import com.noir.lynx.feature.settings.ui.SettingsGroupLabel
+import com.noir.lynx.feature.settings.ui.SettingsInsetDivider
+import com.noir.lynx.service.LynxFloatingHudService
+import java.text.NumberFormat
+import java.util.Locale
 
 /**
- * ToolsTabContent — Categorized Tools & Lab Hub.
- *
- * Implements a Hub View & Subscreen View pattern with luxury animations,
- * sticky pinned headers, and strict separation between diagnostic tools/benches
- * and kernel tuning parameters (Zero Redundancy).
+ * ToolsTabContent — Calm M3 Grouped Tools & Lab Hub matching Settings v3.4.249.
+ * Leaves Benchmark, Flasher, Log Center, and Media Codec subscreens intact.
  */
 @Composable
 fun ToolsTabContent(
@@ -117,29 +99,20 @@ fun ToolsTabContent(
     toolsSubscreenFling: FlingBehavior,
     onNavigateToTuning: (String) -> Unit = {}
 ) {
-    val state = uiState.state
     val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val isDark = LocalLynxThemeDark.current
+    val sem = LocalLynxSemanticColors.current
+    val isTonalIcons = uiState.iconStyle == "tonal"
+    val batSessionState by BatteryLabSessionManager.sessionState.collectAsState()
 
     LaunchedEffect(Unit) {
-        if (uiState.customRulesScript.isEmpty()) viewModel.loadCustomRules()
-        if (uiState.thermalZones.isEmpty()) viewModel.refreshThermalZones()
-        if (uiState.wakelocks.isEmpty() && uiState.topWakelocks.isEmpty()) {
-            viewModel.loadWakelocksData()
-        }
-        if (uiState.capabilityReport == null) {
-            viewModel.scanKernelCapabilities()
-        }
+        BatteryLabSessionManager.loadSessions(context)
     }
 
-    var customScriptText by remember { mutableStateOf("") }
-    var hasUserEditedCustomScript by remember { mutableStateOf(false) }
-    var lastCustomScriptInteraction by remember { mutableLongStateOf(0L) }
-    var lastCustomScriptBtnClick by remember { mutableLongStateOf(0L) }
-
-    LaunchedEffect(uiState.customRulesScript) {
-        val now = System.currentTimeMillis()
-        if (!hasUserEditedCustomScript || (now - lastCustomScriptInteraction > 3000L && customScriptText.isEmpty())) {
-            customScriptText = uiState.customRulesScript
+    LaunchedEffect(selectedCategory) {
+        if (selectedCategory == ToolsCategory.BATTERY_LAB.id && uiState.wakelocks.isEmpty() && uiState.topWakelocks.isEmpty()) {
+            viewModel.loadWakelocksData()
         }
     }
 
@@ -148,127 +121,251 @@ fun ToolsTabContent(
         modifier = Modifier.fillMaxSize(),
         transitionSpec = {
             if (targetState != null) {
-                (slideInHorizontally(animationSpec = tween(220)) { it / 3 } + fadeIn(animationSpec = tween(200)))
-                    .togetherWith(slideOutHorizontally(animationSpec = tween(200)) { -it / 3 } + fadeOut(animationSpec = tween(150)))
+                (slideInHorizontally(animationSpec = tween(220)) { it / 3 } + fadeIn(animationSpec = tween(180)))
+                    .togetherWith(slideOutHorizontally(animationSpec = tween(180)) { -it / 3 } + fadeOut(animationSpec = tween(140)))
             } else {
-                (slideInHorizontally(animationSpec = tween(220)) { -it / 3 } + fadeIn(animationSpec = tween(200)))
-                    .togetherWith(slideOutHorizontally(animationSpec = tween(200)) { it / 3 } + fadeOut(animationSpec = tween(150)))
+                (slideInHorizontally(animationSpec = tween(220)) { -it / 3 } + fadeIn(animationSpec = tween(180)))
+                    .togetherWith(slideOutHorizontally(animationSpec = tween(180)) { it / 3 } + fadeOut(animationSpec = tween(140)))
             }
         },
         label = "ToolsHubTransition"
     ) { currentCategory ->
         if (currentCategory == null) {
-            // ── HUB VIEW (CATEGORIZED TOOLS & LAB CARDS) ───────────────────
-            LazyColumn(
-                state = toolsHubLazyState,
-                flingBehavior = toolsHubFling,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-            ) {
-                item(key = "hub_header") {
-                    Spacer(Modifier.height(8.dp))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 10.dp)
-                    ) {
-                        Text(
-                            "Pusat Alat & Lab",
-                            color = TextPrimary,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.3).sp
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            "Pilih modul utilitas untuk pengujian lab, benchmark, flasher & audit kernel",
-                            color = TextSecondary,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp
-                        )
-                    }
-                }
-
-                item(key = "hub_tool_cards") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        val details = uiState.batteryDetails
-                        val health = uiState.batteryHealthStats
-
-                        // 1. Lab Baterai & Daya (Charging & Capacity Lab)
-                        val chargeBadge = when {
-                            details?.isCharging == true -> "${details.currentMa} mA"
-                            details != null && details.level > 0 -> "${details.level}%"
-                            else -> "LAB"
-                        }
-                        val capacityDetail = when {
-                            health.actualCapacityMah > 0 && health.healthPct > 0 ->
-                                "${health.actualCapacityMah} mAh (${health.healthPct}%)"
-                            health.designedCapacityMah > 0 ->
-                                "Desain ${health.designedCapacityMah} mAh"
-                            else -> "Audit Fuel Gauge"
-                        }
-                        ToolCategoryCard(
-                            category = ToolsCategory.BATTERY_LAB,
-                            badgeText = chargeBadge,
-                            detailText1 = "Bench Sesi",
-                            detailText2 = capacityDetail,
-                            onClick = { onSelectedCategoryChange(ToolsCategory.BATTERY_LAB.id) }
-                        )
-
-                        // 2. Lab Benchmark & Frame Recorder
-                        ToolCategoryCard(
-                            category = ToolsCategory.BENCHMARK,
-                            badgeText = if (uiState.isLabRecording) "REC" else "${uiState.savedLabSessions.size} SESI",
-                            detailText1 = "FPS & Frame Pacing",
-                            detailText2 = "${uiState.savedLabSessions.size} Rekaman • I/O",
-                            onClick = { onSelectedCategoryChange(ToolsCategory.BENCHMARK.id) }
-                        )
-
-                        // 3. Flasher & Partisi Boot
-                        ToolCategoryCard(
-                            category = ToolsCategory.FLASHER,
-                            badgeText = "${uiState.backups.size} BACKUP",
-                            detailText1 = "AnyKernel3 Flasher",
-                            detailText2 = "Backup & Restore",
-                            onClick = { onSelectedCategoryChange(ToolsCategory.FLASHER.id) }
-                        )
-
-                        // 4. Pusat Log & Forensik Sistem
-                        val crashCount = uiState.diagnosticHubState.androidCrashes.incidents.size
-                        val panicBadge = when {
-                            uiState.diagnosticHubState.kernelPanic.isAbnormalReboot -> "PANIC"
-                            crashCount > 0 -> "$crashCount CRASH"
-                            else -> "NORMAL"
-                        }
-                        ToolCategoryCard(
-                            category = ToolsCategory.LOG_CENTER,
-                            badgeText = panicBadge,
-                            detailText1 = "Panic & Last Kmsg",
-                            detailText2 = "Dropbox & Daemon",
-                            onClick = { onSelectedCategoryChange(ToolsCategory.LOG_CENTER.id) }
-                        )
-
-                        // 5. Akselerasi Video & Codec
-                        ToolCategoryCard(
-                            category = ToolsCategory.MEDIA_CODEC,
-                            badgeText = "VPU",
-                            detailText1 = "Hardware Engine",
-                            detailText2 = "OMX vs Codec2",
-                            onClick = { onSelectedCategoryChange(ToolsCategory.MEDIA_CODEC.id) }
-                        )
-                    }
-                }
-
-                item(key = "hub_bottom_spacer") {
-                    Spacer(modifier = Modifier.height(115.dp).navigationBarsPadding())
+            val isScrolled by remember {
+                derivedStateOf {
+                    toolsHubLazyState.firstVisibleItemIndex > 0 || toolsHubLazyState.firstVisibleItemScrollOffset > 4
                 }
             }
+            val dividerPad = if (isTonalIcons) 66.dp else 54.dp
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (isDark) Color.Transparent else cs.surfaceContainerHigh)
+                    .statusBarsPadding()
+            ) {
+                // Pinned header matching Settings
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = stringResource(R.string.tools_hub_title),
+                        color = cs.onBackground,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp
+                    )
+                }
+                HorizontalDivider(
+                    color = if (isScrolled) cs.outlineVariant.copy(alpha = 0.42f) else Color.Transparent,
+                    thickness = 0.6.dp
+                )
+
+                LazyColumn(
+                    state = toolsHubLazyState,
+                    flingBehavior = toolsHubFling,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    val details = uiState.batteryDetails
+                    val health = uiState.batteryHealthStats
+                    val crashCount = uiState.diagnosticHubState.androidCrashes.incidents.size
+                    val isPanic = uiState.diagnosticHubState.kernelPanic.isAbnormalReboot
+                    val totalBenchSessions = uiState.savedLabSessions.size
+
+                    // Contextual live banners
+                    if (batSessionState.isRunning) {
+                        item(key = "banner_bat_rec") {
+                            ToolsContextBanner(
+                                title = stringResource(R.string.tools_hub_rec_bat_title),
+                                subtitle = "${batSessionState.currentLevel}% · ${String.format(Locale.US, "%.1f W", batSessionState.liveWatt)} · ${stringResource(R.string.tools_hub_rec_bat_sub)}",
+                                cta = stringResource(R.string.tools_hub_cta_open),
+                                containerColor = sem.safe.copy(alpha = if (isDark) 0.14f else 0.12f),
+                                contentColor = sem.safe,
+                                borderColor = sem.safe.copy(alpha = 0.34f),
+                                pulseDot = true,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.BATTERY_LAB.id) }
+                            )
+                        }
+                    }
+
+                    if (uiState.isLabRecording) {
+                        item(key = "banner_frame_rec") {
+                            ToolsContextBanner(
+                                title = stringResource(R.string.tools_hub_rec_frame_title),
+                                subtitle = stringResource(R.string.tools_hub_rec_frame_sub),
+                                cta = stringResource(R.string.tools_hub_cta_open),
+                                containerColor = cs.errorContainer.copy(alpha = if (isDark) 0.80f else 0.90f),
+                                contentColor = cs.onErrorContainer,
+                                borderColor = cs.error.copy(alpha = 0.35f),
+                                pulseDot = true,
+                                dotColor = cs.error,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.BENCHMARK.id) }
+                            )
+                        }
+                    }
+
+                    if (isPanic) {
+                        item(key = "banner_panic") {
+                            ToolsContextBanner(
+                                title = stringResource(R.string.tools_hub_panic_title),
+                                subtitle = stringResource(R.string.tools_hub_panic_sub),
+                                cta = stringResource(R.string.tools_hub_cta_inspect),
+                                containerColor = cs.errorContainer.copy(alpha = if (isDark) 0.80f else 0.90f),
+                                contentColor = cs.onErrorContainer,
+                                borderColor = cs.error.copy(alpha = 0.35f),
+                                icon = Icons.Rounded.WarningAmber,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.LOG_CENTER.id) }
+                            )
+                        }
+                    } else if (crashCount > 0) {
+                        item(key = "banner_crash") {
+                            ToolsContextBanner(
+                                title = stringResource(R.string.tools_hub_crash_title, crashCount),
+                                subtitle = stringResource(R.string.tools_hub_crash_sub),
+                                cta = stringResource(R.string.tools_hub_cta_review),
+                                containerColor = sem.warn.copy(alpha = if (isDark) 0.14f else 0.12f),
+                                contentColor = sem.warn,
+                                borderColor = sem.warn.copy(alpha = 0.28f),
+                                icon = Icons.Rounded.WarningAmber,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.LOG_CENTER.id) }
+                            )
+                        }
+                    }
+
+                    // Group 1: Pengujian & lab
+                    item(key = "grp_lab") {
+                        val capSub = when {
+                            health.actualCapacityMah > 0 && health.healthPct > 0 ->
+                                "${NumberFormat.getIntegerInstance(Locale.forLanguageTag("id-ID")).format(health.actualCapacityMah)} mAh · ${health.healthPct}%"
+                            health.designedCapacityMah > 0 ->
+                                "${NumberFormat.getIntegerInstance(Locale.forLanguageTag("id-ID")).format(health.designedCapacityMah)} mAh"
+                            else -> stringResource(R.string.tools_hub_bat_sub_fallback)
+                        }
+                        val batVal = when {
+                            batSessionState.isRunning -> stringResource(R.string.tools_hub_val_recording)
+                            details?.isCharging == true -> "${if (details.currentMa > 0) "+" else ""}${details.currentMa} mA"
+                            details != null && details.level > 0 -> "${details.level}%"
+                            else -> "—"
+                        }
+                        val batValColor = when {
+                            batSessionState.isRunning -> sem.safe
+                            else -> cs.onSurfaceVariant
+                        }
+
+                        SettingsGroupLabel(stringResource(R.string.tools_hub_group_lab))
+                        SettingsGroupCard {
+                            ToolsHubRow(
+                                title = stringResource(R.string.tools_hub_bat_title),
+                                subtitle = capSub,
+                                icon = Icons.Rounded.BatteryChargingFull,
+                                trailingText = batVal,
+                                trailingColor = batValColor,
+                                trailingMono = !batSessionState.isRunning,
+                                isTonal = isTonalIcons,
+                                tone = if (batSessionState.isRunning) ToolsIconTone.OK else ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.BATTERY_LAB.id) }
+                            )
+                            SettingsInsetDivider(startPadding = dividerPad)
+                            ToolsHubRow(
+                                title = stringResource(R.string.tools_hub_bench_title),
+                                subtitle = stringResource(R.string.tools_hub_bench_sub),
+                                icon = Icons.Rounded.ShowChart,
+                                trailingText = if (uiState.isLabRecording) {
+                                    stringResource(R.string.tools_hub_val_recording)
+                                } else {
+                                    stringResource(R.string.tools_hub_val_sessions, totalBenchSessions)
+                                },
+                                trailingColor = if (uiState.isLabRecording) cs.error else cs.onSurfaceVariant,
+                                isTonal = isTonalIcons,
+                                tone = if (uiState.isLabRecording) ToolsIconTone.ERR else ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.BENCHMARK.id) }
+                            )
+                        }
+                    }
+
+                    // Group 2: Sistem & pemeliharaan
+                    item(key = "grp_system") {
+                        val logVal = when {
+                            isPanic -> "Panic"
+                            crashCount > 0 -> stringResource(R.string.tools_hub_val_crashes, crashCount)
+                            else -> "Normal"
+                        }
+                        val logValColor = when {
+                            isPanic -> cs.error
+                            crashCount > 0 -> sem.warn
+                            else -> sem.safe
+                        }
+                        val logTone = when {
+                            isPanic -> ToolsIconTone.ERR
+                            crashCount > 0 -> ToolsIconTone.WARN
+                            else -> ToolsIconTone.NORMAL
+                        }
+                        SettingsGroupLabel(stringResource(R.string.tools_hub_group_system))
+                        SettingsGroupCard {
+                            ToolsHubRow(
+                                title = stringResource(R.string.tools_hub_flasher_title),
+                                subtitle = stringResource(R.string.tools_hub_flasher_sub),
+                                icon = Icons.Rounded.InstallMobile,
+                                trailingText = if (uiState.backups.isNotEmpty()) {
+                                    stringResource(R.string.tools_hub_val_backups, uiState.backups.size)
+                                } else {
+                                    stringResource(R.string.tools_hub_val_empty)
+                                },
+                                trailingColor = cs.onSurfaceVariant,
+                                isTonal = isTonalIcons,
+                                tone = ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.FLASHER.id) }
+                            )
+                            SettingsInsetDivider(startPadding = dividerPad)
+                            ToolsHubRow(
+                                title = stringResource(R.string.tools_hub_logs_title),
+                                subtitle = stringResource(R.string.tools_hub_logs_sub),
+                                icon = Icons.Rounded.Terminal,
+                                trailingText = logVal,
+                                trailingColor = logValColor,
+                                isTonal = isTonalIcons,
+                                tone = logTone,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.LOG_CENTER.id) }
+                            )
+                        }
+                    }
+
+                    // Group 3: Media
+                    item(key = "grp_media") {
+                        SettingsGroupLabel(stringResource(R.string.tools_hub_group_media))
+                        SettingsGroupCard {
+                            ToolsHubRow(
+                                title = stringResource(R.string.tools_hub_codec_title),
+                                subtitle = stringResource(R.string.tools_hub_codec_sub),
+                                icon = Icons.Rounded.Movie,
+                                trailingText = "VPU",
+                                trailingColor = cs.onSurfaceVariant,
+                                trailingMono = true,
+                                isTonal = isTonalIcons,
+                                tone = ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.MEDIA_CODEC.id) }
+                            )
+                        }
+                    }
+
+                    item(key = "hub_bottom_spacer") {
+                        Spacer(modifier = Modifier.height(126.dp).navigationBarsPadding())
+                    }
+                }
+            }
+        } else if (currentCategory == ToolsCategory.BATTERY_LAB.id) {
+            // Redesigned human-first Battery Lab with integrated pinned header & Quick Guide button
+            BatteryLabSubscreen(
+                uiState = uiState,
+                viewModel = viewModel,
+                onBack = { onSelectedCategoryChange(null) },
+                onNavigateToTuningBattery = { onNavigateToTuning("charging") }
+            )
         } else if (currentCategory == ToolsCategory.LOG_CENTER.id) {
             com.noir.lynx.feature.system.ui.LogDiagnosticsSubscreen(
                 uiState = uiState,
@@ -280,9 +377,8 @@ fun ToolsTabContent(
                 onBack = { onSelectedCategoryChange(null) }
             )
         } else {
-            // ── SUB-PAGE VIEW WITH PERMANENT STICKY PINNED HEADER ─────────
-            val cat = ToolsCategory.fromId(currentCategory) ?: ToolsCategory.BATTERY_LAB
-
+            // Existing subscreens kept untouched per user scope instruction
+            val cat = ToolsCategory.fromId(currentCategory) ?: ToolsCategory.BENCHMARK
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -294,10 +390,9 @@ fun ToolsTabContent(
                     onBack = { onSelectedCategoryChange(null) },
                     backContentDescription = "Kembali ke Pusat Alat",
                     categoryIcon = cat.icon,
-                    categoryAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                    categoryAccent = cs.primary
                 )
 
-                // 2. Subscreen Scrollable Content (isolated per category so scroll never leaks across tools)
                 val categoryListState = rememberLazyListState()
                 LazyColumn(
                     state = categoryListState,
@@ -307,18 +402,7 @@ fun ToolsTabContent(
                     item(key = "sub_top_spacer") {
                         Spacer(Modifier.height(8.dp))
                     }
-
                     when (cat) {
-                        ToolsCategory.BATTERY_LAB -> {
-                            item(key = "battery_lab_subscreen") {
-                                BatteryLabSubscreen(
-                                    uiState = uiState,
-                                    viewModel = viewModel,
-                                    onNavigateToTuningBattery = { onNavigateToTuning("charging") }
-                                )
-                            }
-                        }
-
                         ToolsCategory.BENCHMARK -> {
                             item(key = "benchmark_lab_subscreen") {
                                 BenchmarkLabSubscreen(
@@ -326,8 +410,8 @@ fun ToolsTabContent(
                                     viewModel = viewModel,
                                     onOpenOverlay = {
                                         try {
-                                            val intent = android.content.Intent(context, com.noir.lynx.service.LynxFloatingHudService::class.java)
-                                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                            val intent = Intent(context, LynxFloatingHudService::class.java)
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                                 context.startForegroundService(intent)
                                             } else {
                                                 context.startService(intent)
@@ -337,7 +421,6 @@ fun ToolsTabContent(
                                 )
                             }
                         }
-
                         ToolsCategory.FLASHER -> {
                             item(key = "flasher_subscreen") {
                                 FlasherSubscreen(
@@ -346,16 +429,8 @@ fun ToolsTabContent(
                                 )
                             }
                         }
-
-                        ToolsCategory.MEDIA_CODEC -> {
-                            // Handled at parent level in MediaCodecSubscreen
-                        }
-
-                        ToolsCategory.LOG_CENTER -> {
-                            // Handled at parent level in LogDiagnosticsSubscreen
-                        }
+                        else -> Unit
                     }
-
                     item(key = "sub_bottom_spacer") {
                         Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
                     }
@@ -365,3 +440,184 @@ fun ToolsTabContent(
     }
 }
 
+private enum class ToolsIconTone { NORMAL, OK, WARN, ERR }
+
+@Composable
+private fun ToolsHubRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    trailingText: String,
+    trailingColor: Color,
+    trailingMono: Boolean = false,
+    isTonal: Boolean,
+    tone: ToolsIconTone,
+    onClick: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val isDark = LocalLynxThemeDark.current
+    val sem = LocalLynxSemanticColors.current
+
+    val fg = when (tone) {
+        ToolsIconTone.OK -> sem.safe
+        ToolsIconTone.WARN -> sem.warn
+        ToolsIconTone.ERR -> if (isDark) cs.error else Color(0xFFB3261E)
+        ToolsIconTone.NORMAL -> if (isTonal) cs.primary else cs.onSurfaceVariant
+    }
+    val boxBg = when (tone) {
+        ToolsIconTone.OK -> sem.safe.copy(alpha = 0.14f)
+        ToolsIconTone.WARN -> sem.warn.copy(alpha = 0.14f)
+        ToolsIconTone.ERR -> if (isDark) cs.errorContainer.copy(alpha = 0.72f) else cs.errorContainer
+        ToolsIconTone.NORMAL -> cs.primary.copy(alpha = 0.13f)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 60.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        if (isTonal) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(boxBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(19.dp))
+            }
+        } else {
+            Box(
+                modifier = Modifier.size(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(21.dp))
+            }
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = cs.onSurface,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = subtitle,
+                color = cs.onSurfaceVariant,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Text(
+            text = trailingText,
+            color = trailingColor,
+            fontSize = 12.sp,
+            fontWeight = if (trailingColor == cs.onSurfaceVariant) FontWeight.Medium else FontWeight.SemiBold,
+            fontFamily = if (trailingMono) FontFamily.Monospace else FontFamily.Default,
+            maxLines = 1
+        )
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = cs.onSurfaceVariant.copy(alpha = 0.7f),
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
+private fun ToolsContextBanner(
+    title: String,
+    subtitle: String,
+    cta: String,
+    containerColor: Color,
+    contentColor: Color,
+    borderColor: Color,
+    icon: ImageVector? = null,
+    pulseDot: Boolean = false,
+    dotColor: Color = contentColor,
+    onClick: () -> Unit
+) {
+    val alpha = if (pulseDot) {
+        val tr = rememberInfiniteTransition(label = "tools_pulse")
+        tr.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.35f,
+            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+            label = "tools_pulse_a"
+        ).value
+    } else 1f
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = containerColor,
+        border = BorderStroke(0.7.dp, borderColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 52.dp)
+                .padding(horizontal = 13.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            when {
+                pulseDot -> Box(
+                    Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(dotColor.copy(alpha = alpha))
+                )
+                icon != null -> Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = contentColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    color = contentColor.copy(alpha = 0.86f),
+                    fontSize = 11.5.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = contentColor.copy(alpha = 0.14f)
+            ) {
+                Text(
+                    text = cta,
+                    color = contentColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+    }
+}

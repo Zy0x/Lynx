@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -88,6 +92,7 @@ import com.noir.lynx.feature.settings.ui.DisplayScaleSheetContent
 import com.noir.lynx.feature.settings.ui.DonateSheetContent
 import com.noir.lynx.feature.settings.ui.ExportProgressSheetContent
 import com.noir.lynx.feature.settings.ui.FeedbackSheetContent
+import com.noir.lynx.feature.settings.ui.IconStyleSheetContent
 import com.noir.lynx.feature.settings.ui.LanguageSheetContent
 import com.noir.lynx.feature.settings.ui.ReportBugSheetContent
 import com.noir.lynx.feature.settings.ui.SettingsDaemonAlertBanner
@@ -336,6 +341,17 @@ fun SettingsTabContent(
         )
     }
 
+    val activeIconStyle = if (uiState.iconStyle == "tonal") "tonal" else "neutral"
+    val iconStyleShort = stringResource(
+        if (activeIconStyle == "tonal") R.string.settings_v2_icon_style_tonal
+        else R.string.settings_v2_icon_style_neutral
+    )
+
+    val listState = rememberLazyListState()
+    val isHeaderScrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 4 }
+    }
+
     // Light Mode uses a soft tonal canvas (`surfaceContainerHigh`) so crisp white inset cards pop clearly.
     Column(
         modifier = modifier
@@ -343,37 +359,40 @@ fun SettingsTabContent(
             .background(if (isDark) Color.Transparent else cs.surfaceContainerHigh)
             .statusBarsPadding()
     ) {
+        // Pinned typographic header (stays fixed at top; subtle hairline when scrolled)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.settings_v2_title),
+                color = cs.onBackground,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp
+            )
+            Text(
+                text = "v${BuildConfig.VERSION_NAME}",
+                color = cs.onSurfaceVariant,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.padding(bottom = 3.dp)
+            )
+        }
+        HorizontalDivider(
+            color = if (isHeaderScrolled) cs.outlineVariant.copy(alpha = 0.42f) else Color.Transparent,
+            thickness = 0.6.dp
+        )
+
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            // Calm typographic header (zero icon box!)
-            item(key = "header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_v2_title),
-                        color = cs.onBackground,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Text(
-                        text = "v${BuildConfig.VERSION_NAME}",
-                        color = cs.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.padding(bottom = 3.dp)
-                    )
-                }
-            }
-
             // Optional feedback banner after actions
             if (feedbackBanner != null) {
                 item(key = "feedback_banner") {
@@ -459,6 +478,13 @@ fun SettingsTabContent(
                                 )
                             }
                         }
+                    )
+                    SettingsInsetDivider()
+                    SettingsNavRow(
+                        title = stringResource(R.string.settings_v2_row_icon_style),
+                        icon = Icons.Rounded.GridView,
+                        trailingText = iconStyleShort,
+                        onClick = { activeSheet = ActiveSettingsSheet.ICON_STYLE }
                     )
                     SettingsInsetDivider()
                     SettingsNavRow(
@@ -610,6 +636,20 @@ fun SettingsTabContent(
                 onOpenCustomSeed = {
                     activeSheet = null
                     showCustomSeedDialog = true
+                }
+            )
+        }
+
+        ActiveSettingsSheet.ICON_STYLE -> SettingsSheetScaffold(
+            title = stringResource(R.string.settings_v2_row_icon_style),
+            onDismiss = { activeSheet = null }
+        ) {
+            IconStyleSheetContent(
+                activeStyle = activeIconStyle,
+                onSelect = { key ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.setIconStyle(key)
+                    activeSheet = null
                 }
             )
         }
