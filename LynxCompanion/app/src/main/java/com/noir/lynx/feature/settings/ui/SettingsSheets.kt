@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -33,29 +32,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.RestorePage
 import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -66,16 +64,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -90,22 +89,28 @@ import com.noir.lynx.BuildConfig
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.ModeFeedbackCatalog
+import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.designsystem.theme.LynxDisplayScale
 import com.noir.lynx.designsystem.theme.LynxMd3Palettes
 import com.noir.lynx.designsystem.theme.parseHexColorOrNull
+import com.noir.lynx.feature.settings.data.FeedbackDraftStore
 import com.noir.lynx.feature.settings.data.FeedbackKind
 import com.noir.lynx.feature.settings.data.FeedbackSubmissionPayload
 import com.noir.lynx.feature.settings.data.FeedbackSubmitResult
 import com.noir.lynx.feature.settings.data.LynxFeedbackClient
+import com.noir.lynx.feature.system.data.DiagnosticZipResult
 import com.noir.lynx.feature.system.data.LogDiagnosticsRepository
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
+import kotlin.math.roundToInt
 
 internal enum class ActiveSettingsSheet {
     THEME,
     SCALE,
     LANGUAGE,
     FEEDBACK,
+    EXPORT,
     BACKUP,
     ABOUT,
     DONATE,
@@ -128,13 +133,22 @@ internal fun shareDiagnosticZip(context: Context, file: File) {
             type = "application/zip"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, "Lynx Diagnostic Package")
+            clipData = ClipData.newRawUri("Lynx Diagnostic", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(
             Intent.createChooser(intent, context.getString(R.string.settings_v2_export_share_chooser)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         )
+    }
+}
+
+internal fun formatBytesReadable(bytes: Long): String {
+    return when {
+        bytes >= 1024L * 1024L -> String.format(Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0))
+        bytes >= 1024L -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
+        else -> "$bytes B"
     }
 }
 
@@ -147,10 +161,11 @@ internal fun SettingsSheetScaffold(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cs = MaterialTheme.colorScheme
+    val isDark = LocalLynxThemeDark.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = cs.surfaceContainerLow,
+        containerColor = if (isDark) cs.surfaceContainerLow else cs.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
@@ -200,6 +215,7 @@ internal fun ThemePaletteSheetContent(
     onOpenCustomSeed: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val cardColor = settingsSheetCardColor()
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val cols = if (maxWidth < 280.dp) 1 else 2
         val rows = remember(cols) { LynxMd3Palettes.chunked(cols) }
@@ -215,10 +231,10 @@ internal fun ThemePaletteSheetContent(
                         Surface(
                             onClick = { onSelectPalette(pal.id) },
                             shape = RoundedCornerShape(16.dp),
-                            color = if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
+                            color = if (selected) cs.primaryContainer else cardColor,
                             border = BorderStroke(
                                 if (selected) 1.5.dp else 0.7.dp,
-                                if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.4f)
+                                if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.36f)
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -278,10 +294,10 @@ internal fun ThemePaletteSheetContent(
     Surface(
         onClick = onOpenCustomSeed,
         shape = RoundedCornerShape(16.dp),
-        color = if (isCustom) cs.primaryContainer else cs.surfaceContainerHigh,
+        color = if (isCustom) cs.primaryContainer else cardColor,
         border = BorderStroke(
             if (isCustom) 1.5.dp else 0.7.dp,
-            if (isCustom) cs.primary else cs.outlineVariant.copy(alpha = 0.4f)
+            if (isCustom) cs.primary else cs.outlineVariant.copy(alpha = 0.36f)
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -346,14 +362,20 @@ internal fun DisplayScaleSheetContent(
             stringResource(R.string.display_scale_system_desc)
         )
     )
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        options.forEach { (key, title, desc) ->
-            SettingsRadioRow(
-                title = title,
-                subtitle = desc,
-                selected = activeMode == key,
-                onClick = { onSelect(key) }
-            )
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = settingsSheetCardColor(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            options.forEach { (key, title, desc) ->
+                SettingsRadioRow(
+                    title = title,
+                    subtitle = desc,
+                    selected = activeMode == key,
+                    onClick = { onSelect(key) }
+                )
+            }
         }
     }
 }
@@ -363,19 +385,26 @@ internal fun LanguageSheetContent(
     activeTag: String,
     onSelect: (String) -> Unit
 ) {
+    // Only "Follow system" needs an explanation; native language names are self-explanatory.
     val options = listOf(
         Triple("system", stringResource(R.string.settings_v2_lang_system), stringResource(R.string.settings_v2_lang_system_desc)),
-        Triple("id", stringResource(R.string.language_indonesian), stringResource(R.string.settings_v2_lang_id_desc)),
-        Triple("en", stringResource(R.string.settings_v2_lang_en), stringResource(R.string.settings_v2_lang_en_desc))
+        Triple("id", stringResource(R.string.language_indonesian), null),
+        Triple("en", stringResource(R.string.settings_v2_lang_en), null)
     )
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        options.forEach { (tag, title, desc) ->
-            SettingsRadioRow(
-                title = title,
-                subtitle = desc,
-                selected = activeTag == tag,
-                onClick = { onSelect(tag) }
-            )
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = settingsSheetCardColor(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            options.forEach { (tag, title, desc) ->
+                SettingsRadioRow(
+                    title = title,
+                    subtitle = desc,
+                    selected = activeTag == tag,
+                    onClick = { onSelect(tag) }
+                )
+            }
         }
     }
 }
@@ -388,55 +417,272 @@ internal fun FeedbackSheetContent(
     onToggleDualMorph: (Boolean) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ModeFeedbackCatalog.options.forEach { opt ->
-            val (titleRes, descRes) = when (opt.key) {
-                ModeFeedbackCatalog.STYLE_JEWEL_TOP -> R.string.settings_v2_fb_jewel_top to R.string.settings_v2_fb_jewel_top_desc
-                ModeFeedbackCatalog.STYLE_JEWEL_BOTTOM -> R.string.settings_v2_fb_jewel_bottom to R.string.settings_v2_fb_jewel_bottom_desc
-                ModeFeedbackCatalog.STYLE_SYSTEM_TOAST -> R.string.settings_v2_fb_toast to R.string.settings_v2_fb_toast_desc
-                ModeFeedbackCatalog.STYLE_STATUS_BAR -> R.string.settings_v2_fb_notif to R.string.settings_v2_fb_notif_desc
-                else -> R.string.settings_v2_fb_off to R.string.settings_v2_fb_off_desc
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = settingsSheetCardColor(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            ModeFeedbackCatalog.options.forEach { opt ->
+                val (titleRes, descRes) = when (opt.key) {
+                    ModeFeedbackCatalog.STYLE_JEWEL_TOP -> R.string.settings_v2_fb_jewel_top to R.string.settings_v2_fb_jewel_top_desc
+                    ModeFeedbackCatalog.STYLE_JEWEL_BOTTOM -> R.string.settings_v2_fb_jewel_bottom to R.string.settings_v2_fb_jewel_bottom_desc
+                    ModeFeedbackCatalog.STYLE_SYSTEM_TOAST -> R.string.settings_v2_fb_toast to R.string.settings_v2_fb_toast_desc
+                    ModeFeedbackCatalog.STYLE_STATUS_BAR -> R.string.settings_v2_fb_notif to R.string.settings_v2_fb_notif_desc
+                    else -> R.string.settings_v2_fb_off to R.string.settings_v2_fb_off_desc
+                }
+                SettingsRadioRow(
+                    title = stringResource(titleRes),
+                    subtitle = stringResource(descRes),
+                    selected = activeStyle == opt.key,
+                    onClick = { onSelectStyle(opt.key) }
+                )
             }
-            SettingsRadioRow(
-                title = stringResource(titleRes),
-                subtitle = stringResource(descRes),
-                selected = activeStyle == opt.key,
-                onClick = { onSelectStyle(opt.key) }
-            )
-        }
 
-        if (activeStyle != ModeFeedbackCatalog.STYLE_DISABLED) {
-            HorizontalDivider(
-                color = cs.outlineVariant.copy(alpha = 0.45f),
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 56.dp)
-                    .clickable { onToggleDualMorph(!dualMorph) }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.settings_v2_fb_morph_title),
-                        color = cs.onSurface,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_v2_fb_morph_desc),
-                        color = cs.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
+            if (activeStyle != ModeFeedbackCatalog.STYLE_DISABLED) {
+                HorizontalDivider(
+                    color = cs.outlineVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp)
+                        .clickable { onToggleDualMorph(!dualMorph) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_v2_fb_morph_title),
+                            color = cs.onSurface,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_v2_fb_morph_desc),
+                            color = cs.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                    Switch(
+                        checked = dualMorph,
+                        onCheckedChange = onToggleDualMorph
                     )
                 }
-                Switch(
-                    checked = dualMorph,
-                    onCheckedChange = onToggleDualMorph
-                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ExportProgressSheetContent(
+    isRunning: Boolean,
+    progressFraction: Float,
+    currentStep: Int,
+    totalSteps: Int,
+    statusLabel: String,
+    result: DiagnosticZipResult?,
+    errorMessage: String?,
+    onRetry: () -> Unit,
+    onDone: () -> Unit,
+    onPathCopied: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val pct = (progressFraction.coerceIn(0f, 1f) * 100f).roundToInt()
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = settingsSheetCardColor(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            when {
+                isRunning -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = statusLabel.ifBlank { stringResource(R.string.settings_v2_row_export_busy) },
+                            color = cs.onSurface,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 10.dp)
+                        )
+                        Text(
+                            text = "$pct%",
+                            color = cs.primary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { progressFraction.coerceIn(0.03f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(CircleShape),
+                        strokeCap = StrokeCap.Round
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_v2_export_dest_hint),
+                            color = cs.onSurfaceVariant,
+                            fontSize = 11.5.sp
+                        )
+                        if (totalSteps > 0) {
+                            Text(
+                                text = "$currentStep / $totalSteps",
+                                color = cs.onSurfaceVariant,
+                                fontSize = 11.5.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
+                }
+
+                result != null -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = Color(0xFF39C68D),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_v2_export_done_title),
+                                color = cs.onSurface,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_v2_export_done_meta,
+                                    formatBytesReadable(result.sizeBytes),
+                                    result.entryCount
+                                ),
+                                color = cs.onSurfaceVariant,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = settingsControlTrackColor(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FolderOpen,
+                                contentDescription = null,
+                                tint = cs.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_v2_export_saved_label),
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 11.sp
+                                )
+                                Text(
+                                    text = result.displayLocation,
+                                    color = cs.onSurface,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { shareDiagnosticZip(context, result.cacheFile) },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.settings_v2_export_share_btn), fontWeight = FontWeight.SemiBold)
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                cm?.setPrimaryClip(ClipData.newPlainText("Lynx Archive Path", result.displayLocation))
+                                onPathCopied(result.displayLocation)
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.heightIn(min = 46.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.settings_v2_export_copy_path))
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onDone,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    ) {
+                        Text(stringResource(R.string.settings_v2_done))
+                    }
+                }
+
+                else -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = cs.error,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = errorMessage ?: stringResource(R.string.settings_v2_report_zip_failed),
+                            color = cs.error,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Button(
+                        onClick = onRetry,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.settings_v2_retry))
+                    }
+                }
             }
         }
     }
@@ -461,7 +707,7 @@ internal fun BackupSheetContent(
 
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = cs.surfaceContainerHigh,
+            color = settingsSheetCardColor(),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column {
@@ -497,8 +743,8 @@ internal fun BackupSheetContent(
         )
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = cs.errorContainer.copy(alpha = 0.42f),
-            border = BorderStroke(0.7.dp, cs.error.copy(alpha = 0.28f)),
+            color = cs.errorContainer.copy(alpha = 0.55f),
+            border = BorderStroke(0.7.dp, cs.error.copy(alpha = 0.25f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             SettingsNavRow(
@@ -528,11 +774,12 @@ internal fun AboutEngineSheetContent(
     onRestartDaemon: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val cardColor = settingsSheetCardColor()
     val statusColor = if (daemonRunning) Color(0xFF39C68D) else cs.error
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = cs.surfaceContainerHigh,
+        color = cardColor,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -598,7 +845,7 @@ internal fun AboutEngineSheetContent(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = cs.surfaceContainerHigh,
+        color = cardColor,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
@@ -679,11 +926,10 @@ internal fun DonateSheetContent() {
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = cs.surfaceContainerHigh,
+        color = settingsSheetCardColor(),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
-            // Ko-fi — dark slate backing preserves white cup + coral heart in both Dark & Light mode
             DonateProviderRow(
                 iconRes = R.drawable.ic_kofi,
                 badgeBg = Color(0xFF23272F),
@@ -692,7 +938,6 @@ internal fun DonateSheetContent() {
                 onClick = { openExternalUrl(context, LynxFeedbackClient.DONATE_KOFI_URL) }
             )
             SettingsInsetDivider(fullWidth = false)
-            // Saweria — deep amber-charcoal backing keeps white kettle + golden coin crisp in both modes
             DonateProviderRow(
                 iconRes = R.drawable.ic_saweria,
                 badgeBg = Color(0xFF2E2314),
@@ -701,7 +946,6 @@ internal fun DonateSheetContent() {
                 onClick = { openExternalUrl(context, LynxFeedbackClient.DONATE_SAWERIA_URL) }
             )
             SettingsInsetDivider(fullWidth = false)
-            // PayPal — soft sky backing matches official two-tone blue PP mark
             DonateProviderRow(
                 iconRes = R.drawable.ic_paypal,
                 badgeBg = Color(0xFFEAF4FF),
@@ -782,17 +1026,18 @@ internal fun ReportBugSheetContent(
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
 
-    var kind by rememberSaveable { mutableStateOf(FeedbackKind.BUG) }
-    var title by rememberSaveable { mutableStateOf("") }
-    var description by rememberSaveable { mutableStateOf("") }
-    var contact by rememberSaveable { mutableStateOf("") }
-    var includeSysInfo by rememberSaveable { mutableStateOf(true) }
-    var attachFullZip by rememberSaveable { mutableStateOf(true) }
+    // Draft lives in FeedbackDraftStore so input survives sheet dismissal until app closes.
+    val kind = FeedbackDraftStore.kind
+    val title = FeedbackDraftStore.title
+    val description = FeedbackDraftStore.description
+    val contact = FeedbackDraftStore.contact
+    val includeSysInfo = FeedbackDraftStore.includeSysInfo
+    val attachFullZip = FeedbackDraftStore.attachFullZip
 
     var isWorking by remember { mutableStateOf(false) }
+    var progressFrac by remember { mutableFloatStateOf(0f) }
     var progressLabel by remember { mutableStateOf("") }
-    var statusState by remember { mutableStateOf<Pair<Boolean, String>?>(null) } // isError to msg
-    var lastZipFile by remember { mutableStateOf<File?>(null) }
+    var statusState by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
 
     val androidRelease = remember { android.os.Build.VERSION.RELEASE.orEmpty() }
     val isEn = AppLocale.isEnglish(context)
@@ -815,19 +1060,17 @@ internal fun ReportBugSheetContent(
             }.trim()
         }
     }
-    val edgeConfigured = LynxFeedbackClient.isEdgeConfigured
 
     val errTitleShort = stringResource(R.string.settings_v2_report_err_title)
     val errDescEmpty = stringResource(R.string.settings_v2_report_err_desc)
     val errZipLarge = stringResource(R.string.settings_v2_report_err_zip_large)
-    val msgCopied = stringResource(R.string.settings_v2_report_copied)
-    val msgNotCfg = stringResource(R.string.settings_v2_report_edge_unconfigured)
+    val msgServerBusy = stringResource(R.string.settings_v2_report_server_busy)
     val msgZipFailed = stringResource(R.string.settings_v2_report_zip_failed)
 
     // Segmented Bug / Suggestion selector
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = cs.surfaceContainerHigh,
+        color = settingsSheetCardColor(),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -848,8 +1091,8 @@ internal fun ReportBugSheetContent(
                         .clip(RoundedCornerShape(11.dp))
                         .background(if (sel) cs.primaryContainer else Color.Transparent)
                         .clickable {
-                            kind = k
-                            if (k == FeedbackKind.BUG) attachFullZip = true
+                            FeedbackDraftStore.kind = k
+                            if (k == FeedbackKind.BUG) FeedbackDraftStore.attachFullZip = true
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -877,37 +1120,9 @@ internal fun ReportBugSheetContent(
         }
     }
 
-    // Honest status banner when Supabase Edge URL isn't configured in build
-    if (!edgeConfigured) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = cs.tertiaryContainer.copy(alpha = 0.52f),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(12.dp),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    Icons.Rounded.Info,
-                    contentDescription = null,
-                    tint = cs.onTertiaryContainer,
-                    modifier = Modifier.size(18.dp).padding(top = 1.dp)
-                )
-                Text(
-                    text = msgNotCfg,
-                    color = cs.onTertiaryContainer,
-                    fontSize = 11.8.sp,
-                    lineHeight = 16.sp
-                )
-            }
-        }
-    }
-
     OutlinedTextField(
         value = title,
-        onValueChange = { if (it.length <= LynxFeedbackClient.MAX_TITLE_LEN) title = it },
+        onValueChange = { if (it.length <= LynxFeedbackClient.MAX_TITLE_LEN) FeedbackDraftStore.title = it },
         label = { Text(stringResource(R.string.settings_v2_report_title_label)) },
         placeholder = {
             Text(
@@ -925,7 +1140,7 @@ internal fun ReportBugSheetContent(
 
     OutlinedTextField(
         value = description,
-        onValueChange = { if (it.length <= LynxFeedbackClient.MAX_DESC_LEN) description = it },
+        onValueChange = { if (it.length <= LynxFeedbackClient.MAX_DESC_LEN) FeedbackDraftStore.description = it },
         label = { Text(stringResource(R.string.settings_v2_report_desc_label)) },
         placeholder = {
             Text(
@@ -944,7 +1159,7 @@ internal fun ReportBugSheetContent(
 
     OutlinedTextField(
         value = contact,
-        onValueChange = { if (it.length <= 120) contact = it },
+        onValueChange = { if (it.length <= 120) FeedbackDraftStore.contact = it },
         label = { Text(stringResource(R.string.settings_v2_report_contact_label)) },
         singleLine = true,
         enabled = !isWorking,
@@ -952,17 +1167,17 @@ internal fun ReportBugSheetContent(
         modifier = Modifier.fillMaxWidth()
     )
 
-    // System info + preview toggle
+    // System summary & optional full diagnostic archive toggles
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = cs.surfaceContainerHigh,
+        shape = RoundedCornerShape(16.dp),
+        color = settingsSheetCardColor(),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = !isWorking) { includeSysInfo = !includeSysInfo },
+                    .clickable(enabled = !isWorking) { FeedbackDraftStore.includeSysInfo = !includeSysInfo },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -979,12 +1194,16 @@ internal fun ReportBugSheetContent(
                         fontSize = 11.2.sp
                     )
                 }
-                Switch(checked = includeSysInfo, onCheckedChange = { includeSysInfo = it }, enabled = !isWorking)
+                Switch(
+                    checked = includeSysInfo,
+                    onCheckedChange = { FeedbackDraftStore.includeSysInfo = it },
+                    enabled = !isWorking
+                )
             }
             if (includeSysInfo) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = cs.surfaceContainerLowest,
+                    color = settingsControlTrackColor(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -1003,7 +1222,7 @@ internal fun ReportBugSheetContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = !isWorking) { attachFullZip = !attachFullZip },
+                    .clickable(enabled = !isWorking) { FeedbackDraftStore.attachFullZip = !attachFullZip },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1021,28 +1240,59 @@ internal fun ReportBugSheetContent(
                         lineHeight = 15.sp
                     )
                 }
-                Switch(checked = attachFullZip, onCheckedChange = { attachFullZip = it }, enabled = !isWorking)
+                Switch(
+                    checked = attachFullZip,
+                    onCheckedChange = { FeedbackDraftStore.attachFullZip = it },
+                    enabled = !isWorking
+                )
             }
         }
     }
 
-    // Live progress or result banner
-    if (isWorking && progressLabel.isNotBlank()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+    // Inline determinate progress bar during ZIP build or upload
+    if (isWorking) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = settingsSheetCardColor(),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text(text = progressLabel, color = cs.onSurfaceVariant, fontSize = 12.sp)
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = progressLabel.ifBlank { stringResource(R.string.settings_v2_report_uploading) },
+                        color = cs.onSurface,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    Text(
+                        text = "${(progressFrac.coerceIn(0f, 1f) * 100f).roundToInt()}%",
+                        color = cs.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { progressFrac.coerceIn(0.04f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                    strokeCap = StrokeCap.Round
+                )
+            }
         }
     }
 
     statusState?.let { (isErr, msg) ->
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(14.dp),
             color = if (isErr) cs.errorContainer else cs.primaryContainer,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1067,7 +1317,7 @@ internal fun ReportBugSheetContent(
         }
     }
 
-    // Primary CTA: Direct Supabase Edge Function (archives JSON + ZIP to Google Drive + optional Telegram notify)
+    // Primary submit action — never exposes backend names or setup instructions
     Button(
         onClick = {
             val validation = LynxFeedbackClient.validateInput(title, description)
@@ -1079,18 +1329,23 @@ internal fun ReportBugSheetContent(
                 }
                 return@Button
             }
-            if (!edgeConfigured) {
-                statusState = true to msgNotCfg
+            if (!LynxFeedbackClient.isEdgeConfigured) {
+                statusState = true to msgServerBusy
                 return@Button
             }
             isWorking = true
+            progressFrac = 0.04f
             statusState = null
             scope.launch {
-                val zipFile = if (attachFullZip) {
-                    val created = LogDiagnosticsRepository.buildDiagnosticZip(
+                val zipResult = if (attachFullZip) {
+                    val created = LogDiagnosticsRepository.buildDiagnosticZipDetailed(
                         context = context,
                         includeFullDevicePassport = true,
-                        onProgress = { step -> progressLabel = step }
+                        mirrorToDownloads = false,
+                        onProgress = { frac, _, _, stepLabel ->
+                            progressFrac = frac * 0.72f
+                            progressLabel = stepLabel
+                        }
                     )
                     if (created == null) {
                         isWorking = false
@@ -1098,10 +1353,12 @@ internal fun ReportBugSheetContent(
                         statusState = true to msgZipFailed
                         return@launch
                     }
-                    lastZipFile = created
+                    FeedbackDraftStore.lastZipDisplayPath = created.displayLocation
+                    FeedbackDraftStore.lastZipFileName = created.cacheFile.name
                     created
                 } else null
 
+                progressFrac = 0.85f
                 progressLabel = context.getString(R.string.settings_v2_report_uploading)
                 val deviceObj = LynxFeedbackClient.buildDeviceSummaryObject(
                     appVersion = BuildConfig.VERSION_NAME,
@@ -1124,40 +1381,35 @@ internal fun ReportBugSheetContent(
                         androidRelease = androidRelease,
                         includeSystemInfo = includeSysInfo,
                         deviceInfoJson = deviceObj,
-                        diagnosticZip = zipFile
+                        diagnosticZip = zipResult?.cacheFile
                     )
                 )
                 isWorking = false
+                progressFrac = 1f
                 progressLabel = ""
                 when (result) {
                     is FeedbackSubmitResult.Success -> {
-                        val tags = buildList {
-                            if (result.dbSaved) add("Supabase")
-                            if (result.driveUploaded) add("Drive")
-                            if (result.telegramSent) add("Telegram")
-                        }.joinToString(" + ").ifBlank { "OK" }
-                        val msg = context.getString(R.string.settings_v2_report_sent_ok, result.reportId, tags)
+                        val msg = context.getString(R.string.settings_v2_report_sent_ok, result.reportId)
                         statusState = false to msg
                         onToastMessage(false, msg)
-                        title = ""
-                        description = ""
+                        FeedbackDraftStore.clearAfterSubmit()
                     }
                     FeedbackSubmitResult.NotConfigured -> {
-                        statusState = true to msgNotCfg
+                        statusState = true to msgServerBusy
                     }
                     is FeedbackSubmitResult.Error -> {
                         val text = when (result.message) {
                             "zip_too_large" -> errZipLarge
                             "title_short" -> errTitleShort
                             "desc_empty" -> errDescEmpty
-                            else -> context.getString(R.string.settings_v2_report_send_failed, result.message)
+                            else -> msgServerBusy
                         }
                         statusState = true to text
                     }
                 }
             }
         },
-        enabled = !isWorking && edgeConfigured,
+        enabled = !isWorking,
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -1166,13 +1418,13 @@ internal fun ReportBugSheetContent(
         Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(
-            text = stringResource(R.string.settings_v2_report_send_supabase),
+            text = stringResource(R.string.settings_v2_report_send),
             fontSize = 13.5.sp,
             fontWeight = FontWeight.SemiBold
         )
     }
 
-    // Secondary channel: GitHub Issues (with real Octocat icon!)
+    // GitHub Issues: auto-prepares ZIP in Download/ (top of file picker) & opens pre-filled issue page
     OutlinedButton(
         onClick = {
             val validation = LynxFeedbackClient.validateInput(title, description)
@@ -1180,15 +1432,53 @@ internal fun ReportBugSheetContent(
                 statusState = true to if (validation == "title_short") errTitleShort else errDescEmpty
                 return@OutlinedButton
             }
-            val url = LynxFeedbackClient.buildGitHubIssueUrl(
-                kind = kind,
-                title = title,
-                description = description,
-                systemSummary = systemSummary,
-                zipFileName = lastZipFile?.name,
-                includeSystemInfo = includeSysInfo
-            )
-            openExternalUrl(context, url)
+            if (!attachFullZip) {
+                val url = LynxFeedbackClient.buildGitHubIssueUrl(
+                    kind = kind,
+                    title = title,
+                    description = description,
+                    systemSummary = systemSummary,
+                    zipFileName = null,
+                    includeSystemInfo = includeSysInfo
+                )
+                openExternalUrl(context, url)
+                return@OutlinedButton
+            }
+            isWorking = true
+            progressFrac = 0.05f
+            statusState = null
+            scope.launch {
+                val created = LogDiagnosticsRepository.buildDiagnosticZipDetailed(
+                    context = context,
+                    includeFullDevicePassport = true,
+                    mirrorToDownloads = true,
+                    onProgress = { frac, _, _, stepLabel ->
+                        progressFrac = frac
+                        progressLabel = stepLabel
+                    }
+                )
+                isWorking = false
+                progressLabel = ""
+                if (created != null) {
+                    FeedbackDraftStore.lastZipDisplayPath = created.displayLocation
+                    FeedbackDraftStore.lastZipFileName = created.cacheFile.name
+                    statusState = false to context.getString(
+                        R.string.settings_v2_report_github_zip_ready,
+                        created.displayLocation
+                    )
+                } else {
+                    statusState = true to msgZipFailed
+                }
+                val url = LynxFeedbackClient.buildGitHubIssueUrl(
+                    kind = kind,
+                    title = title,
+                    description = description,
+                    systemSummary = systemSummary,
+                    zipFileName = created?.cacheFile?.name,
+                    includeSystemInfo = includeSysInfo
+                )
+                openExternalUrl(context, url)
+            }
         },
         enabled = !isWorking,
         shape = RoundedCornerShape(14.dp),
@@ -1208,91 +1498,6 @@ internal fun ReportBugSheetContent(
             fontSize = 13.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = cs.onSurface
-        )
-    }
-
-    // Utility row: Export full .zip & Copy report text
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        FilledTonalButton(
-            onClick = {
-                isWorking = true
-                statusState = null
-                scope.launch {
-                    val created = LogDiagnosticsRepository.buildDiagnosticZip(
-                        context = context,
-                        includeFullDevicePassport = true,
-                        onProgress = { step -> progressLabel = step }
-                    )
-                    isWorking = false
-                    progressLabel = ""
-                    if (created != null) {
-                        lastZipFile = created
-                        statusState = false to context.getString(R.string.settings_v2_report_zip_ready, created.name)
-                        shareDiagnosticZip(context, created)
-                    } else {
-                        statusState = true to msgZipFailed
-                    }
-                }
-            },
-            enabled = !isWorking,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 46.dp)
-        ) {
-            Icon(Icons.Rounded.Archive, contentDescription = null, modifier = Modifier.size(17.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.settings_v2_report_export_zip), fontSize = 12.5.sp, maxLines = 1)
-        }
-
-        FilledTonalButton(
-            onClick = {
-                val text = LynxFeedbackClient.formatPlainReport(
-                    kind = kind,
-                    title = title,
-                    description = description,
-                    systemSummary = systemSummary,
-                    zipFileName = lastZipFile?.name,
-                    includeSystemInfo = includeSysInfo
-                )
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                cm?.setPrimaryClip(ClipData.newPlainText("Lynx Report", text))
-                statusState = false to msgCopied
-                onToastMessage(false, msgCopied)
-            },
-            enabled = !isWorking,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 46.dp)
-        ) {
-            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(17.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.settings_v2_report_copy_text), fontSize = 12.5.sp, maxLines = 1)
-        }
-    }
-
-    // Subtle Telegram channel badge clarifying server-side forwarding
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_telegram),
-            contentDescription = null,
-            modifier = Modifier.size(15.dp)
-        )
-        Text(
-            text = stringResource(R.string.settings_v2_report_telegram_note),
-            color = cs.onSurfaceVariant,
-            fontSize = 11.sp,
-            lineHeight = 15.sp
         )
     }
 }

@@ -1,6 +1,7 @@
 package com.noir.lynx.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,6 +48,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,6 +86,7 @@ import com.noir.lynx.feature.settings.ui.ActiveSettingsSheet
 import com.noir.lynx.feature.settings.ui.BackupSheetContent
 import com.noir.lynx.feature.settings.ui.DisplayScaleSheetContent
 import com.noir.lynx.feature.settings.ui.DonateSheetContent
+import com.noir.lynx.feature.settings.ui.ExportProgressSheetContent
 import com.noir.lynx.feature.settings.ui.FeedbackSheetContent
 import com.noir.lynx.feature.settings.ui.LanguageSheetContent
 import com.noir.lynx.feature.settings.ui.ReportBugSheetContent
@@ -96,6 +100,8 @@ import com.noir.lynx.feature.settings.ui.SettingsPaletteDotStrip
 import com.noir.lynx.feature.settings.ui.SettingsSheetScaffold
 import com.noir.lynx.feature.settings.ui.ThemePaletteSheetContent
 import com.noir.lynx.feature.settings.ui.openExternalUrl
+import com.noir.lynx.feature.system.data.DiagnosticZipResult
+import com.noir.lynx.feature.system.data.LogDiagnosticsRepository
 import com.noir.lynx.hardware.RootCapabilityChecker
 import com.noir.lynx.hardware.RootEnvironmentInfo
 import com.topjohnwu.superuser.Shell
@@ -139,6 +145,48 @@ fun SettingsTabContent(
     var pendingConfirm by remember { mutableStateOf<SettingsConfirmAction?>(null) }
     var activeSheet by remember { mutableStateOf<ActiveSettingsSheet?>(null) }
     var showCustomSeedDialog by remember { mutableStateOf(false) }
+
+    // Live interactive diagnostic export state (runs independently of sheet visibility)
+    var isExportingArchive by remember { mutableStateOf(false) }
+    var exportProgress by remember { mutableFloatStateOf(0f) }
+    var exportStep by remember { mutableIntStateOf(0) }
+    var exportTotalSteps by remember { mutableIntStateOf(0) }
+    var exportLabel by remember { mutableStateOf("") }
+    var exportResult by remember { mutableStateOf<DiagnosticZipResult?>(null) }
+    var exportError by remember { mutableStateOf<String?>(null) }
+
+    fun startDiagnosticExport() {
+        activeSheet = ActiveSettingsSheet.EXPORT
+        if (isExportingArchive) return
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        isExportingArchive = true
+        exportProgress = 0.04f
+        exportStep = 0
+        exportTotalSteps = 15
+        exportLabel = context.getString(R.string.settings_v2_row_export_busy)
+        exportResult = null
+        exportError = null
+        coroutineScope.launch {
+            val res = LogDiagnosticsRepository.buildDiagnosticZipDetailed(
+                context = context,
+                includeFullDevicePassport = true,
+                mirrorToDownloads = true,
+                onProgress = { frac, step, total, label ->
+                    exportProgress = frac
+                    exportStep = step
+                    exportTotalSteps = total
+                    exportLabel = label
+                }
+            )
+            isExportingArchive = false
+            if (res != null) {
+                exportProgress = 1f
+                exportResult = res
+            } else {
+                exportError = context.getString(R.string.settings_v2_report_zip_failed)
+            }
+        }
+    }
 
     suspend fun refreshSettingsTelemetry() {
         val checkedRoot = RootCapabilityChecker.check()
@@ -275,7 +323,6 @@ fun SettingsTabContent(
         context,
         liveDaemonStatus?.activeProfile ?: uiState.state.activeProfile
     )
-    val exportingZip = uiState.diagnosticHubState.isExportingZip
 
     if (showCustomSeedDialog) {
         CustomSeedColorDialog(
@@ -289,9 +336,11 @@ fun SettingsTabContent(
         )
     }
 
+    // Light Mode uses a soft tonal canvas (`surfaceContainerHigh`) so crisp white inset cards pop clearly.
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(if (isDark) Color.Transparent else cs.surfaceContainerHigh)
             .statusBarsPadding()
     ) {
         LazyColumn(
@@ -447,17 +496,18 @@ fun SettingsTabContent(
                 SettingsGroupCard {
                     SettingsNavRow(
                         title = stringResource(
-                            if (exportingZip) R.string.settings_v2_row_export_busy
+                            if (isExportingArchive) R.string.settings_v2_row_export_busy
                             else R.string.settings_v2_row_export
                         ),
-                        subtitle = stringResource(R.string.settings_v2_row_export_sub),
+                        subtitle = if (isExportingArchive) {
+                            "${(exportProgress * 100f).toInt()}% · $exportLabel"
+                        } else {
+                            stringResource(R.string.settings_v2_row_export_sub)
+                        },
                         icon = Icons.Rounded.Archive,
-                        isLoading = exportingZip,
-                        enabled = !exportingZip && !isConfigBusy,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.exportDiagnosticZip(context)
-                        }
+                        isLoading = isExportingArchive,
+                        enabled = !isConfigBusy,
+                        onClick = { startDiagnosticExport() }
                     )
                     SettingsInsetDivider()
                     SettingsNavRow(
@@ -503,7 +553,6 @@ fun SettingsTabContent(
                     SettingsInsetDivider()
                     SettingsNavRow(
                         title = stringResource(R.string.settings_v2_row_report),
-                        subtitle = stringResource(R.string.settings_v2_row_report_sub),
                         icon = Icons.Rounded.BugReport,
                         onClick = { activeSheet = ActiveSettingsSheet.REPORT }
                     )
@@ -611,6 +660,26 @@ fun SettingsTabContent(
                 },
                 onToggleDualMorph = { enabled ->
                     viewModel.setModeFeedbackDualMorph(context, enabled)
+                }
+            )
+        }
+
+        ActiveSettingsSheet.EXPORT -> SettingsSheetScaffold(
+            title = stringResource(R.string.settings_v2_row_export),
+            onDismiss = { activeSheet = null }
+        ) {
+            ExportProgressSheetContent(
+                isRunning = isExportingArchive,
+                progressFraction = exportProgress,
+                currentStep = exportStep,
+                totalSteps = exportTotalSteps,
+                statusLabel = exportLabel,
+                result = exportResult,
+                errorMessage = exportError,
+                onRetry = { startDiagnosticExport() },
+                onDone = { activeSheet = null },
+                onPathCopied = { path ->
+                    feedbackBanner = false to context.getString(R.string.settings_v2_export_path_copied, path)
                 }
             )
         }

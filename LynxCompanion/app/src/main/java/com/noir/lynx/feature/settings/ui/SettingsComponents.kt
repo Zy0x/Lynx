@@ -53,6 +53,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
+import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
+
+@Composable
+internal fun settingsSheetCardColor(): Color {
+    val isDark = LocalLynxThemeDark.current
+    val cs = MaterialTheme.colorScheme
+    return if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
+}
+
+@Composable
+internal fun settingsControlTrackColor(): Color {
+    val isDark = LocalLynxThemeDark.current
+    val cs = MaterialTheme.colorScheme
+    return if (isDark) cs.surfaceContainerHigh else cs.surfaceContainer
+}
 
 @Composable
 internal fun SettingsGroupLabel(
@@ -76,9 +91,12 @@ internal fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val isDark = LocalLynxThemeDark.current
+    val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest,
+        border = if (isDark) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
         modifier = modifier.fillMaxWidth(),
         content = {
             Column(
@@ -230,7 +248,7 @@ internal fun SettingsInlineModeRow(
 
         Surface(
             shape = RoundedCornerShape(14.dp),
-            color = cs.surfaceContainerHigh,
+            color = settingsControlTrackColor(),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(

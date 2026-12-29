@@ -215,10 +215,12 @@ import kotlinx.coroutines.flow.update
                         type = "application/zip"
                         putExtra(android.content.Intent.EXTRA_STREAM, uri)
                         putExtra(android.content.Intent.EXTRA_SUBJECT, "Lynx Diagnostic Forensic Report")
+                        clipData = android.content.ClipData.newRawUri("Lynx Diagnostic", uri)
                         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     context.startActivity(android.content.Intent.createChooser(shareIntent, "Bagikan Laporan Diagnostik Lynx").apply {
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                     })
                 } catch (e: Exception) {

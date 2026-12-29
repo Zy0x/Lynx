@@ -97,4 +97,16 @@ class LynxFeedbackClientTest {
         assertFalse(obj.has("imei"))
         assertFalse(obj.has("serial"))
     }
+
+    @Test
+    fun feedbackDraftStorePersistsAndClearsOnlyOnSubmit() {
+        com.noir.lynx.feature.settings.data.FeedbackDraftStore.title = "Suhu melonjak"
+        com.noir.lynx.feature.settings.data.FeedbackDraftStore.description = "Terjadi di mode performa"
+        com.noir.lynx.feature.settings.data.FeedbackDraftStore.contact = "@tester"
+        assertEquals("Suhu melonjak", com.noir.lynx.feature.settings.data.FeedbackDraftStore.title)
+        com.noir.lynx.feature.settings.data.FeedbackDraftStore.clearAfterSubmit()
+        assertEquals("", com.noir.lynx.feature.settings.data.FeedbackDraftStore.title)
+        assertEquals("", com.noir.lynx.feature.settings.data.FeedbackDraftStore.description)
+        assertEquals("", com.noir.lynx.feature.settings.data.FeedbackDraftStore.contact)
+    }
 }

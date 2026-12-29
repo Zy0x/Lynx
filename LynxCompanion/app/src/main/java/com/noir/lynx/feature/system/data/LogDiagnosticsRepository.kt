@@ -1,6 +1,10 @@
 package com.noir.lynx.feature.system.data
 
+import android.content.ContentValues
 import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import com.noir.lynx.BuildConfig
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.LynxSystemControlRepository
@@ -18,6 +22,14 @@ import java.util.Date
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+
+data class DiagnosticZipResult(
+    val cacheFile: File,
+    val displayLocation: String,
+    val sizeBytes: Long,
+    val entryCount: Int,
+    val savedToDownloads: Boolean
+)
 
 /**
  * LogDiagnosticsRepository — Master Engine for Categorized System & Kernel Forensics.
@@ -273,29 +285,52 @@ object LogDiagnosticsRepository {
         return File(cacheDir, fileName)
     }
 
+    private fun saveCopyToDownloads(context: Context, sourceZip: File): String? {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, sourceZip.name)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/zip")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
+                resolver.openOutputStream(uri)?.use { out ->
+                    sourceZip.inputStream().use { input -> input.copyTo(out) }
+                } ?: return null
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                "Download/${sourceZip.name}"
+            } else {
+                val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                if (!dl.exists()) dl.mkdirs()
+                val dst = File(dl, sourceZip.name)
+                sourceZip.copyTo(dst, overwrite = true)
+                "Download/${sourceZip.name}"
+            }
+        }.getOrNull()
+    }
+
     /**
-     * Generates a complete, redacted-safe diagnostic archive containing:
-     * - Summary & boot/panic status
-     * - Kernel last_kmsg / ramoops / pstore
-     * - Dropbox index + full Android crash / ANR / system_server / watchdog stacks
-     * - Active lynxd.log tail, dmesg snapshot, recent logcat
-     * - Redacted config.json & app_rules.json
-     * - Runtime telemetry JSON / getprop
-     * - Full 10-tab Device Passport (Markdown & JSON, sensitive IDs redacted)
+     * Generates a complete, redacted-safe diagnostic archive and returns rich metadata
+     * including live progress callbacks (`fraction 0..1`, `step`, `totalSteps`, `label`)
+     * and the exact human-readable save path (preferring `Download/<file>.zip`).
      */
-    suspend fun buildDiagnosticZip(
+    suspend fun buildDiagnosticZipDetailed(
         context: Context,
         includeFullDevicePassport: Boolean = true,
-        onProgress: ((String) -> Unit)? = null
-    ): File? = withContext(Dispatchers.IO) {
+        mirrorToDownloads: Boolean = true,
+        onProgress: ((fraction: Float, step: Int, totalSteps: Int, label: String) -> Unit)? = null
+    ): DiagnosticZipResult? = withContext(Dispatchers.IO) {
         try {
             val english = AppLocale.isEnglish(context)
-            // Always write into private cacheDir/diagnostics/ (FileProvider-backed, immune to Scoped Storage EACCES).
+            val totalSteps = if (includeFullDevicePassport) 15 else 4
             val zipFile = resolveDiagnosticZipTarget(context)
-
             val warnings = mutableListOf<String>()
 
-            onProgress?.invoke(if (english) "Reading kernel & crash logs..." else "Membaca log kernel & crash...")
+            onProgress?.invoke(0.06f, 1, totalSteps, if (english) "Reading kernel & crash logs..." else "Membaca log kernel & crash...")
             val bootReason = Shell.cmd(
                 "getprop sys.boot.reason; getprop sys.boot.reason.last; getprop ro.boot.bootreason; uname -a; uptime"
             ).exec().out.joinToString("\n")
@@ -330,7 +365,7 @@ object LogDiagnosticsRepository {
                 }
             }
 
-            onProgress?.invoke(if (english) "Collecting daemon, dmesg & logcat..." else "Mengumpulkan log mesin, dmesg & logcat...")
+            onProgress?.invoke(0.18f, 2, totalSteps, if (english) "Collecting engine log, dmesg & logcat..." else "Mengumpulkan log mesin, dmesg & logcat...")
             val daemonLogTarget = candidateDaemonLogPaths().firstOrNull { path ->
                 Shell.cmd("[ -s '$path' ]").exec().isSuccess
             } ?: candidateDaemonLogPaths().last()
@@ -360,8 +395,14 @@ object LogDiagnosticsRepository {
                         english = english,
                         includeApps = true,
                         includeKernelDump = true,
-                        onProgress = { label ->
-                            onProgress?.invoke(if (english) "Device info: $label" else "Info perangkat: $label")
+                        onProgress = { done, pTotal, label ->
+                            val frac = 0.22f + (done.toFloat() / pTotal.coerceAtLeast(1).toFloat()) * 0.62f
+                            onProgress?.invoke(
+                                frac.coerceIn(0.22f, 0.85f),
+                                (2 + done).coerceAtMost(totalSteps - 2),
+                                totalSteps,
+                                if (english) "Device info: $label" else "Info perangkat: $label"
+                            )
                         }
                     )
                 }.onFailure { err ->
@@ -392,13 +433,15 @@ object LogDiagnosticsRepository {
                 appendLine(bootReason)
             }
 
-            onProgress?.invoke(if (english) "Compressing ZIP archive..." else "Membuat arsip ZIP...")
+            onProgress?.invoke(0.90f, totalSteps - 1, totalSteps, if (english) "Compressing ZIP archive..." else "Mengemas arsip ZIP...")
+            var entryCount = 0
             ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
                 fun addEntry(name: String, content: String) {
                     val entry = ZipEntry(name)
                     zos.putNextEntry(entry)
                     zos.write(capUtf8(content).toByteArray(Charsets.UTF_8))
                     zos.closeEntry()
+                    entryCount++
                 }
 
                 addEntry("00_REPORT_SUMMARY.txt", summary)
@@ -422,21 +465,44 @@ object LogDiagnosticsRepository {
                 )
             }
 
-            // Best-effort mirror to /sdcard/Lynx/Diagnostics/ via root for manual browsing.
-            runCatching {
+            onProgress?.invoke(0.96f, totalSteps, totalSteps, if (english) "Saving archive..." else "Menyimpan arsip...")
+            val downloadsLabel = if (mirrorToDownloads) saveCopyToDownloads(context, zipFile) else null
+            // Also keep a best-effort mirror under /sdcard/Lynx/Diagnostics/ when root is available.
+            val publicMirrored = runCatching {
                 val publicCopy = "/storage/emulated/0/Lynx/Diagnostics/${zipFile.name}"
-                Shell.cmd(
+                val res = Shell.cmd(
                     "mkdir -p /storage/emulated/0/Lynx/Diagnostics 2>/dev/null && " +
                         "cp -f '${zipFile.absolutePath}' '$publicCopy' 2>/dev/null && " +
-                        "chmod 640 '$publicCopy' 2>/dev/null || true"
+                        "chmod 640 '$publicCopy' 2>/dev/null && echo OK"
                 ).exec()
-            }
-            zipFile
+                if (res.out.any { it.trim() == "OK" }) "/sdcard/Lynx/Diagnostics/${zipFile.name}" else null
+            }.getOrNull()
+
+            val displayPath = downloadsLabel ?: publicMirrored ?: zipFile.name
+            onProgress?.invoke(1.0f, totalSteps, totalSteps, if (english) "Done" else "Selesai")
+            DiagnosticZipResult(
+                cacheFile = zipFile,
+                displayLocation = displayPath,
+                sizeBytes = zipFile.length(),
+                entryCount = entryCount,
+                savedToDownloads = downloadsLabel != null
+            )
         } catch (e: Exception) {
-            android.util.Log.e("LynxDiag", "buildDiagnosticZip failed", e)
+            android.util.Log.e("LynxDiag", "buildDiagnosticZipDetailed failed", e)
             null
         }
     }
+
+    suspend fun buildDiagnosticZip(
+        context: Context,
+        includeFullDevicePassport: Boolean = true,
+        onProgress: ((String) -> Unit)? = null
+    ): File? = buildDiagnosticZipDetailed(
+        context = context,
+        includeFullDevicePassport = includeFullDevicePassport,
+        mirrorToDownloads = true,
+        onProgress = onProgress?.let { cb -> { _, _, _, label -> cb(label) } }
+    )?.cacheFile
 
     suspend fun generateDiagnosticZip(context: Context): String? =
         buildDiagnosticZip(context, includeFullDevicePassport = true)?.absolutePath
