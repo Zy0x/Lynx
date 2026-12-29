@@ -3,27 +3,37 @@ package com.noir.lynx.feature.flasher
 import java.io.File
 
 /**
+ * Batas keamanan tunggal yang dipakai bersama oleh tampilan indikator dan validator Flasher.
+ */
+const val FLASHER_MIN_BATTERY_SAFE_PERCENT = 30
+const val FLASHER_MIN_DATA_SAFE_BYTES = 512L * 1024L * 1024L
+const val FLASHER_CRITICAL_DATA_LOW_GB = 1.0f
+const val LOW_DATA_WARN_GB = 5.0f
+const val LOW_DATA_WARN_BYTES = 5L * 1024L * 1024L * 1024L
+
+/**
  * Target partisi fisik Android yang diizinkan untuk di-flash atau dicadangkan.
  * Membatasi penulisan hanya pada partisi boot/recovery yang relevan.
  */
 enum class PartitionTarget(
     val id: String,
     val title: String,
-    val desc: String,
     val expectedMagic: String = ""
 ) {
-    BOOT("boot", "Boot (Kernel)", "Kernel & ramdisk utama", "ANDROID!"),
-    VENDOR_BOOT("vendor_boot", "Vendor Boot", "Ramdisk vendor, modul & DTB", "VNDRBOOT"),
-    DTBO("dtbo", "DTBO", "Device tree blob overlay", ""),
-    INIT_BOOT("init_boot", "Init Boot", "Ramdisk generik (Android 13+)", "ANDROID!"),
-    RECOVERY("recovery", "Recovery", "Mode pemulihan khusus", "ANDROID!");
+    BOOT("boot", "Boot (Kernel)", "ANDROID!"),
+    VENDOR_BOOT("vendor_boot", "Vendor Boot", "VNDRBOOT"),
+    DTBO("dtbo", "DTBO", ""),
+    INIT_BOOT("init_boot", "Init Boot", "ANDROID!"),
+    RECOVERY("recovery", "Recovery", "ANDROID!");
+
+    val desc: String get() = localizedDesc(isEnglish = false)
 
     fun localizedDesc(isEnglish: Boolean): String = when (this) {
         BOOT -> if (isEnglish) "Kernel & primary ramdisk" else "Kernel & ramdisk utama"
         VENDOR_BOOT -> if (isEnglish) "Vendor ramdisk, modules & DTB" else "Ramdisk vendor, modul & DTB"
-        DTBO -> if (isEnglish) "Device tree blob overlay" else "Device tree blob overlay"
-        INIT_BOOT -> if (isEnglish) "Generic ramdisk (Android 13+)" else "Ramdisk generik (Android 13+)"
-        RECOVERY -> if (isEnglish) "Dedicated custom recovery" else "Mode pemulihan khusus"
+        DTBO -> if (isEnglish) "Hardware config overlay (DTBO)" else "Overlay konfigurasi hardware (DTBO)"
+        INIT_BOOT -> if (isEnglish) "Early ramdisk (Android 13+)" else "Ramdisk awal (Android 13+)"
+        RECOVERY -> if (isEnglish) "Custom recovery" else "Recovery khusus"
     }
 
     companion object {
@@ -57,7 +67,7 @@ data class PartitionBlockInfo(
 )
 
 /**
- * Berkas paket kernel (.zip) atau citra mentah (.img) yang terdeteksi di penyimpanan lokal.
+ * Berkas paket kernel (.zip) atau image mentah (.img) yang terdeteksi di penyimpanan lokal.
  */
 data class DiscoveredFlashFile(
     val file: File,
@@ -71,7 +81,7 @@ data class DiscoveredFlashFile(
 )
 
 /**
- * Ringkasan kondisi baterai & ruang kosong /data sebelum operasi penulisan partisi.
+ * Ringkasan kondisi baterai & sisa penyimpanan internal sebelum operasi penulisan partisi.
  */
 data class FlashEnvironmentStatus(
     val batteryPercent: Int = -1,
@@ -81,11 +91,11 @@ data class FlashEnvironmentStatus(
     val warnings: List<String> = emptyList()
 ) {
     val isBatteryKnown: Boolean get() = batteryPercent in 0..100
-    val isBatteryLow: Boolean get() = batteryPercent in 0..29
+    val isBatteryLow: Boolean get() = batteryPercent in 0 until FLASHER_MIN_BATTERY_SAFE_PERCENT
     val isDataKnown: Boolean get() = dataFreeBytes >= 0L && dataFreeGb >= 0f
-    val isDataLow: Boolean get() = dataFreeGb in 0f..0.99f
-    val isDataTight: Boolean get() = dataFreeGb in 0f..4.99f
-    val isSafe: Boolean get() = isBatteryKnown && !isBatteryLow && isDataKnown && !isDataLow
+    val isDataLow: Boolean get() = dataFreeGb >= 0f && dataFreeGb < FLASHER_CRITICAL_DATA_LOW_GB
+    val isDataTight: Boolean get() = dataFreeGb >= 0f && dataFreeGb < LOW_DATA_WARN_GB
+    val isSafe: Boolean get() = isBatteryKnown && !isBatteryLow && isDataKnown && !isDataTight
 }
 
 /**

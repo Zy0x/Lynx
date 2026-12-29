@@ -1290,6 +1290,7 @@ fun LynxViewModel.refreshInstalledApps() {
 // ----------------------------------------------------------------
 
 fun LynxViewModel.refreshWakelocks(silent: Boolean = false) {
+    _uiState.update { it.copy(isLoadingWakelocks = true) }
     viewModelScope.launch(Dispatchers.IO) {
         try {
             val w = LynxRepository.readWakelocks()
@@ -1300,10 +1301,14 @@ fun LynxViewModel.refreshWakelocks(silent: Boolean = false) {
                     wakelocks = w,
                     topWakelocks = top,
                     wakelockBlockerInfo = blocker,
-                    successMessage = if (silent) current.successMessage else "Wakelock diperbarui (${top.size} sumber)"
+                    isLoadingWakelocks = false,
+                    wakelocksLoaded = true,
+                    successMessage = if (silent) current.successMessage else "Daftar diperbarui (${top.size})"
                 )
             }
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+            _uiState.update { it.copy(isLoadingWakelocks = false, wakelocksLoaded = true) }
+        }
     }
 }
 

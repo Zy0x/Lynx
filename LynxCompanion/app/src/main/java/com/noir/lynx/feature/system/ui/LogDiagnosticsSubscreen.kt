@@ -53,7 +53,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -92,9 +91,14 @@ import androidx.core.content.FileProvider
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
+import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
+import com.noir.lynx.designsystem.controls.LynxLivePulseDot
 import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
+import com.noir.lynx.designsystem.controls.LynxProgressCard
 import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
+import com.noir.lynx.designsystem.controls.LynxSkeletonList
+import com.noir.lynx.designsystem.controls.LynxSmoothProgressBar
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
 import com.noir.lynx.designsystem.controls.LynxTabItem
 import com.noir.lynx.designsystem.controls.LynxTabPager
@@ -121,6 +125,7 @@ import com.noir.lynx.feature.system.model.SavedLogFile
 import com.noir.lynx.feature.system.model.TimelineEvent
 import com.noir.lynx.ui.AppIconImage
 import com.noir.lynx.ui.LynxViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -145,8 +150,74 @@ private fun formatBytesCompact(bytes: Long): String = when {
     else -> "$bytes B"
 }
 
+private fun humanIncidentTag(tag: String, isEn: Boolean): String = when {
+    tag == "tombstone" || tag.contains("native", ignoreCase = true) ->
+        bi(isEn, "Crash native", "Native crash")
+    tag == "exit_info" ->
+        bi(isEn, "Ditutup sistem", "Closed by system")
+    tag.contains("anr", ignoreCase = true) ->
+        bi(isEn, "Aplikasi macet (ANR)", "App freeze (ANR)")
+    tag.contains("watchdog", ignoreCase = true) ->
+        bi(isEn, "Batas waktu sistem", "System timeout")
+    tag.contains("system_", ignoreCase = true) ->
+        bi(isEn, "Layanan sistem", "System service")
+    else -> "Force close"
+}
+
+private fun humanIncidentBadge(tag: String, isEn: Boolean): Pair<String, Boolean> = when {
+    tag == "tombstone" || tag.contains("native", ignoreCase = true) ->
+        "Native" to false
+    tag == "exit_info" ->
+        bi(isEn, "Ditutup", "Closed") to true
+    tag.contains("anr", ignoreCase = true) ->
+        "ANR" to true
+    tag.contains("system_", ignoreCase = true) || tag.contains("watchdog", ignoreCase = true) ->
+        bi(isEn, "Sistem", "System") to true
+    else -> "Crash" to false
+}
+
+private fun humanTimelineSource(source: String, isEn: Boolean): String {
+    val low = source.lowercase(Locale.ROOT)
+    return when {
+        low.contains("tombstone") || low.contains("native") -> "Crash"
+        low == "anr" -> "ANR"
+        low == "dropbox" -> "Crash"
+        low == "exit_info" -> bi(isEn, "Sistem", "System")
+        low == "kernel" || low == "dmesg" -> "Kernel"
+        else -> "Logcat"
+    }
+}
+
+private fun humanSavedMode(mode: String, isEn: Boolean): String = when (mode.lowercase(Locale.ROOT)) {
+    "live" -> "Live"
+    "all", "semua" -> bi(isEn, "Semua", "All")
+    "filtered", "filter" -> bi(isEn, "Filter", "Filtered")
+    else -> mode
+}
+
+private fun humanProbeStatus(status: CollectorStatus, isEn: Boolean): String = when (status) {
+    CollectorStatus.OK -> bi(isEn, "Aktif", "Active")
+    CollectorStatus.EMPTY -> bi(isEn, "Kosong", "Empty")
+    CollectorStatus.TRUNCATED -> bi(isEn, "Sebagian", "Partial")
+    CollectorStatus.UNAVAILABLE -> bi(isEn, "Tidak ada", "Unavailable")
+}
+
+private fun humanLynxSourceName(src: LynxLogSource, isEn: Boolean): String = when {
+    src.path.endsWith("/lynx/lynxd.log") -> bi(isEn, "Log utama", "Main log")
+    src.path.contains("/modules/Lynx/logs/lynxd") -> bi(isEn, "Log modul", "Module log")
+    src.path.endsWith("/lynx/service.log") -> bi(isEn, "Layanan", "Service")
+    src.path.contains("/modules/Lynx/logs/service") -> bi(isEn, "Layanan modul", "Module service")
+    src.path.endsWith("/boot.log") -> "Boot"
+    src.path.contains("/local/tmp/") -> bi(isEn, "Sementara", "Temporary")
+    src.path.endsWith("/Lynx.log") -> bi(isEn, "Eksternal", "External")
+    else -> src.displayName
+}
+
+private fun normalizeDisplayTimestamp(raw: String): String =
+    raw.replace(Regex("""^(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})-(\d{2})$"""), "$1 $2:$3:$4")
+
 /**
- * LogDiagnosticsSubscreen — Pusat log & forensik (4 balanced tabs + Pro Logcat).
+ * LogDiagnosticsSubscreen — Pusat log & diagnostik (4 balanced tabs + Pro Logcat).
  *
  * Implements the approved UX with:
  * - 4 tabs: Ringkasan | Crash & ANR | Logcat | Kernel & Lynx
@@ -181,6 +252,7 @@ fun LogDiagnosticsSubscreen(
     // Tab 1: Summary state
     var summarySnapshot by remember { mutableStateOf<ForensicSummarySnapshot?>(null) }
     var summaryLoading by remember { mutableStateOf(false) }
+    var summaryLoadedOnce by remember { mutableStateOf(false) }
     var showProbeList by rememberSaveable { mutableStateOf(false) }
     var showRawPanic by rememberSaveable { mutableStateOf(false) }
 
@@ -229,6 +301,12 @@ fun LogDiagnosticsSubscreen(
     var lynxLoading by remember { mutableStateOf(false) }
     var lynxLoadedOnce by remember { mutableStateOf(false) }
 
+    // Job guards to prevent stale root command results from overwriting newer filters
+    var logcatFetchJob by remember { mutableStateOf<Job?>(null) }
+    var dmesgFetchJob by remember { mutableStateOf<Job?>(null) }
+    var dmesgDebounceJob by remember { mutableStateOf<Job?>(null) }
+    var lynxFetchJob by remember { mutableStateOf<Job?>(null) }
+
     // Modals & Overlays
     var showGuideSheet by remember { mutableStateOf(false) }
     var showLiveRecSheet by remember { mutableStateOf(false) }
@@ -240,6 +318,8 @@ fun LogDiagnosticsSubscreen(
     var recModeKey by rememberSaveable { mutableStateOf("120") }
     var recCustomVal by rememberSaveable { mutableStateOf("90") }
     var recCustomUnit by rememberSaveable { mutableStateOf("s") }
+    var prevRecActive by remember { mutableStateOf(liveRec.isActive) }
+    var prevRecSaving by remember { mutableStateOf(liveRec.isSaving) }
 
     // Export overlay state
     var exportDevSummary by remember { mutableStateOf<DeviceExportSummary?>(null) }
@@ -251,8 +331,11 @@ fun LogDiagnosticsSubscreen(
 
     // Save Logcat overlay state
     var savedFiles by remember { mutableStateOf<List<SavedLogFile>>(emptyList()) }
+    var savedFilesLoading by remember { mutableStateOf(false) }
+    var savedFilesLoadedOnce by remember { mutableStateOf(false) }
     var isSavingLogcat by remember { mutableStateOf(false) }
     var saveFallbackNotice by remember { mutableStateOf<String?>(null) }
+    var saveError by remember { mutableStateOf<String?>(null) }
 
     fun toast(msg: String) {
         scope.launch { snackbar?.showSnackbar(msg) }
@@ -269,10 +352,44 @@ fun LogDiagnosticsSubscreen(
         }
     }
 
+    // Observe honest completion of live recording flush/save
+    LaunchedEffect(liveRec.isActive, liveRec.isSaving) {
+        val finishedSaving = (prevRecSaving && !liveRec.isSaving) ||
+            (prevRecActive && !liveRec.isActive && !liveRec.isSaving)
+        if (finishedSaving) {
+            when {
+                !liveRec.lastError.isNullOrBlank() -> toast(liveRec.lastError!!)
+                !liveRec.lastSavedLocation.isNullOrBlank() -> {
+                    val loc = liveRec.lastSavedLocation!!
+                    if (liveRec.usedFallback) {
+                        toast(
+                            bi(
+                                isEn,
+                                "Rekaman disimpan ke penyimpanan cadangan aplikasi: ${liveRec.savedFileName.orEmpty()}",
+                                "Recording saved to app fallback storage: ${liveRec.savedFileName.orEmpty()}"
+                            )
+                        )
+                    } else {
+                        toast(
+                            bi(
+                                isEn,
+                                "Rekaman tersimpan di $loc",
+                                "Recording saved to $loc"
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        prevRecActive = liveRec.isActive
+        prevRecSaving = liveRec.isSaving
+    }
+
     fun refreshSummary() {
         scope.launch {
             summaryLoading = true
             summarySnapshot = LogDiagnosticsRepository.collectSummarySnapshot(context)
+            summaryLoadedOnce = true
             summaryLoading = false
         }
     }
@@ -280,34 +397,68 @@ fun LogDiagnosticsSubscreen(
     fun refreshCrashes() {
         scope.launch {
             crashLoading = true
-            crashIncidents = LogDiagnosticsRepository.readAndroidCrashes()
+            crashIncidents = LogDiagnosticsRepository.readAndroidCrashes(english = isEn)
             crashLoadedOnce = true
             crashLoading = false
         }
     }
 
     fun refreshLogcat() {
-        scope.launch {
-            logcatLoading = true
-            logcatEntries = LogDiagnosticsRepository.readLogcatSnapshot(
-                bufferKey = logcatBufferKey,
-                minLevelLetter = logcatLevelLetter,
+        logcatFetchJob?.cancel()
+        logcatLoading = true
+        val reqBuf = logcatBufferKey
+        val reqLvl = logcatLevelLetter
+        logcatFetchJob = scope.launch {
+            val loaded = LogDiagnosticsRepository.readLogcatSnapshot(
+                bufferKey = reqBuf,
+                minLevelLetter = reqLvl,
                 limit = 450
             )
+            if (!isActive) return@launch
+            logcatEntries = loaded
             logcatLoadedOnce = true
             logcatLoading = false
         }
     }
 
-    fun refreshDmesg(query: String = dmesgQuery, isRegex: Boolean = dmesgQueryIsRegex, wall: Boolean = dmesgWallClock) {
-        scope.launch {
-            dmesgLoading = true
-            dmesgEntries = LogDiagnosticsRepository.readDmesgEntries(
+    fun refreshDmesgImmediate(
+        query: String = dmesgQuery,
+        isRegex: Boolean = dmesgQueryIsRegex,
+        wall: Boolean = dmesgWallClock
+    ) {
+        dmesgDebounceJob?.cancel()
+        dmesgDebounceJob = null
+        dmesgFetchJob?.cancel()
+        dmesgLoading = true
+        dmesgFetchJob = scope.launch {
+            val loaded = LogDiagnosticsRepository.readDmesgEntries(
                 filter = query,
                 isRegex = isRegex,
                 limit = 350,
                 wallClock = wall
             )
+            if (!isActive) return@launch
+            dmesgEntries = loaded
+            dmesgLoadedOnce = true
+            dmesgLoading = false
+        }
+    }
+
+    fun scheduleDmesgDebounced(query: String, isRegex: Boolean, wall: Boolean) {
+        dmesgDebounceJob?.cancel()
+        dmesgFetchJob?.cancel()
+        dmesgLoading = true
+        dmesgDebounceJob = scope.launch {
+            delay(250L)
+            if (!isActive) return@launch
+            val loaded = LogDiagnosticsRepository.readDmesgEntries(
+                filter = query,
+                isRegex = isRegex,
+                limit = 350,
+                wallClock = wall
+            )
+            if (!isActive) return@launch
+            dmesgEntries = loaded
             dmesgLoadedOnce = true
             dmesgLoading = false
         }
@@ -316,24 +467,33 @@ fun LogDiagnosticsSubscreen(
     fun refreshKernelHealth() {
         scope.launch {
             healthLoading = true
-            kernelHealth = LogDiagnosticsRepository.collectKernelHealthBundle()
+            kernelHealth = LogDiagnosticsRepository.collectKernelHealthBundle(english = isEn)
             healthLoadedOnce = true
             healthLoading = false
         }
     }
 
     fun refreshLynxLogs(targetPath: String = selectedLynxPath, filter: String = lynxFilter) {
-        scope.launch {
-            lynxLoading = true
+        lynxFetchJob?.cancel()
+        lynxLoading = true
+        lynxFetchJob = scope.launch {
             val sources = if (lynxSources.isEmpty()) LogDiagnosticsRepository.listLynxLogSources() else lynxSources
+            if (!isActive) return@launch
             lynxSources = sources
             val resolvedPath = targetPath.ifBlank {
                 sources.firstOrNull { it.exists }?.path ?: sources.firstOrNull()?.path.orEmpty()
             }
             selectedLynxPath = resolvedPath
-            lynxLines = if (resolvedPath.isNotBlank()) {
-                LogDiagnosticsRepository.readLynxLogFile(resolvedPath, filter = filter, tailLines = 400)
+            val lines = if (resolvedPath.isNotBlank()) {
+                LogDiagnosticsRepository.readLynxLogFile(
+                    resolvedPath,
+                    filter = filter,
+                    tailLines = 400,
+                    english = isEn
+                )
             } else emptyList()
+            if (!isActive) return@launch
+            lynxLines = lines
             lynxLoadedOnce = true
             lynxLoading = false
         }
@@ -357,7 +517,7 @@ fun LogDiagnosticsSubscreen(
             ForensicHubTab.CRASH.index -> if (!crashLoadedOnce && !crashLoading) refreshCrashes()
             ForensicHubTab.LOGCAT.index -> if (!logcatLoadedOnce && !logcatLoading) refreshLogcat()
             ForensicHubTab.KERNEL.index -> when (kernelSubTabKey) {
-                KernelSubTab.DMESG.key -> if (!dmesgLoadedOnce && !dmesgLoading) refreshDmesg()
+                KernelSubTab.DMESG.key -> if (!dmesgLoadedOnce && !dmesgLoading) refreshDmesgImmediate()
                 KernelSubTab.SELINUX_LMK.key, KernelSubTab.HARDWARE.key -> if (!healthLoadedOnce && !healthLoading) refreshKernelHealth()
                 KernelSubTab.LYNX_ENGINE.key -> if (!lynxLoadedOnce && !lynxLoading) refreshLynxLogs()
             }
@@ -404,11 +564,15 @@ fun LogDiagnosticsSubscreen(
         }
     }
 
-    // Stop live UI streams immediately when leaving the screen
+    // Stop live UI streams & pending fetch jobs immediately when leaving the screen
     DisposableEffect(Unit) {
         onDispose {
             logcatLive = false
             dmesgLive = false
+            logcatFetchJob?.cancel()
+            dmesgDebounceJob?.cancel()
+            dmesgFetchJob?.cancel()
+            lynxFetchJob?.cancel()
         }
     }
 
@@ -477,9 +641,13 @@ fun LogDiagnosticsSubscreen(
 
     fun openSaveLogcat() {
         saveFallbackNotice = null
+        saveError = null
+        savedFilesLoading = true
         showSaveLogcatOverlay = true
         scope.launch {
             savedFiles = LogDiagnosticsRepository.listSavedLogcatFiles(context)
+            savedFilesLoadedOnce = true
+            savedFilesLoading = false
         }
     }
 
@@ -505,42 +673,57 @@ fun LogDiagnosticsSubscreen(
         }
     }
 
+    val anyTabBusy = when (tabs.getOrElse(activeTabIndex) { ForensicHubTab.SUMMARY }) {
+        ForensicHubTab.SUMMARY -> summaryLoading
+        ForensicHubTab.CRASH -> crashLoading
+        ForensicHubTab.LOGCAT -> logcatLoading || logcatLive
+        ForensicHubTab.KERNEL -> when (kernelSubTabKey) {
+            KernelSubTab.DMESG.key -> dmesgLoading || dmesgLive
+            KernelSubTab.SELINUX_LMK.key, KernelSubTab.HARDWARE.key -> healthLoading
+            KernelSubTab.LYNX_ENGINE.key -> lynxLoading
+            else -> false
+        }
+    }
+
     Scaffold(
         containerColor = cs.surface,
         topBar = {
-            LynxSubscreenTopBar(
-                title = bi(isEn, "Pusat log & forensik", "Logs & forensics"),
-                subtitle = bi(isEn, "Ringkasan, crash, logcat & kernel", "Summary, crashes, logcat & kernel"),
-                onBack = onBack,
-                backContentDescription = bi(isEn, "Kembali", "Back"),
-                categoryIcon = Icons.Rounded.Terminal,
-                categoryAccent = cs.primary,
-                includeStatusBarPadding = true,
-                actions = {
-                    IconButton(
-                        onClick = { showGuideSheet = true },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                            contentDescription = bi(isEn, "Panduan membaca log", "Quick log guide"),
-                            tint = cs.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
-                        )
+            Column {
+                LynxSubscreenTopBar(
+                    title = bi(isEn, "Pusat log & diagnostik", "Log center"),
+                    subtitle = bi(isEn, "Ringkasan, crash, logcat & kernel", "Summary, crashes, logcat & kernel"),
+                    onBack = onBack,
+                    backContentDescription = bi(isEn, "Kembali", "Back"),
+                    categoryIcon = Icons.Rounded.Terminal,
+                    categoryAccent = cs.primary,
+                    includeStatusBarPadding = true,
+                    actions = {
+                        IconButton(
+                            onClick = { showGuideSheet = true },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                contentDescription = bi(isEn, "Panduan membaca log", "Quick log guide"),
+                                tint = cs.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { openExportOverlay() },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = bi(isEn, "Ekspor diagnostik", "Export diagnostics"),
+                                tint = cs.primary,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
                     }
-                    IconButton(
-                        onClick = { openExportOverlay() },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = bi(isEn, "Ekspor diagnostik", "Export diagnostics"),
-                            tint = cs.primary,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                }
-            )
+                )
+                LynxIndeterminateStrip(visible = anyTabBusy)
+            }
         }
     ) { innerPadding ->
         val tabItems = remember(tabs, isEn) {
@@ -566,7 +749,7 @@ fun LogDiagnosticsSubscreen(
                             selectedIndex = activePage.coerceIn(0, tabs.lastIndex),
                             onSelect = onSelectPage
                         )
-                        if (liveRec.isActive) {
+                        if (liveRec.isActive || liveRec.isSaving) {
                             val remaining = if (liveRec.durationSeconds > 0) {
                                 (liveRec.durationSeconds - liveRec.elapsedSeconds).coerceAtLeast(0)
                             } else 0
@@ -575,54 +758,136 @@ fun LogDiagnosticsSubscreen(
                             } else {
                                 formatDurationLabel(liveRec.elapsedSeconds, isEn)
                             }
+                            val sizeProgress = (
+                                liveRec.capturedBytes.toFloat() /
+                                    (liveRec.maxMb.coerceAtLeast(1) * 1024f * 1024f)
+                                ).coerceIn(0f, 1f)
+                            val timeProgress = if (liveRec.durationSeconds > 0) {
+                                (liveRec.elapsedSeconds.toFloat() / liveRec.durationSeconds.toFloat())
+                                    .coerceIn(0f, 1f)
+                            } else null
+                            val dotColor = if (liveRec.isSaving) cs.primary else sem.warn
+
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = sem.warnContainer.copy(alpha = if (isDark) 0.55f else 0.72f),
-                                border = BorderStroke(0.8.dp, sem.warn.copy(alpha = 0.5f)),
+                                color = if (liveRec.isSaving) cs.surfaceContainerHigh
+                                else sem.warnContainer.copy(alpha = if (isDark) 0.55f else 0.72f),
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (liveRec.isSaving) cs.primary.copy(alpha = 0.45f)
+                                    else sem.warn.copy(alpha = 0.5f)
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 4.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = bi(
-                                                isEn,
-                                                "Rekam langsung aktif ($timeLabel)",
-                                                "Live recording active ($timeLabel)"
-                                            ),
-                                            color = sem.onWarnContainer,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = "${formatBytesCompact(liveRec.capturedBytes)} / ${liveRec.maxMb} MB · ${liveRec.capturedLines} ${bi(isEn, "baris", "lines")}",
-                                            color = sem.onWarnContainer.copy(alpha = 0.85f),
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                    FilledTonalButton(
-                                        onClick = {
-                                            LogDiagnosticsRepository.stopLiveRecording()
-                                            toast(
-                                                bi(
-                                                    isEn,
-                                                    "Rekaman disimpan ke Download/Lynx/Logs/",
-                                                    "Recording saved to Download/Lynx/Logs/"
-                                                )
-                                            )
-                                        },
-                                        colors = ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = cs.surface,
-                                            contentColor = cs.onSurface
-                                        ),
-                                        modifier = Modifier.heightIn(min = 40.dp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(bi(isEn, "Berhenti", "Stop"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        LynxLivePulseDot(color = dotColor, size = 8.dp)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (liveRec.isSaving) {
+                                                    bi(isEn, "Menyimpan rekaman…", "Saving recording…")
+                                                } else {
+                                                    bi(
+                                                        isEn,
+                                                        "Rekam langsung aktif ($timeLabel)",
+                                                        "Live recording active ($timeLabel)"
+                                                    )
+                                                },
+                                                color = if (liveRec.isSaving) cs.onSurface else sem.onWarnContainer,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = "${formatBytesCompact(liveRec.capturedBytes)} / ${liveRec.maxMb} MB · ${liveRec.capturedLines} ${bi(isEn, "baris", "lines")}",
+                                                color = (if (liveRec.isSaving) cs.onSurfaceVariant else sem.onWarnContainer)
+                                                    .copy(alpha = 0.85f),
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                        if (liveRec.isSaving) {
+                                            CircularProgressIndicator(
+                                                strokeWidth = 2.dp,
+                                                color = cs.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        } else {
+                                            FilledTonalButton(
+                                                onClick = {
+                                                    LogDiagnosticsRepository.stopLiveRecording()
+                                                    toast(bi(isEn, "Menyimpan rekaman…", "Saving recording…"))
+                                                },
+                                                colors = ButtonDefaults.filledTonalButtonColors(
+                                                    containerColor = cs.surface,
+                                                    contentColor = cs.onSurface
+                                                ),
+                                                modifier = Modifier.heightIn(min = 40.dp)
+                                            ) {
+                                                Text(
+                                                    bi(isEn, "Berhenti", "Stop"),
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (liveRec.isSaving) {
+                                        LynxIndeterminateStrip(visible = true, color = cs.primary, height = 4.dp)
+                                    } else {
+                                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            if (timeProgress != null) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Text(
+                                                        bi(isEn, "Waktu", "Time"),
+                                                        color = sem.onWarnContainer.copy(alpha = 0.8f),
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        modifier = Modifier.width(42.dp)
+                                                    )
+                                                    LynxSmoothProgressBar(
+                                                        progress = timeProgress,
+                                                        color = sem.warn,
+                                                        trackColor = cs.surface.copy(alpha = 0.55f),
+                                                        height = 4.dp,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                }
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text(
+                                                    bi(isEn, "Ukuran", "Size"),
+                                                    color = sem.onWarnContainer.copy(alpha = 0.8f),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.width(42.dp)
+                                                )
+                                                LynxSmoothProgressBar(
+                                                    progress = sizeProgress,
+                                                    color = if (sizeProgress >= 0.85f) cs.error else cs.primary,
+                                                    trackColor = cs.surface.copy(alpha = 0.55f),
+                                                    height = 4.dp,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -639,7 +904,7 @@ fun LogDiagnosticsSubscreen(
                         ForensicHubTab.SUMMARY -> SummaryTabContent(
                             isEn = isEn,
                             summary = summarySnapshot,
-                            fallbackPanic = uiState.diagnosticHubState.kernelPanic,
+                            hasLoaded = summaryLoadedOnce && summarySnapshot != null,
                             isLoading = summaryLoading,
                             showProbeList = showProbeList,
                             showRawPanic = showRawPanic,
@@ -662,7 +927,7 @@ fun LogDiagnosticsSubscreen(
                             onOpenExport = { openExportOverlay() },
                             onCopySummary = {
                                 scope.launch {
-                                    val txt = LogDiagnosticsRepository.generateQuickSummary()
+                                    val txt = LogDiagnosticsRepository.generateQuickSummary(english = isEn)
                                     copyText(
                                         txt,
                                         bi(isEn, "Ringkasan diagnostik disalin", "Diagnostic summary copied")
@@ -670,13 +935,14 @@ fun LogDiagnosticsSubscreen(
                                 }
                             },
                             onCopyRawPanic = { raw ->
-                                copyText(raw, bi(isEn, "Buffer kmsg disalin", "kmsg buffer copied"))
+                                copyText(raw, bi(isEn, "Log kernel tersalin", "Kernel log copied"))
                             }
                         )
 
                         ForensicHubTab.CRASH -> CrashAndAnrTabContent(
                             isEn = isEn,
                             incidents = crashIncidents,
+                            hasLoaded = crashLoadedOnce,
                             isLoading = crashLoading,
                             filterKey = crashFilterKey,
                             onFilterChange = { crashFilterKey = it },
@@ -696,6 +962,7 @@ fun LogDiagnosticsSubscreen(
                             isEn = isEn,
                             entries = filteredLogcat,
                             totalCount = logcatEntries.size,
+                            hasLoaded = logcatLoadedOnce,
                             isLoading = logcatLoading,
                             isLive = logcatLive,
                             query = logcatQuery,
@@ -746,21 +1013,26 @@ fun LogDiagnosticsSubscreen(
                             subTabKey = kernelSubTabKey,
                             onSubTabChange = { kernelSubTabKey = it },
                             dmesgEntries = dmesgEntries,
+                            dmesgHasLoaded = dmesgLoadedOnce,
                             dmesgLoading = dmesgLoading,
                             dmesgLive = dmesgLive,
                             dmesgQuery = dmesgQuery,
                             dmesgWallClock = dmesgWallClock,
-                            onDmesgQueryChange = { q, isRegex ->
+                            onDmesgQueryChange = { q, isRegex, immediate ->
                                 dmesgQuery = q
                                 dmesgQueryIsRegex = isRegex
-                                refreshDmesg(q, isRegex, dmesgWallClock)
+                                if (immediate) {
+                                    refreshDmesgImmediate(q, isRegex, dmesgWallClock)
+                                } else {
+                                    scheduleDmesgDebounced(q, isRegex, dmesgWallClock)
+                                }
                             },
                             onDmesgToggleLive = { dmesgLive = !dmesgLive },
                             onDmesgToggleWallClock = {
                                 dmesgWallClock = !dmesgWallClock
-                                refreshDmesg(dmesgQuery, dmesgQueryIsRegex, dmesgWallClock)
+                                refreshDmesgImmediate(dmesgQuery, dmesgQueryIsRegex, dmesgWallClock)
                             },
-                            onDmesgRefresh = { refreshDmesg() },
+                            onDmesgRefresh = { refreshDmesgImmediate() },
                             onDmesgCopy = {
                                 copyText(
                                     dmesgEntries.joinToString("\n") { it.rawLine },
@@ -768,6 +1040,7 @@ fun LogDiagnosticsSubscreen(
                                 )
                             },
                             health = kernelHealth,
+                            healthHasLoaded = healthLoadedOnce,
                             healthLoading = healthLoading,
                             onHealthRefresh = { refreshKernelHealth() },
                             nativeStatus = uiState.nativeStatus,
@@ -775,6 +1048,7 @@ fun LogDiagnosticsSubscreen(
                             selectedLynxPath = selectedLynxPath,
                             lynxLines = lynxLines,
                             lynxFilter = lynxFilter,
+                            lynxHasLoaded = lynxLoadedOnce,
                             lynxLoading = lynxLoading,
                             onLynxSourceSelect = { path ->
                                 selectedLynxPath = path
@@ -788,7 +1062,7 @@ fun LogDiagnosticsSubscreen(
                             onLynxCopy = {
                                 copyText(
                                     lynxLines.joinToString("\n"),
-                                    bi(isEn, "Log mesin Lynx disalin", "Lynx engine log copied")
+                                    bi(isEn, "Log layanan Lynx disalin", "Lynx service log copied")
                                 )
                             }
                         )
@@ -845,7 +1119,7 @@ fun LogDiagnosticsSubscreen(
                         title = bi(isEn, "Hemat baterai & RAM", "Light on battery & RAM"),
                         body = bi(
                             isEn,
-                            "Log hanya dibaca saat halaman ini dibuka (bawaan: Snapshot). Mode Live berhenti otomatis saat keluar halaman atau berpindah tab.",
+                            "Log hanya dibaca saat halaman ini dibuka (bawaan: Cuplikan). Mode Live berhenti otomatis saat keluar halaman atau berpindah tab.",
                             "Logs are read only while this screen is open (default: Snapshot). Live mode pauses automatically when you leave."
                         )
                     )
@@ -871,7 +1145,7 @@ fun LogDiagnosticsSubscreen(
                 "30" to bi(isEn, "30 dtk", "30s"),
                 "120" to bi(isEn, "2 mnt", "2m"),
                 "300" to bi(isEn, "5 mnt", "5m"),
-                "0" to bi(isEn, "Bebas", "Manual"),
+                "0" to bi(isEn, "Tanpa batas", "Unlimited"),
                 "custom" to bi(isEn, "Kustom", "Custom")
             )
         }
@@ -982,7 +1256,7 @@ fun LogDiagnosticsSubscreen(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     InfoKvRow(bi(isEn, "Durasi", "Duration"), formatDurationLabel(finalDurationSec, isEn))
                     HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
-                    InfoKvRow(bi(isEn, "Pengaman ukuran", "Size safeguard"), bi(isEn, "Maks 25 MB / sesi", "Max 25 MB / session"))
+                    InfoKvRow(bi(isEn, "Batas ukuran", "Size limit"), bi(isEn, "Maks 25 MB / sesi", "Max 25 MB / session"))
                     HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
                     InfoKvRow(
                         bi(isEn, "Latar belakang", "Background behavior"),
@@ -1050,22 +1324,22 @@ fun LogDiagnosticsSubscreen(
         val includedRows = remember(isEn) {
             listOf(
                 bi(isEn, "Crash & aplikasi", "Crashes & apps") to
-                    bi(isEn, "Force close, ANR, tombstone, exit info", "Force close, ANR, tombstones, exit info"),
-                bi(isEn, "Logcat & kernel", "Logcat & kernel") to
-                    bi(isEn, "6 buffer, dmesg, pstore, SELinux", "6 buffers, dmesg, pstore, SELinux"),
+                    bi(isEn, "Force close, macet & penghentian aplikasi", "Force close, freezes & app stops"),
+                bi(isEn, "Log aplikasi & kernel", "App & kernel logs") to
+                    bi(isEn, "Aktivitas sistem, log kernel & keamanan", "System activity, kernel & security logs"),
                 bi(isEn, "Memori & hardware", "Memory & hardware") to
-                    bi(isEn, "PSI, LMK, suhu, daya, GPU, storage", "PSI, LMK, thermals, power, GPU, storage"),
-                bi(isEn, "Mesin Lynx", "Lynx engine") to
-                    bi(isEn, "Log layanan, profil & konfigurasi", "Service logs, profile & config"),
+                    bi(isEn, "Beban sistem, suhu, daya, GPU & penyimpanan", "System load, thermals, power, GPU & storage"),
+                bi(isEn, "Layanan Lynx", "Lynx service") to
+                    bi(isEn, "Catatan layanan, profil & konfigurasi", "Service logs, profile & configuration"),
                 bi(isEn, "Info perangkat", "Device info") to
-                    bi(isEn, "Spesifikasi, ROM, kernel & aplikasi", "Specs, ROM, kernel & apps")
+                    bi(isEn, "Spesifikasi, sistem, kernel & daftar aplikasi", "Specs, OS, kernel & installed apps")
             )
         }
         val doneRes = exportResult
 
         LynxFullScreenOverlay(
             title = bi(isEn, "Ekspor diagnostik", "Export diagnostics"),
-            subtitle = "Download/Lynx/ · ±1,8 MB",
+            subtitle = bi(isEn, "Tersimpan di Download/Lynx/", "Saved to Download/Lynx/"),
             scrollableBody = true,
             onDismiss = { if (!exportInProgress) showExportOverlay = false },
             bottomBar = {
@@ -1166,15 +1440,19 @@ fun LogDiagnosticsSubscreen(
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(2.dp))
-                    InfoKvRow(bi(isEn, "Perangkat", "Device"), dev?.androidLabel ?: "…")
-                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
-                    InfoKvRow(bi(isEn, "RAM & slot", "RAM & slot"), dev?.socAndRam ?: "…")
-                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
-                    InfoKvRow("Kernel", dev?.kernelAndSelinux ?: "…")
-                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
-                    InfoKvRow("Lynx", dev?.lynxVersion ?: "…")
-                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
-                    InfoKvRow(bi(isEn, "Baterai & ruang", "Battery & free"), dev?.batteryAndDataFree ?: "…")
+                    if (dev == null) {
+                        LynxSkeletonList(rowCount = 2, showIcon = false)
+                    } else {
+                        InfoKvRow(bi(isEn, "Perangkat", "Device"), dev.androidLabel)
+                        HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
+                        InfoKvRow(bi(isEn, "RAM", "RAM"), dev.socAndRam)
+                        HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
+                        InfoKvRow("Kernel", dev.kernelAndSelinux)
+                        HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
+                        InfoKvRow("Lynx", dev.lynxVersion)
+                        HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
+                        InfoKvRow(bi(isEn, "Baterai & penyimpanan", "Battery & storage"), dev.batteryAndDataFree)
+                    }
                 }
             }
 
@@ -1235,17 +1513,31 @@ fun LogDiagnosticsSubscreen(
                         if (exportInProgress) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(exportStatusLabel, color = cs.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                Text("${(exportFraction * 100).toInt()}%", color = cs.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                LynxLivePulseDot(color = cs.primary, size = 8.dp)
+                                Text(
+                                    exportStatusLabel,
+                                    color = cs.onSurface,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    "${(exportFraction * 100).toInt()}%",
+                                    color = cs.primary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace
+                                )
                             }
-                            LinearProgressIndicator(
-                                progress = { exportFraction.coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp))
+                            LynxSmoothProgressBar(
+                                progress = exportFraction.coerceIn(0f, 1f),
+                                color = cs.primary,
+                                height = 6.dp
                             )
                         } else if (doneRes != null) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1301,24 +1593,44 @@ fun LogDiagnosticsSubscreen(
 
         fun performSave(allBuffers: Boolean) {
             isSavingLogcat = true
+            saveError = null
             scope.launch {
-                val res = LogDiagnosticsRepository.saveLogcatToFile(
-                    context = context,
-                    isLive = logcatLive,
-                    saveAllBuffers = allBuffers,
-                    filteredEntries = filteredLogcat,
-                    signatureRaw = currentSaveSignature
-                )
-                savedFiles = LogDiagnosticsRepository.listSavedLogcatFiles(context)
-                isSavingLogcat = false
-                saveFallbackNotice = if (res.usedFallback) res.displayLocation else null
-                toast(
-                    bi(
-                        isEn,
-                        "Tersimpan: ${res.file.name} (${formatBytesCompact(res.file.sizeBytes)})",
-                        "Saved: ${res.file.name} (${formatBytesCompact(res.file.sizeBytes)})"
+                runCatching {
+                    LogDiagnosticsRepository.saveLogcatToFile(
+                        context = context,
+                        isLive = logcatLive,
+                        saveAllBuffers = allBuffers,
+                        filteredEntries = filteredLogcat,
+                        signatureRaw = currentSaveSignature
                     )
-                )
+                }.onSuccess { res ->
+                    savedFiles = LogDiagnosticsRepository.listSavedLogcatFiles(context)
+                    savedFilesLoadedOnce = true
+                    isSavingLogcat = false
+                    saveFallbackNotice = if (res.usedFallback) {
+                        bi(
+                            isEn,
+                            "Folder Download publik tidak dapat ditulis. Berkas disimpan ke penyimpanan cadangan aplikasi.",
+                            "Public Downloads was unavailable. Saved to app fallback storage."
+                        )
+                    } else null
+                    toast(
+                        bi(
+                            isEn,
+                            "Tersimpan: ${res.file.name} (${formatBytesCompact(res.file.sizeBytes)})",
+                            "Saved: ${res.file.name} (${formatBytesCompact(res.file.sizeBytes)})"
+                        )
+                    )
+                }.onFailure {
+                    isSavingLogcat = false
+                    val err = bi(
+                        isEn,
+                        "Gagal menyimpan berkas log. Coba lagi.",
+                        "Could not save log file. Please try again."
+                    )
+                    saveError = err
+                    toast(err)
+                }
             }
         }
 
@@ -1354,6 +1666,23 @@ fun LogDiagnosticsSubscreen(
                 Spacer(Modifier.height(10.dp))
             }
 
+            if (saveError != null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = cs.errorContainer.copy(alpha = 0.45f),
+                    border = BorderStroke(0.6.dp, cs.error.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = saveError!!,
+                        color = cs.error,
+                        fontSize = 11.8.sp,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+
             if (saveFallbackNotice != null) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -1362,11 +1691,7 @@ fun LogDiagnosticsSubscreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = bi(
-                            isEn,
-                            "Folder Download publik tidak dapat ditulis. Disimpan ke: $saveFallbackNotice",
-                            "Public Downloads unavailable. Saved to: $saveFallbackNotice"
-                        ),
+                        text = saveFallbackNotice!!,
                         color = sem.onWarnContainer,
                         fontSize = 11.5.sp,
                         modifier = Modifier.padding(12.dp)
@@ -1383,7 +1708,7 @@ fun LogDiagnosticsSubscreen(
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     InfoKvRow(
-                        bi(isEn, "Penamaan", "Naming"),
+                        bi(isEn, "Mode simpan", "Save mode"),
                         bi(isEn, "Berkas baru per simpan", "New file each save"),
                         valueColor = sem.safe
                     )
@@ -1394,7 +1719,9 @@ fun LogDiagnosticsSubscreen(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
+            LynxIndeterminateStrip(visible = isSavingLogcat)
+            Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1407,12 +1734,18 @@ fun LogDiagnosticsSubscreen(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                 ) {
-                    Text(
-                        bi(isEn, "Simpan filter aktif", "Save filtered"),
-                        fontSize = 12.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (isSavingLogcat) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(bi(isEn, "Menyimpan…", "Saving…"), fontSize = 12.5.sp, maxLines = 1)
+                    } else {
+                        Text(
+                            bi(isEn, "Simpan filter aktif", "Save filtered"),
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 Button(
                     onClick = { performSave(allBuffers = true) },
@@ -1422,22 +1755,36 @@ fun LogDiagnosticsSubscreen(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                 ) {
-                    Text(
-                        bi(isEn, "Simpan semua buffer", "Save all buffers"),
-                        fontSize = 12.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (isSavingLogcat) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            color = cs.onPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(bi(isEn, "Menyimpan…", "Saving…"), fontSize = 12.5.sp, maxLines = 1)
+                    } else {
+                        Text(
+                            bi(isEn, "Simpan semua buffer", "Save all buffers"),
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
             Spacer(Modifier.height(16.dp))
             Text(
-                text = bi(
-                    isEn,
-                    "Riwayat tersimpan (${savedFiles.size} berkas · $totalKb KB)",
-                    "Saved files (${savedFiles.size} · $totalKb KB)"
-                ),
+                text = if (!savedFilesLoadedOnce && savedFilesLoading) {
+                    bi(isEn, "Riwayat tersimpan", "Saved files")
+                } else {
+                    bi(
+                        isEn,
+                        "Riwayat tersimpan (${savedFiles.size} berkas · $totalKb KB)",
+                        "Saved files (${savedFiles.size} · $totalKb KB)"
+                    )
+                },
                 color = cs.onSurface,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold
@@ -1449,54 +1796,62 @@ fun LogDiagnosticsSubscreen(
                 border = BorderStroke(0.6.dp, cs.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (savedFiles.isEmpty()) {
-                    Text(
-                        text = bi(isEn, "Belum ada berkas tersimpan.", "No saved files yet."),
-                        color = cs.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                } else {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        savedFiles.forEachIndexed { idx, file ->
-                            if (idx > 0) HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.4f))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        file.name,
-                                        color = cs.onSurface,
-                                        fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        "${file.modeLabel} · ${file.lineCount} ${bi(isEn, "baris", "lines")} · ${formatBytesCompact(file.sizeBytes)}",
-                                        color = cs.onSurfaceVariant,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        scope.launch {
-                                            LogDiagnosticsRepository.deleteSavedLogcatFile(context, file)
-                                            savedFiles = LogDiagnosticsRepository.listSavedLogcatFiles(context)
-                                            toast(bi(isEn, "Berkas dihapus", "File deleted"))
-                                        }
-                                    },
-                                    modifier = Modifier.size(48.dp)
+                when {
+                    savedFilesLoading && !savedFilesLoadedOnce -> {
+                        Box(modifier = Modifier.padding(10.dp)) {
+                            LynxSkeletonList(rowCount = 3, showIcon = false)
+                        }
+                    }
+                    savedFiles.isEmpty() -> {
+                        Text(
+                            text = bi(isEn, "Belum ada berkas tersimpan.", "No saved files yet."),
+                            color = cs.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                    else -> {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            savedFiles.forEachIndexed { idx, file ->
+                                if (idx > 0) HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.4f))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(
-                                        Icons.Rounded.DeleteOutline,
-                                        contentDescription = bi(isEn, "Hapus", "Delete"),
-                                        tint = cs.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            file.name,
+                                            color = cs.onSurface,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            "${humanSavedMode(file.modeLabel, isEn)} · ${file.lineCount} ${bi(isEn, "baris", "lines")} · ${formatBytesCompact(file.sizeBytes)}",
+                                            color = cs.onSurfaceVariant,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            scope.launch {
+                                                LogDiagnosticsRepository.deleteSavedLogcatFile(context, file)
+                                                savedFiles = LogDiagnosticsRepository.listSavedLogcatFiles(context)
+                                                toast(bi(isEn, "Berkas dihapus", "File deleted"))
+                                            }
+                                        },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.DeleteOutline,
+                                            contentDescription = bi(isEn, "Hapus", "Delete"),
+                                            tint = cs.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1507,11 +1862,11 @@ fun LogDiagnosticsSubscreen(
         }
     }
 
-    // ── FULL-SCREEN OVERLAY: Detail Crash/ANR & Lini masa ────────────────────
+    // ── FULL-SCREEN OVERLAY: Detail Crash/ANR & Kronologi ────────────────────
     selectedIncident?.let { inc ->
         LynxFullScreenOverlay(
             title = inc.packageName,
-            subtitle = "${inc.tag} · ${inc.timestamp}",
+            subtitle = "${humanIncidentTag(inc.tag, isEn)} · ${normalizeDisplayTimestamp(inc.timestamp)}",
             scrollableBody = true,
             onDismiss = { selectedIncident = null },
             bottomBar = {
@@ -1571,7 +1926,7 @@ fun LogDiagnosticsSubscreen(
             }
 
             Text(
-                text = bi(isEn, "Lini masa kejadian", "Event timeline"),
+                text = bi(isEn, "Kronologi kejadian", "Event timeline"),
                 color = cs.onSurface,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
@@ -1584,13 +1939,15 @@ fun LogDiagnosticsSubscreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 when {
-                    timelineLoading -> Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                    timelineLoading -> Box(modifier = Modifier.padding(10.dp)) {
+                        LynxProgressCard(
+                            title = bi(isEn, "Menyusun kronologi…", "Building timeline…"),
+                            subtitle = bi(
+                                isEn,
+                                "Mengumpulkan catatan sekitar kejadian.",
+                                "Gathering records around this event."
+                            )
+                        )
                     }
                     selectedTimeline.isEmpty() -> Text(
                         bi(isEn, "Tidak ada event sekitar yang terekam.", "No surrounding events captured."),
@@ -1621,7 +1978,7 @@ fun LogDiagnosticsSubscreen(
                                     color = badgeColor.copy(alpha = 0.16f)
                                 ) {
                                     Text(
-                                        ev.source,
+                                        humanTimelineSource(ev.source, isEn),
                                         color = badgeColor,
                                         fontSize = 9.5.sp,
                                         fontWeight = FontWeight.Bold,
@@ -1644,7 +2001,7 @@ fun LogDiagnosticsSubscreen(
 
             Spacer(Modifier.height(12.dp))
             Text(
-                text = bi(isEn, "Jejak stack trace lengkap", "Full stack trace"),
+                text = bi(isEn, "Detail stack trace", "Stack trace details"),
                 color = cs.onSurface,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
@@ -1825,7 +2182,7 @@ fun LogDiagnosticsSubscreen(
 private fun SummaryTabContent(
     isEn: Boolean,
     summary: ForensicSummarySnapshot?,
-    fallbackPanic: com.noir.lynx.feature.system.model.KernelPanicDetails,
+    hasLoaded: Boolean,
     isLoading: Boolean,
     showProbeList: Boolean,
     showRawPanic: Boolean,
@@ -1842,8 +2199,9 @@ private fun SummaryTabContent(
 ) {
     val cs = MaterialTheme.colorScheme
     val sem = LocalLynxSemanticColors.current
-    val panic = summary?.kernelPanic ?: fallbackPanic
-    val isAbnormal = panic.isAbnormalReboot
+    val ready = hasLoaded && summary != null
+    val panic = summary?.kernelPanic
+    val isAbnormal = ready && panic?.isAbnormalReboot == true
     val showRaw = showRawPanic || isAbnormal
     val crashCount = summary?.crashCount ?: 0
     val exitCount = summary?.exitInfoCount ?: 0
@@ -1857,10 +2215,18 @@ private fun SummaryTabContent(
         item(key = "sum_hero") {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = if (isAbnormal) cs.errorContainer.copy(alpha = 0.25f) else cs.surfaceContainerLow,
+                color = when {
+                    !ready -> cs.surfaceContainerLow
+                    isAbnormal -> cs.errorContainer.copy(alpha = 0.25f)
+                    else -> cs.surfaceContainerLow
+                },
                 border = BorderStroke(
                     0.8.dp,
-                    if (isAbnormal) cs.error.copy(alpha = 0.55f) else sem.safe.copy(alpha = 0.35f)
+                    when {
+                        !ready -> cs.outlineVariant
+                        isAbnormal -> cs.error.copy(alpha = 0.55f)
+                        else -> sem.safe.copy(alpha = 0.35f)
+                    }
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1872,19 +2238,34 @@ private fun SummaryTabContent(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
-                                text = if (isAbnormal) {
-                                    bi(isEn, "Restart tidak wajar / kernel panic", "Abnormal restart / kernel panic")
-                                } else {
-                                    bi(isEn, "Boot terakhir normal", "Last boot was clean")
+                                text = when {
+                                    !ready -> bi(isEn, "Memeriksa status sistem…", "Checking system status…")
+                                    isAbnormal -> bi(isEn, "Restart tidak wajar terdeteksi", "Abnormal restart detected")
+                                    else -> bi(isEn, "Boot terakhir normal", "Last boot was clean")
                                 },
-                                color = if (isAbnormal) cs.error else sem.safe,
+                                color = when {
+                                    !ready -> cs.onSurface
+                                    isAbnormal -> cs.error
+                                    else -> sem.safe
+                                },
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "boot_reason: ${panic.bootReason.ifBlank { "Normal" }}" +
-                                    (if (!summary?.uptimeLabel.isNullOrBlank()) " · ${summary?.uptimeLabel}" else ""),
+                                text = if (!ready) {
+                                    bi(
+                                        isEn,
+                                        "Membaca riwayat restart & metrik terbaru…",
+                                        "Reading restart history & latest metrics…"
+                                    )
+                                } else {
+                                    bi(
+                                        isEn,
+                                        "Alasan boot: ${panic?.bootReason.orEmpty().ifBlank { "Normal" }}",
+                                        "Boot reason: ${panic?.bootReason.orEmpty().ifBlank { "Normal" }}"
+                                    ) + (if (!summary?.uptimeLabel.isNullOrBlank()) " · ${summary?.uptimeLabel}" else "")
+                                },
                                 color = cs.onSurfaceVariant,
                                 fontSize = 11.5.sp
                             )
@@ -1902,7 +2283,7 @@ private fun SummaryTabContent(
                         }
                     }
 
-                    if (isAbnormal && panic.panicSignature.isNotBlank()) {
+                    if (isAbnormal && !panic?.panicSignature.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = cs.surfaceContainerLowest,
@@ -1910,7 +2291,7 @@ private fun SummaryTabContent(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = panic.panicSignature,
+                                text = panic?.panicSignature.orEmpty(),
                                 color = cs.error,
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
@@ -1919,39 +2300,55 @@ private fun SummaryTabContent(
                         }
                     }
 
-                    // 2x2 clickable metric tiles
+                    // 2x2 clickable metric tiles (neutral "—" until first load finishes)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SummaryMetricTile(
                             title = bi(isEn, "Crash & ANR", "Crash & ANR"),
-                            value = "$crashCount",
-                            sub = bi(isEn, "Dropbox, tombstone, ANR", "Dropbox, tombstone, ANR"),
-                            tone = if (crashCount > 0) "warn" else "ok",
+                            value = if (ready) "$crashCount" else "—",
+                            sub = bi(isEn, "Force close, macet & native", "Force close, freezes & native"),
+                            tone = when {
+                                !ready -> "neutral"
+                                crashCount > 0 -> "warn"
+                                else -> "ok"
+                            },
                             onClick = { onJumpCrash(CrashFilterCategory.ALL) },
                             modifier = Modifier.weight(1f)
                         )
                         SummaryMetricTile(
-                            title = "Exit Info / LMK",
-                            value = "$exitCount",
-                            sub = bi(isEn, "App ditutup karena RAM", "Killed by low memory"),
-                            tone = if (exitCount > 0) "warn" else "ok",
+                            title = bi(isEn, "Ditutup sistem", "Closed by OS"),
+                            value = if (ready) "$exitCount" else "—",
+                            sub = bi(isEn, "Dihentikan karena memori", "Stopped for low memory"),
+                            tone = when {
+                                !ready -> "neutral"
+                                exitCount > 0 -> "warn"
+                                else -> "ok"
+                            },
                             onClick = { onJumpCrash(CrashFilterCategory.EXIT) },
                             modifier = Modifier.weight(1f)
                         )
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SummaryMetricTile(
-                            title = "SELinux & HW",
-                            value = "$avcCount avc",
-                            sub = bi(isEn, "Denial, PSI & subsistem", "Denials, PSI & HW"),
-                            tone = if (avcCount > 0) "warn" else "ok",
+                            title = bi(isEn, "Izin & hardware", "Security & HW"),
+                            value = if (ready) "$avcCount ${bi(isEn, "blok", "blk")}" else "—",
+                            sub = bi(isEn, "Blokir izin, beban & suhu", "Blocks, load & thermals"),
+                            tone = when {
+                                !ready -> "neutral"
+                                avcCount > 0 -> "warn"
+                                else -> "ok"
+                            },
                             onClick = onJumpSelinux,
                             modifier = Modifier.weight(1f)
                         )
                         SummaryMetricTile(
-                            title = "Logcat",
-                            value = "$lcErrCount err",
-                            sub = bi(isEn, "6 buffer + jam presisi", "6 buffers + usec clock"),
-                            tone = if (lcErrCount > 0) "warn" else "ok",
+                            title = bi(isEn, "Log aplikasi", "App logs"),
+                            value = if (ready) "$lcErrCount ${bi(isEn, "error", "err")}" else "—",
+                            sub = bi(isEn, "6 buffer dengan jam presisi", "6 buffers with exact time"),
+                            tone = when {
+                                !ready -> "neutral"
+                                lcErrCount > 0 -> "warn"
+                                else -> "ok"
+                            },
                             onClick = onJumpLogcatErrors,
                             modifier = Modifier.weight(1f)
                         )
@@ -2029,8 +2426,8 @@ private fun SummaryTabContent(
             AccordionToggleRow(
                 title = bi(
                     isEn,
-                    "Status sumber log (${probes.size} probe)",
-                    "Log source status (${probes.size} probes)"
+                    "Status sumber log (${probes.size})",
+                    "Log source status (${probes.size})"
                 ),
                 expanded = showProbeList,
                 onClick = onToggleProbeList
@@ -2045,7 +2442,11 @@ private fun SummaryTabContent(
                 ) {
                     if (probes.isEmpty()) {
                         Text(
-                            bi(isEn, "Memuat status sumber...", "Loading source status..."),
+                            if (isLoading || !hasLoaded) {
+                                bi(isEn, "Memuat status sumber…", "Loading source status…")
+                            } else {
+                                bi(isEn, "Status sumber belum tersedia.", "Source status is not available yet.")
+                            },
                             color = cs.onSurfaceVariant,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(14.dp)
@@ -2073,7 +2474,7 @@ private fun SummaryTabContent(
                                         color = pillColor.copy(alpha = 0.14f)
                                     ) {
                                         Text(
-                                            p.status.name,
+                                            humanProbeStatus(p.status, isEn),
                                             color = pillColor,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
@@ -2091,9 +2492,9 @@ private fun SummaryTabContent(
         item(key = "sum_raw_panic") {
             AccordionToggleRow(
                 title = if (showRaw) {
-                    bi(isEn, "Sembunyikan pstore / last_kmsg mentah", "Hide raw pstore / last_kmsg")
+                    bi(isEn, "Sembunyikan catatan restart mentah", "Hide raw restart log")
                 } else {
-                    bi(isEn, "Lihat pstore / last_kmsg mentah", "View raw pstore / last_kmsg")
+                    bi(isEn, "Lihat catatan restart mentah", "View raw restart log")
                 },
                 expanded = showRaw,
                 onClick = onToggleRawPanic
@@ -2116,12 +2517,12 @@ private fun SummaryTabContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "PSTORE & LAST_KMSG",
+                                bi(isEn, "CATATAN RESTART KERNEL", "KERNEL RESTART LOG"),
                                 color = cs.onSurfaceVariant,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            TextButton(onClick = { onCopyRawPanic(panic.fullLog) }) {
+                            TextButton(onClick = { onCopyRawPanic(panic?.fullLog.orEmpty()) }) {
                                 Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(bi(isEn, "Salin", "Copy"), fontSize = 11.5.sp)
@@ -2136,7 +2537,9 @@ private fun SummaryTabContent(
                                 .padding(12.dp)
                         ) {
                             Text(
-                                text = panic.fullLog.take(8000).ifBlank { bi(isEn, "Kosong.", "Empty.") },
+                                text = panic?.fullLog?.take(8000)?.ifBlank { null }
+                                    ?: if (!ready) bi(isEn, "Memeriksa status sistem…", "Checking system status…")
+                                    else bi(isEn, "Tidak ada catatan tersimpan.", "No stored records."),
                                 color = cs.onSurface,
                                 fontSize = 10.8.sp,
                                 fontFamily = FontFamily.Monospace,
@@ -2163,13 +2566,25 @@ private fun SummaryMetricTile(
 ) {
     val cs = MaterialTheme.colorScheme
     val sem = LocalLynxSemanticColors.current
-    val accent = if (tone == "warn") sem.warn else sem.safe
-    val bg = if (tone == "warn") sem.warnContainer.copy(alpha = 0.25f) else sem.safeContainer.copy(alpha = 0.22f)
+    val accent = when (tone) {
+        "warn" -> sem.warn
+        "ok" -> sem.safe
+        else -> cs.onSurfaceVariant
+    }
+    val bg = when (tone) {
+        "warn" -> sem.warnContainer.copy(alpha = 0.25f)
+        "ok" -> sem.safeContainer.copy(alpha = 0.22f)
+        else -> cs.surfaceContainer
+    }
+    val border = when (tone) {
+        "warn", "ok" -> accent.copy(alpha = 0.35f)
+        else -> cs.outlineVariant
+    }
 
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = bg,
-        border = BorderStroke(0.6.dp, accent.copy(alpha = 0.35f)),
+        border = BorderStroke(0.6.dp, border),
         modifier = modifier
             .heightIn(min = 76.dp)
             .clip(RoundedCornerShape(14.dp))
@@ -2221,6 +2636,7 @@ private fun AccordionToggleRow(
 private fun CrashAndAnrTabContent(
     isEn: Boolean,
     incidents: List<AndroidCrashIncident>,
+    hasLoaded: Boolean,
     isLoading: Boolean,
     filterKey: String,
     onFilterChange: (String) -> Unit,
@@ -2240,6 +2656,8 @@ private fun CrashAndAnrTabContent(
             else -> incidents
         }
     }
+    val initialLoading = !hasLoaded || (isLoading && incidents.isEmpty())
+    val isClean = hasLoaded && !isLoading && incidents.isEmpty()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -2249,7 +2667,7 @@ private fun CrashAndAnrTabContent(
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = cs.surfaceContainerLow,
-                border = BorderStroke(0.6.dp, if (incidents.isEmpty()) sem.safe.copy(alpha = 0.35f) else cs.outlineVariant),
+                border = BorderStroke(0.6.dp, if (isClean) sem.safe.copy(alpha = 0.35f) else cs.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -2259,27 +2677,39 @@ private fun CrashAndAnrTabContent(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
-                            text = if (incidents.isEmpty()) {
-                                bi(isEn, "Tidak ada crash tercatat", "No crashes recorded")
-                            } else {
-                                bi(
+                            text = when {
+                                initialLoading -> bi(isEn, "Memindai riwayat crash…", "Scanning crash history…")
+                                isClean -> bi(isEn, "Tidak ada masalah terbaru", "No recent incidents")
+                                else -> bi(
                                     isEn,
                                     "Menampilkan ${filtered.size} dari ${incidents.size} kejadian",
                                     "Showing ${filtered.size} of ${incidents.size} events"
                                 )
                             },
-                            color = if (incidents.isEmpty()) sem.safe else cs.onSurface,
+                            color = when {
+                                initialLoading -> cs.onSurface
+                                isClean -> sem.safe
+                                else -> cs.onSurface
+                            },
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Dropbox · ExitInfo · Tombstones · /data/anr",
+                            bi(
+                                isEn,
+                                "Force close, ANR, crash native & penghentian sistem",
+                                "Force close, ANR, native crashes & system kills"
+                            ),
                             color = cs.onSurfaceVariant,
                             fontSize = 11.2.sp
                         )
                     }
                     IconButton(onClick = onRefresh, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Refresh, bi(isEn, "Segarkan", "Refresh"), tint = cs.primary)
+                        if (isLoading) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        } else {
+                            Icon(Icons.Rounded.Refresh, bi(isEn, "Segarkan", "Refresh"), tint = cs.primary)
+                        }
                     }
                 }
             }
@@ -2308,23 +2738,28 @@ private fun CrashAndAnrTabContent(
         }
 
         when {
-            isLoading -> item(key = "cr_loading") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+            initialLoading -> {
+                item(key = "cr_loading_card") {
+                    LynxProgressCard(
+                        title = bi(isEn, "Memindai riwayat crash…", "Scanning crash history…"),
+                        subtitle = bi(
+                            isEn,
+                            "Memeriksa catatan aplikasi, macet & penghentian sistem.",
+                            "Checking app crashes, freezes & system kills."
+                        )
+                    )
+                }
+                item(key = "cr_loading_skel") {
+                    LynxSkeletonList(rowCount = 5, showIcon = true)
                 }
             }
-            incidents.isEmpty() -> item(key = "cr_clean") {
+            isClean -> item(key = "cr_clean") {
                 EmptyStateCard(
-                    title = bi(isEn, "Bersih", "Clean"),
+                    title = bi(isEn, "Tidak ada masalah terbaru", "No recent incidents"),
                     body = bi(
                         isEn,
-                        "Tidak ada force close, ANR, exit-info, atau tombstone terbaru.",
-                        "No recent force closes, ANRs, exit-info, or tombstones."
+                        "Tidak ada force close, ANR, crash native, atau penghentian sistem terbaru.",
+                        "No recent force closes, ANRs, native crashes, or system kills."
                     )
                 )
             }
@@ -2335,14 +2770,7 @@ private fun CrashAndAnrTabContent(
                 )
             }
             else -> itemsIndexed(filtered, key = { idx, item -> "${item.id}_$idx" }) { _, inc ->
-                val badgeTxt = when {
-                    inc.tag == "tombstone" || inc.tag.contains("native", ignoreCase = true) -> "NATIVE"
-                    inc.tag == "exit_info" -> "EXIT"
-                    inc.tag.contains("anr", ignoreCase = true) -> "ANR"
-                    inc.tag.contains("system_", ignoreCase = true) || inc.tag.contains("watchdog", ignoreCase = true) -> "SYS"
-                    else -> "CRASH"
-                }
-                val isWarn = badgeTxt == "ANR" || badgeTxt == "EXIT" || badgeTxt == "SYS"
+                val (badgeTxt, isWarn) = humanIncidentBadge(inc.tag, isEn)
                 val tagColor = if (isWarn) sem.warn else cs.error
 
                 Surface(
@@ -2416,7 +2844,7 @@ private fun CrashAndAnrTabContent(
                                 lineHeight = 15.sp
                             )
                             Text(
-                                "${inc.timestamp.replace(Regex("""^(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})-(\d{2})$"""), "$1 $2:$3:$4")} · ${bi(isEn, "Lini masa", "Timeline")}",
+                                "${normalizeDisplayTimestamp(inc.timestamp)} · ${bi(isEn, "Kronologi", "Timeline")}",
                                 color = cs.onSurfaceVariant.copy(alpha = 0.78f),
                                 fontSize = 10.5.sp,
                                 fontFamily = FontFamily.Monospace,
@@ -2441,6 +2869,7 @@ private fun LogcatTabContent(
     isEn: Boolean,
     entries: List<LogcatEntry>,
     totalCount: Int,
+    hasLoaded: Boolean,
     isLoading: Boolean,
     isLive: Boolean,
     query: String,
@@ -2483,7 +2912,7 @@ private fun LogcatTabContent(
             LynxSearchField(
                 value = query,
                 onValueChange = onQueryChange,
-                placeholder = bi(isEn, "Cari tag, pesan, PID...", "Search tag, message, PID..."),
+                placeholder = bi(isEn, "Cari tag, pesan, ID proses…", "Search tag, message, PID…"),
                 modifier = Modifier.weight(1f)
             )
             FilledTonalButton(
@@ -2526,7 +2955,7 @@ private fun LogcatTabContent(
                 icon = Icons.Rounded.BookmarkBorder
             )
             CompactSelectableChip(
-                label = if (wrapLines) bi(isEn, "Wrap", "Wrap") else bi(isEn, "Baris penuh", "Wide"),
+                label = if (wrapLines) bi(isEn, "Lipat baris", "Wrap lines") else bi(isEn, "Satu baris", "Single line"),
                 selected = !wrapLines,
                 onClick = onToggleWrap
             )
@@ -2682,19 +3111,27 @@ private fun LogcatTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = if (isLive) {
-                            bi(isEn, "LIVE USEC (auto-jeda)", "LIVE USEC (auto-pause)")
-                        } else {
-                            "USEC (${entries.size}/$totalCount)"
-                        },
-                        color = cs.onSurfaceVariant,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                    Row(
                         modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (isLive) {
+                            LynxLivePulseDot(color = cs.error, size = 7.dp)
+                        }
+                        Text(
+                            text = when {
+                                isLive -> "LIVE (${entries.size})"
+                                !hasLoaded -> bi(isEn, "Log (…)", "Logs (…)")
+                                else -> bi(isEn, "Log (${entries.size}/$totalCount)", "Logs (${entries.size}/$totalCount)")
+                            },
+                            color = cs.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     TextButton(onClick = onCopyFiltered) {
                         Text(bi(isEn, "Salin", "Copy"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -2703,9 +3140,24 @@ private fun LogcatTabContent(
                     }
                 }
 
+                LynxIndeterminateStrip(visible = (isLoading || isLive) && hasLoaded)
+
                 when {
-                    isLoading && entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
+                    !hasLoaded || (isLoading && entries.isEmpty()) -> Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LynxProgressCard(
+                            title = bi(isEn, "Membaca log aplikasi…", "Reading app logs…"),
+                            subtitle = bi(
+                                isEn,
+                                "Mengambil cuplikan buffer sesuai filter aktif.",
+                                "Loading buffered entries for the active filter."
+                            )
+                        )
+                        LynxSkeletonList(rowCount = 5, showIcon = false)
                     }
                     entries.isEmpty() -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                         Text(
@@ -2806,16 +3258,18 @@ private fun KernelAndLynxTabContent(
     subTabKey: String,
     onSubTabChange: (String) -> Unit,
     dmesgEntries: List<DmesgEntry>,
+    dmesgHasLoaded: Boolean,
     dmesgLoading: Boolean,
     dmesgLive: Boolean,
     dmesgQuery: String,
     dmesgWallClock: Boolean,
-    onDmesgQueryChange: (String, Boolean) -> Unit,
+    onDmesgQueryChange: (String, Boolean, Boolean) -> Unit,
     onDmesgToggleLive: () -> Unit,
     onDmesgToggleWallClock: () -> Unit,
     onDmesgRefresh: () -> Unit,
     onDmesgCopy: () -> Unit,
     health: KernelHealthBundle?,
+    healthHasLoaded: Boolean,
     healthLoading: Boolean,
     onHealthRefresh: () -> Unit,
     nativeStatus: com.noir.lynx.data.NativeEngineStatus?,
@@ -2823,6 +3277,7 @@ private fun KernelAndLynxTabContent(
     selectedLynxPath: String,
     lynxLines: List<String>,
     lynxFilter: String,
+    lynxHasLoaded: Boolean,
     lynxLoading: Boolean,
     onLynxSourceSelect: (String) -> Unit,
     onLynxFilterChange: (String) -> Unit,
@@ -2832,6 +3287,7 @@ private fun KernelAndLynxTabContent(
     val cs = MaterialTheme.colorScheme
     val sem = LocalLynxSemanticColors.current
     val subTabs = remember { KernelSubTab.entries }
+    var showLynxMeta by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Sub-tab chips strip
@@ -2858,7 +3314,7 @@ private fun KernelAndLynxTabContent(
                         "kgsl|gpu|mali" to "GPU",
                         "thermal|temp" to bi(isEn, "Suhu", "Thermal"),
                         "battery|charger" to bi(isEn, "Baterai", "Battery"),
-                        "avc|err|warn|fault|panic" to "Warning"
+                        "avc|err|warn|fault|panic" to bi(isEn, "Peringatan", "Warnings")
                     )
                 }
                 Row(
@@ -2868,8 +3324,8 @@ private fun KernelAndLynxTabContent(
                 ) {
                     LynxSearchField(
                         value = dmesgQuery,
-                        onValueChange = { onDmesgQueryChange(it, it.contains('|')) },
-                        placeholder = bi(isEn, "Cari atau regex (mis. thermal|avc)...", "Search or regex (e.g. thermal|avc)..."),
+                        onValueChange = { onDmesgQueryChange(it, it.contains('|'), false) },
+                        placeholder = bi(isEn, "Cari atau pola (mis. thermal|avc)…", "Search or pattern (e.g. thermal|avc)…"),
                         modifier = Modifier.weight(1f)
                     )
                     FilledTonalButton(
@@ -2904,8 +3360,8 @@ private fun KernelAndLynxTabContent(
                                 label = label,
                                 selected = selected,
                                 onClick = {
-                                    if (selected) onDmesgQueryChange("", false)
-                                    else onDmesgQueryChange(pattern, true)
+                                    if (selected) onDmesgQueryChange("", false, true)
+                                    else onDmesgQueryChange(pattern, true, true)
                                 }
                             )
                         }
@@ -2923,7 +3379,7 @@ private fun KernelAndLynxTabContent(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                if (dmesgWallClock) bi(isEn, "Jam nyata", "Clock") else bi(isEn, "Detik boot", "Uptime"),
+                                if (dmesgWallClock) bi(isEn, "Jam nyata", "Clock") else bi(isEn, "Waktu boot", "Boot time"),
                                 color = cs.onPrimaryContainer,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
@@ -2950,12 +3406,24 @@ private fun KernelAndLynxTabContent(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                if (dmesgLive) "DMESG LIVE" else "DMESG (${dmesgEntries.size})",
-                                color = cs.onSurfaceVariant,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (dmesgLive) {
+                                    LynxLivePulseDot(color = cs.error, size = 7.dp)
+                                }
+                                Text(
+                                    when {
+                                        dmesgLive -> "DMESG LIVE (${dmesgEntries.size})"
+                                        !dmesgHasLoaded -> "DMESG (…)"
+                                        else -> "DMESG (${dmesgEntries.size})"
+                                    },
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = onDmesgCopy) {
                                     Text(bi(isEn, "Salin", "Copy"), fontSize = 12.sp)
@@ -2965,20 +3433,32 @@ private fun KernelAndLynxTabContent(
                                 }
                             }
                         }
-                        if (dmesgLoading && dmesgEntries.isEmpty()) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
+                        LynxIndeterminateStrip(visible = (dmesgLoading || dmesgLive) && dmesgHasLoaded)
+                        when {
+                            !dmesgHasLoaded || (dmesgLoading && dmesgEntries.isEmpty()) -> Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                LynxProgressCard(
+                                    title = bi(isEn, "Memuat log kernel…", "Loading kernel log…"),
+                                    subtitle = bi(
+                                        isEn,
+                                        "Membaca catatan terbaru dari sistem.",
+                                        "Reading latest kernel entries."
+                                    )
+                                )
+                                LynxSkeletonList(rowCount = 5, showIcon = false)
                             }
-                        } else if (dmesgEntries.isEmpty()) {
-                            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                            dmesgEntries.isEmpty() -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                                 Text(
-                                    bi(isEn, "Tidak ada entri dmesg yang cocok.", "No matching dmesg entries."),
+                                    bi(isEn, "Tidak ada log yang cocok dengan filter ini.", "No logs match this filter."),
                                     color = cs.onSurfaceVariant,
                                     fontSize = 12.sp
                                 )
                             }
-                        } else {
-                            Box(
+                            else -> Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .guardParentPagerSwipe()
@@ -3017,6 +3497,7 @@ private fun KernelAndLynxTabContent(
             }
 
             KernelSubTab.SELINUX_LMK.key -> {
+                val healthReady = healthHasLoaded && health != null
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -3035,21 +3516,43 @@ private fun KernelAndLynxTabContent(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        bi(isEn, "Tekanan sistem (PSI · rata-rata 10 dtk)", "System pressure (PSI · 10s avg)"),
+                                        bi(isEn, "Beban sistem (rata-rata 10 dtk)", "System load (10s avg)"),
                                         color = cs.onSurface,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.weight(1f)
                                     )
                                     IconButton(onClick = onHealthRefresh, modifier = Modifier.size(44.dp)) {
-                                        Icon(Icons.Rounded.Refresh, bi(isEn, "Segarkan", "Refresh"), modifier = Modifier.size(18.dp))
+                                        if (healthLoading) {
+                                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                                        } else {
+                                            Icon(Icons.Rounded.Refresh, bi(isEn, "Segarkan", "Refresh"), modifier = Modifier.size(18.dp))
+                                        }
                                     }
                                 }
                                 val psi = health?.psi
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PsiTile("CPU", psi?.cpuAvg10 ?: "-", (psi?.cpuSome ?: 0f) > 10f, Modifier.weight(1f))
-                                    PsiTile(bi(isEn, "Memori", "Memory"), psi?.memAvg10 ?: "-", (psi?.memSome ?: 0f) > 10f, Modifier.weight(1f))
-                                    PsiTile("I/O", psi?.ioAvg10 ?: "-", (psi?.ioSome ?: 0f) > 10f, Modifier.weight(1f))
+                                    PsiTile(
+                                        "CPU",
+                                        if (healthReady) psi?.cpuAvg10 ?: "—" else "—",
+                                        healthReady && (psi?.available == true),
+                                        (psi?.cpuSome ?: 0f) > 10f,
+                                        Modifier.weight(1f)
+                                    )
+                                    PsiTile(
+                                        bi(isEn, "Memori", "Memory"),
+                                        if (healthReady) psi?.memAvg10 ?: "—" else "—",
+                                        healthReady && (psi?.available == true),
+                                        (psi?.memSome ?: 0f) > 10f,
+                                        Modifier.weight(1f)
+                                    )
+                                    PsiTile(
+                                        "I/O",
+                                        if (healthReady) psi?.ioAvg10 ?: "—" else "—",
+                                        healthReady && (psi?.available == true),
+                                        (psi?.ioSome ?: 0f) > 10f,
+                                        Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
@@ -3057,7 +3560,7 @@ private fun KernelAndLynxTabContent(
 
                     item(key = "avc_hdr") {
                         Text(
-                            bi(isEn, "Penolakan SELinux (avc: denied)", "SELinux denials (avc: denied)"),
+                            bi(isEn, "Blokir izin sistem (SELinux)", "System permission blocks (SELinux)"),
                             color = cs.onSurface,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold
@@ -3072,12 +3575,17 @@ private fun KernelAndLynxTabContent(
                         ) {
                             val denials = health?.selinuxDenials.orEmpty()
                             when {
-                                healthLoading && health == null -> Box(
-                                    Modifier.fillMaxWidth().padding(20.dp),
-                                    contentAlignment = Alignment.Center
-                                ) { CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp)) }
+                                !healthHasLoaded || (healthLoading && health == null) -> Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    LynxProgressCard(
+                                        title = bi(isEn, "Memeriksa izin sistem…", "Checking permission blocks…")
+                                    )
+                                    LynxSkeletonList(rowCount = 3, showIcon = false)
+                                }
                                 denials.isEmpty() -> Text(
-                                    bi(isEn, "Tidak ada penolakan SELinux terbaru.", "No recent SELinux denials."),
+                                    bi(isEn, "Tidak ada blokir izin terbaru.", "No recent permission blocks."),
                                     color = cs.onSurfaceVariant,
                                     fontSize = 12.sp,
                                     modifier = Modifier.padding(14.dp)
@@ -3126,7 +3634,7 @@ private fun KernelAndLynxTabContent(
 
                     item(key = "lmk_hdr") {
                         Text(
-                            bi(isEn, "Aplikasi ditutup karena RAM (LMK / OOM)", "Low-memory kills (LMK / OOM)"),
+                            bi(isEn, "Aplikasi ditutup karena memori", "Apps closed for memory"),
                             color = cs.onSurface,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold
@@ -3140,15 +3648,17 @@ private fun KernelAndLynxTabContent(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             val kills = health?.lmkKills.orEmpty()
-                            if (kills.isEmpty()) {
-                                Text(
-                                    bi(isEn, "Tidak ada catatan LMK/OOM terbaru.", "No recent LMK/OOM kills."),
+                            when {
+                                !healthHasLoaded || (healthLoading && health == null) -> Box(modifier = Modifier.padding(10.dp)) {
+                                    LynxSkeletonList(rowCount = 3, showIcon = true)
+                                }
+                                kills.isEmpty() -> Text(
+                                    bi(isEn, "Tidak ada aplikasi yang ditutup karena memori baru-baru ini.", "No recent low-memory app stops."),
                                     color = cs.onSurfaceVariant,
                                     fontSize = 12.sp,
                                     modifier = Modifier.padding(14.dp)
                                 )
-                            } else {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                else -> Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     kills.forEachIndexed { idx, k ->
                                         if (idx > 0) HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
                                         Row(
@@ -3194,18 +3704,64 @@ private fun KernelAndLynxTabContent(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val events = health?.hardwareEvents.orEmpty()
-                    if (healthLoading && health == null) {
-                        item {
-                            Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
+                    item(key = "hw_hdr") {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = cs.surfaceContainerLow,
+                            border = BorderStroke(0.6.dp, cs.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        bi(isEn, "Kejadian hardware terbaru", "Recent hardware events"),
+                                        color = cs.onSurface,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        bi(
+                                            isEn,
+                                            "Suhu, baterai, GPU & penyimpanan",
+                                            "Thermals, battery, GPU & storage"
+                                        ),
+                                        color = cs.onSurfaceVariant,
+                                        fontSize = 11.2.sp
+                                    )
+                                }
+                                IconButton(onClick = onHealthRefresh, modifier = Modifier.size(48.dp)) {
+                                    if (healthLoading) {
+                                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                                    } else {
+                                        Icon(
+                                            Icons.Rounded.Refresh,
+                                            contentDescription = bi(isEn, "Segarkan", "Refresh"),
+                                            tint = cs.primary
+                                        )
+                                    }
+                                }
                             }
+                        }
+                    }
+                    val events = health?.hardwareEvents.orEmpty()
+                    if (!healthHasLoaded || (healthLoading && health == null)) {
+                        item(key = "hw_loading_card") {
+                            LynxProgressCard(
+                                title = bi(isEn, "Memuat catatan hardware…", "Loading hardware events…")
+                            )
+                        }
+                        item(key = "hw_loading_skel") {
+                            LynxSkeletonList(rowCount = 5, showIcon = false)
                         }
                     } else if (events.isEmpty()) {
                         item {
                             EmptyStateCard(
-                                title = bi(isEn, "Tidak ada event hardware", "No hardware events"),
-                                body = bi(isEn, "Belum ada event termal, GPU, baterai, atau storage terbaru di dmesg.", "No recent thermal, GPU, battery, or storage events in dmesg.")
+                                title = bi(isEn, "Tidak ada kejadian hardware", "No hardware events"),
+                                body = bi(isEn, "Belum ada catatan termal, GPU, baterai, atau penyimpanan terbaru.", "No recent thermal, GPU, battery, or storage events.")
                             )
                         }
                     } else {
@@ -3279,13 +3835,13 @@ private fun KernelAndLynxTabContent(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                bi(isEn, "Mesin Lynx (lynxd)", "Lynx engine (lynxd)"),
+                                bi(isEn, "Layanan Lynx", "Lynx service"),
                                 color = cs.onSurface,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "PID ${nativeStatus?.daemonPid ?: "-"} · ${nativeStatus?.activeProfile?.uppercase(Locale.ROOT) ?: "STANDBY"}",
+                                "${nativeStatus?.activeProfile?.uppercase(Locale.ROOT) ?: "STANDBY"} · PID ${nativeStatus?.daemonPid ?: "—"}",
                                 color = cs.onSurfaceVariant,
                                 fontSize = 11.5.sp
                             )
@@ -3322,7 +3878,7 @@ private fun KernelAndLynxTabContent(
                     ) {
                         items(lynxSources, key = { it.path }) { src ->
                             CompactSelectableChip(
-                                label = src.displayName,
+                                label = humanLynxSourceName(src, isEn),
                                 selected = selectedLynxPath == src.path,
                                 onClick = { onLynxSourceSelect(src.path) }
                             )
@@ -3368,47 +3924,93 @@ private fun KernelAndLynxTabContent(
                         .weight(1f)
                         .heightIn(min = 220.dp)
                 ) {
-                    if (lynxLoading) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
-                        }
-                    } else if (lynxLines.isEmpty()) {
-                        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(cs.surfaceContainerHigh)
+                                .clickable { showLynxMeta = !showLynxMeta }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                bi(isEn, "Tidak ada baris untuk filter ini.", "No lines for this filter."),
+                                if (!lynxHasLoaded) bi(isEn, "LOG LAYANAN (…)", "SERVICE LOG (…)")
+                                else bi(isEn, "LOG LAYANAN (${lynxLines.size})", "SERVICE LOG (${lynxLines.size})"),
                                 color = cs.onSurfaceVariant,
-                                fontSize = 12.sp
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Icon(
+                                if (showLynxMeta) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = bi(isEn, "Info teknis", "Technical details"),
+                                tint = cs.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .guardParentPagerSwipe()
-                                .horizontalScroll(rememberScrollState())
-                        ) {
-                            LazyColumn(
+                        if (showLynxMeta && selectedLynxPath.isNotBlank()) {
+                            Text(
+                                text = "lynxd · $selectedLynxPath",
+                                color = cs.onSurfaceVariant.copy(alpha = 0.78f),
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
-                                    .width(960.dp)
-                                    .padding(10.dp)
+                                    .fillMaxWidth()
+                                    .background(cs.surfaceContainer)
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                        LynxIndeterminateStrip(visible = lynxLoading && lynxHasLoaded)
+                        when {
+                            !lynxHasLoaded || (lynxLoading && lynxLines.isEmpty()) -> Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                itemsIndexed(lynxLines, key = { i, _ -> "lx_$i" }) { _, line ->
-                                    val c = when {
-                                        line.contains("error", true) || line.contains("fail", true) -> cs.error
-                                        line.contains("warn", true) -> sem.warn
-                                        line.contains("profile", true) || line.contains("commit", true) -> cs.primary
-                                        line.contains("telemetr", true) || line.contains("charg", true) -> sem.safe
-                                        else -> cs.onSurface
+                                LynxProgressCard(
+                                    title = bi(isEn, "Memuat log layanan Lynx…", "Loading Lynx service log…")
+                                )
+                                LynxSkeletonList(rowCount = 5, showIcon = false)
+                            }
+                            lynxLines.isEmpty() -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    bi(isEn, "Tidak ada baris untuk filter ini.", "No lines for this filter."),
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            else -> Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .guardParentPagerSwipe()
+                                    .horizontalScroll(rememberScrollState())
+                            ) {
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .width(960.dp)
+                                        .padding(10.dp)
+                                ) {
+                                    itemsIndexed(lynxLines, key = { i, _ -> "lx_$i" }) { _, line ->
+                                        val c = when {
+                                            line.contains("error", true) || line.contains("fail", true) -> cs.error
+                                            line.contains("warn", true) -> sem.warn
+                                            line.contains("profile", true) || line.contains("commit", true) -> cs.primary
+                                            line.contains("telemetr", true) || line.contains("charg", true) -> sem.safe
+                                            else -> cs.onSurface
+                                        }
+                                        Text(
+                                            text = line,
+                                            color = c,
+                                            fontSize = 10.8.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            lineHeight = 15.sp,
+                                            softWrap = false,
+                                            maxLines = 1
+                                        )
                                     }
-                                    Text(
-                                        text = line,
-                                        color = c,
-                                        fontSize = 10.8.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        lineHeight = 15.sp,
-                                        softWrap = false,
-                                        maxLines = 1
-                                    )
                                 }
                             }
                         }
@@ -3464,14 +4066,30 @@ private fun CompactSelectableChip(
 }
 
 @Composable
-private fun PsiTile(label: String, value: String, isHigh: Boolean, modifier: Modifier = Modifier) {
+private fun PsiTile(
+    label: String,
+    value: String,
+    available: Boolean,
+    isHigh: Boolean,
+    modifier: Modifier = Modifier
+) {
     val cs = MaterialTheme.colorScheme
     val sem = LocalLynxSemanticColors.current
-    val accent = if (isHigh) sem.warn else sem.safe
+    val accent = when {
+        !available -> cs.onSurfaceVariant
+        isHigh -> sem.warn
+        else -> sem.safe
+    }
+    val bg = when {
+        !available -> cs.surfaceContainer
+        isHigh -> sem.warnContainer.copy(alpha = 0.25f)
+        else -> sem.safeContainer.copy(alpha = 0.2f)
+    }
+    val border = if (available) accent.copy(alpha = 0.35f) else cs.outlineVariant
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (isHigh) sem.warnContainer.copy(alpha = 0.25f) else sem.safeContainer.copy(alpha = 0.2f),
-        border = BorderStroke(0.6.dp, accent.copy(alpha = 0.35f)),
+        color = bg,
+        border = BorderStroke(0.6.dp, border),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -208,6 +208,9 @@ object BenchmarkSessionManager {
     private val _savedSessions = MutableStateFlow<List<SavedBenchmarkSession>>(emptyList())
     val savedSessions: StateFlow<List<SavedBenchmarkSession>> = _savedSessions.asStateFlow()
 
+    private val _sessionsLoaded = MutableStateFlow(false)
+    val sessionsLoaded: StateFlow<Boolean> = _sessionsLoaded.asStateFlow()
+
     private const val SESSIONS_FILE_NAME = "benchmark_sessions.json"
     private const val LOGS_ROOT_DIR = "benchmark_logs"
     private const val MAX_SAVED_SESSIONS = 20
@@ -519,12 +522,28 @@ object BenchmarkSessionManager {
         }.toString(2)
     }
 
+    private fun activeDateLocale(context: Context): Locale =
+        if (AppLocale.isEnglish(context)) {
+            AppLocale.wrap(context).resources.configuration.locales[0] ?: Locale.ENGLISH
+        } else {
+            Locale.forLanguageTag("id-ID")
+        }
+
+    fun localizeEventSource(source: String, english: Boolean): String = when (source.trim().lowercase(Locale.ROOT)) {
+        "frame" -> "Frame"
+        "crash" -> "Crash"
+        "proses", "process" -> if (english) "Process" else "Proses"
+        "dmesg", "kernel" -> "Kernel"
+        "shader" -> "Shader"
+        else -> source
+    }
+
     fun buildReportText(session: SavedBenchmarkSession, english: Boolean): String {
         val unavail = if (english) "Unavailable" else "Tidak tersedia"
         val modeLbl = if (session.mode == "free") {
-            if (english) "Free recording" else "Rekam bebas"
+            if (english) "Free" else "Bebas"
         } else {
-            if (english) "Auto duration" else "Durasi otomatis"
+            if (english) "Timed" else "Terjadwal"
         }
         val (_, verdict) = verdictFor(
             session.jankyFramesPercent,
@@ -537,7 +556,7 @@ object BenchmarkSessionManager {
             val sign = if (diff >= 0f) "+" else ""
             String.format(
                 Locale.US,
-                "%.1f -> %.1f MB (%s%.1f MB | %+d %s | %d %s)",
+                "%.1f → %.1f MB (%s%.1f MB · %+d %s · %d %s)",
                 session.shaderStartMb, session.shaderEndMb, sign, diff,
                 session.shaderDeltaFiles, if (english) "files" else "berkas",
                 session.shaderCompiles, if (english) "compiles" else "kompilasi"
@@ -545,18 +564,26 @@ object BenchmarkSessionManager {
         } else unavail
         val procLine = if (session.pidStart > 0) {
             val pidText = if (session.pidEnd > 0 && session.pidEnd != session.pidStart) {
-                "PID ${session.pidStart} -> ${session.pidEnd} (restart ${session.pidRestarts}x)"
-            } else "PID ${session.pidStart}"
+                if (english) "Process ${session.pidStart} → ${session.pidEnd} (restarted ${session.pidRestarts}×)"
+                else "Proses ${session.pidStart} → ${session.pidEnd} (dimulai ulang ${session.pidRestarts}×)"
+            } else {
+                if (english) "Process ${session.pidStart}" else "Proses ${session.pidStart}"
+            }
             val rssText = if (session.rssStartMb >= 0f && session.rssEndMb >= 0f) {
-                String.format(Locale.US, " | RSS %.0f -> %.0f MB", session.rssStartMb, session.rssEndMb)
+                if (english) String.format(Locale.US, " · memory %.0f → %.0f MB", session.rssStartMb, session.rssEndMb)
+                else String.format(Locale.US, " · memori %.0f → %.0f MB", session.rssStartMb, session.rssEndMb)
             } else ""
-            val memText = if (session.memAvailMinMb >= 0L) " | MemAvail min ${session.memAvailMinMb} MB" else ""
+            val memText = if (session.memAvailMinMb >= 0L) {
+                if (english) " · min free ${session.memAvailMinMb} MB"
+                else " · sisa bebas min ${session.memAvailMinMb} MB"
+            } else ""
             pidText + rssText + memText
         } else unavail
         val prof = session.activeProfile.ifBlank { unavail }
         val appLabel = session.appName.ifBlank { if (session.appPackage.isNotBlank()) session.appPackage else unavail }
         val pkgLabel = session.appPackage.ifBlank { unavail }
         val renAbi = listOf(session.renderer.ifBlank { unavail }, session.abi.ifBlank { unavail }).joinToString(" / ")
+        val durText = if (english) "${session.durationSeconds}s" else "${session.durationSeconds} dtk"
 
         val sb = StringBuilder()
         sb.appendLine(
@@ -566,35 +593,35 @@ object BenchmarkSessionManager {
         sb.appendLine("${session.dateFormatted} · $appLabel ($pkgLabel)")
         sb.appendLine()
         sb.appendLine(if (english) "1. Summary" else "1. Ringkasan")
-        sb.appendLine("  ${if (english) "Mode" else "Mode"}: $modeLbl (${session.durationSeconds}s · ${session.sampledFrames} frame)")
+        sb.appendLine("  Mode: $modeLbl ($durText · ${session.sampledFrames} frame)")
         sb.appendLine("  ${if (english) "Active profile" else "Profil aktif"}: $prof")
-        sb.appendLine("  Renderer / ABI: $renAbi")
+        sb.appendLine("  ${if (english) "Graphics / Architecture" else "Grafis / arsitektur"}: $renAbi")
         if (session.appVersion.isNotBlank()) sb.appendLine("  ${if (english) "App version" else "Versi aplikasi"}: ${session.appVersion}")
         sb.appendLine("  ${if (english) "Verdict" else "Kesimpulan"}: $verdict")
         sb.appendLine()
         sb.appendLine(if (english) "2. Frame pacing" else "2. Kelancaran frame")
         sb.appendLine(String.format(Locale.US, "  %s: %.1f FPS", if (english) "Average FPS" else "FPS rata-rata", session.averageFps))
         sb.appendLine(String.format(Locale.US, "  %s: %.1f / %.1f FPS", if (english) "1% / 0.1% low" else "1% / 0.1% terendah", session.fps1PercentLow, session.fps01PercentLow))
-        sb.appendLine(String.format(Locale.US, "  Median / Jitter: %.1f ms / ±%.1f ms", session.medianFrametimeMs, session.frametimeJitterMs))
+        sb.appendLine(String.format(Locale.US, "  %s: %.1f ms / ±%.1f ms", if (english) "Median / Jitter" else "Median / variasi frame", session.medianFrametimeMs, session.frametimeJitterMs))
         sb.appendLine(String.format(Locale.US, "  %s: %d (%.1f%%)", if (english) "Jank frames" else "Frame tersendat", session.jankyFramesCount, session.jankyFramesPercent))
         if (session.p50Ms > 0f || session.p95Ms > 0f || session.p99Ms > 0f) {
-            sb.appendLine(String.format(Locale.US, "  p50 / p95 / p99: %.1f / %.1f / %.1f ms", session.p50Ms, session.p95Ms, session.p99Ms))
+            sb.appendLine(String.format(Locale.US, "  %s: %.1f / %.1f / %.1f ms", if (english) "Percentiles (50 / 95 / 99%)" else "Persentil (50 / 95 / 99%)", session.p50Ms, session.p95Ms, session.p99Ms))
         }
         sb.appendLine()
-        sb.appendLine(if (english) "3. Process, crashes, dmesg & shaders" else "3. Proses, crash, dmesg & shader")
+        sb.appendLine(if (english) "3. Process, stability & shader cache" else "3. Proses, stabilitas & cache shader")
         sb.appendLine("  ${if (english) "Process & memory" else "Proses & memori"}: $procLine")
-        sb.appendLine("  Crash / ANR / LMK: ${session.crashCount} / ${session.anrCount} / ${session.lmkCount}")
-        sb.appendLine("  ${if (english) "Relevant dmesg events" else "Event dmesg relevan"}: ${session.dmesgCount}")
-        sb.appendLine("  ${if (english) "Shader & blob cache" else "Cache shader & blob"}: $shaderLine")
+        sb.appendLine("  ${if (english) "Crashes / Freezes / Low-memory kills" else "Crash / macet / ditutup karena memori"}: ${session.crashCount} / ${session.anrCount} / ${session.lmkCount}")
+        sb.appendLine("  ${if (english) "Kernel events recorded" else "Kejadian kernel tercatat"}: ${session.dmesgCount}")
+        sb.appendLine("  ${if (english) "Shader cache" else "Cache shader"}: $shaderLine")
         sb.appendLine()
-        sb.appendLine(if (english) "4. Hardware during test" else "4. Perangkat saat uji")
+        sb.appendLine(if (english) "4. Device during test" else "4. Perangkat saat uji")
         val cpuStr = if (session.avgCpuClockMhz > 0) "${session.avgCpuClockMhz} MHz" else unavail
         val gpuStr = if (session.avgGpuClockMhz > 0) "${session.avgGpuClockMhz} MHz (${session.avgGpuLoadPct}%)" else unavail
         val peakT = max(session.peakTempC, session.avgBatteryTempC)
         val tempStr = if (peakT > 0f) String.format(Locale.US, "%.1f°C", peakT) else unavail
         val wattStr = if (session.avgBatteryWatt > 0f) String.format(Locale.US, "%.2f W", session.avgBatteryWatt) else unavail
         sb.appendLine("  CPU / GPU: $cpuStr / $gpuStr")
-        sb.appendLine("  ${if (english) "Peak temp / Power" else "Suhu puncak / Daya"}: $tempStr / $wattStr")
+        sb.appendLine("  ${if (english) "Peak temp / Power" else "Suhu tertinggi / Daya"}: $tempStr / $wattStr")
         if (session.recommendation.isNotBlank()) {
             sb.appendLine()
             sb.appendLine(if (english) "5. Recommendation" else "5. Rekomendasi")
@@ -602,16 +629,20 @@ object BenchmarkSessionManager {
         }
         if (session.events.isNotEmpty()) {
             sb.appendLine()
-            sb.appendLine(if (english) "6. Key timeline events" else "6. Ringkasan event penting")
+            sb.appendLine(if (english) "6. Key timeline events" else "6. Ringkasan kejadian penting")
             for (ev in session.events.take(25)) {
-                sb.appendLine("  [${formatDuration(ev.elapsedSec)}] [${ev.source}] ${ev.message}")
+                sb.appendLine("  [${formatDuration(ev.elapsedSec)}] [${localizeEventSource(ev.source, english)}] ${ev.message}")
             }
         }
         sb.appendLine()
-        sb.appendLine(if (english) "Archive contents (10 files):" else "Isi arsip .zip (10 berkas):")
-        sb.appendLine("  report.txt · metadata.json · frames.csv · events.jsonl")
-        sb.appendLine("  app_logcat.log · crashes_anr.log · dmesg_session.log")
-        sb.appendLine("  shader_blob_diff.json · process_mem.csv · settings_snapshot.json")
+        sb.appendLine(if (english) "Complete .zip archive:" else "Isi arsip lengkap (.zip):")
+        sb.appendLine(
+            if (english) {
+                "  Includes 10 files: summary report, session info, frame log, event timeline, app log, crash/freeze log, kernel log, shader cache diff, memory log, and settings snapshot."
+            } else {
+                "  Berisi 10 berkas: ringkasan laporan, info sesi, catatan frame, kejadian penting, log aplikasi, log crash/macet, log kernel, perbandingan cache shader, log memori, dan cuplikan pengaturan."
+            }
+        )
         return sb.toString()
     }
 
@@ -625,125 +656,129 @@ object BenchmarkSessionManager {
     // ── PERSISTENCE & EXPORT ─────────────────────────────────────────────────
 
     fun loadSessions(context: Context) {
-        runCatching {
-            val file = File(context.filesDir, SESSIONS_FILE_NAME)
-            if (!file.exists()) {
-                _savedSessions.value = emptyList()
-                return
-            }
-            val content = file.readText()
-            if (content.isBlank()) {
-                _savedSessions.value = emptyList()
-                return
-            }
-            val jsonArray = JSONArray(content)
-            val list = mutableListOf<SavedBenchmarkSession>()
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val frametimesList = mutableListOf<Float>()
-                obj.optJSONArray("frametimes")?.let { fArray ->
-                    for (j in 0 until fArray.length()) frametimesList.add(fArray.optDouble(j, 0.0).toFloat())
+        try {
+            runCatching {
+                val file = File(context.filesDir, SESSIONS_FILE_NAME)
+                if (!file.exists()) {
+                    _savedSessions.value = emptyList()
+                    return
                 }
-                val evList = mutableListOf<BenchmarkEvent>()
-                obj.optJSONArray("events")?.let { arr ->
-                    for (j in 0 until arr.length()) {
-                        val o = arr.getJSONObject(j)
-                        evList.add(
-                            BenchmarkEvent(
-                                elapsedSec = o.optLong("elapsedSec", 0L),
-                                timestampMs = o.optLong("timestampMs", 0L),
-                                source = o.optString("source", "Frame"),
-                                message = o.optString("message", ""),
-                                severity = o.optString("severity", "")
-                            )
-                        )
+                val content = file.readText()
+                if (content.isBlank()) {
+                    _savedSessions.value = emptyList()
+                    return
+                }
+                val jsonArray = JSONArray(content)
+                val list = mutableListOf<SavedBenchmarkSession>()
+                for (i in 0 until jsonArray.length()) {
+                    val obj = jsonArray.getJSONObject(i)
+                    val frametimesList = mutableListOf<Float>()
+                    obj.optJSONArray("frametimes")?.let { fArray ->
+                        for (j in 0 until fArray.length()) frametimesList.add(fArray.optDouble(j, 0.0).toFloat())
                     }
-                }
-                val dropList = mutableListOf<BenchmarkDropEvent>()
-                obj.optJSONArray("dropEvents")?.let { arr ->
-                    for (j in 0 until arr.length()) {
-                        val o = arr.getJSONObject(j)
-                        dropList.add(
-                            BenchmarkDropEvent(
-                                offsetSec = o.optInt("offsetSec", 0),
-                                frameTimeMs = o.optDouble("frameTimeMs", 0.0).toFloat(),
-                                source = o.optString("source", "Frame"),
-                                cause = o.optString("cause", ""),
-                                gpuClockMhz = o.optInt("gpuClockMhz", 0),
-                                gpuLoadPct = o.optInt("gpuLoadPct", 0),
-                                tempC = o.optDouble("tempC", 0.0).toFloat()
+                    val evList = mutableListOf<BenchmarkEvent>()
+                    obj.optJSONArray("events")?.let { arr ->
+                        for (j in 0 until arr.length()) {
+                            val o = arr.getJSONObject(j)
+                            evList.add(
+                                BenchmarkEvent(
+                                    elapsedSec = o.optLong("elapsedSec", 0L),
+                                    timestampMs = o.optLong("timestampMs", 0L),
+                                    source = o.optString("source", "Frame"),
+                                    message = o.optString("message", ""),
+                                    severity = o.optString("severity", "")
+                                )
                             )
-                        )
+                        }
                     }
-                }
-                val unavail = mutableListOf<String>()
-                obj.optJSONArray("unavailableFields")?.let { arr ->
-                    for (j in 0 until arr.length()) unavail.add(arr.optString(j))
-                }
-                list.add(
-                    SavedBenchmarkSession(
-                        id = obj.optString("id", UUID.randomUUID().toString()),
-                        sessionNumber = obj.optInt("sessionNumber", i + 1),
-                        timestampMs = obj.optLong("timestampMs", System.currentTimeMillis()),
-                        dateFormatted = obj.optString("dateFormatted", "—"),
-                        appPackage = obj.optString("appPackage", ""),
-                        appName = obj.optString("appName", ""),
-                        durationSeconds = obj.optInt("durationSeconds", 0),
-                        sampledFrames = obj.optInt("sampledFrames", 0),
-                        averageFps = obj.optDouble("averageFps", 0.0).toFloat(),
-                        medianFrametimeMs = obj.optDouble("medianFrametimeMs", 0.0).toFloat(),
-                        averageFrametimeMs = obj.optDouble("averageFrametimeMs", 0.0).toFloat(),
-                        minFrametimeMs = obj.optDouble("minFrametimeMs", 0.0).toFloat(),
-                        maxFrametimeMs = obj.optDouble("maxFrametimeMs", 0.0).toFloat(),
-                        frametimeJitterMs = obj.optDouble("frametimeJitterMs", 0.0).toFloat(),
-                        fps1PercentLow = obj.optDouble("fps1PercentLow", 0.0).toFloat(),
-                        fps01PercentLow = obj.optDouble("fps01PercentLow", 0.0).toFloat(),
-                        jankyFramesCount = obj.optInt("jankyFramesCount", 0),
-                        jankyFramesPercent = obj.optDouble("jankyFramesPercent", 0.0).toFloat(),
-                        avgCpuClockMhz = obj.optInt("avgCpuClockMhz", 0),
-                        avgGpuClockMhz = obj.optInt("avgGpuClockMhz", 0),
-                        avgGpuLoadPct = obj.optInt("avgGpuLoadPct", 0),
-                        avgBatteryTempC = obj.optDouble("avgBatteryTempC", 0.0).toFloat(),
-                        avgBatteryWatt = obj.optDouble("avgBatteryWatt", 0.0).toFloat(),
-                        activeProfile = obj.optString("activeProfile", ""),
-                        frametimes = frametimesList,
-                        stabilityGrade = obj.optString("stabilityGrade", "Normal"),
-                        summary = obj.optString("summary", ""),
-                        mode = obj.optString("mode", "timed"),
-                        p50Ms = obj.optDouble("p50Ms", obj.optDouble("medianFrametimeMs", 0.0)).toFloat(),
-                        p95Ms = obj.optDouble("p95Ms", 0.0).toFloat(),
-                        p99Ms = obj.optDouble("p99Ms", 0.0).toFloat(),
-                        peakTempC = obj.optDouble("peakTempC", obj.optDouble("avgBatteryTempC", 0.0)).toFloat(),
-                        targetHz = obj.optInt("targetHz", 0),
-                        pidStart = obj.optInt("pidStart", -1),
-                        pidEnd = obj.optInt("pidEnd", -1),
-                        pidRestarts = obj.optInt("pidRestarts", 0),
-                        rssStartMb = obj.optDouble("rssStartMb", -1.0).toFloat(),
-                        rssEndMb = obj.optDouble("rssEndMb", -1.0).toFloat(),
-                        memAvailMinMb = obj.optLong("memAvailMinMb", -1L),
-                        crashCount = obj.optInt("crashCount", 0),
-                        anrCount = obj.optInt("anrCount", 0),
-                        lmkCount = obj.optInt("lmkCount", 0),
-                        dmesgCount = obj.optInt("dmesgCount", 0),
-                        gcSpikes = obj.optInt("gcSpikes", 0),
-                        shaderAvailable = obj.optBoolean("shaderAvailable", false),
-                        shaderStartMb = obj.optDouble("shaderStartMb", -1.0).toFloat(),
-                        shaderEndMb = obj.optDouble("shaderEndMb", -1.0).toFloat(),
-                        shaderDeltaFiles = obj.optInt("shaderDeltaFiles", 0),
-                        shaderCompiles = obj.optInt("shaderCompiles", 0),
-                        renderer = obj.optString("renderer", ""),
-                        abi = obj.optString("abi", ""),
-                        appVersion = obj.optString("appVersion", ""),
-                        deviceModel = obj.optString("deviceModel", ""),
-                        kernelVersion = obj.optString("kernelVersion", ""),
-                        events = evList,
-                        dropEvents = dropList,
-                        recommendation = obj.optString("recommendation", ""),
-                        unavailableFields = unavail
+                    val dropList = mutableListOf<BenchmarkDropEvent>()
+                    obj.optJSONArray("dropEvents")?.let { arr ->
+                        for (j in 0 until arr.length()) {
+                            val o = arr.getJSONObject(j)
+                            dropList.add(
+                                BenchmarkDropEvent(
+                                    offsetSec = o.optInt("offsetSec", 0),
+                                    frameTimeMs = o.optDouble("frameTimeMs", 0.0).toFloat(),
+                                    source = o.optString("source", "Frame"),
+                                    cause = o.optString("cause", ""),
+                                    gpuClockMhz = o.optInt("gpuClockMhz", 0),
+                                    gpuLoadPct = o.optInt("gpuLoadPct", 0),
+                                    tempC = o.optDouble("tempC", 0.0).toFloat()
+                                )
+                            )
+                        }
+                    }
+                    val unavail = mutableListOf<String>()
+                    obj.optJSONArray("unavailableFields")?.let { arr ->
+                        for (j in 0 until arr.length()) unavail.add(arr.optString(j))
+                    }
+                    list.add(
+                        SavedBenchmarkSession(
+                            id = obj.optString("id", UUID.randomUUID().toString()),
+                            sessionNumber = obj.optInt("sessionNumber", i + 1),
+                            timestampMs = obj.optLong("timestampMs", System.currentTimeMillis()),
+                            dateFormatted = obj.optString("dateFormatted", "—"),
+                            appPackage = obj.optString("appPackage", ""),
+                            appName = obj.optString("appName", ""),
+                            durationSeconds = obj.optInt("durationSeconds", 0),
+                            sampledFrames = obj.optInt("sampledFrames", 0),
+                            averageFps = obj.optDouble("averageFps", 0.0).toFloat(),
+                            medianFrametimeMs = obj.optDouble("medianFrametimeMs", 0.0).toFloat(),
+                            averageFrametimeMs = obj.optDouble("averageFrametimeMs", 0.0).toFloat(),
+                            minFrametimeMs = obj.optDouble("minFrametimeMs", 0.0).toFloat(),
+                            maxFrametimeMs = obj.optDouble("maxFrametimeMs", 0.0).toFloat(),
+                            frametimeJitterMs = obj.optDouble("frametimeJitterMs", 0.0).toFloat(),
+                            fps1PercentLow = obj.optDouble("fps1PercentLow", 0.0).toFloat(),
+                            fps01PercentLow = obj.optDouble("fps01PercentLow", 0.0).toFloat(),
+                            jankyFramesCount = obj.optInt("jankyFramesCount", 0),
+                            jankyFramesPercent = obj.optDouble("jankyFramesPercent", 0.0).toFloat(),
+                            avgCpuClockMhz = obj.optInt("avgCpuClockMhz", 0),
+                            avgGpuClockMhz = obj.optInt("avgGpuClockMhz", 0),
+                            avgGpuLoadPct = obj.optInt("avgGpuLoadPct", 0),
+                            avgBatteryTempC = obj.optDouble("avgBatteryTempC", 0.0).toFloat(),
+                            avgBatteryWatt = obj.optDouble("avgBatteryWatt", 0.0).toFloat(),
+                            activeProfile = obj.optString("activeProfile", ""),
+                            frametimes = frametimesList,
+                            stabilityGrade = obj.optString("stabilityGrade", "Normal"),
+                            summary = obj.optString("summary", ""),
+                            mode = obj.optString("mode", "timed"),
+                            p50Ms = obj.optDouble("p50Ms", obj.optDouble("medianFrametimeMs", 0.0)).toFloat(),
+                            p95Ms = obj.optDouble("p95Ms", 0.0).toFloat(),
+                            p99Ms = obj.optDouble("p99Ms", 0.0).toFloat(),
+                            peakTempC = obj.optDouble("peakTempC", obj.optDouble("avgBatteryTempC", 0.0)).toFloat(),
+                            targetHz = obj.optInt("targetHz", 0),
+                            pidStart = obj.optInt("pidStart", -1),
+                            pidEnd = obj.optInt("pidEnd", -1),
+                            pidRestarts = obj.optInt("pidRestarts", 0),
+                            rssStartMb = obj.optDouble("rssStartMb", -1.0).toFloat(),
+                            rssEndMb = obj.optDouble("rssEndMb", -1.0).toFloat(),
+                            memAvailMinMb = obj.optLong("memAvailMinMb", -1L),
+                            crashCount = obj.optInt("crashCount", 0),
+                            anrCount = obj.optInt("anrCount", 0),
+                            lmkCount = obj.optInt("lmkCount", 0),
+                            dmesgCount = obj.optInt("dmesgCount", 0),
+                            gcSpikes = obj.optInt("gcSpikes", 0),
+                            shaderAvailable = obj.optBoolean("shaderAvailable", false),
+                            shaderStartMb = obj.optDouble("shaderStartMb", -1.0).toFloat(),
+                            shaderEndMb = obj.optDouble("shaderEndMb", -1.0).toFloat(),
+                            shaderDeltaFiles = obj.optInt("shaderDeltaFiles", 0),
+                            shaderCompiles = obj.optInt("shaderCompiles", 0),
+                            renderer = obj.optString("renderer", ""),
+                            abi = obj.optString("abi", ""),
+                            appVersion = obj.optString("appVersion", ""),
+                            deviceModel = obj.optString("deviceModel", ""),
+                            kernelVersion = obj.optString("kernelVersion", ""),
+                            events = evList,
+                            dropEvents = dropList,
+                            recommendation = obj.optString("recommendation", ""),
+                            unavailableFields = unavail
+                        )
                     )
-                )
+                }
+                _savedSessions.value = list
             }
-            _savedSessions.value = list
+        } finally {
+            _sessionsLoaded.value = true
         }
     }
 
@@ -890,12 +925,13 @@ object BenchmarkSessionManager {
 
     fun saveSession(context: Context, result: LynxBenchmarkResult): SavedBenchmarkSession {
         val now = System.currentTimeMillis()
-        val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
+        val english = AppLocale.isEnglish(context)
+        val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", activeDateLocale(context))
         val nextNumber = (_savedSessions.value.maxOfOrNull { it.sessionNumber } ?: 0) + 1
         val (_, grade) = verdictFor(
             result.jankyFramesPercent,
             result.avgBatteryTempC,
-            false,
+            english,
             sampledFrames = result.sampledFrames
         )
         val session = SavedBenchmarkSession(
@@ -904,7 +940,11 @@ object BenchmarkSessionManager {
             timestampMs = now,
             dateFormatted = dateFormat.format(Date(now)),
             appPackage = result.appPackage,
-            appName = result.appName.ifBlank { result.appPackage.substringAfterLast('.').ifBlank { "Deteksi otomatis" } },
+            appName = result.appName.ifBlank {
+                result.appPackage.substringAfterLast('.').ifBlank {
+                    if (english) "Auto-detect" else "Deteksi otomatis"
+                }
+            },
             durationSeconds = result.durationSeconds,
             sampledFrames = result.sampledFrames,
             averageFps = result.averageFps,
@@ -937,24 +977,34 @@ object BenchmarkSessionManager {
         _savedSessions.update { list -> list.filterNot { it.id == sessionId } }
         runCatching { sessionLogDir(context, sessionId).deleteRecursively() }
         persistSessions(context)
-        Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Sesi benchmark berhasil dihapus"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            context,
+            if (AppLocale.isEnglish(context)) "Benchmark session deleted" else "Sesi benchmark berhasil dihapus",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     fun clearAllSessions(context: Context) {
         _savedSessions.value = emptyList()
         runCatching { File(context.filesDir, SESSIONS_FILE_NAME).delete() }
         runCatching { File(context.filesDir, LOGS_ROOT_DIR).deleteRecursively() }
-        Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Seluruh riwayat sesi benchmark dibersihkan"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            context,
+            if (AppLocale.isEnglish(context)) "All benchmark sessions cleared" else "Seluruh riwayat sesi benchmark dibersihkan",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     fun exportSavedSessionReport(context: Context, session: SavedBenchmarkSession): Boolean {
-        val text = buildReportText(session, AppLocale.isEnglish(context))
+        val en = AppLocale.isEnglish(context)
+        val text = buildReportText(session, en)
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         return if (clipboard != null) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("Lynx Frame Report #${session.sessionNumber}", text))
+            val label = if (en) "Lynx Frame Report #${session.sessionNumber}" else "Laporan Frame Lynx #${session.sessionNumber}"
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
             Toast.makeText(
                 context,
-                if (AppLocale.isEnglish(context)) "Session #${session.sessionNumber} report copied"
+                if (en) "Session #${session.sessionNumber} report copied"
                 else "Laporan Sesi #${session.sessionNumber} disalin",
                 Toast.LENGTH_SHORT
             ).show()
@@ -962,7 +1012,7 @@ object BenchmarkSessionManager {
         } else false
     }
 
-    /** Exports complete 10-file `.zip` archive to `Download/Lynx_Frame_Sesi<N>.zip` with secret redaction. */
+    /** Exports complete 10-file `.zip` archive to `Download/Lynx_Frame_S<N>_<timestamp>.zip` with secret redaction. */
     suspend fun exportSessionZip(context: Context, session: SavedBenchmarkSession): BenchmarkZipExportResult? = withContext(Dispatchers.IO) {
         runCatching {
             val english = AppLocale.isEnglish(context)
@@ -972,8 +1022,20 @@ object BenchmarkSessionManager {
                 File(dir, name).takeIf { it.exists() && it.length() > 0L }?.readText() ?: fallback
 
             val outDir = File(context.cacheDir, "benchmark_exports").apply { mkdirs() }
-            val zipName = "Lynx_Frame_Sesi${session.sessionNumber}.zip"
-            val zipFile = File(outDir, zipName)
+            // Retention cap: keep only 3 latest ZIPs in cacheDir/benchmark_exports/
+            outDir.listFiles()
+                ?.filter { it.isFile && it.name.startsWith("Lynx_Frame_") && it.name.endsWith(".zip") }
+                ?.sortedByDescending { it.lastModified() }
+                ?.drop(2)
+                ?.forEach { it.delete() }
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(session.timestampMs))
+            val baseName = "Lynx_Frame_S${session.sessionNumber}_$stamp"
+            var zipFile = File(outDir, "$baseName.zip")
+            var suffix = 2
+            while (zipFile.exists()) {
+                zipFile = File(outDir, "${baseName}_$suffix.zip")
+                suffix++
+            }
 
             val metaJson = JSONObject().apply {
                 put("lynx_version", BuildConfig.VERSION_NAME)
@@ -1100,18 +1162,20 @@ object BenchmarkSessionManager {
 
     fun shareZipFile(context: Context, file: File) {
         runCatching {
+            val english = AppLocale.isEnglish(context)
+            val subject = if (english) "Lynx Frame Session Report" else "Laporan Sesi Frame Lynx"
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/zip"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Lynx Frame Session Report")
-                clipData = ClipData.newRawUri("Lynx Frame Session Report", uri)
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                clipData = ClipData.newRawUri(subject, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(
                 Intent.createChooser(
                     intent,
-                    if (AppLocale.isEnglish(context)) "Share frame report" else "Bagikan laporan frame"
+                    if (english) "Share frame report" else "Bagikan laporan frame"
                 ).apply {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
@@ -1119,7 +1183,7 @@ object BenchmarkSessionManager {
         }
     }
 
-    /** Formats a human delta badge between consecutive sessions (matches HTML preview). */
+    /** Formats a symmetric human delta badge between consecutive sessions. */
     fun sessionDeltaBadge(current: SavedBenchmarkSession, previous: SavedBenchmarkSession?, english: Boolean): Pair<String, Boolean>? {
         if (previous == null) return null
         val df = current.averageFps - previous.averageFps
@@ -1130,12 +1194,12 @@ object BenchmarkSessionManager {
             abs(df) >= 2.0f -> if (df > 0f) {
                 String.format(Locale.US, "+%.1f FPS %s", df, if (english) "smoother" else "lebih mulus") to true
             } else {
-                String.format(Locale.US, "%.1f FPS", df) to false
+                String.format(Locale.US, "%.1f FPS %s", df, if (english) "slower" else "lebih lambat") to false
             }
             ct > 0f && pt > 0f && abs(dt) >= 1.5f -> if (dt < 0f) {
-                String.format(Locale.US, "%.1f°C %s", abs(dt), if (english) "cooler" else "lebih adem") to true
+                String.format(Locale.US, "%.1f°C %s", abs(dt), if (english) "cooler" else "lebih sejuk") to true
             } else {
-                String.format(Locale.US, "+%.1f°C", dt) to false
+                String.format(Locale.US, "+%.1f°C %s", dt, if (english) "warmer" else "lebih hangat") to false
             }
             else -> null
         }

@@ -173,15 +173,38 @@ object LogDiagnosticsRepository {
         return out
     }
 
-    private fun capUtf8(raw: String, maxBytes: Int = MAX_ENTRY_BYTES): String {
+    private fun isDefaultEnglish(): Boolean =
+        Locale.getDefault().language.equals("en", ignoreCase = true)
+
+    private fun formatUptimeLabel(english: Boolean): String {
+        val totalMin = (SystemClock.elapsedRealtime() / 60_000L).coerceAtLeast(0L)
+        val days = totalMin / (24L * 60L)
+        val hours = (totalMin % (24L * 60L)) / 60L
+        val mins = totalMin % 60L
+        return when {
+            days > 0L -> if (english) "Up ${days}d ${hours}h" else "Aktif ${days} hr ${hours} jam"
+            hours > 0L -> if (english) "Up ${hours}h ${mins}m" else "Aktif ${hours} jam ${mins} mnt"
+            else -> if (english) "Up ${mins}m" else "Aktif ${mins} mnt"
+        }
+    }
+
+    private fun capUtf8(
+        raw: String,
+        maxBytes: Int = MAX_ENTRY_BYTES,
+        english: Boolean = isDefaultEnglish()
+    ): String {
         val redacted = redactForensicText(raw)
         val bytes = redacted.toByteArray(Charsets.UTF_8)
         if (bytes.size <= maxBytes) return redacted
         // Safely avoid splitting a multi-byte UTF-8 sequence at the boundary
         var end = maxBytes
         while (end > 0 && (bytes[end].toInt() and 0xC0) == 0x80) end--
-        return String(bytes, 0, end, Charsets.UTF_8) +
+        val note = if (english) {
+            "\n\n[... trimmed at ${maxBytes / 1024} KB to keep the archive light ...]"
+        } else {
             "\n\n[... dipotong otomatis di ${maxBytes / 1024} KB agar arsip tetap ringan ...]"
+        }
+        return String(bytes, 0, end, Charsets.UTF_8) + note
     }
 
     private fun sha256Hex(bytes: ByteArray): String {
@@ -231,7 +254,7 @@ object LogDiagnosticsRepository {
 
     // ── 1. Boot Reason, PStore & Last Kmsg (Fixes || Bug) ────────────────────
 
-    private fun readAllBootKmsgSources(): Pair<String, String> {
+    private fun readAllBootKmsgSources(english: Boolean = isDefaultEnglish()): Pair<String, String> {
         val sourcesUsed = mutableListOf<String>()
         val combined = StringBuilder()
 
@@ -242,7 +265,7 @@ object LogDiagnosticsRepository {
             !dropboxText.contains("Drop box contents: 0 entries", ignoreCase = true) &&
             !dropboxText.contains("No entries", ignoreCase = true)
         if (hasDropboxEntries) {
-            sourcesUsed += "Dropbox (SYSTEM_LAST_KMSG)"
+            sourcesUsed += if (english) "Crash archive" else "Arsip sistem"
             combined.appendLine("=== DROPBOX: SYSTEM_LAST_KMSG ===")
             combined.appendLine(dropboxText.take(262_144))
             combined.appendLine()
@@ -264,23 +287,29 @@ object LogDiagnosticsRepository {
                 combined.appendLine()
             }
         }
-        if (pstoreCount > 0) sourcesUsed += "PStore ($pstoreCount file)"
+        if (pstoreCount > 0) {
+            sourcesUsed += if (english) "Previous boot log ($pstoreCount)" else "Log boot sebelumnya ($pstoreCount)"
+        }
 
         // ALWAYS inspect /proc/last_kmsg independently
         val lastKmsgOut = runShellOut("if [ -r /proc/last_kmsg ]; then tail -c 262144 /proc/last_kmsg 2>/dev/null; fi")
         val lastKmsgText = lastKmsgOut.joinToString("\n").trim()
         if (lastKmsgText.isNotBlank()) {
-            sourcesUsed += "/proc/last_kmsg"
+            sourcesUsed += if (english) "Kernel restart log" else "Log restart kernel"
             combined.appendLine("=== /proc/last_kmsg ===")
             combined.appendLine(lastKmsgText)
             combined.appendLine()
         }
 
-        val sourceLabel = if (sourcesUsed.isEmpty()) "System Property Status" else sourcesUsed.joinToString(" + ")
+        val sourceLabel = if (sourcesUsed.isEmpty()) {
+            if (english) "System boot status" else "Status boot sistem"
+        } else {
+            sourcesUsed.joinToString(" + ")
+        }
         return combined.toString().trim() to sourceLabel
     }
 
-    suspend fun readKernelPanicDetails(): KernelPanicDetails = withContext(Dispatchers.IO) {
+    suspend fun readKernelPanicDetails(english: Boolean = isDefaultEnglish()): KernelPanicDetails = withContext(Dispatchers.IO) {
         try {
             val propOut = runShellOut(
                 "echo \"BR:\$(getprop sys.boot.reason)\"; " +
@@ -301,7 +330,8 @@ object LogDiagnosticsRepository {
                 }
             }
 
-            val (rawMerged, sourceLabel) = readAllBootKmsgSources()
+            val (rawMerged, sourceLabel) = readAllBootKmsgSources(english)
+            val hasRaw = rawMerged.isNotBlank()
             val reasonBlob = "$bootReason $bootReasonLast $roBootReason".lowercase(Locale.ROOT)
             val hasPanicInLog = rawMerged.contains("Kernel panic", ignoreCase = true) ||
                 rawMerged.contains("Internal error: Oops", ignoreCase = true) ||
@@ -318,14 +348,21 @@ object LogDiagnosticsRepository {
                 reasonBlob.contains("reboot,recovery")
 
             val displayReason = bootReason.ifBlank { roBootReason.ifBlank { "Normal" } }
-            val fullLog = if (rawMerged.isNotBlank()) {
+            val fullLog = if (hasRaw) {
                 rawMerged
             } else {
                 buildString {
-                    appendLine("[Tidak ada rekaman panic/pstore/last_kmsg tersimpan dari boot sebelumnya.]")
-                    appendLine("sys.boot.reason      : $displayReason")
-                    if (bootReasonLast.isNotBlank()) appendLine("sys.boot.reason.last : $bootReasonLast")
-                    if (history.isNotBlank()) appendLine("boot history         : $history")
+                    if (english) {
+                        appendLine("No previous crash or forced-restart log was stored.")
+                        appendLine("Boot reason : $displayReason")
+                        if (bootReasonLast.isNotBlank()) appendLine("Previous    : $bootReasonLast")
+                        if (history.isNotBlank()) appendLine("History     : $history")
+                    } else {
+                        appendLine("Tidak ada catatan crash atau restart paksa dari boot sebelumnya.")
+                        appendLine("Alasan boot : $displayReason")
+                        if (bootReasonLast.isNotBlank()) appendLine("Sebelumnya  : $bootReasonLast")
+                        if (history.isNotBlank()) appendLine("Riwayat     : $history")
+                    }
                 }.trim()
             }
 
@@ -336,8 +373,15 @@ object LogDiagnosticsRepository {
                 panicMatch != null -> panicMatch.value.take(96)
                 oopsMatch != null -> oopsMatch.value.take(96)
                 pcMatch != null -> "PC: ${pcMatch.groupValues[1]}"
-                isAbnormal -> "Boot reason: $displayReason" + if (bootReasonLast.isNotBlank()) " · last: $bootReasonLast" else ""
-                else -> "Boot terakhir normal — tidak ada rekaman panic."
+                isAbnormal -> {
+                    val base = if (english) "Boot reason: $displayReason" else "Alasan boot: $displayReason"
+                    if (bootReasonLast.isNotBlank()) "$base · ${if (english) "prev" else "sebelumnya"}: $bootReasonLast" else base
+                }
+                else -> if (english) {
+                    "Last boot was normal — no forced-restart record."
+                } else {
+                    "Boot terakhir normal — tidak ada catatan restart paksa."
+                }
             }
 
             KernelPanicDetails(
@@ -348,42 +392,51 @@ object LogDiagnosticsRepository {
                 timestamp = nowHuman(),
                 fullLog = fullLog,
                 logSource = sourceLabel,
-                isLoading = false
+                isLoading = false,
+                hasRawLog = hasRaw
             )
         } catch (e: Exception) {
+            android.util.Log.w("LynxDiag", "readKernelPanicDetails failed", e)
             KernelPanicDetails(
-                bootReason = "Error",
-                panicSignature = "Gagal membaca log: ${e.message}",
-                fullLog = "Exception reading panic details: ${e.message}",
-                logSource = "Error",
-                isLoading = false
+                bootReason = if (english) "Unavailable" else "Tidak terbaca",
+                panicSignature = if (english) "Could not read restart status." else "Gagal membaca status restart.",
+                fullLog = if (english) "Restart details are currently unavailable." else "Detail restart belum dapat dibaca saat ini.",
+                logSource = if (english) "Unavailable" else "Tidak tersedia",
+                isLoading = false,
+                hasRawLog = false
             )
         }
     }
 
     // ── 2. Dropbox (14 tags), Tombstones, ANR & Exit Info ────────────────────
 
-    private fun plainSummaryForIncident(tag: String, subject: String, snippet: String): String {
+    private fun plainSummaryForIncident(
+        tag: String,
+        subject: String,
+        snippet: String,
+        english: Boolean = isDefaultEnglish()
+    ): String {
         val lowTag = tag.lowercase(Locale.ROOT)
         return when {
             lowTag.contains("tombstone") || lowTag.contains("native") ->
-                "Crash pustaka native (C/C++). " + snippet.take(120)
+                (if (english) "Native library crash (C/C++). " else "Crash pustaka native (C/C++). ") + snippet.take(120)
             lowTag.contains("anr") ->
-                "Aplikasi tidak merespons >5 detik. " + (subject.ifBlank { snippet }).take(120)
+                (if (english) "App stopped responding for over 5 seconds. " else "Aplikasi tidak merespons >5 detik. ") +
+                    (subject.ifBlank { snippet }).take(120)
             lowTag == "exit_info" ->
-                "Proses ditutup oleh sistem. " + snippet.take(120)
+                (if (english) "Process was closed by the system. " else "Proses ditutup oleh sistem. ") + snippet.take(120)
             lowTag.contains("watchdog") ->
-                "System Server watchdog timeout. " + snippet.take(120)
+                (if (english) "System watchdog timeout. " else "Layanan sistem melewati batas waktu respons. ") + snippet.take(120)
             lowTag.contains("system_server") ->
-                "Kegagalan layanan inti Android. " + snippet.take(120)
+                (if (english) "Core Android service failure. " else "Kegagalan layanan inti Android. ") + snippet.take(120)
             lowTag.contains("system_boot") ->
-                "Catatan boot sistem dari Dropbox."
+                if (english) "System boot record." else "Catatan boot sistem."
             lowTag.contains("system_audit") ->
-                "Catatan audit SELinux dari Dropbox."
+                if (english) "System permission audit record." else "Catatan audit izin sistem."
             lowTag.contains("last_kmsg") ->
-                "Log kernel terakhir sebelum restart."
+                if (english) "Kernel log saved before the last restart." else "Log kernel terakhir sebelum restart."
             else ->
-                "Aplikasi berhenti paksa (force close). " + snippet.take(120)
+                (if (english) "App closed unexpectedly (force close). " else "Aplikasi berhenti paksa (force close). ") + snippet.take(120)
         }
     }
 
@@ -412,7 +465,10 @@ object LogDiagnosticsRepository {
         return sb.toString().trim()
     }
 
-    private fun parseDropboxIncidents(lines: List<String>): List<AndroidCrashIncident> {
+    private fun parseDropboxIncidents(
+        lines: List<String>,
+        english: Boolean = isDefaultEnglish()
+    ): List<AndroidCrashIncident> {
         val incidents = mutableListOf<AndroidCrashIncident>()
         val blocks = mutableListOf<MutableList<String>>()
         var currentBlock: MutableList<String>? = null
@@ -480,7 +536,7 @@ object LogDiagnosticsRepository {
                 } ?: errorLines.firstOrNull() ?: "$tag detected"
             }
 
-            val fullLog = capUtf8(block.joinToString("\n"), MAX_INCIDENT_LOG_BYTES)
+            val fullLog = capUtf8(block.joinToString("\n"), MAX_INCIDENT_LOG_BYTES, english)
             incidents.add(
                 AndroidCrashIncident(
                     id = id,
@@ -491,9 +547,9 @@ object LogDiagnosticsRepository {
                     pid = pid,
                     subject = subject,
                     stackTraceSnippet = snippet,
-                    fullLog = fullLog.ifBlank { "[Log detail kosong untuk $id]" },
+                    fullLog = fullLog.ifBlank { if (english) "Detailed log is empty." else "Log detail kosong." },
                     count = 1,
-                    plainSummary = plainSummaryForIncident(tag, subject, snippet),
+                    plainSummary = plainSummaryForIncident(tag, subject, snippet, english),
                     source = "dropbox"
                 )
             )
@@ -501,7 +557,9 @@ object LogDiagnosticsRepository {
         return incidents
     }
 
-    private fun readTombstoneAndAnrFiles(): Pair<List<AndroidCrashIncident>, String> {
+    private fun readTombstoneAndAnrFiles(
+        english: Boolean = isDefaultEnglish()
+    ): Pair<List<AndroidCrashIncident>, String> {
         val incidents = mutableListOf<AndroidCrashIncident>()
         val dump = StringBuilder()
 
@@ -541,8 +599,8 @@ object LogDiagnosticsRepository {
                             pid = pid,
                             subject = signalLine.ifBlank { name },
                             stackTraceSnippet = signalLine.ifBlank { cmdLine.ifBlank { name } },
-                            fullLog = capUtf8(head.joinToString("\n"), MAX_INCIDENT_LOG_BYTES),
-                            plainSummary = plainSummaryForIncident("tombstone", signalLine, cmdLine),
+                            fullLog = capUtf8(head.joinToString("\n"), MAX_INCIDENT_LOG_BYTES, english),
+                            plainSummary = plainSummaryForIncident("tombstone", signalLine, cmdLine, english),
                             source = "tombstone"
                         )
                     )
@@ -584,9 +642,9 @@ object LogDiagnosticsRepository {
                             processName = cmd,
                             pid = pid,
                             subject = subject,
-                            stackTraceSnippet = subject.ifBlank { "ANR trace: $name" },
-                            fullLog = capUtf8(head.joinToString("\n"), MAX_INCIDENT_LOG_BYTES),
-                            plainSummary = plainSummaryForIncident("anr", subject, name),
+                            stackTraceSnippet = subject.ifBlank { if (english) "App freeze trace" else "Jejak aplikasi macet" },
+                            fullLog = capUtf8(head.joinToString("\n"), MAX_INCIDENT_LOG_BYTES, english),
+                            plainSummary = plainSummaryForIncident("anr", subject, "", english),
                             source = "anr"
                         )
                     )
@@ -604,11 +662,16 @@ object LogDiagnosticsRepository {
         val rawText: String
     )
 
-    private fun readExitInfoParsed(): ExitInfoParsed {
+    private fun readExitInfoParsed(english: Boolean = isDefaultEnglish()): ExitInfoParsed {
         val rawLines = runShellOut("dumpsys activity exit-info 2>/dev/null | head -n 900")
         val rawText = rawLines.joinToString("\n").trim()
         if (rawText.isBlank()) {
-            return ExitInfoParsed(emptyList(), emptyList(), 0, "[dumpsys activity exit-info tidak tersedia atau kosong]")
+            val emptyMsg = if (english) {
+                "Process exit history is empty or unavailable."
+            } else {
+                "Riwayat penghentian proses kosong atau belum tersedia."
+            }
+            return ExitInfoParsed(emptyList(), emptyList(), 0, emptyMsg)
         }
 
         val blocks = mutableListOf<MutableList<String>>()
@@ -684,7 +747,7 @@ object LogDiagnosticsRepository {
                         stackTraceSnippet = snippet.take(180),
                         fullLog = blk.joinToString("\n"),
                         count = 1,
-                        plainSummary = plainSummaryForIncident("exit_info", reason, snippet),
+                        plainSummary = plainSummaryForIncident("exit_info", reason, snippet, english),
                         source = "exit_info"
                     )
                 }
@@ -699,7 +762,7 @@ object LogDiagnosticsRepository {
         )
     }
 
-    suspend fun readAndroidCrashes(): List<AndroidCrashIncident> = withContext(Dispatchers.IO) {
+    suspend fun readAndroidCrashes(english: Boolean = isDefaultEnglish()): List<AndroidCrashIncident> = withContext(Dispatchers.IO) {
         val merged = mutableListOf<AndroidCrashIncident>()
         try {
             val incidentTags = listOf(
@@ -718,9 +781,9 @@ object LogDiagnosticsRepository {
                 "dumpsys dropbox --print ${ShellEscape.quote(tag)} 2>/dev/null"
             }
             val dropboxLines = runShellOut(cmdParts)
-            merged.addAll(parseDropboxIncidents(dropboxLines))
+            merged.addAll(parseDropboxIncidents(dropboxLines, english))
 
-            val (fileIncidents, _) = readTombstoneAndAnrFiles()
+            val (fileIncidents, _) = readTombstoneAndAnrFiles(english)
             // Deduplicate tombstones/ANR already present in dropbox by package + rough timestamp prefix
             for (fi in fileIncidents) {
                 val dup = merged.any {
@@ -732,7 +795,7 @@ object LogDiagnosticsRepository {
                 if (!dup) merged.add(fi)
             }
 
-            val exitParsed = readExitInfoParsed()
+            val exitParsed = readExitInfoParsed(english)
             merged.addAll(exitParsed.incidents)
 
             merged.sortByDescending { it.timestamp }
@@ -1058,18 +1121,36 @@ object LogDiagnosticsRepository {
 
     // ── 5. SELinux Denials, PSI, LMK & Hardware Events ───────────────────────
 
-    private fun hintForAvc(tclass: String, perm: String): String {
+    private fun hintForAvc(
+        tclass: String,
+        perm: String,
+        english: Boolean = isDefaultEnglish()
+    ): String {
         return when {
-            perm.contains("read") && tclass.contains("file") -> "Akses baca file dibatasi kebijakan SELinux."
-            perm.contains("write") -> "Akses tulis node dibatasi kebijakan SELinux."
-            perm.contains("search") || perm.contains("getattr") -> "Akses inspeksi direktori ditolak."
-            perm.contains("connect") || perm.contains("sendto") -> "Komunikasi socket/IPC dibatasi."
-            perm.contains("ioctl") -> "Perintah ioctl driver kernel ditolak."
-            else -> "Pertimbangkan pengecekan kebijakan modul bila memicu error."
+            perm.contains("read") && tclass.contains("file") ->
+                if (english) "File read access was blocked by system security policy."
+                else "Akses baca file dibatasi kebijakan keamanan sistem."
+            perm.contains("write") ->
+                if (english) "Write access was blocked by system security policy."
+                else "Akses tulis dibatasi kebijakan keamanan sistem."
+            perm.contains("search") || perm.contains("getattr") ->
+                if (english) "Folder inspection access was denied."
+                else "Akses pemeriksaan folder ditolak."
+            perm.contains("connect") || perm.contains("sendto") ->
+                if (english) "Inter-process communication was blocked."
+                else "Komunikasi antar-proses dibatasi."
+            perm.contains("ioctl") ->
+                if (english) "A driver control request was denied."
+                else "Perintah kontrol driver ditolak."
+            else ->
+                if (english) "Check module policy if this causes noticeable errors."
+                else "Periksa kebijakan modul bila ini memicu gangguan."
         }
     }
 
-    suspend fun collectKernelHealthBundle(): KernelHealthBundle = withContext(Dispatchers.IO) {
+    suspend fun collectKernelHealthBundle(
+        english: Boolean = isDefaultEnglish()
+    ): KernelHealthBundle = withContext(Dispatchers.IO) {
         // PSI
         val psiOut = runShellOut(
             "echo \"CPU:\$(head -n 1 /proc/pressure/cpu 2>/dev/null)\"; " +
@@ -1125,13 +1206,13 @@ object LogDiagnosticsRepository {
                     targetClass = k.cls,
                     permissions = k.perm,
                     count = v.first,
-                    hint = hintForAvc(k.cls, k.perm),
+                    hint = hintForAvc(k.cls, k.perm, english),
                     sampleLine = v.second
                 )
             }
 
         // LMK & Exit Info
-        val exitParsed = readExitInfoParsed()
+        val exitParsed = readExitInfoParsed(english)
 
         // Hardware events from dmesg -T
         val hwLines = runShellOut(
@@ -1178,13 +1259,13 @@ object LogDiagnosticsRepository {
 
     suspend fun listLynxLogSources(): List<LynxLogSource> = withContext(Dispatchers.IO) {
         val candidates = listOf(
-            "/data/adb/lynx/lynxd.log" to "lynxd.log",
-            "/data/adb/modules/Lynx/logs/lynxd.log" to "module_lynxd.log",
-            "/data/adb/lynx/service.log" to "service.log",
-            "/data/adb/modules/Lynx/logs/service.log" to "module_service.log",
-            "/data/adb/lynx/boot.log" to "boot.log",
-            "/data/local/tmp/lynxd.log" to "tmp_lynxd.log",
-            "/storage/emulated/0/Lynx/Lynx.log" to "Lynx.log"
+            "/data/adb/lynx/lynxd.log" to "Log utama",
+            "/data/adb/modules/Lynx/logs/lynxd.log" to "Log modul",
+            "/data/adb/lynx/service.log" to "Layanan",
+            "/data/adb/modules/Lynx/logs/service.log" to "Layanan modul",
+            "/data/adb/lynx/boot.log" to "Boot",
+            "/data/local/tmp/lynxd.log" to "Sementara",
+            "/storage/emulated/0/Lynx/Lynx.log" to "Eksternal"
         )
         candidates.mapIndexedNotNull { idx, (path, label) ->
             val qPath = ShellEscape.quote(path)
@@ -1203,7 +1284,7 @@ object LogDiagnosticsRepository {
             listOf(
                 LynxLogSource(
                     id = "src_default",
-                    displayName = "lynxd.log",
+                    displayName = "Log utama",
                     path = candidateDaemonLogPaths().first(),
                     exists = false,
                     sizeBytes = 0L
@@ -1212,22 +1293,36 @@ object LogDiagnosticsRepository {
         }
     }
 
-    suspend fun readLynxLogFile(path: String, filter: String = "ALL", tailLines: Int = 400): List<String> =
+    suspend fun readLynxLogFile(
+        path: String,
+        filter: String = "ALL",
+        tailLines: Int = 400,
+        english: Boolean = isDefaultEnglish()
+    ): List<String> =
         withContext(Dispatchers.IO) {
             try {
                 val safeTail = tailLines.coerceIn(50, 2000)
                 val qPath = ShellEscape.quote(path)
                 val lines = runShellOut("tail -n $safeTail $qPath 2>/dev/null")
                 if (lines.isEmpty()) {
-                    return@withContext listOf("[Log kosong atau file belum dibuat: $path]")
+                    return@withContext listOf(
+                        if (english) "No log entries yet." else "Belum ada catatan log."
+                    )
                 }
                 filterDaemonLogLines(lines.map { redactForensicText(it) }, filter)
             } catch (e: Exception) {
-                listOf("[Gagal membaca log: ${e.message}]")
+                android.util.Log.w("LynxDiag", "readLynxLogFile failed", e)
+                listOf(
+                    if (english) "Could not read this log right now."
+                    else "Log belum dapat dibaca saat ini."
+                )
             }
         }
 
-    suspend fun readLynxDaemonLogs(filter: String = "ALL"): List<String> = withContext(Dispatchers.IO) {
+    suspend fun readLynxDaemonLogs(
+        filter: String = "ALL",
+        english: Boolean = isDefaultEnglish()
+    ): List<String> = withContext(Dispatchers.IO) {
         try {
             val candidates = candidateDaemonLogPaths()
             val target = candidates.firstOrNull { path ->
@@ -1238,17 +1333,27 @@ object LogDiagnosticsRepository {
 
             val lines = runShellOut("tail -n 400 ${ShellEscape.quote(target)} 2>/dev/null")
             if (lines.isEmpty()) {
-                return@withContext listOf("[Log daemon lynxd masih kosong atau file belum dibuat]")
+                return@withContext listOf(
+                    if (english) "No Lynx service log entries yet."
+                    else "Belum ada catatan log layanan Lynx."
+                )
             }
             filterDaemonLogLines(lines.map { redactForensicText(it) }, filter)
         } catch (e: Exception) {
-            listOf("[Gagal membaca log daemon: ${e.message}]")
+            android.util.Log.w("LynxDiag", "readLynxDaemonLogs failed", e)
+            listOf(
+                if (english) "Could not read Lynx service logs right now."
+                else "Log layanan Lynx belum dapat dibaca saat ini."
+            )
         }
     }
 
     // ── 7. Collector Status & Summary Snapshot ───────────────────────────────
 
-    private fun buildDeviceExportSummary(context: Context): DeviceExportSummary {
+    private fun buildDeviceExportSummary(
+        context: Context,
+        english: Boolean = AppLocale.isEnglish(context)
+    ): DeviceExportSummary {
         val model = Build.MODEL.orEmpty().ifBlank { "Android" }
         val api = Build.VERSION.SDK_INT
         val rel = Build.VERSION.RELEASE.orEmpty()
@@ -1261,7 +1366,7 @@ object LogDiagnosticsRepository {
         }.getOrDefault("-")
         val slot = runShellOut("getprop ro.boot.slot_suffix").firstOrNull()?.trim().orEmpty()
             .removePrefix("_").uppercase(Locale.ROOT)
-        val slotText = if (slot.isNotBlank()) "Slot $slot" else "Single slot"
+        val socAndRamText = if (slot.isNotBlank()) "RAM $ramGb · Slot $slot" else "RAM $ramGb"
         val kernel = runShellOut("uname -r").firstOrNull()?.trim().orEmpty().ifBlank { "-" }
         val selinux = runShellOut("getenforce 2>/dev/null").firstOrNull()?.trim().orEmpty().ifBlank { "-" }
 
@@ -1280,14 +1385,15 @@ object LogDiagnosticsRepository {
             val gb = (stat.availableBlocksLong * stat.blockSizeLong) / (1024.0 * 1024.0 * 1024.0)
             String.format(Locale.US, "%.1f GB", gb)
         }.getOrDefault("-")
+        val freeLabel = if (english) "Free $freeData" else "Ruang bebas $freeData"
 
         val modVer = BuildConfig.MODULE_VERSION_NAME.ifBlank { "-" }
         return DeviceExportSummary(
             androidLabel = "$model · Android $rel (API $api) · $abi",
-            socAndRam = "RAM $ramGb · $slotText",
+            socAndRam = socAndRamText,
             kernelAndSelinux = "Linux ${kernel.take(22)} · $selinux",
             lynxVersion = "v${BuildConfig.VERSION_NAME} · $modVer",
-            batteryAndDataFree = "${if (batLvl >= 0) "$batLvl%" else "-"} · $batTemp · /data $freeData"
+            batteryAndDataFree = "${if (batLvl >= 0) "$batLvl%" else "-"} · $batTemp · $freeLabel"
         )
     }
 
@@ -1296,68 +1402,77 @@ object LogDiagnosticsRepository {
 
     suspend fun collectSummarySnapshot(context: Context): ForensicSummarySnapshot =
         withContext(Dispatchers.IO) {
-            val panic = readKernelPanicDetails()
-            val crashes = readAndroidCrashes()
+            val english = AppLocale.isEnglish(context)
+            val panic = readKernelPanicDetails(english)
+            val crashes = readAndroidCrashes(english)
             val crashOnly = crashes.count { it.tag != "exit_info" }
             val exitCount = crashes.filter { it.tag == "exit_info" }.sumOf { it.count }
             val bufSizes = collectLogcatBufferSizes()
-            val health = collectKernelHealthBundle()
+            val health = collectKernelHealthBundle(english)
             val logcatErr = runShellOut("logcat -d -t 500 *:E 2>/dev/null | grep -cv '^---------'").firstOrNull()?.trim()?.toIntOrNull() ?: 0
-            val uptime = runShellOut("uptime -p 2>/dev/null || uptime 2>/dev/null").firstOrNull()?.trim().orEmpty()
+            val uptime = formatUptimeLabel(english)
             val lynxSources = listLynxLogSources()
-            val devSummary = buildDeviceExportSummary(context)
+            val devSummary = buildDeviceExportSummary(context, english)
 
             val probes = listOf(
                 CollectorProbeStatus(
                     id = "pstore",
-                    name = "PStore & last_kmsg",
+                    name = if (english) "Restart history" else "Riwayat restart",
                     detail = panic.logSource,
-                    status = if (panic.fullLog.startsWith("[Tidak ada")) CollectorStatus.EMPTY else CollectorStatus.OK
+                    status = if (panic.hasRawLog) CollectorStatus.OK else CollectorStatus.EMPTY
                 ),
                 CollectorProbeStatus(
                     id = "dropbox",
-                    name = "Android Dropbox (14 tag)",
-                    detail = "$crashOnly kejadian tercatat",
+                    name = if (english) "Crash & freeze archive" else "Arsip crash & macet",
+                    detail = if (english) "$crashOnly events recorded" else "$crashOnly kejadian tercatat",
                     status = CollectorStatus.OK,
                     countHint = crashOnly
                 ),
                 CollectorProbeStatus(
                     id = "exit_info",
-                    name = "Exit Info & LMK",
-                    detail = "$exitCount penghentian proses",
+                    name = if (english) "Closed by system" else "Ditutup oleh sistem",
+                    detail = if (english) "$exitCount process stops" else "$exitCount penghentian proses",
                     status = if (health.psi.available || exitCount > 0) CollectorStatus.OK else CollectorStatus.EMPTY,
                     countHint = exitCount
                 ),
                 CollectorProbeStatus(
                     id = "logcat_g",
-                    name = "Logcat Buffer",
-                    detail = if (bufSizes.isNotEmpty()) "${bufSizes.size} buffer aktif" else "Tidak terbaca",
+                    name = if (english) "App log buffers" else "Buffer log aplikasi",
+                    detail = if (bufSizes.isNotEmpty()) {
+                        if (english) "${bufSizes.size} active buffers" else "${bufSizes.size} buffer aktif"
+                    } else {
+                        if (english) "Not readable" else "Tidak terbaca"
+                    },
                     status = if (bufSizes.isNotEmpty()) CollectorStatus.OK else CollectorStatus.UNAVAILABLE,
                     countHint = bufSizes.size
                 ),
                 CollectorProbeStatus(
                     id = "dmesg",
-                    name = "Kernel Dmesg",
-                    detail = "${health.hardwareEvents.size} event hardware terbaru",
+                    name = if (english) "Kernel events" else "Catatan kernel",
+                    detail = if (english) "${health.hardwareEvents.size} recent events" else "${health.hardwareEvents.size} kejadian terbaru",
                     status = if (health.hardwareEvents.isNotEmpty()) CollectorStatus.OK else CollectorStatus.EMPTY
                 ),
                 CollectorProbeStatus(
                     id = "psi",
-                    name = "Tekanan Sistem (PSI)",
-                    detail = if (health.psi.available) "CPU ${health.psi.cpuAvg10} · MEM ${health.psi.memAvg10}" else "Kernel tidak mengekspor /proc/pressure",
+                    name = if (english) "System pressure" else "Beban sistem",
+                    detail = if (health.psi.available) {
+                        "CPU ${health.psi.cpuAvg10} · ${if (english) "RAM" else "Memori"} ${health.psi.memAvg10}"
+                    } else {
+                        if (english) "Not supported by kernel" else "Tidak didukung kernel"
+                    },
                     status = if (health.psi.available) CollectorStatus.OK else CollectorStatus.UNAVAILABLE
                 ),
                 CollectorProbeStatus(
                     id = "selinux",
-                    name = "SELinux Audit (avc)",
-                    detail = "${health.selinuxDenials.size} pola penolakan",
+                    name = if (english) "Permission blocks" else "Blokir izin sistem",
+                    detail = if (english) "${health.selinuxDenials.size} patterns found" else "${health.selinuxDenials.size} pola terdeteksi",
                     status = if (health.selinuxDenials.isNotEmpty()) CollectorStatus.OK else CollectorStatus.EMPTY,
                     countHint = health.selinuxDenials.size
                 ),
                 CollectorProbeStatus(
                     id = "lynx_logs",
-                    name = "Log Mesin Lynx",
-                    detail = "${lynxSources.count { it.exists }} berkas ditemukan",
+                    name = if (english) "Lynx service logs" else "Log layanan Lynx",
+                    detail = if (english) "${lynxSources.count { it.exists }} files found" else "${lynxSources.count { it.exists }} berkas ditemukan",
                     status = if (lynxSources.any { it.exists }) CollectorStatus.OK else CollectorStatus.EMPTY
                 )
             )
@@ -1586,7 +1701,8 @@ object LogDiagnosticsRepository {
         } else {
             filteredEntries.joinToString("\n") { it.rawLine }
         }
-        val safeText = capUtf8(rawText, MAX_LOGCAT_ZIP_BYTES)
+        val english = AppLocale.isEnglish(context)
+        val safeText = capUtf8(rawText, MAX_LOGCAT_ZIP_BYTES, english)
         val lineCount = if (safeText.isBlank()) 0 else safeText.lineSequence().count()
         val header = buildString {
             appendLine("# Lynx Logcat Capture — $fileName")
@@ -1598,13 +1714,14 @@ object LogDiagnosticsRepository {
         }
         val bytes = (header + safeText).toByteArray(Charsets.UTF_8)
         val (ref, isMs, usedFallback) = writeTextToDownloadsLogs(context, fileName, bytes)
+        val modeKey = when {
+            isLive -> "live"
+            saveAllBuffers -> "all"
+            else -> "filtered"
+        }
         val saved = SavedLogFile(
             name = fileName,
-            modeLabel = when {
-                isLive -> "Live"
-                saveAllBuffers -> "Semua"
-                else -> "Filter"
-            },
+            modeLabel = modeKey,
             lineCount = lineCount,
             sizeBytes = bytes.size.toLong(),
             lastModifiedMs = System.currentTimeMillis(),
@@ -1612,8 +1729,12 @@ object LogDiagnosticsRepository {
             isMediaStore = isMs
         )
         recordSaveIndex(context, saved, sha256Hex(signatureRaw.toByteArray(Charsets.UTF_8)))
-        val loc = if (usedFallback) "Android/data/${context.packageName}/files/Download/Lynx/Logs/$fileName"
-        else "Download/Lynx/Logs/$fileName"
+        val loc = if (usedFallback) {
+            if (english) "App fallback storage/Lynx/Logs/$fileName"
+            else "Penyimpanan cadangan aplikasi/Lynx/Logs/$fileName"
+        } else {
+            "Download/Lynx/Logs/$fileName"
+        }
         LogcatSaveResult(file = saved, usedFallback = usedFallback, displayLocation = loc)
     }
 
@@ -1626,12 +1747,15 @@ object LogDiagnosticsRepository {
         customUnit: String,
         durationSeconds: Int
     ) {
-        if (_liveRecordingState.value.isActive) return
+        val current = _liveRecordingState.value
+        if (current.isActive || current.isSaving) return
         val appCtx = context.applicationContext
+        val english = AppLocale.isEnglish(appCtx)
         val fileName = previewNextLogcatFilename(appCtx, isLive = true)
         val startMs = System.currentTimeMillis()
         _liveRecordingState.value = LiveRecordingState(
             isActive = true,
+            isSaving = false,
             modeKey = modeKey,
             customValue = customValue,
             customUnit = customUnit,
@@ -1640,7 +1764,10 @@ object LogDiagnosticsRepository {
             maxMb = 25,
             capturedBytes = 0L,
             capturedLines = 0,
-            savedFileName = fileName
+            savedFileName = fileName,
+            usedFallback = false,
+            lastError = null,
+            lastSavedLocation = null
         )
 
         recordingJob = recordingScope.launch {
@@ -1651,7 +1778,7 @@ object LogDiagnosticsRepository {
             var errorMsg: String? = null
             try {
                 BufferedOutputStream(FileOutputStream(tmpFile)).use { out ->
-                    val hdr = "# Lynx Live Forensic Capture ($fileName)\n# Started: ${nowHuman()}\n# MaxSize: 25 MB\n\n"
+                    val hdr = "# Lynx Live Log Capture ($fileName)\n# Started: ${nowHuman()}\n# MaxSize: 25 MB\n\n"
                         .toByteArray(Charsets.UTF_8)
                     out.write(hdr)
                     totalBytes += hdr.size
@@ -1696,19 +1823,44 @@ object LogDiagnosticsRepository {
                     }
                     out.flush()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                errorMsg = e.message
+                android.util.Log.w("LynxDiag", "startLiveRecording capture failed", e)
+                errorMsg = if (english) "Could not record log session." else "Gagal merekam sesi log."
             } finally {
+                _liveRecordingState.value = _liveRecordingState.value.copy(
+                    isActive = false,
+                    isSaving = true
+                )
                 val fileSize = if (tmpFile.exists()) tmpFile.length() else 0L
-                val (ref, isMs, usedFb) = if (fileSize > 0L) {
-                    writeFileToDownloadsLogsStreaming(appCtx, fileName, tmpFile)
-                } else Triple("", false, true)
+                val writeOutcome = if (fileSize > 0L) {
+                    runCatching { writeFileToDownloadsLogsStreaming(appCtx, fileName, tmpFile) }
+                        .onFailure { err ->
+                            android.util.Log.w("LynxDiag", "live recording save failed", err)
+                            if (errorMsg == null) {
+                                errorMsg = if (english) "Could not save recorded log file." else "Gagal menyimpan berkas rekaman log."
+                            }
+                        }
+                        .getOrNull()
+                } else null
+                val ref = writeOutcome?.first.orEmpty()
+                val isMs = writeOutcome?.second ?: false
+                val usedFb = writeOutcome?.third ?: false
+                val savedLocation = when {
+                    ref.isBlank() -> null
+                    usedFb -> if (english) "App fallback storage/Lynx/Logs/$fileName" else "Penyimpanan cadangan aplikasi/Lynx/Logs/$fileName"
+                    else -> "Download/Lynx/Logs/$fileName"
+                }
+                if (ref.isBlank() && errorMsg == null) {
+                    errorMsg = if (english) "No log data was captured." else "Tidak ada data log yang terekam."
+                }
                 if (ref.isNotBlank()) {
                     recordSaveIndex(
                         appCtx,
                         SavedLogFile(
                             name = fileName,
-                            modeLabel = "Live",
+                            modeLabel = "live",
                             lineCount = totalLines,
                             sizeBytes = fileSize,
                             lastModifiedMs = System.currentTimeMillis(),
@@ -1719,12 +1871,15 @@ object LogDiagnosticsRepository {
                     )
                 }
                 runCatching { tmpFile.delete() }
+                recordingJob = null
                 _liveRecordingState.value = _liveRecordingState.value.copy(
                     isActive = false,
+                    isSaving = false,
                     elapsedSeconds = ((System.currentTimeMillis() - startMs) / 1000L).toInt(),
                     capturedBytes = fileSize,
                     capturedLines = totalLines,
-                    savedFileName = fileName,
+                    savedFileName = if (ref.isNotBlank()) fileName else null,
+                    lastSavedLocation = savedLocation,
                     usedFallback = usedFb,
                     lastError = errorMsg
                 )
@@ -1827,7 +1982,7 @@ object LogDiagnosticsRepository {
     /**
      * Generates a complete, redacted-safe diagnostic archive with exact entry layout:
      * 00_SUMMARY.txt, 00b_COLLECTOR_STATUS.json, 01_BOOT_PSTORE_LAST_KMSG.txt,
-     * 02_DROPBOX_11TAG.txt, 02b_TOMBSTONES_AND_ANR.txt, 03_EXIT_INFO_LMK_PSI_MEMINFO.txt,
+     * 02_DROPBOX_14TAG.txt, 02b_TOMBSTONES_AND_ANR.txt, 03_EXIT_INFO_LMK_PSI_MEMINFO.txt,
      * 04_LOGCAT_ALL_BUFFERS_USEC.txt, 05_DMESG_WALLCLOCK.txt, 05b_SELINUX_AND_HARDWARE.txt,
      * 06_LYNX_ALL_LOGS.txt, 07_DEVICE_TELEMETRY.json, 08_DEVICE_PASSPORT_FULL.{md,json},
      * 08b_SAVED_CAPTURES_INDEX.txt, SHA256SUMS.txt.
@@ -1853,40 +2008,56 @@ object LogDiagnosticsRepository {
                 })
             }
 
-            onProgress?.invoke(0.05f, 1, totalSteps, if (english) "Reading boot reason & pstore..." else "Membaca alasan boot & pstore...")
-            val devSummary = buildDeviceExportSummary(context)
+            onProgress?.invoke(0.05f, 1, totalSteps, if (english) "Checking restart history…" else "Memeriksa riwayat restart…")
+            val devSummary = buildDeviceExportSummary(context, english)
             val bootProps = runShellOut(
                 "echo \"sys.boot.reason=\$(getprop sys.boot.reason)\"; " +
                     "echo \"sys.boot.reason.last=\$(getprop sys.boot.reason.last)\"; " +
                     "echo \"ro.boot.bootreason=\$(getprop ro.boot.bootreason)\"; " +
                     "uname -a; uptime"
             ).joinToString("\n")
-            val panic = runCatching { readKernelPanicDetails() }.getOrElse { err ->
-                warnings += "pstore read failed: ${err.message}"
-                KernelPanicDetails(fullLog = "[error: ${err.message}]", logSource = "error")
+            val panic = runCatching { readKernelPanicDetails(english) }.getOrElse { err ->
+                android.util.Log.w("LynxDiag", "restart history read failed", err)
+                warnings += "restart_history_unavailable"
+                KernelPanicDetails(
+                    fullLog = if (english) "Restart history is unavailable." else "Riwayat restart tidak tersedia.",
+                    logSource = if (english) "Unavailable" else "Tidak tersedia",
+                    hasRawLog = false
+                )
             }
-            recordCollector("boot_pstore_last_kmsg", if (panic.fullLog.startsWith("[")) "EMPTY" else "OK", panic.logSource)
+            recordCollector("boot_pstore_last_kmsg", if (panic.hasRawLog) "OK" else "EMPTY", panic.logSource)
 
-            onProgress?.invoke(0.14f, 2, totalSteps, if (english) "Reading Dropbox, tombstones & ANR..." else "Membaca Dropbox, tombstone & ANR...")
+            onProgress?.invoke(0.14f, 2, totalSteps, if (english) "Reading crash & freeze history…" else "Membaca riwayat crash & macet…")
             val dropboxDump = runCatching { readDropboxRawDump(DROPBOX_TAGS) }.getOrElse { err ->
-                warnings += "dropbox dump failed: ${err.message}"
-                "[error: ${err.message}]"
+                android.util.Log.w("LynxDiag", "crash archive read failed", err)
+                warnings += "crash_archive_unavailable"
+                if (english) "Crash archive is unavailable." else "Arsip crash tidak tersedia."
             }
             recordCollector("dropbox_14tag", if (dropboxDump.isBlank()) "EMPTY" else "OK", "${DROPBOX_TAGS.size} tags queried")
 
-            val (fileIncidents, tombAnrDump) = runCatching { readTombstoneAndAnrFiles() }.getOrElse { err ->
-                warnings += "tombstones/anr failed: ${err.message}"
-                emptyList<AndroidCrashIncident>() to "[error: ${err.message}]"
+            onProgress?.invoke(0.20f, 2, totalSteps, if (english) "Checking native crash & freeze files…" else "Memeriksa arsip crash native…")
+            val (fileIncidents, tombAnrDump) = runCatching { readTombstoneAndAnrFiles(english) }.getOrElse { err ->
+                android.util.Log.w("LynxDiag", "native crash files read failed", err)
+                warnings += "native_archive_unavailable"
+                emptyList<AndroidCrashIncident>() to (if (english) "Native crash files are unavailable." else "Berkas crash native tidak tersedia.")
             }
             recordCollector("tombstones_anr", if (fileIncidents.isNotEmpty()) "OK" else "EMPTY", "${fileIncidents.size} parsed")
 
-            onProgress?.invoke(0.24f, 3, totalSteps, if (english) "Reading exit-info, PSI & memory..." else "Membaca exit-info, PSI & memori...")
-            val exitParsed = runCatching { readExitInfoParsed() }.getOrElse { err ->
-                warnings += "exit-info failed: ${err.message}"
-                ExitInfoParsed(emptyList(), emptyList(), 0, "[error: ${err.message}]")
+            onProgress?.invoke(0.26f, 3, totalSteps, if (english) "Reading memory & process info…" else "Membaca info memori & proses…")
+            val exitParsed = runCatching { readExitInfoParsed(english) }.getOrElse { err ->
+                android.util.Log.w("LynxDiag", "exit-info read failed", err)
+                warnings += "exit_info_unavailable"
+                ExitInfoParsed(
+                    emptyList(),
+                    emptyList(),
+                    0,
+                    if (english) "Process exit history is unavailable." else "Riwayat penghentian proses tidak tersedia."
+                )
             }
-            val kernelHealth = runCatching { collectKernelHealthBundle() }.getOrElse { err ->
-                warnings += "kernel health failed: ${err.message}"
+            onProgress?.invoke(0.31f, 3, totalSteps, if (english) "Checking system pressure & health…" else "Memeriksa beban & kesehatan sistem…")
+            val kernelHealth = runCatching { collectKernelHealthBundle(english) }.getOrElse { err ->
+                android.util.Log.w("LynxDiag", "kernel health read failed", err)
+                warnings += "kernel_health_unavailable"
                 KernelHealthBundle()
             }
             val exitPsiMemText = buildString {
@@ -1901,8 +2072,9 @@ object LogDiagnosticsRepository {
             }
             recordCollector("exit_info_psi", if (kernelHealth.psi.available) "OK" else "TRUNCATED", "${exitParsed.totalExitCount} exits")
 
-            onProgress?.invoke(0.36f, 4, totalSteps, if (english) "Collecting logcat & kernel logs..." else "Mengumpulkan logcat & log kernel...")
+            onProgress?.invoke(0.36f, 4, totalSteps, if (english) "Collecting app log buffers…" else "Mengumpulkan buffer log aplikasi…")
             val logcatBufSizes = runShellOut("logcat -g 2>/dev/null").joinToString("\n")
+            onProgress?.invoke(0.39f, 4, totalSteps, if (english) "Collecting app activity logs…" else "Mengumpulkan log aktivitas aplikasi…")
             val logcatAll = runShellOut(
                 "if logcat -d -v threadtime,usec -b main,system,crash,events,radio,kernel -t 2500 >/dev/null 2>&1; then " +
                     "logcat -d -v threadtime,usec -b main,system,crash,events,radio,kernel -t 2500 2>/dev/null; " +
@@ -1917,9 +2089,11 @@ object LogDiagnosticsRepository {
             }
             recordCollector("logcat_all_buffers", if (logcatAll.isNotBlank()) "OK" else "EMPTY", "6-buffer snapshot")
 
+            onProgress?.invoke(0.43f, 4, totalSteps, if (english) "Collecting kernel event logs…" else "Mengumpulkan log kejadian kernel…")
             val dmesgWall = runShellOut("(dmesg -T 2>/dev/null || dmesg 2>/dev/null) | tail -n 1600").joinToString("\n")
             recordCollector("dmesg_wallclock", if (dmesgWall.isNotBlank()) "OK" else "EMPTY", "wall-clock tail 1600")
 
+            onProgress?.invoke(0.46f, 4, totalSteps, if (english) "Collecting permission & hardware events…" else "Mengumpulkan catatan izin & hardware…")
             val selinuxHwText = buildString {
                 appendLine("=== SELinux Denials (aggregated) ===")
                 if (kernelHealth.selinuxDenials.isEmpty()) {
@@ -1937,7 +2111,7 @@ object LogDiagnosticsRepository {
                 }
             }
 
-            onProgress?.invoke(0.48f, 5, totalSteps, if (english) "Collecting Lynx service logs..." else "Mengumpulkan log mesin Lynx...")
+            onProgress?.invoke(0.49f, 5, totalSteps, if (english) "Collecting Lynx service logs…" else "Mengumpulkan log layanan Lynx…")
             val lynxSources = listLynxLogSources()
             val lynxLogsCombined = buildString {
                 for (src in lynxSources.filter { it.exists }) {
@@ -1962,6 +2136,7 @@ object LogDiagnosticsRepository {
             }
             recordCollector("lynx_logs", if (lynxSources.any { it.exists }) "OK" else "EMPTY", "${lynxSources.count { it.exists }} files")
 
+            onProgress?.invoke(0.51f, 5, totalSteps, if (english) "Collecting service telemetry…" else "Mengumpulkan telemetri layanan…")
             // Direct lynxd telemetry lookup inside subshell without killing persistent root shell
             val lynxdJson = runShellOut(
                 "lynx_found=0; " +
@@ -1979,9 +2154,9 @@ object LogDiagnosticsRepository {
                         includeApps = true,
                         includeKernelDump = true,
                         onProgress = { done, pTotal, label ->
-                            val frac = 0.52f + (done.toFloat() / pTotal.coerceAtLeast(1).toFloat()) * 0.34f
+                            val frac = 0.54f + (done.toFloat() / pTotal.coerceAtLeast(1).toFloat()) * 0.32f
                             onProgress?.invoke(
-                                frac.coerceIn(0.52f, 0.86f),
+                                frac.coerceIn(0.54f, 0.86f),
                                 (5 + done).coerceAtMost(totalSteps - 2),
                                 totalSteps,
                                 if (english) "Device info: $label" else "Info perangkat: $label"
@@ -1989,14 +2164,16 @@ object LogDiagnosticsRepository {
                         }
                     )
                 }.onFailure { err ->
-                    warnings += "Device Passport collector failed: ${err.message}"
+                    android.util.Log.w("LynxDiag", "Device Passport collector failed", err)
+                    warnings += "device_info_unavailable"
                 }.getOrNull()
             } else null
             if (passport != null) warnings.addAll(passport.warnings)
 
+            onProgress?.invoke(0.89f, totalSteps - 1, totalSteps, if (english) "Preparing saved capture index…" else "Menyiapkan indeks berkas tersimpan…")
             val savedList = listSavedLogcatFilesInternal(context)
             val savedIndexText = if (savedList.isEmpty()) {
-                "[Belum ada tangkapan Logcat lokal tersimpan]"
+                if (english) "No local log captures saved yet." else "Belum ada tangkapan log lokal tersimpan."
             } else {
                 savedList.joinToString("\n") {
                     "${it.name} | mode=${it.modeLabel} | lines=${it.lineCount} | bytes=${it.sizeBytes}"
@@ -2005,7 +2182,7 @@ object LogDiagnosticsRepository {
 
             val summaryText = buildString {
                 appendLine("===================================================")
-                appendLine("LYNX DIAGNOSTIC & FORENSIC PACKAGE")
+                appendLine("LYNX DIAGNOSTIC PACKAGE")
                 appendLine("===================================================")
                 appendLine("Device         : ${devSummary.androidLabel}")
                 appendLine("SoC / RAM      : ${devSummary.socAndRam}")
@@ -2032,7 +2209,7 @@ object LogDiagnosticsRepository {
                 put("warnings", JSONArray(warnings))
             }.toString(2)
 
-            onProgress?.invoke(0.90f, totalSteps - 1, totalSteps, if (english) "Packing & hashing ZIP..." else "Mengemas & verifikasi SHA-256...")
+            onProgress?.invoke(0.91f, totalSteps - 1, totalSteps, if (english) "Packing archive & checksum…" else "Mengemas arsip & checksum…")
             val shaList = mutableListOf<String>()
             var entryCount = 0
             ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zos ->
@@ -2043,11 +2220,23 @@ object LogDiagnosticsRepository {
                 add("00_SUMMARY.txt", summaryText)
                 add("00b_COLLECTOR_STATUS.json", collectorStatusJson)
                 add("01_BOOT_PSTORE_LAST_KMSG.txt", panic.fullLog.ifBlank { "[empty]" })
-                add("02_DROPBOX_11TAG.txt", dropboxDump.ifBlank { "[Dropbox kosong atau tidak dapat diakses]" })
+                add(
+                    "02_DROPBOX_14TAG.txt",
+                    dropboxDump.ifBlank {
+                        if (english) "Crash archive is empty or unavailable."
+                        else "Arsip crash kosong atau tidak tersedia."
+                    }
+                )
                 add("02b_TOMBSTONES_AND_ANR.txt", tombAnrDump.ifBlank { "[empty]" })
                 add("03_EXIT_INFO_LMK_PSI_MEMINFO.txt", exitPsiMemText)
                 add("04_LOGCAT_ALL_BUFFERS_USEC.txt", logcatFullText, MAX_LOGCAT_ZIP_BYTES)
-                add("05_DMESG_WALLCLOCK.txt", dmesgWall.ifBlank { "[dmesg kosong atau tidak dapat diakses]" })
+                add(
+                    "05_DMESG_WALLCLOCK.txt",
+                    dmesgWall.ifBlank {
+                        if (english) "Kernel log is empty or unavailable."
+                        else "Log kernel kosong atau tidak tersedia."
+                    }
+                )
                 add("05b_SELINUX_AND_HARDWARE.txt", selinuxHwText)
                 add("06_LYNX_ALL_LOGS.txt", lynxLogsCombined)
                 add("07_DEVICE_TELEMETRY.json", lynxdJson)
@@ -2066,7 +2255,7 @@ object LogDiagnosticsRepository {
                 entryCount++
             }
 
-            onProgress?.invoke(0.96f, totalSteps, totalSteps, if (english) "Saving archive..." else "Menyimpan arsip...")
+            onProgress?.invoke(0.96f, totalSteps, totalSteps, if (english) "Saving archive…" else "Menyimpan arsip…")
             val dlResult = if (mirrorToDownloads) saveCopyToDownloads(context, zipFile) else null
             val publicMirrored = if (dlResult == null && mirrorToDownloads) {
                 runCatching {
@@ -2077,11 +2266,14 @@ object LogDiagnosticsRepository {
                             "cp -f ${ShellEscape.quote(zipFile.absolutePath)} ${ShellEscape.quote(pubPath)} 2>/dev/null && " +
                             "chmod 640 ${ShellEscape.quote(pubPath)} 2>/dev/null && echo OK"
                     ).exec()
-                    if (res.out.any { it.trim() == "OK" }) "/sdcard/Lynx/Diagnostics/${zipFile.name}" else null
+                    if (res.out.any { it.trim() == "OK" }) "Lynx/Diagnostics/${zipFile.name}" else null
                 }.getOrNull()
             } else null
 
-            val displayPath = dlResult?.first ?: publicMirrored ?: "cache/${zipFile.name}"
+            val displayPath = dlResult?.first ?: publicMirrored ?: (
+                if (english) "App temporary storage/${zipFile.name}"
+                else "Penyimpanan sementara aplikasi/${zipFile.name}"
+            )
             val usedFallback = dlResult == null && mirrorToDownloads
             onProgress?.invoke(1.0f, totalSteps, totalSteps, if (english) "Done" else "Selesai")
 
@@ -2113,30 +2305,48 @@ object LogDiagnosticsRepository {
     suspend fun generateDiagnosticZip(context: Context): String? =
         buildDiagnosticZip(context, includeFullDevicePassport = true)?.absolutePath
 
-    suspend fun generateQuickSummary(): String = withContext(Dispatchers.IO) {
+    suspend fun generateQuickSummary(english: Boolean = isDefaultEnglish()): String = withContext(Dispatchers.IO) {
         try {
             val model = Build.MODEL.orEmpty().ifBlank { "Android" }
             val os = Build.VERSION.RELEASE.orEmpty()
-            val kernel = runShellOut("uname -r").firstOrNull()?.trim().orEmpty()
+            val kernel = runShellOut("uname -r").firstOrNull()?.trim().orEmpty().ifBlank { "-" }
             val bootReason = runShellOut("getprop sys.boot.reason").firstOrNull()?.trim().orEmpty().ifBlank { "Normal" }
-            val uptime = runShellOut("uptime").firstOrNull()?.trim().orEmpty()
+            val uptime = formatUptimeLabel(english)
             val isPanic = bootReason.contains("panic", ignoreCase = true) || bootReason.contains("watchdog", ignoreCase = true)
 
-            """
-            ════════════════════════════════════════════
-            LYNX FORENSIC & DIAGNOSTIC SUMMARY
-            ════════════════════════════════════════════
-            • Perangkat    : $model (Android $os)
-            • Kernel       : $kernel
-            • Uptime       : $uptime
-            • Boot Reason  : $bootReason
-            • Panic State  : ${if (isPanic) "KERNEL PANIC / WATCHDOG DETECTED" else "NORMAL BOOT"}
-            • Lynx         : v${BuildConfig.VERSION_NAME} (${BuildConfig.MODULE_VERSION_NAME})
-            • Generated At : ${nowHuman()}
-            ════════════════════════════════════════════
-            """.trimIndent()
+            if (english) {
+                """
+                ════════════════════════════════════════════
+                LYNX DIAGNOSTIC SUMMARY
+                ════════════════════════════════════════════
+                • Device        : $model (Android $os)
+                • Kernel        : $kernel
+                • Uptime        : $uptime
+                • Boot reason   : $bootReason
+                • Boot status   : ${if (isPanic) "FORCED RESTART / PANIC DETECTED" else "NORMAL BOOT"}
+                • Lynx          : v${BuildConfig.VERSION_NAME} (${BuildConfig.MODULE_VERSION_NAME})
+                • Generated at  : ${nowHuman()}
+                ════════════════════════════════════════════
+                """.trimIndent()
+            } else {
+                """
+                ════════════════════════════════════════════
+                RINGKASAN DIAGNOSTIK LYNX
+                ════════════════════════════════════════════
+                • Perangkat     : $model (Android $os)
+                • Kernel        : $kernel
+                • Waktu aktif   : $uptime
+                • Alasan boot   : $bootReason
+                • Status boot   : ${if (isPanic) "TERDETEKSI RESTART PAKSA / PANIC" else "BOOT NORMAL"}
+                • Lynx          : v${BuildConfig.VERSION_NAME} (${BuildConfig.MODULE_VERSION_NAME})
+                • Dibuat pada   : ${nowHuman()}
+                ════════════════════════════════════════════
+                """.trimIndent()
+            }
         } catch (e: Exception) {
-            "Gagal menghasilkan ringkasan: ${e.message}"
+            android.util.Log.w("LynxDiag", "generateQuickSummary failed", e)
+            if (english) "Could not generate diagnostic summary."
+            else "Ringkasan diagnostik belum dapat dibuat."
         }
     }
 }

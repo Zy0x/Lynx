@@ -129,7 +129,7 @@ data class BatteryLabSessionState(
     val currentChargeCounterMah: Int = 0,
     val absorbedMah: Int = 0,
     val activeStageName: String = "Siaga",
-    val activeStageDetail: String = "Colokkan charger untuk mulai merekam.",
+    val activeStageDetail: String = "Sambungkan pengisi daya untuk mulai merekam.",
     val milestones: List<ChargingMilestone> = emptyList(),
     val liveCurrentSamples: List<Float> = emptyList(),
     val liveBuckets: List<BatteryMinuteBucket> = emptyList(),
@@ -153,6 +153,12 @@ object BatteryLabSessionManager {
     private val _savedSessions = MutableStateFlow<List<SavedBatteryLabSession>>(emptyList())
     val savedSessions: StateFlow<List<SavedBatteryLabSession>> = _savedSessions.asStateFlow()
 
+    private val _sessionsLoaded = MutableStateFlow(false)
+    val sessionsLoaded: StateFlow<Boolean> = _sessionsLoaded.asStateFlow()
+
+    @Volatile
+    private var lastKnownEnglish: Boolean = false
+
     private const val SESSIONS_FILE_NAME = "battery_lab_sessions.json"
     private const val LOGS_ROOT_DIR = "battery_lab_logs"
     const val ACTIVE_DIR_NAME = "battery_lab_active"
@@ -173,91 +179,104 @@ object BatteryLabSessionManager {
     private fun sessionLogDir(context: Context, sessionId: String): File =
         File(File(context.filesDir, LOGS_ROOT_DIR), sessionId)
 
+    private fun activeDateLocale(context: Context): Locale =
+        if (AppLocale.isEnglish(context)) {
+            AppLocale.wrap(context).resources.configuration.locales[0] ?: Locale.ENGLISH
+        } else {
+            Locale.forLanguageTag("id-ID")
+        }
+
     fun loadSessions(context: Context) {
+        val en = AppLocale.isEnglish(context)
+        lastKnownEnglish = en
         if (!lastLoaded) {
             recoverOrphanActiveSession(context)
         }
-        runCatching {
-            val file = File(context.filesDir, SESSIONS_FILE_NAME)
-            if (!file.exists()) {
-                _savedSessions.value = emptyList()
-                lastLoaded = true
-                return
-            }
-            val content = file.readText()
-            if (content.isBlank()) {
-                _savedSessions.value = emptyList()
-                lastLoaded = true
-                return
-            }
-            val jsonArray = JSONArray(content)
-            val list = mutableListOf<SavedBatteryLabSession>()
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val milestonesList = mutableListOf<ChargingMilestone>()
-                obj.optJSONArray("milestones")?.let { mArr ->
-                    for (j in 0 until mArr.length()) {
-                        val mObj = mArr.getJSONObject(j)
-                        milestonesList.add(
-                            ChargingMilestone(
-                                level = mObj.optInt("level", 0),
-                                elapsedSeconds = mObj.optLong("elapsedSeconds", 0L),
-                                watt = mObj.optDouble("watt", 0.0).toFloat(),
-                                currentMa = mObj.optInt("currentMa", 0),
-                                voltageMv = mObj.optInt("voltageMv", 0),
-                                tempC = mObj.optDouble("tempC", 0.0).toFloat(),
-                                stage = mObj.optString("stage", "")
+        try {
+            runCatching {
+                val file = File(context.filesDir, SESSIONS_FILE_NAME)
+                if (!file.exists()) {
+                    _savedSessions.value = emptyList()
+                    lastLoaded = true
+                    return
+                }
+                val content = file.readText()
+                if (content.isBlank()) {
+                    _savedSessions.value = emptyList()
+                    lastLoaded = true
+                    return
+                }
+                val jsonArray = JSONArray(content)
+                val list = mutableListOf<SavedBatteryLabSession>()
+                for (i in 0 until jsonArray.length()) {
+                    val obj = jsonArray.getJSONObject(i)
+                    val milestonesList = mutableListOf<ChargingMilestone>()
+                    obj.optJSONArray("milestones")?.let { mArr ->
+                        for (j in 0 until mArr.length()) {
+                            val mObj = mArr.getJSONObject(j)
+                            milestonesList.add(
+                                ChargingMilestone(
+                                    level = mObj.optInt("level", 0),
+                                    elapsedSeconds = mObj.optLong("elapsedSeconds", 0L),
+                                    watt = mObj.optDouble("watt", 0.0).toFloat(),
+                                    currentMa = mObj.optInt("currentMa", 0),
+                                    voltageMv = mObj.optInt("voltageMv", 0),
+                                    tempC = mObj.optDouble("tempC", 0.0).toFloat(),
+                                    stage = mObj.optString("stage", "")
+                                )
                             )
+                        }
+                    }
+                    val bucketsList = mutableListOf<BatteryMinuteBucket>()
+                    obj.optJSONArray("buckets")?.let { bArr ->
+                        for (j in 0 until bArr.length()) {
+                            bucketsList.add(parseBucketJson(bArr.getJSONObject(j)))
+                        }
+                    }
+                    val eventsList = mutableListOf<BatteryLabEvent>()
+                    obj.optJSONArray("events")?.let { eArr ->
+                        for (j in 0 until eArr.length()) {
+                            eventsList.add(parseEventJson(eArr.getJSONObject(j)))
+                        }
+                    }
+                    val unavailList = mutableListOf<String>()
+                    obj.optJSONArray("unavailableFields")?.let { uArr ->
+                        for (j in 0 until uArr.length()) {
+                            uArr.optString(j).takeIf { it.isNotBlank() }?.let { unavailList.add(it) }
+                        }
+                    }
+                    val ts = obj.optLong("timestampMs", System.currentTimeMillis())
+                    list.add(
+                        SavedBatteryLabSession(
+                            id = obj.optString("id", UUID.randomUUID().toString()),
+                            sessionNumber = obj.optInt("sessionNumber", i + 1),
+                            timestampMs = ts,
+                            startTimestampMs = obj.optLong("startTimestampMs", ts),
+                            dateFormatted = obj.optString("dateFormatted", "-"),
+                            durationSeconds = obj.optLong("durationSeconds", 0L),
+                            startLevel = obj.optInt("startLevel", 0),
+                            endLevel = obj.optInt("endLevel", 0),
+                            startVoltageMv = obj.optInt("startVoltageMv", 0),
+                            endVoltageMv = obj.optInt("endVoltageMv", 0),
+                            peakWatt = obj.optDouble("peakWatt", 0.0).toFloat(),
+                            peakCurrentMa = obj.optInt("peakCurrentMa", 0),
+                            peakTempC = obj.optDouble("peakTempC", 0.0).toFloat(),
+                            absorbedMah = obj.optInt("absorbedMah", 0),
+                            activeStageName = obj.optString("activeStageName", if (en) "Done" else "Selesai"),
+                            stopReason = obj.optString("stopReason", "Manual"),
+                            milestones = milestonesList,
+                            buckets = bucketsList,
+                            events = eventsList,
+                            unavailableFields = unavailList,
+                            summary = obj.optString("summary", "")
                         )
-                    }
-                }
-                val bucketsList = mutableListOf<BatteryMinuteBucket>()
-                obj.optJSONArray("buckets")?.let { bArr ->
-                    for (j in 0 until bArr.length()) {
-                        bucketsList.add(parseBucketJson(bArr.getJSONObject(j)))
-                    }
-                }
-                val eventsList = mutableListOf<BatteryLabEvent>()
-                obj.optJSONArray("events")?.let { eArr ->
-                    for (j in 0 until eArr.length()) {
-                        eventsList.add(parseEventJson(eArr.getJSONObject(j)))
-                    }
-                }
-                val unavailList = mutableListOf<String>()
-                obj.optJSONArray("unavailableFields")?.let { uArr ->
-                    for (j in 0 until uArr.length()) {
-                        uArr.optString(j).takeIf { it.isNotBlank() }?.let { unavailList.add(it) }
-                    }
-                }
-                val ts = obj.optLong("timestampMs", System.currentTimeMillis())
-                list.add(
-                    SavedBatteryLabSession(
-                        id = obj.optString("id", UUID.randomUUID().toString()),
-                        sessionNumber = obj.optInt("sessionNumber", i + 1),
-                        timestampMs = ts,
-                        startTimestampMs = obj.optLong("startTimestampMs", ts),
-                        dateFormatted = obj.optString("dateFormatted", "-"),
-                        durationSeconds = obj.optLong("durationSeconds", 0L),
-                        startLevel = obj.optInt("startLevel", 0),
-                        endLevel = obj.optInt("endLevel", 0),
-                        startVoltageMv = obj.optInt("startVoltageMv", 0),
-                        endVoltageMv = obj.optInt("endVoltageMv", 0),
-                        peakWatt = obj.optDouble("peakWatt", 0.0).toFloat(),
-                        peakCurrentMa = obj.optInt("peakCurrentMa", 0),
-                        peakTempC = obj.optDouble("peakTempC", 0.0).toFloat(),
-                        absorbedMah = obj.optInt("absorbedMah", 0),
-                        activeStageName = obj.optString("activeStageName", "Selesai"),
-                        stopReason = obj.optString("stopReason", "Manual"),
-                        milestones = milestonesList,
-                        buckets = bucketsList,
-                        events = eventsList,
-                        unavailableFields = unavailList,
-                        summary = obj.optString("summary", "")
                     )
-                )
+                }
+                _savedSessions.value = list
+                lastLoaded = true
             }
-            _savedSessions.value = list
-            lastLoaded = true
+        } finally {
+            _sessionsLoaded.value = true
         }
     }
 
@@ -448,7 +467,8 @@ object BatteryLabSessionManager {
 
             val existing = _savedSessions.value
             val nextNum = (existing.maxOfOrNull { it.sessionNumber } ?: 0) + 1
-            val fmt = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
+            val en = AppLocale.isEnglish(context)
+            val fmt = SimpleDateFormat("dd MMM yyyy, HH:mm", activeDateLocale(context))
             val recovered = SavedBatteryLabSession(
                 id = id,
                 sessionNumber = nextNum,
@@ -464,11 +484,15 @@ object BatteryLabSessionManager {
                 peakCurrentMa = peakMa,
                 peakTempC = peakT,
                 absorbedMah = meta.optInt("lastAbsorbedMah", 0),
-                activeStageName = "Dipulihkan",
-                stopReason = "Terputus / dipulihkan",
+                activeStageName = if (en) "Recovered" else "Dipulihkan",
+                stopReason = if (en) "Interrupted / recovered" else "Terputus / dipulihkan",
                 buckets = buckets,
                 events = events,
-                summary = "Dipulihkan otomatis: $startLevel% → $endLevel% (${formatDuration(dur)})"
+                summary = if (en) {
+                    "Auto-recovered: $startLevel% → $endLevel% (${formatDuration(dur)})"
+                } else {
+                    "Dipulihkan otomatis: $startLevel% → $endLevel% (${formatDuration(dur)})"
+                }
             )
             _savedSessions.update { listOf(recovered) + it }
             persistSessions(context)
@@ -530,6 +554,8 @@ object BatteryLabSessionManager {
             File(dir, "events.jsonl").writeText(eventToJson(startEv).toString() + "\n")
         }
 
+        val en = AppLocale.isEnglish(context)
+        lastKnownEnglish = en
         _sessionState.value = BatteryLabSessionState(
             isRunning = true,
             startTimestampMs = now,
@@ -546,8 +572,8 @@ object BatteryLabSessionManager {
             initialChargeCounterMah = counterMah,
             currentChargeCounterMah = counterMah,
             absorbedMah = 0,
-            activeStageName = resolveStageName(curLevel, curMa, details?.isPlugged == true),
-            activeStageDetail = resolveStageDetail(curLevel, curMa, details?.isPlugged == true),
+            activeStageName = resolveStageName(curLevel, curMa, details?.isPlugged == true, en),
+            activeStageDetail = resolveStageDetail(curLevel, curMa, details?.isPlugged == true, en),
             milestones = emptyList(),
             liveCurrentSamples = listOf(curMa.toFloat()),
             liveBuckets = emptyList(),
@@ -617,8 +643,10 @@ object BatteryLabSessionManager {
             if (curMa > 0) ((avgMa.toDouble() * elapsed.toDouble()) / 3600.0).toInt() else current.absorbedMah
         }
 
-        val stageName = resolveStageName(curLevel, curMa, details.isPlugged)
-        val stageDetail = resolveStageDetail(curLevel, curMa, details.isPlugged)
+        val en = context?.let { AppLocale.isEnglish(it) } ?: lastKnownEnglish
+        if (context != null) lastKnownEnglish = en
+        val stageName = resolveStageName(curLevel, curMa, details.isPlugged, en)
+        val stageDetail = resolveStageDetail(curLevel, curMa, details.isPlugged, en)
 
         val standardMilestones = listOf(20, 30, 40, 50, 60, 70, 75, 80, 85, 90, 95, 100)
         val existingLevels = current.milestones.map { it.level }.toSet()
@@ -702,10 +730,11 @@ object BatteryLabSessionManager {
         if (details == null || details.activeICName.isBlank()) unavail.add("charger_device_ic")
 
         val english = AppLocale.isEnglish(context)
+        lastKnownEnglish = english
         val summary = if (english) {
             "Saved: ${current.startLevel}% → $endLevel% (${if (deltaLevel >= 0) "+$deltaLevel" else "$deltaLevel"}%) in ${formatDuration(totalSec)} · Peak ${String.format(Locale.US, "%.1f", current.peakTempC)}°C"
         } else {
-            "Selesai: ${current.startLevel}% → $endLevel% (${if (deltaLevel >= 0) "+$deltaLevel" else "$deltaLevel"}%) dalam ${formatDuration(totalSec)} · Suhu maks ${String.format(Locale.US, "%.1f", current.peakTempC)}°C"
+            "Tersimpan: ${current.startLevel}% → $endLevel% (${if (deltaLevel >= 0) "+$deltaLevel" else "$deltaLevel"}%) dalam ${formatDuration(totalSec)} · Suhu tertinggi ${String.format(Locale.US, "%.1f", current.peakTempC)}°C"
         }
 
         val id = UUID.randomUUID().toString()
@@ -722,7 +751,7 @@ object BatteryLabSessionManager {
             active.deleteRecursively()
         }
 
-        val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
+        val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", activeDateLocale(context))
         val startMs = if (current.startTimestampMs > 0L) current.startTimestampMs else now - totalSec * 1000L
         val nextNumber = (_savedSessions.value.maxOfOrNull { it.sessionNumber } ?: 0) + 1
 
@@ -837,38 +866,90 @@ object BatteryLabSessionManager {
     }
 
     /** Zero hardcoded charger IC names — purely behavioral stages. */
-    fun resolveStageName(level: Int, currentMa: Int, isPlugged: Boolean): String = when {
-        level >= 100 && (!isPlugged || currentMa < 200) -> "Berhenti otomatis"
-        !isPlugged -> "Siaga"
-        level >= 92 -> "Pengisian halus"
-        level >= 85 -> "Penyesuaian suhu"
-        else -> "Isi cepat"
+    @JvmOverloads
+    fun resolveStageName(level: Int, currentMa: Int, isPlugged: Boolean, english: Boolean = false): String = when {
+        level >= 100 && (!isPlugged || currentMa < 200) -> if (english) "Auto stop" else "Berhenti otomatis"
+        !isPlugged -> if (english) "Standby" else "Siaga"
+        level >= 92 -> if (english) "Gentle top-off" else "Pengisian halus"
+        level >= 85 -> if (english) "Thermal adjust" else "Penyesuaian suhu"
+        else -> if (english) "Fast charge" else "Isi cepat"
     }
 
-    fun resolveStageDetail(level: Int, currentMa: Int, isPlugged: Boolean): String = when {
-        level >= 100 && (!isPlugged || currentMa < 200) -> "Arus diputus saat penuh agar baterai tidak panas."
-        !isPlugged -> "Colokkan charger untuk mulai mengukur daya."
-        level >= 92 -> "Melambat mendekati penuh untuk menjaga umur baterai."
-        level >= 85 -> "Daya diturunkan pelan agar suhu tetap nyaman."
-        else -> "Daya tinggi selama baterai masih adem."
+    @JvmOverloads
+    fun resolveStageDetail(level: Int, currentMa: Int, isPlugged: Boolean, english: Boolean = false): String = when {
+        level >= 100 && (!isPlugged || currentMa < 200) -> if (english) {
+            "Power is cut off when full so the battery stays cool."
+        } else {
+            "Arus diputus saat penuh agar baterai tidak panas."
+        }
+        !isPlugged -> if (english) {
+            "Connect a charger to start measuring power."
+        } else {
+            "Sambungkan pengisi daya untuk mulai mengukur daya."
+        }
+        level >= 92 -> if (english) {
+            "Slows down near full to help protect battery lifespan."
+        } else {
+            "Melambat mendekati penuh untuk menjaga umur baterai."
+        }
+        level >= 85 -> if (english) {
+            "Power steps down gently to keep temperature comfortable."
+        } else {
+            "Daya diturunkan pelan agar suhu tetap nyaman."
+        }
+        else -> if (english) {
+            "Higher power while the battery stays cool."
+        } else {
+            "Daya tinggi selama baterai masih sejuk."
+        }
     }
 
     fun friendlyStageName(raw: String, english: Boolean): String {
         val low = raw.lowercase(Locale.ROOT)
         return when {
-            low.contains("autocut") || low.contains("berhenti") || low.contains("saturation") ->
+            low.contains("autocut") || low.contains("berhenti") || low.contains("auto stop") || low.contains("saturation") ->
                 if (english) "Auto stop" else "Berhenti otomatis"
-            low.contains("tapering") || low.contains("penjenuhan") || low.contains("halus") ->
+            low.contains("tapering") || low.contains("penjenuhan") || low.contains("halus") || low.contains("gentle") ->
                 if (english) "Gentle top-off" else "Pengisian halus"
-            low.contains("balanced") || low.contains("buck") || low.contains("adaptif") || low.contains("suhu") ->
+            low.contains("balanced") || low.contains("buck") || low.contains("adaptif") || low.contains("suhu") || low.contains("thermal") ->
                 if (english) "Thermal adjust" else "Penyesuaian suhu"
-            low.contains("rapid") || low.contains("direct") || low.contains("high-rate") || low.contains("cepat") ->
+            low.contains("rapid") || low.contains("direct") || low.contains("high-rate") || low.contains("cepat") || low.contains("fast") ->
                 if (english) "Fast charge" else "Isi cepat"
             low.contains("dipulihkan") || low.contains("recovered") ->
                 if (english) "Recovered" else "Dipulihkan"
             low.contains("standby") || low.contains("siaga") ->
                 if (english) "Standby" else "Siaga"
             else -> raw.ifBlank { if (english) "Done" else "Selesai" }
+        }
+    }
+
+    private fun humanizeLimiterFlags(raw: String, english: Boolean): String {
+        if (raw.isBlank()) return if (english) "None" else "Tidak aktif"
+        val labels = raw.split('|').mapNotNull { token ->
+            val t = token.trim()
+            if (t.isBlank()) return@mapNotNull null
+            when {
+                t == "emergency_guard" -> if (english) "Thermal safety guard" else "Pengaman suhu darurat"
+                t == "smart_limit" -> if (english) "Charge limit reached" else "Batas isi tercapai"
+                t == "overnight_bypass" -> if (english) "Overnight bypass" else "Bypass semalaman"
+                t == "bypass" -> if (english) "Bypass charging" else "Bypass daya"
+                t == "smart_tapering" -> if (english) "Gentle taper" else "Pelambatan halus"
+                t == "night_gentle" -> if (english) "Night gentle mode" else "Mode lembut malam"
+                t == "fast_ta" -> if (english) "Fast adapter mode" else "Mode adaptor cepat"
+                t.startsWith("game_guard:") -> if (english) "Game heat guard" else "Pengaman suhu game"
+                else -> t.replace('_', ' ').replace(':', ' ')
+            }
+        }
+        return labels.distinct().joinToString(", ").ifBlank { if (english) "None" else "Tidak aktif" }
+    }
+
+    private fun localizeStopReason(raw: String, english: Boolean): String {
+        val low = raw.lowercase(Locale.ROOT)
+        return when {
+            low.contains("terputus") || low.contains("interrupted") || low.contains("recovered") || low.contains("dipulihkan") ->
+                if (english) "Interrupted / recovered" else "Terputus / dipulihkan"
+            low == "manual" -> "Manual"
+            else -> raw.ifBlank { "Manual" }
         }
     }
 
@@ -998,9 +1079,11 @@ object BatteryLabSessionManager {
             chargingConfig?.extremeChargingEnabled == true -> if (english) "Extreme" else "Ekstrem"
             else -> if (english) "Auto" else "Otomatis"
         }
-        val activeLimits = lastBucket?.limiterFlags?.takeIf { it.isNotBlank() } ?: (if (english) "None" else "Tidak aktif")
+        val activeLimits = humanizeLimiterFlags(lastBucket?.limiterFlags.orEmpty(), english)
+        val stopReasonLbl = localizeStopReason(session.stopReason, english)
         val tempIcStr = lastBucket?.tempIcC?.let { String.format(Locale.US, "%.1f °C", it) } ?: unavail
         val tempUsbStr = lastBucket?.tempUsbC?.let { String.format(Locale.US, "%.1f °C", it) } ?: unavail
+        val minUnit = if (english) "m" else "mnt"
 
         val sampleBuckets = if (session.buckets.size > 6) {
             listOf(
@@ -1015,40 +1098,40 @@ object BatteryLabSessionManager {
         sb.appendLine(if (english) "Lynx Charging Report — Session #${session.sessionNumber}" else "Laporan Pengisian Lynx — Sesi #${session.sessionNumber}")
         sb.appendLine("${session.dateFormatted} · ${session.startLevel}% → ${session.endLevel}% (${formatDuration(session.durationSeconds)})")
         sb.appendLine()
-        sb.appendLine(if (english) "1. Battery percentage (UI vs FG)" else "1. Persentase baterai (UI vs FG)")
-        sb.appendLine("  UI SoC: $uiSoc%")
-        sb.appendLine("  FG SoC: $fgSocStr (${if (english) "delta" else "selisih"} $deltaSoc)")
-        sb.appendLine("  ${if (english) "Fine reading" else "Presisi 0.01%"}: $centiStr")
-        sb.appendLine("  ${if (english) "Source" else "Sumber"}: ${details?.preciseSocSource?.takeIf { it.isNotBlank() } ?: unavail}")
+        sb.appendLine(if (english) "1. Battery percentage" else "1. Persentase baterai")
+        sb.appendLine("  ${if (english) "Displayed level" else "Persentase layar"}: $uiSoc%")
+        sb.appendLine("  ${if (english) "Sensor reading" else "Pembacaan sensor"}: $fgSocStr (${if (english) "level drift" else "selisih persen"} $deltaSoc)")
+        sb.appendLine("  ${if (english) "Fine reading" else "Pembacaan halus"}: $centiStr")
+        sb.appendLine("  ${if (english) "Reading source" else "Sumber pembacaan"}: ${details?.preciseSocSource?.takeIf { it.isNotBlank() }?.replace('_', ' ') ?: unavail}")
         sb.appendLine()
         sb.appendLine(if (english) "2. Adapter, power & cable" else "2. Adaptor, daya & kabel")
         sb.appendLine("  ${if (english) "Charger device" else "Perangkat pengisi"}: $chargerIc")
         sb.appendLine("  ${if (english) "Protocol" else "Protokol"}: $protocol")
-        sb.appendLine("  Input VBUS / IBUS: $vbusStr / $ibusStr")
+        sb.appendLine("  ${if (english) "Adapter input" else "Masukan adaptor"}: $vbusStr / $ibusStr")
         sb.appendLine("  ${if (english) "Peak battery power" else "Daya tertinggi"}: ${String.format(Locale.US, "%.1f W", session.peakWatt)} · ${session.peakCurrentMa} mA (${if (english) "efficiency" else "efisiensi"} $effStr)")
         sb.appendLine("  ${if (english) "Cable resistance" else "Hambatan kabel"}: $cableR")
         sb.appendLine()
         sb.appendLine(if (english) "3. Active power limits" else "3. Pembatas daya aktif")
-        sb.appendLine("  ${if (english) "Charge limit" else "Batas isi"}: $maxLimit%")
+        sb.appendLine("  ${if (english) "Charge limit" else "Batas isi daya"}: $maxLimit%")
         sb.appendLine("  Mode: $modeLbl")
-        sb.appendLine("  ${if (english) "Active flags" else "Penanda aktif"}: $activeLimits")
-        sb.appendLine("  ${if (english) "Stop reason" else "Alasan berhenti"}: ${session.stopReason}")
+        sb.appendLine("  ${if (english) "Active limits" else "Pembatas aktif"}: $activeLimits")
+        sb.appendLine("  ${if (english) "Stop reason" else "Alasan berhenti"}: $stopReasonLbl")
         sb.appendLine()
         sb.appendLine(if (english) "4. Temperatures & sensors" else "4. Suhu & sensor")
         sb.appendLine("  ${if (english) "Peak battery" else "Baterai tertinggi"}: ${String.format(Locale.US, "%.1f °C", session.peakTempC)}")
-        sb.appendLine("  ${if (english) "Charging module / PMIC" else "Modul pengisi / PMIC"}: $tempIcStr")
-        sb.appendLine("  ${if (english) "USB port / Board" else "Port USB / Board"}: $tempUsbStr")
+        sb.appendLine("  ${if (english) "Charging chip" else "Chip pengisi"}: $tempIcStr")
+        sb.appendLine("  ${if (english) "USB port / Board" else "Port USB / papan"}: $tempUsbStr")
         sb.appendLine()
         sb.appendLine(if (english) "5. Per-minute samples" else "5. Ringkasan per menit")
         if (sampleBuckets.isEmpty()) {
             sb.appendLine("  $unavail")
         } else {
             for (b in sampleBuckets) {
-                sb.appendLine(String.format(Locale.US, "  %3dm  %4.1fW  %+5dmA  %4.1f°C  %3d%%", b.minute, b.watt, b.ibatMa, b.tempBatC, b.uiSoc))
+                sb.appendLine(String.format(Locale.US, "  %3d %s  %4.1f W  %+5d mA  %4.1f°C  %3d%%", b.minute, minUnit, b.watt, b.ibatMa, b.tempBatC, b.uiSoc))
             }
         }
         sb.appendLine()
-        sb.appendLine(if (english) "6. Key events (between minutes)" else "6. Event penting (antar menit)")
+        sb.appendLine(if (english) "6. Key events (between minutes)" else "6. Kejadian penting (antar menit)")
         if (session.events.isEmpty()) {
             sb.appendLine("  $unavail")
         } else {
@@ -1060,12 +1143,16 @@ object BatteryLabSessionManager {
         sb.appendLine(if (english) "7. Capacity & cycles" else "7. Kapasitas & siklus")
         sb.appendLine("  ${if (english) "Original" else "Awal (pabrik)"}: $capDesign")
         sb.appendLine("  ${if (english) "Current" else "Sekarang"}: $capActual ($ratio)")
-        sb.appendLine("  ${if (english) "Charge cycles" else "Siklus pengisian"}: $cycles")
+        sb.appendLine("  ${if (english) "Charge cycles" else "Siklus isi daya"}: $cycles")
         sb.appendLine()
-        sb.appendLine(if (english) "8. Inside .zip archive" else "8. Isi berkas .zip")
-        sb.appendLine("  report.txt · metadata.json · minutes.csv")
-        sb.appendLine("  events.jsonl · dmesg_charging.log · lynxd_charging.log")
-        sb.appendLine("  sysfs_start.txt · sysfs_end.txt · settings.json")
+        sb.appendLine(if (english) "8. Complete .zip archive" else "8. Isi arsip lengkap (.zip)")
+        sb.appendLine(
+            if (english) {
+                "  Includes 9 files: summary report, session info, per-minute log, event timeline, kernel charging log, daemon charging log, start/end sensor snapshots, and charging settings."
+            } else {
+                "  Berisi 9 berkas: ringkasan laporan, info sesi, catatan per menit, daftar kejadian penting, log pengisian sistem, log layanan, kondisi awal/akhir sensor, dan pengaturan isi daya."
+            }
+        )
         return sb.toString().trimEnd()
     }
 
@@ -1076,9 +1163,11 @@ object BatteryLabSessionManager {
         details: BatteryDetails?,
         chargingConfig: ChargingConfig?
     ): Boolean {
-        val text = buildBatteryReportText(session, health, details, chargingConfig, AppLocale.isEnglish(context))
+        val en = AppLocale.isEnglish(context)
+        val text = buildBatteryReportText(session, health, details, chargingConfig, en)
         val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
-        cb.setPrimaryClip(ClipData.newPlainText("Lynx Battery Report #${session.sessionNumber}", text))
+        val label = if (en) "Lynx Battery Report #${session.sessionNumber}" else "Laporan Baterai Lynx #${session.sessionNumber}"
+        cb.setPrimaryClip(ClipData.newPlainText(label, text))
         return true
     }
 
@@ -1091,8 +1180,7 @@ object BatteryLabSessionManager {
     ): BatteryZipExportResult? = withContext(Dispatchers.IO) {
         runCatching {
             val english = AppLocale.isEnglish(context)
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date(session.timestampMs))
-            val fileName = "Lynx_Battery_Sesi${session.sessionNumber}_$stamp.zip"
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(session.timestampMs))
             val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
             // Retention cap: keep only 3 latest ZIPs in cacheDir/exports/
             exportDir.listFiles()
@@ -1100,7 +1188,13 @@ object BatteryLabSessionManager {
                 ?.sortedByDescending { it.lastModified() }
                 ?.drop(2)
                 ?.forEach { it.delete() }
-            val zipFile = File(exportDir, fileName)
+            val baseName = "Lynx_Battery_S${session.sessionNumber}_$stamp"
+            var zipFile = File(exportDir, "$baseName.zip")
+            var suffix = 2
+            while (zipFile.exists()) {
+                zipFile = File(exportDir, "${baseName}_$suffix.zip")
+                suffix++
+            }
 
             val logDir = sessionLogDir(context, session.id)
             val metaJson = runCatching {
@@ -1161,7 +1255,7 @@ object BatteryLabSessionManager {
                             .joinToString("\n")
                     )
                 }
-            }.getOrDefault("[Unavailable]")
+            }.getOrDefault(if (english) "[Unavailable]" else "[Tidak tersedia]")
 
             val eventsJsonl = File(logDir, "events.jsonl").takeIf { it.exists() }?.readText()
                 ?.takeIf { it.isNotBlank() }
@@ -1247,18 +1341,20 @@ object BatteryLabSessionManager {
 
     fun shareZipFile(context: Context, file: File) {
         runCatching {
+            val english = AppLocale.isEnglish(context)
+            val subject = if (english) "Lynx Battery Report" else "Laporan Baterai Lynx"
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/zip"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Lynx Battery Report")
-                clipData = ClipData.newRawUri("Lynx Battery Report", uri)
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                clipData = ClipData.newRawUri(subject, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(
                 Intent.createChooser(
                     intent,
-                    if (AppLocale.isEnglish(context)) "Share battery report" else "Bagikan laporan baterai"
+                    if (english) "Share battery report" else "Bagikan laporan baterai"
                 ).apply {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }

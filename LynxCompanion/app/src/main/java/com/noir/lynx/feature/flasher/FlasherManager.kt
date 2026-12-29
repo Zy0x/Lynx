@@ -21,15 +21,12 @@ import kotlinx.coroutines.withContext
 
 /**
  * FlasherManager — Pelaksana dan pemeriksa keamanan untuk pemasangan paket kernel (.zip)
- * maupun citra partisi (.img), pencadangan beserta berkas SHA-256, dan reboot terarah.
+ * maupun image partisi (.img), pencadangan beserta berkas SHA-256, dan mulai ulang terarah.
  */
 object FlasherManager {
     private const val TAG = "LynxFlasherManager"
     const val BACKUP_DIR = "/sdcard/Lynx/backups"
 
-    private const val MIN_BATTERY_SAFE_PERCENT = 30
-    private const val MIN_DATA_SAFE_BYTES = 512L * 1024L * 1024L
-    private const val MIN_DATA_WARN_BYTES = 1024L * 1024L * 1024L
     private val SHA256_REGEX = Regex("^[0-9a-fA-F]{64}$")
     private val SAFE_IDENTIFIER_REGEX = Regex("^[a-zA-Z0-9_]+$")
 
@@ -40,6 +37,22 @@ object FlasherManager {
     @Volatile private var cachedActiveSlot: String? = null
     @Volatile private var cachedPartitions: List<PartitionBlockInfo>? = null
     @Volatile private var cachedSlotAvbStatus: SlotAndAvbStatus? = null
+
+    private fun tr(english: Boolean, id: String, en: String): String = if (english) en else id
+
+    private fun formatNumber(value: Double, decimals: Int, english: Boolean): String {
+        val locale = if (english) Locale.US else Locale.forLanguageTag("id-ID")
+        return String.format(locale, "%.${decimals}f", value)
+    }
+
+    private fun formatDuration(durationMs: Long, english: Boolean): String {
+        val seconds = durationMs.coerceAtLeast(0L) / 1000.0
+        return if (english) {
+            "${String.format(Locale.US, "%.1f", seconds)} s"
+        } else {
+            "${String.format(Locale.forLanguageTag("id-ID"), "%.1f", seconds)} dtk"
+        }
+    }
 
     fun isValidSha256(value: String): Boolean = SHA256_REGEX.matches(value.trim())
 
@@ -181,12 +194,13 @@ object FlasherManager {
         }
 
     /**
-     * Memeriksa kondisi baterai (%) dan ruang kosong /data (GB). Tidak pernah melewati pengecekan
-     * secara diam-diam: bila nilai tidak terbaca, peringatan eksplisit tetap ditambahkan.
+     * Memeriksa kondisi baterai (%) dan sisa penyimpanan internal (GB). Tidak pernah melewati
+     * pengecekan secara diam-diam: bila nilai tidak terbaca, peringatan eksplisit tetap ditambahkan.
      */
     suspend fun checkEnvironmentStatus(
         context: Context? = null,
-        requiredBackupBytes: Long = 0L
+        requiredBackupBytes: Long = 0L,
+        english: Boolean = false
     ): FlashEnvironmentStatus = withContext(Dispatchers.IO) {
         var batteryPct = -1
         var isCharging = false
@@ -253,21 +267,49 @@ object FlasherManager {
 
         val warnings = mutableListOf<String>()
         if (batteryPct !in 0..100) {
-            warnings.add("Persentase baterai tidak terbaca. Pastikan daya mencukupi sebelum memasang.")
-        } else if (batteryPct < MIN_BATTERY_SAFE_PERCENT) {
-            warnings.add("Baterai di bawah $MIN_BATTERY_SAFE_PERCENT% ($batteryPct%) — sebaiknya isi daya terlebih dahulu.")
+            warnings.add(
+                tr(
+                    english,
+                    "Persentase baterai tidak terbaca. Pastikan daya mencukupi sebelum memasang.",
+                    "Battery level could not be read. Make sure you have enough charge before installing."
+                )
+            )
+        } else if (batteryPct < FLASHER_MIN_BATTERY_SAFE_PERCENT) {
+            warnings.add(
+                tr(
+                    english,
+                    "Baterai di bawah $FLASHER_MIN_BATTERY_SAFE_PERCENT% ($batteryPct%). Sebaiknya isi daya terlebih dahulu.",
+                    "Battery is below $FLASHER_MIN_BATTERY_SAFE_PERCENT% ($batteryPct%). Consider charging first."
+                )
+            )
         }
 
         val recommendedBytes = maxOf(
-            MIN_DATA_SAFE_BYTES,
+            FLASHER_MIN_DATA_SAFE_BYTES,
             if (requiredBackupBytes > 0L) requiredBackupBytes * 2L else 0L
         )
         if (dataFreeBytes < 0L) {
-            warnings.add("Ruang kosong /data tidak terbaca. Pastikan penyimpanan tidak penuh.")
-        } else if (dataFreeBytes < recommendedBytes || dataFreeBytes < MIN_DATA_WARN_BYTES) {
-            val freeGbTxt = String.format(Locale.US, "%.1f", dataFreeGb)
-            val needGbTxt = String.format(Locale.US, "%.1f", maxOf(MIN_DATA_WARN_BYTES, recommendedBytes) / (1024f * 1024f * 1024f))
-            warnings.add("Ruang kosong /data menipis ($freeGbTxt GB). Disarankan minimal $needGbTxt GB agar cadangan aman.")
+            warnings.add(
+                tr(
+                    english,
+                    "Sisa penyimpanan internal tidak terbaca. Pastikan penyimpanan tidak penuh.",
+                    "Available internal storage could not be read. Make sure storage is not full."
+                )
+            )
+        } else if (dataFreeBytes < recommendedBytes || dataFreeBytes < LOW_DATA_WARN_BYTES) {
+            val freeGbTxt = formatNumber(dataFreeGb.toDouble(), 1, english)
+            val needGbTxt = formatNumber(
+                maxOf(LOW_DATA_WARN_BYTES, recommendedBytes) / (1024.0 * 1024.0 * 1024.0),
+                1,
+                english
+            )
+            warnings.add(
+                tr(
+                    english,
+                    "Sisa penyimpanan internal menipis ($freeGbTxt GB). Disarankan minimal $needGbTxt GB agar cadangan aman.",
+                    "Internal storage is running low ($freeGbTxt GB). At least $needGbTxt GB is recommended for safe backups."
+                )
+            )
         }
 
         FlashEnvironmentStatus(
@@ -620,12 +662,13 @@ object FlasherManager {
 
     /**
      * Memvalidasi berkas terhadap format, kecocokan partisi (termasuk RECOVERY & DTBO),
-     * kapasitas fisik blok, serta kondisi baterai dan ruang /data.
+     * kapasitas fisik blok, serta kondisi baterai dan sisa penyimpanan internal.
      */
     suspend fun validateTargetFile(
         filePath: String,
         requestedTarget: PartitionTarget? = null,
-        context: Context? = null
+        context: Context? = null,
+        english: Boolean = false
     ): ImageValidationResult = withContext(Dispatchers.IO) {
         val file = File(filePath)
         val warnings = mutableListOf<String>()
@@ -637,7 +680,7 @@ object FlasherManager {
         }
 
         if (!existsViaShell) {
-            val env = checkEnvironmentStatus(context)
+            val env = checkEnvironmentStatus(context, english = english)
             return@withContext ImageValidationResult(
                 isValid = false,
                 detectedFormat = "UNKNOWN",
@@ -651,7 +694,7 @@ object FlasherManager {
                 targetPartitionSizeMb = 0f,
                 isSizeSafe = false,
                 warnings = env.warnings,
-                errors = listOf("Berkas tidak ditemukan pada penyimpanan."),
+                errors = listOf(tr(english, "Berkas tidak ditemukan pada penyimpanan.", "File not found in storage.")),
                 isMagicSafe = false,
                 isEnvironmentSafe = env.isSafe,
                 batteryPercent = env.batteryPercent,
@@ -667,7 +710,13 @@ object FlasherManager {
         val fileMb = fileLen / (1024f * 1024f)
         val sha256 = calculateSha256(file)
         if (!isValidSha256(sha256)) {
-            warnings.add("SHA-256 berkas belum dapat dihitung — verifikasi ulang setelah penulisan akan gagal.")
+            warnings.add(
+                tr(
+                    english,
+                    "SHA-256 berkas belum dapat dihitung. Verifikasi ulang setelah penulisan tidak akan tersedia.",
+                    "File SHA-256 could not be computed. Post-write verification will be unavailable."
+                )
+            )
         }
 
         val ext = file.extension.lowercase(Locale.US)
@@ -690,7 +739,7 @@ object FlasherManager {
         val partSize = if (node.isNotBlank()) getPartitionSizeBytes(node) else 0L
         val partMb = if (partSize > 0L) partSize / (1024f * 1024f) else 0f
 
-        val env = checkEnvironmentStatus(context, if (partSize > 0L) partSize else fileLen)
+        val env = checkEnvironmentStatus(context, if (partSize > 0L) partSize else fileLen, english = english)
         warnings.addAll(env.warnings)
 
         var format = "UNKNOWN"
@@ -699,19 +748,25 @@ object FlasherManager {
 
         if (fileLen <= 0L) {
             isSizeSafe = false
-            errors.add("Ukuran berkas 0 byte atau tidak terbaca.")
+            errors.add(tr(english, "Ukuran berkas 0 byte atau tidak terbaca.", "File size is 0 bytes or unreadable."))
         }
 
         if (ext == "zip") {
             if (!isReadableZip(file)) {
                 isMagicSafe = false
                 format = "UNKNOWN"
-                errors.add("Arsip ZIP rusak atau tidak dapat dibaca.")
+                errors.add(tr(english, "Arsip ZIP rusak atau tidak dapat dibaca.", "ZIP archive is corrupted or unreadable."))
             } else {
                 val isAk3 = isAnyKernelZip(file)
                 format = if (isAk3) "ANYKERNEL3_ZIP" else "GENERIC_ZIP"
                 if (!isAk3) {
-                    warnings.add("Arsip ZIP tidak memiliki anykernel.sh atau update-binary. Pastikan berkas benar-benar paket kernel.")
+                    warnings.add(
+                        tr(
+                            english,
+                            "Arsip ZIP tidak memiliki struktur paket kernel standar. Pastikan berkas benar-benar paket kernel.",
+                            "ZIP archive does not have a standard kernel installer layout. Confirm this is a kernel package."
+                        )
+                    )
                 }
             }
         } else if (ext == "img") {
@@ -733,16 +788,38 @@ object FlasherManager {
 
             if (isSparse) {
                 isMagicSafe = false
-                errors.add("Berkas ini berformat Android sparse image. Konversi ke raw image terlebih dahulu sebelum dipasang.")
+                errors.add(
+                    tr(
+                        english,
+                        "Berkas ini berformat Android sparse image. Konversi ke raw image terlebih dahulu sebelum dipasang.",
+                        "This file is an Android sparse image. Convert it to a raw image before installing."
+                    )
+                )
             } else when (targetPart) {
                 PartitionTarget.BOOT, PartitionTarget.INIT_BOOT, PartitionTarget.RECOVERY -> {
                     if (!isAndroidBoot) {
                         isMagicSafe = false
                         val detail = when {
-                            isVendorBoot -> "Format berkas adalah Vendor Boot (VNDRBOOT), tidak cocok untuk ${targetPart.title}."
-                            isDtboTable || isRawFdt -> "Format berkas adalah DTBO/DTB, tidak cocok untuk ${targetPart.title}."
-                            magicLabel.isBlank() -> "Header berkas tidak terbaca — pastikan citra ${targetPart.title} tidak rusak."
-                            else -> "Header berkas ('$magicLabel') tidak cocok dengan standar ANDROID! untuk ${targetPart.title}."
+                            isVendorBoot -> tr(
+                                english,
+                                "Format berkas adalah Vendor Boot, tidak cocok untuk ${targetPart.title}.",
+                                "File format is Vendor Boot, which does not match ${targetPart.title}."
+                            )
+                            isDtboTable || isRawFdt -> tr(
+                                english,
+                                "Format berkas adalah DTBO/DTB, tidak cocok untuk ${targetPart.title}.",
+                                "File format is DTBO/DTB, which does not match ${targetPart.title}."
+                            )
+                            magicLabel.isBlank() -> tr(
+                                english,
+                                "Header berkas tidak terbaca. Pastikan image ${targetPart.title} tidak rusak.",
+                                "File header could not be read. Make sure the ${targetPart.title} image is not corrupted."
+                            )
+                            else -> tr(
+                                english,
+                                "Header berkas tidak sesuai dengan format image ${targetPart.title}.",
+                                "File header does not match the ${targetPart.title} image format."
+                            )
                         }
                         errors.add(detail)
                     }
@@ -751,10 +828,26 @@ object FlasherManager {
                     if (!isVendorBoot) {
                         isMagicSafe = false
                         val detail = when {
-                            isAndroidBoot -> "Format berkas adalah Boot Android (ANDROID!), bukan Vendor Boot."
-                            isDtboTable || isRawFdt -> "Format berkas adalah DTBO/DTB, bukan Vendor Boot."
-                            magicLabel.isBlank() -> "Header berkas tidak terbaca — pastikan citra Vendor Boot tidak rusak."
-                            else -> "Header berkas ('$magicLabel') tidak cocok dengan standar VNDRBOOT."
+                            isAndroidBoot -> tr(
+                                english,
+                                "Format berkas adalah image Boot Android, bukan Vendor Boot.",
+                                "File format is an Android Boot image, not Vendor Boot."
+                            )
+                            isDtboTable || isRawFdt -> tr(
+                                english,
+                                "Format berkas adalah DTBO/DTB, bukan Vendor Boot.",
+                                "File format is DTBO/DTB, not Vendor Boot."
+                            )
+                            magicLabel.isBlank() -> tr(
+                                english,
+                                "Header berkas tidak terbaca. Pastikan image Vendor Boot tidak rusak.",
+                                "File header could not be read. Make sure the Vendor Boot image is not corrupted."
+                            )
+                            else -> tr(
+                                english,
+                                "Header berkas tidak sesuai dengan format Vendor Boot.",
+                                "File header does not match the Vendor Boot format."
+                            )
                         }
                         errors.add(detail)
                     }
@@ -763,23 +856,53 @@ object FlasherManager {
                     when {
                         isAndroidBoot -> {
                             isMagicSafe = false
-                            errors.add("Format berkas adalah Boot Android (ANDROID!), bukan DTBO.")
+                            errors.add(
+                                tr(
+                                    english,
+                                    "Format berkas adalah image Boot Android, bukan DTBO.",
+                                    "File format is an Android Boot image, not DTBO."
+                                )
+                            )
                         }
                         isVendorBoot -> {
                             isMagicSafe = false
-                            errors.add("Format berkas adalah Vendor Boot (VNDRBOOT), bukan DTBO.")
+                            errors.add(
+                                tr(
+                                    english,
+                                    "Format berkas adalah Vendor Boot, bukan DTBO.",
+                                    "File format is Vendor Boot, not DTBO."
+                                )
+                            )
                         }
                         isDtboTable -> Unit
                         isRawFdt -> {
-                            warnings.add("Berkas berformat DTB mentah (bukan tabel DTBO standar). Pastikan kompatibel dengan perangkat.")
+                            warnings.add(
+                                tr(
+                                    english,
+                                    "Berkas berformat DTB mentah (bukan tabel DTBO standar). Pastikan kompatibel dengan perangkat.",
+                                    "File is a raw DTB blob (not a standard DTBO table). Confirm device compatibility."
+                                )
+                            )
                         }
                         magicLabel.isBlank() -> {
                             isMagicSafe = false
-                            errors.add("Header berkas DTBO tidak terbaca.")
+                            errors.add(
+                                tr(
+                                    english,
+                                    "Header berkas DTBO tidak terbaca.",
+                                    "DTBO file header could not be read."
+                                )
+                            )
                         }
                         else -> {
                             isMagicSafe = false
-                            errors.add("Header berkas ('$magicLabel') tidak dikenali sebagai citra DTBO yang valid.")
+                            errors.add(
+                                tr(
+                                    english,
+                                    "Header berkas tidak dikenali sebagai image DTBO yang valid.",
+                                    "File header is not recognized as a valid DTBO image."
+                                )
+                            )
                         }
                     }
                 }
@@ -788,16 +911,32 @@ object FlasherManager {
             if (fileLen > 0L && partSize > 0L && fileLen > partSize) {
                 isSizeSafe = false
                 errors.add(
-                    "Ukuran berkas (${String.format(Locale.US, "%.2f", fileMb)} MB) melebihi kapasitas ${targetPart.title} (${String.format(Locale.US, "%.1f", partMb)} MB)."
+                    tr(
+                        english,
+                        "Ukuran berkas (${formatNumber(fileMb.toDouble(), 2, english)} MB) melebihi kapasitas ${targetPart.title} (${formatNumber(partMb.toDouble(), 1, english)} MB).",
+                        "File size (${formatNumber(fileMb.toDouble(), 2, english)} MB) exceeds ${targetPart.title} capacity (${formatNumber(partMb.toDouble(), 1, english)} MB)."
+                    )
                 )
             }
         } else {
             isMagicSafe = false
-            errors.add("Ekstensi berkas tidak didukung. Pilih paket .zip atau citra .img.")
+            errors.add(
+                tr(
+                    english,
+                    "Ekstensi berkas tidak didukung. Pilih paket .zip atau image .img.",
+                    "Unsupported file extension. Choose a .zip package or .img image."
+                )
+            )
         }
 
         if (node.isBlank()) {
-            errors.add("Partisi '${targetPart.title}' tidak ditemukan pada perangkat ini.")
+            errors.add(
+                tr(
+                    english,
+                    "Partisi ${targetPart.title} tidak ditemukan pada perangkat ini.",
+                    "Partition ${targetPart.title} was not found on this device."
+                )
+            )
         }
 
         ImageValidationResult(
@@ -824,21 +963,41 @@ object FlasherManager {
     /**
      * Mencadangkan partisi fisik aktif ke /sdcard/Lynx/backups/ beserta berkas pendamping .sha256.
      */
-    suspend fun createPartitionBackup(target: PartitionTarget): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+    suspend fun createPartitionBackup(
+        target: PartitionTarget,
+        english: Boolean = false,
+        onPhase: ((stepIndex: Int, totalSteps: Int, label: String) -> Unit)? = null
+    ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         try {
+            onPhase?.invoke(1, 3, tr(english, "Memeriksa ruang penyimpanan…", "Checking storage space…"))
             val slot = detectActiveSlot()
             val safeSlot = if (slot == "_a" || slot == "_b") slot else ""
             val node = findBlockDevice(target.id, safeSlot)
-                ?: return@withContext Pair(false, "Partisi '${target.title}' tidak ditemukan pada perangkat.")
+                ?: return@withContext Pair(
+                    false,
+                    tr(
+                        english,
+                        "Partisi ${target.title} tidak ditemukan pada perangkat.",
+                        "Partition ${target.title} was not found on this device."
+                    )
+                )
 
             val partSize = getPartitionSizeBytes(node)
-            val env = checkEnvironmentStatus(null, partSize)
+            val env = checkEnvironmentStatus(null, partSize, english = english)
             if (env.dataFreeBytes >= 0L && partSize > 0L && env.dataFreeBytes < partSize + 16L * 1024L * 1024L) {
-                val freeMb = String.format(Locale.US, "%.0f", env.dataFreeBytes / (1024f * 1024f))
-                val needMb = String.format(Locale.US, "%.0f", (partSize + 16L * 1024L * 1024L) / (1024f * 1024f))
-                return@withContext Pair(false, "Ruang /data tidak cukup untuk cadangan ($freeMb MB kosong, butuh minimal $needMb MB).")
+                val freeMb = formatNumber(env.dataFreeBytes / (1024.0 * 1024.0), 0, english)
+                val needMb = formatNumber((partSize + 16L * 1024L * 1024L) / (1024.0 * 1024.0), 0, english)
+                return@withContext Pair(
+                    false,
+                    tr(
+                        english,
+                        "Sisa penyimpanan internal tidak cukup untuk cadangan ($freeMb MB kosong, butuh minimal $needMb MB).",
+                        "Not enough internal storage for backup ($freeMb MB free, need at least $needMb MB)."
+                    )
+                )
             }
 
+            onPhase?.invoke(2, 3, tr(english, "Menyalin ${target.title}…", "Copying ${target.title}…"))
             val qBackupDir = ShellEscape.quote(BACKUP_DIR)
             Shell.cmd("mkdir -p $qBackupDir").exec()
 
@@ -858,15 +1017,24 @@ object FlasherManager {
                 (File(outPath).exists() && File(outPath).length() > 0L)
 
             if (!cmd.isSuccess || !exists) {
+                Log.w(TAG, "Backup ${target.title} gagal: ${cmd.out.joinToString(" | ")}")
                 Shell.cmd("rm -f $qOutPath 2>/dev/null").exec()
-                return@withContext Pair(false, "Gagal membuat cadangan ${target.title}: ${cmd.out.joinToString("\n")}")
+                return@withContext Pair(
+                    false,
+                    tr(
+                        english,
+                        "Cadangan ${target.title} gagal dibuat.",
+                        "Failed to back up ${target.title}."
+                    )
+                )
             }
 
             val sizeRes = Shell.cmd("wc -c < $qOutPath 2>/dev/null").exec()
             val sizeBytes = sizeRes.out.firstOrNull()?.trim()?.toLongOrNull() ?: File(outPath).length()
-            val mb = String.format(Locale.US, "%.1f", sizeBytes / (1024f * 1024f))
+            val mb = formatNumber(sizeBytes / (1024.0 * 1024.0), 1, english)
 
             // Buat berkas pendamping SHA-256
+            onPhase?.invoke(3, 3, tr(english, "Menghitung SHA-256…", "Computing SHA-256…"))
             val sha = calculateSha256(File(outPath))
             val sidecarSaved = if (isValidSha256(sha)) {
                 val sidecarPath = sidecarPathFor(outPath)
@@ -884,17 +1052,35 @@ object FlasherManager {
                 false
             }
 
-            val suffix = if (sidecarSaved) " + SHA-256 tersimpan." else " (tanpa berkas .sha256)."
-            Pair(true, "Cadangan ${target.title} ($mb MB) disimpan ke $outName$suffix")
+            val suffix = if (sidecarSaved) {
+                tr(english, " dengan SHA-256.", " with SHA-256.")
+            } else {
+                tr(english, " (tanpa berkas .sha256).", " (without .sha256 file).")
+            }
+            Pair(
+                true,
+                tr(
+                    english,
+                    "Cadangan ${target.title} ($mb MB) disimpan ke $outName$suffix",
+                    "${target.title} backup ($mb MB) saved as $outName$suffix"
+                )
+            )
         } catch (e: Exception) {
-            Pair(false, "Gagal mencadangkan partisi: ${e.message}")
+            Log.e(TAG, "Gagal mencadangkan partisi", e)
+            Pair(
+                false,
+                tr(english, "Cadangan partisi gagal dibuat.", "Failed to create partition backup.")
+            )
         }
     }
 
     /**
      * Memeriksa keutuhan berkas cadangan (.img) terhadap berkas pendamping (.sha256) secara read-only.
      */
-    suspend fun verifyBackupIntegrity(backupPath: String): BackupIntegrityResult = withContext(Dispatchers.IO) {
+    suspend fun verifyBackupIntegrity(
+        backupPath: String,
+        english: Boolean = false
+    ): BackupIntegrityResult = withContext(Dispatchers.IO) {
         try {
             val file = File(backupPath)
             val qBackup = ShellEscape.quote(backupPath)
@@ -903,7 +1089,11 @@ object FlasherManager {
             if (!exists) {
                 return@withContext BackupIntegrityResult(
                     state = BackupIntegrityState.ERROR,
-                    message = "Berkas cadangan tidak ditemukan atau kosong."
+                    message = tr(
+                        english,
+                        "Berkas cadangan tidak ditemukan atau kosong.",
+                        "Backup file not found or empty."
+                    )
                 )
             }
 
@@ -911,7 +1101,11 @@ object FlasherManager {
             if (!isValidSha256(computed)) {
                 return@withContext BackupIntegrityResult(
                     state = BackupIntegrityState.ERROR,
-                    message = "SHA-256 berkas cadangan gagal dihitung."
+                    message = tr(
+                        english,
+                        "SHA-256 berkas cadangan gagal dihitung.",
+                        "Could not compute backup SHA-256."
+                    )
                 )
             }
 
@@ -920,7 +1114,11 @@ object FlasherManager {
                 return@withContext BackupIntegrityResult(
                     state = BackupIntegrityState.NO_SIDECAR,
                     computedSha256 = computed,
-                    message = "Berkas .sha256 belum ada. Hash saat ini: ${computed.take(12)}..."
+                    message = tr(
+                        english,
+                        "Checksum pembanding belum ada. Hash saat ini: ${computed.take(12)}…",
+                        "No reference checksum found. Current hash: ${computed.take(12)}…"
+                    )
                 )
             }
 
@@ -929,20 +1127,33 @@ object FlasherManager {
                     state = BackupIntegrityState.VERIFIED,
                     computedSha256 = computed,
                     expectedSha256 = expected,
-                    message = "Cocok (${computed.take(12)}...)."
+                    message = tr(
+                        english,
+                        "SHA-256 cocok (${computed.take(12)}…).",
+                        "SHA-256 verified (${computed.take(12)}…)."
+                    )
                 )
             } else {
                 BackupIntegrityResult(
                     state = BackupIntegrityState.MISMATCH,
                     computedSha256 = computed,
                     expectedSha256 = expected,
-                    message = "SHA-256 tidak cocok! Jangan pulihkan berkas ini."
+                    message = tr(
+                        english,
+                        "SHA-256 tidak cocok. Sebaiknya jangan pulihkan berkas ini.",
+                        "SHA-256 mismatch. Avoid restoring this file."
+                    )
                 )
             }
         } catch (e: Exception) {
+            Log.e(TAG, "Gagal memeriksa cadangan", e)
             BackupIntegrityResult(
                 state = BackupIntegrityState.ERROR,
-                message = "Gagal memeriksa cadangan: ${e.message}"
+                message = tr(
+                    english,
+                    "Pemeriksaan cadangan gagal dijalankan.",
+                    "Could not verify backup."
+                )
             )
         }
     }
@@ -965,10 +1176,10 @@ object FlasherManager {
     /**
      * Membaca seluruh cadangan .img yang tersimpan di /sdcard/Lynx/backups/.
      */
-    suspend fun listBackups(): List<SavedBootBackup> = withContext(Dispatchers.IO) {
+    suspend fun listBackups(english: Boolean = false): List<SavedBootBackup> = withContext(Dispatchers.IO) {
         val list = mutableListOf<SavedBootBackup>()
         val seenPaths = mutableSetOf<String>()
-        val sdf = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
+        val sdf = SimpleDateFormat("dd MMM yyyy, HH:mm", if (english) Locale.US else Locale.forLanguageTag("id-ID"))
 
         val dir = File(BACKUP_DIR)
         if (dir.exists() && dir.isDirectory) {
@@ -1085,98 +1296,147 @@ object FlasherManager {
     }
 
     /**
-     * Menuliskan citra mentah (.img) ke partisi fisik dengan pemeriksaan format, ukuran,
-     * cadangan wajib bila diaktifkan, sinkronisasi NAND, dan verifikasi ulang SHA-256.
+     * Menuliskan image mentah (.img) ke partisi fisik dengan pemeriksaan format, ukuran,
+     * cadangan wajib bila diaktifkan, sinkronisasi penyimpanan, dan verifikasi ulang SHA-256.
      */
     suspend fun flashRawImage(
         imagePath: String,
         target: PartitionTarget,
         autoBackup: Boolean,
-        onLog: (String) -> Unit
+        onLog: (String) -> Unit,
+        english: Boolean = false,
+        onPhase: ((stepIndex: Int, totalSteps: Int, label: String) -> Unit)? = null
     ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val startTime = System.currentTimeMillis()
         val file = File(imagePath)
-        onLog("Target berkas  : ${file.name}")
-        onLog("Target partisi : ${target.title} (${target.id})")
+        onLog(tr(english, "Target berkas  : ${file.name}", "Target file      : ${file.name}"))
+        onLog(tr(english, "Target partisi : ${target.title} (${target.id})", "Target partition : ${target.title} (${target.id})"))
 
         // 1. Validasi berkas & kondisi perangkat
-        onLog("[CHECK] Memeriksa format, ukuran, baterai & ruang /data...")
-        val validation = validateTargetFile(imagePath, target)
+        onPhase?.invoke(1, 5, tr(english, "Memeriksa berkas & perangkat", "Checking file & device"))
+        onLog(tr(english, "[CHECK] Memeriksa format, ukuran, baterai & penyimpanan…", "[CHECK] Checking format, size, battery & storage…"))
+        val validation = validateTargetFile(imagePath, target, english = english)
         if (validation.batteryPercent >= 0) {
-            onLog("[INFO] Baterai: ${validation.batteryPercent}%")
+            onLog(tr(english, "[INFO] Baterai: ${validation.batteryPercent}%", "[INFO] Battery: ${validation.batteryPercent}%"))
         } else {
-            onLog("[WARN] Persentase baterai tidak terbaca.")
+            onLog(tr(english, "[WARN] Persentase baterai tidak terbaca.", "[WARN] Battery level could not be read."))
         }
         if (validation.dataFreeGb >= 0f) {
-            onLog("[INFO] Ruang kosong /data: ${String.format(Locale.US, "%.1f", validation.dataFreeGb)} GB")
+            onLog(
+                tr(
+                    english,
+                    "[INFO] Sisa penyimpanan: ${formatNumber(validation.dataFreeGb.toDouble(), 1, false)} GB",
+                    "[INFO] Free storage: ${formatNumber(validation.dataFreeGb.toDouble(), 1, true)} GB"
+                )
+            )
         } else {
-            onLog("[WARN] Ruang kosong /data tidak terbaca.")
+            onLog(tr(english, "[WARN] Sisa penyimpanan internal tidak terbaca.", "[WARN] Free internal storage could not be read."))
         }
         if (!validation.isValid) {
-            val err = validation.errors.joinToString("\n• ")
-            onLog("[ERROR] Dibatalkan:\n• $err")
-            return@withContext Pair(false, "Validasi gagal: $err")
+            val errLines = validation.errors.joinToString("\n• ")
+            onLog(tr(english, "[ERROR] Pemeriksaan gagal:\n• $errLines", "[ERROR] Check failed:\n• $errLines"))
+            return@withContext Pair(false, validation.errors.first())
         }
         validation.warnings.forEach { w -> onLog("[WARN] $w") }
 
         val targetNode = validation.targetNodePath
-        onLog("[INFO] Node partisi: $targetNode (${String.format(Locale.US, "%.1f", validation.targetPartitionSizeMb)} MB)")
+        onLog(
+            "[INFO] ${tr(english, "Node partisi", "Partition node")}: $targetNode (${formatNumber(validation.targetPartitionSizeMb.toDouble(), 1, english)} MB)"
+        )
 
         // 2. Cadangan otomatis wajib berhenti bila gagal
+        onPhase?.invoke(2, 5, tr(english, "Mencadangkan ${target.title}", "Backing up ${target.title}"))
         if (autoBackup) {
-            onLog("[BACKUP] Mencadangkan partisi ${target.title} saat ini...")
-            val (ok, msg) = createPartitionBackup(target)
+            onLog(tr(english, "[BACKUP] Mencadangkan partisi ${target.title} saat ini…", "[BACKUP] Backing up current ${target.title} partition…"))
+            val (ok, msg) = createPartitionBackup(target, english = english)
             if (ok) {
                 onLog("[OK] $msg")
             } else {
-                onLog("[ERROR] Dibatalkan: cadangan gagal ($msg). Partisi belum diubah.")
-                return@withContext Pair(false, "Cadangan gagal: $msg")
+                onLog(tr(english, "[ERROR] $msg Partisi belum diubah.", "[ERROR] $msg Partition was not modified."))
+                return@withContext Pair(false, msg)
             }
         } else {
-            onLog("[WARN] Melanjutkan tanpa cadangan otomatis.")
+            onLog(tr(english, "[WARN] Melanjutkan tanpa cadangan otomatis.", "[WARN] Continuing without automatic backup."))
         }
 
         // 3. Penulisan ke blok fisik
-        onLog("[WRITE] Menulis citra ke partisi fisik...")
+        onPhase?.invoke(3, 5, tr(english, "Menulis image ke ${target.title}", "Writing image to ${target.title}"))
+        onLog(tr(english, "[WRITE] Menulis image ke partisi fisik…", "[WRITE] Writing image to physical partition…"))
         val qFile = ShellEscape.quote(file.absolutePath)
         val qNode = ShellEscape.quote(targetNode)
         val ddCmd = Shell.cmd("dd if=$qFile of=$qNode bs=4096 conv=fsync 2>&1").exec()
         val ddOut = ddCmd.out.joinToString("\n")
         if (ddOut.isNotBlank()) onLog(ddOut)
 
-        // 4. Sinkronisasi & verifikasi ulang SHA-256 (harus benar-benar terverifikasi, bukan default true)
-        onLog("[SYNC] Menyinkronkan buffer penyimpanan...")
+        // 4. Sinkronisasi penyimpanan
+        onPhase?.invoke(4, 5, tr(english, "Menyinkronkan penyimpanan", "Syncing storage"))
+        onLog(tr(english, "[SYNC] Menyinkronkan buffer penyimpanan…", "[SYNC] Syncing storage buffers…"))
         Shell.cmd("sync && sync").exec()
 
+        // 5. Verifikasi ulang SHA-256 (harus benar-benar terverifikasi, bukan default true)
+        onPhase?.invoke(5, 5, tr(english, "Memverifikasi SHA-256", "Verifying SHA-256"))
         val readBackOk: Boolean
         if (!ddCmd.isSuccess) {
             readBackOk = false
         } else if (validation.fileSizeBytes <= 0L || !isValidSha256(validation.sha256)) {
-            onLog("[ERROR] Verifikasi SHA-256 tidak dapat dijalankan (hash sumber tidak tersedia).")
+            onLog(
+                tr(
+                    english,
+                    "[ERROR] Verifikasi SHA-256 tidak dapat dijalankan (hash sumber tidak tersedia).",
+                    "[ERROR] SHA-256 verification could not run (source hash unavailable)."
+                )
+            )
             readBackOk = false
         } else {
-            onLog("[VERIFY] Memeriksa ulang SHA-256 dari partisi...")
+            onLog(tr(english, "[VERIFY] Memeriksa ulang SHA-256 dari partisi…", "[VERIFY] Re-checking SHA-256 from partition…"))
             val rbRes = Shell.cmd("head -c ${validation.fileSizeBytes} $qNode 2>/dev/null | sha256sum 2>/dev/null").exec()
             val rbHash = rbRes.out.firstOrNull()?.trim()?.split(Regex("\\s+"))?.firstOrNull().orEmpty()
             readBackOk = rbRes.isSuccess && isValidSha256(rbHash) && rbHash.equals(validation.sha256, ignoreCase = true)
             if (readBackOk) {
-                onLog("[OK] SHA-256 partisi cocok (${rbHash.take(12)}...).")
+                onLog(tr(english, "[OK] SHA-256 partisi cocok (${rbHash.take(12)}…).", "[OK] Partition SHA-256 verified (${rbHash.take(12)}…)."))
             } else if (!isValidSha256(rbHash)) {
-                onLog("[ERROR] Hasil baca ulang SHA-256 kosong atau tidak valid.")
+                onLog(tr(english, "[ERROR] Hasil baca ulang SHA-256 kosong atau tidak valid.", "[ERROR] Read-back SHA-256 was empty or invalid."))
             } else {
-                onLog("[ERROR] SHA-256 partisi (${rbHash.take(12)}...) tidak cocok dengan sumber (${validation.sha256.take(12)}...).")
+                onLog(
+                    tr(
+                        english,
+                        "[ERROR] SHA-256 partisi (${rbHash.take(12)}…) tidak cocok dengan sumber (${validation.sha256.take(12)}…).",
+                        "[ERROR] Partition SHA-256 (${rbHash.take(12)}…) did not match source (${validation.sha256.take(12)}…)."
+                    )
+                )
             }
         }
 
-        val duration = System.currentTimeMillis() - startTime
+        val durationText = formatDuration(System.currentTimeMillis() - startTime, english)
         if (ddCmd.isSuccess && readBackOk) {
-            onLog("[OK] Pemasangan selesai (${duration} ms). Mulai ulang perangkat agar aktif.")
-            Pair(true, "Partisi ${target.title} berhasil diperbarui.")
+            onLog(
+                tr(
+                    english,
+                    "[OK] Pemasangan selesai ($durationText). Mulai ulang perangkat agar aktif.",
+                    "[OK] Installation complete ($durationText). Reboot to apply changes."
+                )
+            )
+            Pair(
+                true,
+                tr(
+                    english,
+                    "Partisi ${target.title} berhasil diperbarui.",
+                    "${target.title} partition updated."
+                )
+            )
         } else {
             val failReason = if (!ddCmd.isSuccess) {
-                "Penulisan partisi gagal: $ddOut"
+                tr(
+                    english,
+                    "Penulisan ke partisi ${target.title} gagal. Buka catatan proses untuk detail.",
+                    "Writing to ${target.title} failed. Open the process log for details."
+                )
             } else {
-                "Verifikasi ulang SHA-256 gagal."
+                tr(
+                    english,
+                    "Verifikasi ulang SHA-256 gagal. Buka catatan proses untuk detail.",
+                    "SHA-256 read-back verification failed. Open the process log for details."
+                )
             }
             onLog("[ERROR] $failReason")
             Pair(false, failReason)
@@ -1189,18 +1449,33 @@ object FlasherManager {
     suspend fun restoreBackup(
         backupPath: String,
         target: PartitionTarget? = null,
-        onLog: (String) -> Unit = {}
+        onLog: (String) -> Unit = {},
+        english: Boolean = false,
+        onPhase: ((stepIndex: Int, totalSteps: Int, label: String) -> Unit)? = null
     ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val file = File(backupPath)
         val determinedTarget = target ?: PartitionTarget.fromFileName(file.name)
 
-        onLog("[CHECK] Memeriksa integritas cadangan sebelum pemulihan...")
-        val integrity = verifyBackupIntegrity(backupPath)
+        onPhase?.invoke(1, 5, tr(english, "Memeriksa integritas cadangan", "Checking backup integrity"))
+        onLog(tr(english, "[CHECK] Memeriksa integritas cadangan sebelum pemulihan…", "[CHECK] Checking backup integrity before restore…"))
+        val integrity = verifyBackupIntegrity(backupPath, english = english)
         when (integrity.state) {
-            BackupIntegrityState.VERIFIED -> onLog("[OK] SHA-256 cadangan cocok (${integrity.computedSha256.take(12)}...).")
-            BackupIntegrityState.NO_SIDECAR -> onLog("[WARN] Berkas .sha256 tidak ditemukan; melanjutkan dengan validasi header & ukuran.")
+            BackupIntegrityState.VERIFIED -> onLog(
+                tr(
+                    english,
+                    "[OK] SHA-256 cadangan cocok (${integrity.computedSha256.take(12)}…).",
+                    "[OK] Backup SHA-256 verified (${integrity.computedSha256.take(12)}…)."
+                )
+            )
+            BackupIntegrityState.NO_SIDECAR -> onLog(
+                tr(
+                    english,
+                    "[WARN] Checksum pembanding belum ada; melanjutkan dengan validasi header & ukuran.",
+                    "[WARN] No reference checksum found; continuing with header & size checks."
+                )
+            )
             BackupIntegrityState.MISMATCH, BackupIntegrityState.ERROR -> {
-                onLog("[ERROR] Pemulihan dibatalkan: ${integrity.message}")
+                onLog("[ERROR] ${integrity.message}")
                 return@withContext Pair(false, integrity.message)
             }
         }
@@ -1209,75 +1484,123 @@ object FlasherManager {
             imagePath = backupPath,
             target = determinedTarget,
             autoBackup = true,
-            onLog = onLog
+            onLog = onLog,
+            english = english,
+            onPhase = onPhase
         )
     }
 
     /**
-     * Menjalankan paket AnyKernel3 (.zip) melalui biner native lynxd.
+     * Menjalankan paket AnyKernel3 (.zip) melalui layanan internal perangkat.
      * Bila autoBackup aktif dan cadangan boot gagal, pemasangan langsung dibatalkan.
      */
     suspend fun flashAnyKernelZip(
         zipPath: String,
         autoBackup: Boolean,
-        onLog: (String) -> Unit
+        onLog: (String) -> Unit,
+        english: Boolean = false,
+        onPhase: ((stepIndex: Int, totalSteps: Int, label: String) -> Unit)? = null
     ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val startTime = System.currentTimeMillis()
         val file = File(zipPath)
-        onLog("Paket ZIP : ${file.name}")
+        onLog(tr(english, "Paket ZIP : ${file.name}", "ZIP package : ${file.name}"))
 
-        onLog("[CHECK] Memeriksa baterai, ruang /data & struktur ZIP...")
-        val env = checkEnvironmentStatus(null, file.length())
-        if (env.batteryPercent >= 0) onLog("[INFO] Baterai: ${env.batteryPercent}%")
-        if (env.dataFreeGb >= 0f) onLog("[INFO] Ruang kosong /data: ${String.format(Locale.US, "%.1f", env.dataFreeGb)} GB")
+        onPhase?.invoke(1, 5, tr(english, "Memeriksa paket & perangkat", "Checking package & device"))
+        onLog(tr(english, "[CHECK] Memeriksa baterai, penyimpanan & struktur ZIP…", "[CHECK] Checking battery, storage & ZIP structure…"))
+        val env = checkEnvironmentStatus(null, file.length(), english = english)
+        if (env.batteryPercent >= 0) {
+            onLog(tr(english, "[INFO] Baterai: ${env.batteryPercent}%", "[INFO] Battery: ${env.batteryPercent}%"))
+        }
+        if (env.dataFreeGb >= 0f) {
+            onLog(
+                tr(
+                    english,
+                    "[INFO] Sisa penyimpanan: ${formatNumber(env.dataFreeGb.toDouble(), 1, false)} GB",
+                    "[INFO] Free storage: ${formatNumber(env.dataFreeGb.toDouble(), 1, true)} GB"
+                )
+            )
+        }
         env.warnings.forEach { onLog("[WARN] $it") }
 
         val qZip = ShellEscape.quote(file.absolutePath)
         val zipExists = (file.exists() && file.length() > 0L) ||
             Shell.cmd("test -s $qZip && echo OK").exec().out.any { it.trim() == "OK" }
         if (!zipExists) {
-            onLog("[ERROR] Berkas ZIP tidak ditemukan atau kosong.")
-            return@withContext Pair(false, "Berkas ZIP tidak ditemukan.")
+            val msg = tr(english, "Berkas ZIP tidak ditemukan atau kosong.", "ZIP file not found or empty.")
+            onLog("[ERROR] $msg")
+            return@withContext Pair(false, msg)
         }
         if (!isReadableZip(file)) {
-            onLog("[ERROR] Arsip ZIP rusak atau tidak dapat dibaca.")
-            return@withContext Pair(false, "Arsip ZIP tidak valid.")
+            val msg = tr(english, "Arsip ZIP rusak atau tidak dapat dibaca.", "ZIP archive is corrupted or unreadable.")
+            onLog("[ERROR] $msg")
+            return@withContext Pair(false, msg)
         }
 
+        onPhase?.invoke(2, 5, tr(english, "Mencadangkan partisi Boot", "Backing up Boot partition"))
         if (autoBackup) {
-            onLog("[BACKUP] Mencadangkan partisi Boot saat ini sebelum memasang...")
-            val (ok, msg) = createPartitionBackup(PartitionTarget.BOOT)
+            onLog(tr(english, "[BACKUP] Mencadangkan partisi Boot saat ini sebelum memasang…", "[BACKUP] Backing up current Boot partition before installing…"))
+            val (ok, msg) = createPartitionBackup(PartitionTarget.BOOT, english = english)
             if (ok) {
                 onLog("[OK] $msg")
             } else {
-                onLog("[ERROR] Dibatalkan: cadangan gagal ($msg). Partisi belum diubah.")
-                return@withContext Pair(false, "Cadangan gagal: $msg")
+                onLog(tr(english, "[ERROR] $msg Partisi belum diubah.", "[ERROR] $msg Partition was not modified."))
+                return@withContext Pair(false, msg)
             }
         } else {
-            onLog("[WARN] Melanjutkan tanpa cadangan otomatis.")
+            onLog(tr(english, "[WARN] Melanjutkan tanpa cadangan otomatis.", "[WARN] Continuing without automatic backup."))
         }
 
         val lynxdBin = LynxSystemControlRepository.resolveNetworkBinary()
         if (lynxdBin == null) {
-            onLog("[ERROR] Layanan lynxd tidak ditemukan pada perangkat.")
-            return@withContext Pair(false, "Layanan lynxd tidak ditemukan.")
+            onLog("[ERROR] Binary layanan pemasang tidak ditemukan pada perangkat.")
+            return@withContext Pair(
+                false,
+                tr(
+                    english,
+                    "Layanan pemasangan kernel tidak ditemukan pada perangkat.",
+                    "Kernel installer service was not found on this device."
+                )
+            )
         }
 
+        onPhase?.invoke(3, 5, tr(english, "Memasang paket kernel", "Installing kernel package"))
         val qBin = ShellEscape.quote(lynxdBin)
-        onLog("[EXEC] Menjalankan pemasang AnyKernel3...")
+        onLog(tr(english, "[EXEC] Menjalankan pemasang AnyKernel3…", "[EXEC] Running AnyKernel3 installer…"))
         val res = Shell.cmd("$qBin flasher flash $qZip 2>&1").exec()
         val out = res.out.joinToString("\n")
         if (out.isNotBlank()) onLog(out)
+
+        onPhase?.invoke(4, 5, tr(english, "Menyinkronkan penyimpanan", "Syncing storage"))
+        onLog(tr(english, "[SYNC] Menyinkronkan buffer penyimpanan…", "[SYNC] Syncing storage buffers…"))
         Shell.cmd("sync && sync").exec()
 
-        val duration = System.currentTimeMillis() - startTime
+        onPhase?.invoke(5, 5, tr(english, "Memeriksa hasil pemasangan", "Verifying installation"))
+        val durationText = formatDuration(System.currentTimeMillis() - startTime, english)
         val isSuccess = res.isSuccess && !out.contains("[ERROR]") && !out.contains("Error:")
         if (isSuccess) {
-            onLog("[OK] Pemasangan paket selesai (${duration} ms). Mulai ulang perangkat agar aktif.")
-            Pair(true, "Pemasangan AnyKernel3 selesai.")
+            onLog(
+                tr(
+                    english,
+                    "[OK] Pemasangan paket selesai ($durationText). Mulai ulang perangkat agar aktif.",
+                    "[OK] Package installation complete ($durationText). Reboot to apply changes."
+                )
+            )
+            Pair(
+                true,
+                tr(
+                    english,
+                    "Pemasangan paket kernel selesai.",
+                    "Kernel package installation complete."
+                )
+            )
         } else {
-            onLog("[ERROR] Pemasangan paket gagal.")
-            Pair(false, "Pemasangan paket gagal.")
+            val failMsg = tr(
+                english,
+                "Pemasangan paket gagal. Buka catatan proses untuk detail.",
+                "Package installation failed. Open the process log for details."
+            )
+            onLog("[ERROR] $failMsg")
+            Pair(false, failMsg)
         }
     }
 

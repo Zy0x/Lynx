@@ -13,7 +13,6 @@ import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -21,7 +20,7 @@ import kotlin.math.roundToInt
 
 /**
  * Persisted maintenance timestamps/whitelist, Android 10–15+ precision temp cleaner,
- * and per-APK ART compiler manager.
+ * and per-app ART compiler manager.
  */
 object SystemMaintenanceToolsRepository {
 
@@ -69,6 +68,44 @@ object SystemMaintenanceToolsRepository {
     private val PREVIEWABLE_EXTENSIONS = setOf(
         "txt", "log", "old", "anr", "tombstone", "pb", "json", "xml", "cfg", "conf", "prop", "sh", "md", "csv"
     )
+
+    private fun tr(english: Boolean, id: String, en: String): String = if (english) en else id
+
+    // ============================================================
+    //  LOCALIZED GROUPS & BADGES
+    // ============================================================
+
+    enum class TempFileGroup(val wireKey: String) {
+        THUMBNAILS("thumbnails"),
+        DOWNLOADED_INSTALLERS("installers"),
+        CRASH_REPORTS("crash_reports"),
+        HANG_REPORTS("hang_reports"),
+        LYNX_LOGS("lynx_logs"),
+        SYSTEM_TEMP("system_temp");
+
+        fun label(english: Boolean): String = when (this) {
+            THUMBNAILS -> if (english) "Thumbnails" else "Thumbnail"
+            DOWNLOADED_INSTALLERS -> if (english) "Downloaded installers" else "Instalasi unduhan"
+            CRASH_REPORTS -> if (english) "Crash reports" else "Laporan crash"
+            HANG_REPORTS -> if (english) "App hang reports" else "Laporan hang"
+            LYNX_LOGS -> if (english) "Lynx logs" else "Log Lynx"
+            SYSTEM_TEMP -> if (english) "System temp files" else "Berkas sementara sistem"
+        }
+
+        companion object {
+            fun fromWireKey(key: String): TempFileGroup? = entries.firstOrNull { it.wireKey == key }
+        }
+    }
+
+    enum class TempFileBadge {
+        INSTALLED,
+        CAUTION;
+
+        fun label(english: Boolean): String = when (this) {
+            INSTALLED -> if (english) "Installed" else "Sudah terpasang"
+            CAUTION -> if (english) "Caution" else "Hati-hati"
+        }
+    }
 
     // ============================================================
     //  PERSISTENCE (last-run timestamps & always-skip whitelist)
@@ -151,16 +188,27 @@ object SystemMaintenanceToolsRepository {
     data class TempOtherFileEntry(
         val id: String,
         val name: String,
-        val group: String,
+        val groupKey: TempFileGroup,
         val path: String,
         val sizeBytes: Long,
         val ageDays: Int,
-        val statusBadge: String? = null,
+        val badgeType: TempFileBadge? = null,
         val isTextPreviewable: Boolean = false,
         val selected: Boolean = false
     ) {
         val sizeMb: Float get() = sizeBytes / (1024f * 1024f)
     }
+
+    data class TempScanProgress(
+        val phase: String,
+        val fraction: Float? = null
+    )
+
+    data class TempCleanProgress(
+        val completedCount: Int,
+        val total: Int,
+        val currentLabel: String
+    )
 
     data class TempScanResult(
         val appCaches: List<TempAppCacheEntry>,
@@ -211,6 +259,11 @@ object SystemMaintenanceToolsRepository {
                 compilerFilter == "unknown"
     }
 
+    data class ArtScanProgress(
+        val phase: String,
+        val fraction: Float? = null
+    )
+
     data class ArtScanResult(
         val packages: List<ArtPackageEntry>,
         val batteryPct: Int,
@@ -221,6 +274,7 @@ object SystemMaintenanceToolsRepository {
 
     data class ArtCompileProgress(
         val currentIndex: Int,
+        val completedCount: Int,
         val total: Int,
         val currentPackage: String,
         val currentAppName: String,
@@ -402,12 +456,30 @@ object SystemMaintenanceToolsRepository {
     //  PRECISION TEMP CLEANER
     // ============================================================
 
-    suspend fun scanTempTargets(context: Context): TempScanResult = withContext(Dispatchers.IO) {
+    suspend fun scanTempTargets(
+        context: Context,
+        english: Boolean = false,
+        onProgress: ((TempScanProgress) -> Unit)? = null
+    ): TempScanResult = withContext(Dispatchers.IO) {
         try {
             val appCtx = context.applicationContext
             val pm = appCtx.packageManager
             val whitelist = getWhitelistedApps(appCtx)
+
+            onProgress?.invoke(
+                TempScanProgress(
+                    tr(english, "Memeriksa profil pengguna…", "Checking user profiles…"),
+                    0.12f
+                )
+            )
             val userIds = readAndroidUserIds()
+
+            onProgress?.invoke(
+                TempScanProgress(
+                    tr(english, "Memeriksa aplikasi yang sedang aktif…", "Checking active apps…"),
+                    0.28f
+                )
+            )
             val activePackages = detectActivePackages(appCtx.packageName)
             val labelCache = mutableMapOf<String, String>()
             val installedPkgs = runCatching {
@@ -419,6 +491,12 @@ object SystemMaintenanceToolsRepository {
                 }
             }.getOrDefault(emptySet())
 
+            onProgress?.invoke(
+                TempScanProgress(
+                    tr(english, "Menghitung ukuran cache aplikasi…", "Measuring app cache sizes…"),
+                    0.50f
+                )
+            )
             val appBuckets = mutableMapOf<String, LongArray>() // [internal, external, webview, shader, files]
             val userIdListShell = userIds.joinToString(" ")
 
@@ -533,6 +611,13 @@ object SystemMaintenanceToolsRepository {
                 )
             }.sortedByDescending { it.cleanableBytes }
 
+            onProgress?.invoke(
+                TempScanProgress(
+                    tr(english, "Memindai berkas sisa & laporan…", "Scanning leftover files & reports…"),
+                    0.78f
+                )
+            )
+
             // Scan "Berkas lain" (strictly bounded allowlisted directories)
             val nowSec = System.currentTimeMillis() / 1000L
             val otherScanScript = """
@@ -551,50 +636,57 @@ object SystemMaintenanceToolsRepository {
                   td="/storage/emulated/${'$'}u/DCIM/.thumbnails"
                   if [ -d "${'$'}td" ] && [ ! -L "${'$'}td" ]; then
                     find -P "${'$'}td" -maxdepth 2 -type f 2>/dev/null | head -n 60 | while IFS= read -r f; do
-                      emit_file "Thumbnails" "${'$'}f"
+                      emit_file "thumbnails" "${'$'}f"
                     done
                   fi
                   dd="/storage/emulated/${'$'}u/Download"
                   if [ -d "${'$'}dd" ] && [ ! -L "${'$'}dd" ]; then
                     find -P "${'$'}dd" -maxdepth 2 -type f \( -name '*.apk' -o -name '*.APK' \) 2>/dev/null | head -n 40 | while IFS= read -r f; do
-                      emit_file "APK unduhan" "${'$'}f"
+                      emit_file "installers" "${'$'}f"
                     done
                   fi
                 done
                 if [ -d "/data/tombstones" ] && [ ! -L "/data/tombstones" ]; then
                   find -P "/data/tombstones" -maxdepth 1 -type f 2>/dev/null | head -n 40 | while IFS= read -r f; do
-                    emit_file "Tombstones" "${'$'}f"
+                    emit_file "crash_reports" "${'$'}f"
                   done
                 fi
                 if [ -d "/data/anr" ] && [ ! -L "/data/anr" ]; then
                   find -P "/data/anr" -maxdepth 1 -type f 2>/dev/null | head -n 40 | while IFS= read -r f; do
-                    emit_file "ANR" "${'$'}f"
+                    emit_file "hang_reports" "${'$'}f"
                   done
                 fi
                 for ld in "/storage/emulated/0/Debug" "/storage/emulated/0/Lynx" "/data/adb/modules/Lynx/logs" "/data/adb/lynx"; do
                   [ -d "${'$'}ld" ] && [ ! -L "${'$'}ld" ] || continue
                   if [ "${'$'}ld" = "/data/adb/lynx" ]; then
                     find -P "${'$'}ld" -maxdepth 1 -type f \( -name '*.log.old' -o -name '*.log.bak' -o -name '*.log.[0-9]*' -o -name '*.old' \) 2>/dev/null | head -n 30 | while IFS= read -r f; do
-                      emit_file "Logs Lynx" "${'$'}f"
+                      emit_file "lynx_logs" "${'$'}f"
                     done
                   elif [ "${'$'}ld" = "/storage/emulated/0/Debug" ]; then
                     find -P "${'$'}ld" -maxdepth 1 -type f \( -name 'dmesg_dump_*.txt' -o -name '*.log' -o -name '*.old' \) 2>/dev/null | head -n 30 | while IFS= read -r f; do
-                      emit_file "Logs Lynx" "${'$'}f"
+                      emit_file "lynx_logs" "${'$'}f"
                     done
                   else
                     find -P "${'$'}ld" -maxdepth 1 -type f \( -name '*.log' -o -name '*.old' -o -name '*.bak' \) 2>/dev/null | head -n 30 | while IFS= read -r f; do
-                      emit_file "Logs Lynx" "${'$'}f"
+                      emit_file "lynx_logs" "${'$'}f"
                     done
                   fi
                 done
                 if [ -d "/data/local/tmp" ] && [ ! -L "/data/local/tmp" ]; then
                   find -P "/data/local/tmp" -maxdepth 2 -type f 2>/dev/null | head -n 40 | while IFS= read -r f; do
-                    emit_file "/data/local/tmp" "${'$'}f"
+                    emit_file "system_temp" "${'$'}f"
                   done
                 fi
             """.trimIndent()
 
             val otherOut = Shell.cmd(otherScanScript).exec().out
+            onProgress?.invoke(
+                TempScanProgress(
+                    tr(english, "Menyusun hasil pemindaian…", "Organizing scan results…"),
+                    0.94f
+                )
+            )
+
             val otherFiles = otherOut.mapNotNull { line ->
                 val idx1 = line.indexOf('|')
                 if (idx1 < 0) return@mapNotNull null
@@ -604,7 +696,7 @@ object SystemMaintenanceToolsRepository {
                 val idx3 = if (idx2 >= 0) line.indexOf('|', idx2 + 1) else -1
                 val idx4 = if (idx3 >= 0) line.indexOf('|', idx3 + 1) else -1
                 if (idx2 < 0 || idx3 < 0 || idx4 < 0) return@mapNotNull null
-                val group = line.substring(idx1 + 1, idx2)
+                val groupKey = TempFileGroup.fromWireKey(line.substring(idx1 + 1, idx2)) ?: return@mapNotNull null
                 val sz = line.substring(idx2 + 1, idx3).toLongOrNull() ?: return@mapNotNull null
                 val mt = line.substring(idx3 + 1, idx4).toLongOrNull() ?: 0L
                 val path = line.substring(idx4 + 1)
@@ -612,42 +704,47 @@ object SystemMaintenanceToolsRepository {
                 val ageDays = if (mt > 0L && nowSec >= mt) ((nowSec - mt) / 86400L).toInt() else 0
                 val name = path.substringAfterLast('/')
 
-                var badge: String? = null
-                var defaultSelected = group != "/data/local/tmp" && ageDays >= 1
-                if (group == "APK unduhan") {
-                    val pkgInfo = runCatching {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(0))
+                var badge: TempFileBadge? = null
+                var defaultSelected = groupKey != TempFileGroup.SYSTEM_TEMP && ageDays >= 1
+                when (groupKey) {
+                    TempFileGroup.DOWNLOADED_INSTALLERS -> {
+                        val pkgInfo = runCatching {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(0))
+                            } else {
+                                @Suppress("DEPRECATION")
+                                pm.getPackageArchiveInfo(path, 0)
+                            }
+                        }.getOrNull()
+                        if (pkgInfo != null && pkgInfo.packageName in installedPkgs) {
+                            badge = TempFileBadge.INSTALLED
+                            defaultSelected = true
                         } else {
-                            @Suppress("DEPRECATION")
-                            pm.getPackageArchiveInfo(path, 0)
+                            defaultSelected = false
                         }
-                    }.getOrNull()
-                    if (pkgInfo != null && pkgInfo.packageName in installedPkgs) {
-                        badge = "Sudah terpasang"
-                        defaultSelected = true
-                    } else {
+                    }
+                    TempFileGroup.SYSTEM_TEMP -> {
+                        badge = TempFileBadge.CAUTION
                         defaultSelected = false
                     }
-                } else if (group == "/data/local/tmp") {
-                    badge = "Hati-hati"
-                    defaultSelected = false
-                } else if (group == "Thumbnails") {
-                    defaultSelected = true
+                    TempFileGroup.THUMBNAILS -> {
+                        defaultSelected = true
+                    }
+                    else -> Unit
                 }
 
                 TempOtherFileEntry(
                     id = path,
                     name = name,
-                    group = group,
+                    groupKey = groupKey,
                     path = path,
                     sizeBytes = sz,
                     ageDays = ageDays,
-                    statusBadge = badge,
+                    badgeType = badge,
                     isTextPreviewable = isTextPreviewablePath(path),
                     selected = defaultSelected
                 )
-            }.sortedWith(compareBy<TempOtherFileEntry> { it.group == "/data/local/tmp" }.thenByDescending { it.sizeBytes })
+            }.sortedWith(compareBy<TempOtherFileEntry> { it.groupKey == TempFileGroup.SYSTEM_TEMP }.thenByDescending { it.sizeBytes })
 
             TempScanResult(
                 appCaches = appCaches,
@@ -655,13 +752,13 @@ object SystemMaintenanceToolsRepository {
                 userIds = userIds,
                 scannedAtMs = System.currentTimeMillis()
             )
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             TempScanResult(
                 appCaches = emptyList(),
                 otherFiles = emptyList(),
                 userIds = listOf(0),
                 scannedAtMs = System.currentTimeMillis(),
-                error = e.message ?: "Gagal memindai berkas sementara."
+                error = tr(english, "Gagal memindai berkas sementara. Coba lagi.", "Couldn't scan temporary files. Please try again.")
             )
         }
     }
@@ -742,29 +839,57 @@ object SystemMaintenanceToolsRepository {
         )
     }
 
-    suspend fun previewTempFile(path: String, userIds: Collection<Int>, maxBytes: Int = 12288): String = withContext(Dispatchers.IO) {
+    suspend fun previewTempFile(
+        path: String,
+        userIds: Collection<Int>,
+        maxBytes: Int = 12288,
+        english: Boolean = false
+    ): String = withContext(Dispatchers.IO) {
         if (!isAllowedOtherFilePath(path, userIds)) {
-            return@withContext "[Lokasi berkas tidak diizinkan untuk pratinjau.]"
+            return@withContext tr(
+                english,
+                "Lokasi berkas ini tidak diizinkan untuk pratinjau.",
+                "This file location cannot be previewed."
+            )
         }
         if (!isTextPreviewablePath(path)) {
-            return@withContext "[Berkas biner — pratinjau teks tidak tersedia.]"
+            return@withContext tr(
+                english,
+                "Pratinjau teks tidak tersedia untuk jenis berkas ini.",
+                "Text preview isn't available for this file type."
+            )
         }
         val safeBytes = maxBytes.coerceIn(512, 32768)
         val qPath = ShellEscape.quote(path)
         val res = runCatching {
             Shell.cmd(
-                "if [ -f $qPath ] && [ ! -L $qPath ]; then head -c $safeBytes -- $qPath 2>/dev/null; else echo '[Berkas tidak ditemukan atau symlink]'; fi"
+                "if [ -f $qPath ] && [ ! -L $qPath ]; then head -c $safeBytes -- $qPath 2>/dev/null; else echo 'LYNX_PREVIEW_MISSING'; fi"
             ).exec()
         }.getOrNull()
-        val text = res?.out?.joinToString("\n")?.replace("\u0000", "").orEmpty()
-        text.ifBlank { "[Berkas kosong atau tidak dapat dibaca.]" }
+        val rawText = res?.out?.joinToString("\n")?.replace("\u0000", "").orEmpty()
+        if (rawText.trim() == "LYNX_PREVIEW_MISSING") {
+            return@withContext tr(
+                english,
+                "Berkas tidak ditemukan atau tidak aman untuk dibaca.",
+                "File not found or unavailable for preview."
+            )
+        }
+        rawText.ifBlank {
+            tr(
+                english,
+                "Berkas kosong atau tidak dapat dibaca.",
+                "File is empty or unreadable."
+            )
+        }
     }
 
     suspend fun cleanSelectedTargets(
         context: Context,
         apps: List<TempAppCacheEntry>,
         files: List<TempOtherFileEntry>,
-        knownUserIds: Collection<Int> = listOf(0)
+        knownUserIds: Collection<Int> = listOf(0),
+        english: Boolean = false,
+        onProgress: ((TempCleanProgress) -> Unit)? = null
     ): TempCleanResult = withContext(Dispatchers.IO) {
         val appCtx = context.applicationContext
         val whitelist = getWhitelistedApps(appCtx)
@@ -772,6 +897,8 @@ object SystemMaintenanceToolsRepository {
         val allowedUsers = (knownUserIds + readAndroidUserIds()).filter { it in 0..999 }.distinct()
 
         val dataBefore = runCatching { StatFs(Environment.getDataDirectory().path).availableBytes }.getOrDefault(-1L)
+        val totalItems = apps.size + files.size
+        var completedCount = 0
         var cleanedApps = 0
         var cleanedFiles = 0
         var skippedActive = 0
@@ -781,17 +908,25 @@ object SystemMaintenanceToolsRepository {
         val errors = mutableListOf<String>()
 
         for (entry in apps) {
+            onProgress?.invoke(TempCleanProgress(completedCount, totalItems, entry.appName))
+
             if (!ShellEscape.isSafePackageName(entry.packageName) || entry.userId !in 0..999) {
                 skippedProtected++
+                completedCount++
+                onProgress?.invoke(TempCleanProgress(completedCount, totalItems, entry.appName))
                 continue
             }
             val key = appWhitelistKey(entry.packageName, entry.userId)
             if (key in whitelist) {
                 skippedWl++
+                completedCount++
+                onProgress?.invoke(TempCleanProgress(completedCount, totalItems, entry.appName))
                 continue
             }
             if (entry.packageName in activePackages) {
                 skippedActive++
+                completedCount++
+                onProgress?.invoke(TempCleanProgress(completedCount, totalItems, entry.appName))
                 continue
             }
 
@@ -837,13 +972,20 @@ object SystemMaintenanceToolsRepository {
                     reportedBytes += freed
                 }
             } else {
-                errors.add("${entry.appName}: gagal membersihkan cache.")
+                errors.add(tr(english, "${entry.appName}: cache gagal dibersihkan.", "${entry.appName}: cache couldn't be cleared."))
             }
+
+            completedCount++
+            onProgress?.invoke(TempCleanProgress(completedCount, totalItems, entry.appName))
         }
 
         for (file in files) {
+            onProgress?.invoke(TempCleanProgress(completedCount, totalItems, file.name))
+
             if (!isAllowedOtherFilePath(file.path, allowedUsers)) {
                 skippedProtected++
+                completedCount++
+                onProgress?.invoke(TempCleanProgress(completedCount, totalItems, file.name))
                 continue
             }
             val qPath = ShellEscape.quote(file.path)
@@ -884,8 +1026,11 @@ object SystemMaintenanceToolsRepository {
             } else if (res?.out?.any { it.startsWith("SKIP|") } == true) {
                 skippedProtected++
             } else {
-                errors.add("${file.name}: gagal dihapus.")
+                errors.add(tr(english, "${file.name}: gagal dihapus.", "${file.name}: couldn't be deleted."))
             }
+
+            completedCount++
+            onProgress?.invoke(TempCleanProgress(completedCount, totalItems, file.name))
         }
 
         val dataAfter = runCatching { StatFs(Environment.getDataDirectory().path).availableBytes }.getOrDefault(-1L)
@@ -904,7 +1049,7 @@ object SystemMaintenanceToolsRepository {
     }
 
     // ============================================================
-    //  PER-APK ART COMPILER MANAGER
+    //  PER-APP ART COMPILER MANAGER
     // ============================================================
 
     private fun readBatteryPct(context: Context): Int {
@@ -972,13 +1117,11 @@ object SystemMaintenanceToolsRepository {
             if (idx <= 0) continue
             val sz = line.substring(0, idx).toLongOrNull() ?: continue
             val path = line.substring(idx + 1)
-            // Group by base app dir (before /oat/)
             val baseDir = path.substringBefore("/oat/", "")
             if (baseDir.isNotEmpty()) {
                 sizes[baseDir] = (sizes[baseDir] ?: 0L) + sz
             }
         }
-        // Include dalvik-cache artifacts keyed by exact path for system APKs
         val dcOut = runCatching {
             Shell.cmd(
                 "find -P /data/dalvik-cache -maxdepth 2 -type f -exec stat -c '%s|%n' {} + 2>/dev/null"
@@ -1006,10 +1149,21 @@ object SystemMaintenanceToolsRepository {
         return Build.SUPPORTED_ABIS.firstOrNull().orEmpty().ifBlank { "arm64-v8a" }
     }
 
-    suspend fun scanArtPackages(context: Context): ArtScanResult = withContext(Dispatchers.IO) {
+    suspend fun scanArtPackages(
+        context: Context,
+        english: Boolean = false,
+        onProgress: ((ArtScanProgress) -> Unit)? = null
+    ): ArtScanResult = withContext(Dispatchers.IO) {
         try {
             val appCtx = context.applicationContext
             val pm = appCtx.packageManager
+
+            onProgress?.invoke(
+                ArtScanProgress(
+                    tr(english, "Membaca daftar aplikasi terpasang…", "Reading installed apps…"),
+                    0.15f
+                )
+            )
             val installed = runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0))
@@ -1019,12 +1173,31 @@ object SystemMaintenanceToolsRepository {
                 }
             }.getOrDefault(emptyList())
 
+            onProgress?.invoke(
+                ArtScanProgress(
+                    tr(english, "Membaca status optimasi aplikasi…", "Reading app optimization status…"),
+                    0.42f
+                )
+            )
             val dexoptLines = runCatching {
                 Shell.cmd("dumpsys package dexopt 2>/dev/null").exec().out
             }.getOrDefault(emptyList())
             val dexoptMap = parseDexoptDump(dexoptLines)
+
+            onProgress?.invoke(
+                ArtScanProgress(
+                    tr(english, "Menghitung ukuran berkas optimasi…", "Measuring optimization file sizes…"),
+                    0.70f
+                )
+            )
             val odexSizes = collectOdexSizesByBaseDir()
 
+            onProgress?.invoke(
+                ArtScanProgress(
+                    tr(english, "Menyusun daftar aplikasi…", "Building app list…"),
+                    0.92f
+                )
+            )
             val entries = installed.mapNotNull { pi ->
                 val pkg = pi.packageName ?: return@mapNotNull null
                 if (!ShellEscape.isSafePackageName(pkg)) return@mapNotNull null
@@ -1075,13 +1248,13 @@ object SystemMaintenanceToolsRepository {
                 dataFreeGb = freeGb,
                 dataTotalGb = totalGb
             )
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             ArtScanResult(
                 packages = emptyList(),
                 batteryPct = readBatteryPct(context.applicationContext),
                 dataFreeGb = -1f,
                 dataTotalGb = -1f,
-                error = e.message ?: "Gagal memindai status kompilasi ART."
+                error = tr(english, "Gagal memindai status optimasi aplikasi. Coba lagi.", "Couldn't scan app optimization status. Please try again.")
             )
         }
     }
@@ -1113,7 +1286,8 @@ object SystemMaintenanceToolsRepository {
         packages: List<ArtPackageEntry>,
         profile: String,
         onProgress: (ArtCompileProgress) -> Unit,
-        isCancelled: () -> Boolean
+        isCancelled: () -> Boolean,
+        english: Boolean = false
     ): ArtCompileSummary = withContext(Dispatchers.IO) {
         if (profile !in ALLOWED_ART_PROFILE_SET) {
             return@withContext ArtCompileSummary(
@@ -1121,7 +1295,7 @@ object SystemMaintenanceToolsRepository {
                 succeeded = 0,
                 failed = packages.size,
                 cancelled = false,
-                errors = listOf("Profil ART tidak valid: $profile"),
+                errors = listOf(tr(english, "Mode optimasi tidak valid.", "Invalid optimization mode.")),
                 profile = profile
             )
         }
@@ -1139,13 +1313,26 @@ object SystemMaintenanceToolsRepository {
             }
             if (!ShellEscape.isSafePackageName(entry.packageName)) {
                 failed++
-                errors.add("${entry.packageName}: nama paket tidak valid.")
+                errors.add(tr(english, "${entry.appName}: paket tidak valid.", "${entry.appName}: invalid package."))
+                onProgress(
+                    ArtCompileProgress(
+                        currentIndex = index + 1,
+                        completedCount = index + 1,
+                        total = total,
+                        currentPackage = entry.packageName,
+                        currentAppName = entry.appName,
+                        succeeded = succeeded,
+                        failed = failed
+                    )
+                )
                 continue
             }
 
+            // Emit completedCount = index BEFORE running the command so 1/1 starts indeterminate, not 100%.
             onProgress(
                 ArtCompileProgress(
                     currentIndex = index + 1,
+                    completedCount = index,
                     total = total,
                     currentPackage = entry.packageName,
                     currentAppName = entry.appName,
@@ -1175,8 +1362,20 @@ object SystemMaintenanceToolsRepository {
                 succeeded++
             } else {
                 failed++
-                errors.add("${entry.appName}: ${outText.take(120).ifBlank { "Gagal dikompilasi." }}")
+                errors.add(tr(english, "${entry.appName}: optimasi gagal.", "${entry.appName}: optimization failed."))
             }
+
+            onProgress(
+                ArtCompileProgress(
+                    currentIndex = index + 1,
+                    completedCount = index + 1,
+                    total = total,
+                    currentPackage = entry.packageName,
+                    currentAppName = entry.appName,
+                    succeeded = succeeded,
+                    failed = failed
+                )
+            )
         }
 
         ArtCompileSummary(

@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -232,7 +233,7 @@ fun ToolsTabContent(
                     } else if (crashCount > 0) {
                         item(key = "banner_crash") {
                             ToolsContextBanner(
-                                title = stringResource(R.string.tools_hub_crash_title, crashCount),
+                                title = pluralStringResource(R.plurals.tools_hub_pl_crash_title, crashCount, crashCount),
                                 subtitle = stringResource(R.string.tools_hub_crash_sub),
                                 cta = stringResource(R.string.tools_hub_cta_review),
                                 containerColor = sem.warn.copy(alpha = if (isDark) 0.14f else 0.12f),
@@ -285,7 +286,7 @@ fun ToolsTabContent(
                                 trailingText = if (isFrameRec) {
                                     stringResource(R.string.tools_hub_val_recording)
                                 } else {
-                                    stringResource(R.string.tools_hub_val_sessions, totalBenchSessions)
+                                    pluralStringResource(R.plurals.tools_hub_pl_sessions, totalBenchSessions, totalBenchSessions)
                                 },
                                 trailingColor = if (isFrameRec) cs.error else cs.onSurfaceVariant,
                                 isTonal = isTonalIcons,
@@ -297,17 +298,28 @@ fun ToolsTabContent(
 
                     // Group 2: Sistem & pemeliharaan
                     item(key = "grp_system") {
+                        val diag = uiState.diagnosticHubState
+                        val isDiagLoading = diag.kernelPanic.isLoading || diag.androidCrashes.isLoading
+                        val hasDiagData = diag.kernelPanic.bootReason.isNotBlank() ||
+                            diag.kernelPanic.logSource.isNotBlank() ||
+                            diag.androidCrashes.incidents.isNotEmpty() ||
+                            diag.lynxDaemon.logs.isNotEmpty()
                         val logVal = when {
-                            isPanic -> "Panic"
-                            crashCount > 0 -> stringResource(R.string.tools_hub_val_crashes, crashCount)
-                            else -> "Normal"
+                            isDiagLoading -> stringResource(R.string.tools_hub_val_scanning)
+                            isPanic -> stringResource(R.string.tools_hub_val_panic)
+                            crashCount > 0 -> pluralStringResource(R.plurals.tools_hub_pl_crashes, crashCount, crashCount)
+                            hasDiagData -> stringResource(R.string.tools_hub_val_normal)
+                            else -> stringResource(R.string.tools_hub_val_unscanned)
                         }
                         val logValColor = when {
+                            isDiagLoading -> cs.onSurfaceVariant
                             isPanic -> cs.error
                             crashCount > 0 -> sem.warn
-                            else -> sem.safe
+                            hasDiagData -> sem.safe
+                            else -> cs.onSurfaceVariant
                         }
                         val logTone = when {
+                            isDiagLoading -> ToolsIconTone.NORMAL
                             isPanic -> ToolsIconTone.ERR
                             crashCount > 0 -> ToolsIconTone.WARN
                             else -> ToolsIconTone.NORMAL
@@ -319,7 +331,7 @@ fun ToolsTabContent(
                                 subtitle = stringResource(R.string.tools_hub_flasher_sub),
                                 icon = Icons.Rounded.InstallMobile,
                                 trailingText = if (uiState.backups.isNotEmpty()) {
-                                    stringResource(R.string.tools_hub_val_backups, uiState.backups.size)
+                                    pluralStringResource(R.plurals.tools_hub_pl_backups, uiState.backups.size, uiState.backups.size)
                                 } else {
                                     stringResource(R.string.tools_hub_val_empty)
                                 },
@@ -365,9 +377,8 @@ fun ToolsTabContent(
                                 title = stringResource(R.string.tools_hub_codec_title),
                                 subtitle = stringResource(R.string.tools_hub_codec_sub),
                                 icon = Icons.Rounded.Movie,
-                                trailingText = "VPU",
+                                trailingText = stringResource(R.string.tools_hub_val_hw),
                                 trailingColor = cs.onSurfaceVariant,
-                                trailingMono = true,
                                 isTonal = isTonalIcons,
                                 tone = ToolsIconTone.NORMAL,
                                 onClick = { onSelectedCategoryChange(ToolsCategory.MEDIA_CODEC.id) }
@@ -417,65 +428,11 @@ fun ToolsTabContent(
                 onBack = { onSelectedCategoryChange(null) }
             )
         } else {
-            // Existing subscreens kept untouched per user scope instruction
-            val cat = ToolsCategory.fromId(currentCategory) ?: ToolsCategory.BENCHMARK
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-            ) {
-                LynxSubscreenTopBar(
-                    title = cat.title,
-                    subtitle = cat.subtitle,
-                    onBack = { onSelectedCategoryChange(null) },
-                    backContentDescription = "Kembali ke Pusat Alat",
-                    categoryIcon = cat.icon,
-                    categoryAccent = cs.primary
-                )
-
-                val categoryListState = rememberLazyListState()
-                LazyColumn(
-                    state = categoryListState,
-                    flingBehavior = toolsSubscreenFling,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    item(key = "sub_top_spacer") {
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    when (cat) {
-                        ToolsCategory.BENCHMARK -> {
-                            item(key = "benchmark_lab_subscreen") {
-                                BenchmarkLabSubscreen(
-                                    uiState = uiState,
-                                    viewModel = viewModel,
-                                    onOpenOverlay = {
-                                        try {
-                                            val intent = Intent(context, LynxFloatingHudService::class.java)
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                                context.startForegroundService(intent)
-                                            } else {
-                                                context.startService(intent)
-                                            }
-                                        } catch (_: Exception) {}
-                                    }
-                                )
-                            }
-                        }
-                        ToolsCategory.FLASHER -> {
-                            item(key = "flasher_subscreen") {
-                                FlasherSubscreen(
-                                    uiState = uiState,
-                                    viewModel = viewModel
-                                )
-                            }
-                        }
-                        else -> Unit
-                    }
-                    item(key = "sub_bottom_spacer") {
-                        Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
-                    }
-                }
-            }
+            FlasherSubscreen(
+                uiState = uiState,
+                viewModel = viewModel,
+                onBack = { onSelectedCategoryChange(null) }
+            )
         }
     }
 }

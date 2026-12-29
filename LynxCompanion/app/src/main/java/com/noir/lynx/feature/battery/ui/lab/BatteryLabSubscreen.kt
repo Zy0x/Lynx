@@ -2,6 +2,7 @@ package com.noir.lynx.feature.battery.ui.lab
 
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -54,11 +55,11 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -79,6 +80,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -98,6 +100,10 @@ import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.data.WakelockItem
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
+import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
+import com.noir.lynx.designsystem.controls.LynxLivePulseDot
+import com.noir.lynx.designsystem.controls.LynxSkeletonList
+import com.noir.lynx.designsystem.controls.LynxSmoothProgressBar
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
 import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
@@ -118,7 +124,9 @@ import com.noir.lynx.ui.LynxViewModel
 import com.noir.lynx.ui.refreshWakelocks
 import com.noir.lynx.ui.toggleAggressiveDoze
 import com.noir.lynx.ui.toggleWakelockBlocked
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -135,7 +143,7 @@ private fun describeWakelock(name: String, en: Boolean): WlHumanInfo {
     return when {
         low.contains("qcom_rx") || (low.contains("rx") && low.contains("wake")) -> WlHumanInfo(
             if (en) "Mobile & network data" else "Penerimaan data / jaringan",
-            if (en) "Briefly wakes the phone for incoming data packets (chat, email, alerts)." else "Membangunkan HP sebentar saat ada paket data masuk (chat, email, notifikasi).",
+            if (en) "Briefly wakes the phone for incoming data packets (chat, email, alerts)." else "Membangunkan ponsel sebentar saat ada paket data masuk (chat, email, notifikasi).",
             if (en) "Incoming messages may arrive delayed while the screen stays off." else "Notifikasi pesan bisa masuk terlambat saat layar lama mati.",
             true
         )
@@ -147,13 +155,13 @@ private fun describeWakelock(name: String, en: Boolean): WlHumanInfo {
         )
         low.contains("powermanagerservice") -> WlHumanInfo(
             if (en) "Android power manager" else "Manajemen daya Android",
-            if (en) "Core Android wakelock coordinating active apps and services." else "Wakelock utama Android yang mengatur banyak aplikasi sekaligus.",
-            if (en) "Best left normal so core services remain stable." else "Sebaiknya dibiarkan normal agar layanan inti tidak terganggu.",
+            if (en) "Core Android power manager coordinating active apps and services." else "Pengatur daya inti Android yang mengoordinasikan banyak aplikasi sekaligus.",
+            if (en) "Best left normal so core services remain stable." else "Sebaiknya dibiarkan normal agar layanan inti tetap stabil.",
             true
         )
         low.contains("wlan") || low.contains("wifi") -> WlHumanInfo(
             if (en) "Wi-Fi wake-on-packet" else "Bangun lewat Wi-Fi",
-            if (en) "Listens for incoming Wi-Fi events (calls, chat, sync) during sleep." else "Menerima sinyal Wi-Fi (panggilan, chat, sync) saat HP tidur.",
+            if (en) "Listens for incoming Wi-Fi events (calls, chat, sync) during sleep." else "Menerima sinyal Wi-Fi (panggilan, chat, sinkronisasi) saat ponsel tidur.",
             if (en) "Wi-Fi alerts or calls may be delayed while the screen is off." else "Notifikasi atau panggilan Wi-Fi bisa tertunda saat layar mati.",
             true
         )
@@ -171,7 +179,7 @@ private fun describeWakelock(name: String, en: Boolean): WlHumanInfo {
         )
         else -> WlHumanInfo(
             name,
-            if (en) "Briefly keeps the phone awake in the background." else "Menahan HP tetap terjaga sejenak di latar belakang.",
+            if (en) "Briefly keeps the phone awake in the background." else "Menahan perangkat tetap terjaga sejenak di latar belakang.",
             if (en) "If notifications or sync act up, switch back to Normal." else "Bila muncul kendala notifikasi atau koneksi, kembalikan ke Normal.",
             low.contains("rx") || low.contains("timer") || low.contains("modem") || low.contains("ril")
         )
@@ -187,7 +195,8 @@ private fun fmtMsHuman(ms: Long, en: Boolean): String {
     return if (en) "${m}m${if (s > 0) " ${s}s" else ""}" else "$m mnt${if (s > 0) " $s dtk" else ""}"
 }
 
-private fun fmtMah(v: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("id-ID")).format(v)
+private fun fmtMah(v: Int, en: Boolean): String =
+    NumberFormat.getIntegerInstance(if (en) Locale.US else Locale.forLanguageTag("id-ID")).format(v)
 
 private sealed interface BatSheet {
     data object Guide : BatSheet
@@ -225,6 +234,7 @@ fun BatteryLabSubscreen(
 
     val sessionState by BatteryLabSessionManager.sessionState.collectAsState()
     val savedSessions by BatteryLabSessionManager.savedSessions.collectAsState()
+    val sessionsLoaded by BatteryLabSessionManager.sessionsLoaded.collectAsState()
     val details = uiState.batteryDetails
     val health = uiState.batteryHealthStats
     val chgCfg: ChargingConfig = uiState.state.charging
@@ -242,7 +252,15 @@ fun BatteryLabSubscreen(
     var displayElapsedSec by remember { mutableStateOf(sessionState.elapsedSeconds) }
 
     LaunchedEffect(Unit) {
-        BatteryLabSessionManager.loadSessions(context)
+        withContext(Dispatchers.IO) {
+            BatteryLabSessionManager.loadSessions(context)
+        }
+    }
+
+    LaunchedEffect(activeTab) {
+        if (activeTab == 1 && !uiState.wakelocksLoaded && !uiState.isLoadingWakelocks) {
+            viewModel.refreshWakelocks()
+        }
     }
 
     LaunchedEffect(sessionState.isRunning, sessionState.startTimestampMs, sessionState.elapsedSeconds) {
@@ -268,12 +286,12 @@ fun BatteryLabSubscreen(
 
     val statusLine = when {
         isLoading -> L("Membaca sensor baterai...", "Reading battery sensors...")
-        tempHigh -> L("Suhu cukup tinggi — hindari main game atau lepas casing tebal.", "Temp is high — pause gaming or remove thick cases.")
-        isCharging -> L("Pengisian normal, suhu aman.", "Charging normally, temp is safe.")
-        else -> L("Baterai sedang dipakai. Colokkan charger untuk menguji kecepatan.", "On battery power. Plug in a charger to test speed.")
+        tempHigh -> L("Suhu cukup tinggi — jeda bermain game atau lepas casing tebal.", "Temp is high — pause gaming or remove thick cases.")
+        isCharging -> L("Pengisian normal, suhu sejuk.", "Charging normally, temp is safe.")
+        else -> L("Baterai sedang dipakai. Sambungkan pengisi daya untuk menguji kecepatan.", "On battery power. Connect a charger to test speed.")
     }
 
-    val activeStageTitle = BatteryLabSessionManager.resolveStageName(curLevel, curMa, details?.isPlugged == true)
+    val activeStageTitle = BatteryLabSessionManager.resolveStageName(curLevel, curMa, details?.isPlugged == true, en)
     val limitSummary = run {
         val mode = when {
             chgCfg.bypassEnabled -> L("Mode bypass", "Bypass mode")
@@ -387,12 +405,6 @@ fun BatteryLabSubscreen(
             if (activeTab == 0) {
                 // ── TAB 0: PENGISIAN ────────────────────────────────────────
                 item(key = "charging_hero") {
-                    val pulseAlpha = if (sessionState.isRunning) {
-                        rememberInfiniteTransition(label = "bat_rec_pulse").animateFloat(
-                            1f, 0.35f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "bat_rec_a"
-                        ).value
-                    } else 1f
-
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest,
@@ -424,15 +436,16 @@ fun BatteryLabSubscreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Box(
-                                            Modifier
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    (if (sessionState.isRunning) sem.safe else cs.onSurfaceVariant.copy(alpha = 0.45f))
-                                                        .copy(alpha = pulseAlpha)
-                                                )
-                                        )
+                                        if (sessionState.isRunning) {
+                                            LynxLivePulseDot(color = sem.safe, size = 7.dp)
+                                        } else {
+                                            Box(
+                                                Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(cs.onSurfaceVariant.copy(alpha = 0.45f))
+                                            )
+                                        }
                                         Text(
                                             text = when {
                                                 sessionState.isRunning -> L("Sedang merekam...", "Recording...")
@@ -515,70 +528,79 @@ fun BatteryLabSubscreen(
                                 color = settingsControlTrackColor(),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 12.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = L("Durasi rekaman", "Recording time"),
-                                        color = cs.onSurfaceVariant,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    LynxIndeterminateStrip(
+                                        visible = sessionState.isRunning,
+                                        color = sem.safe,
+                                        height = 2.5.dp
                                     )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = if (isLoading) "--:--" else BatteryLabSessionManager.formatDuration(displayElapsedSec),
-                                        color = if (sessionState.isRunning) sem.safe else cs.onSurface,
-                                        fontSize = 31.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontFamily = FontFamily.Monospace,
-                                        letterSpacing = 1.6.sp
-                                    )
-                                    if (!isLoading && (sessionState.elapsedSeconds > 0 || sessionState.isRunning)) {
-                                        val delta = sessionState.currentLevel - sessionState.startLevel
-                                        Spacer(Modifier.height(6.dp))
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
-                                        ) {
-                                            Text(
-                                                text = "${sessionState.startLevel}% → ${sessionState.currentLevel}% (${if (delta >= 0) "+$delta" else "$delta"}%)",
-                                                color = cs.primary,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontFamily = FontFamily.Monospace,
-                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                            )
-                                        }
-                                    }
-                                    if (sessionState.isRunning) {
-                                        Spacer(Modifier.height(8.dp))
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            StatusPill(
-                                                text = L("Tetap aktif saat layar mati", "Active with screen off"),
-                                                fg = sem.safe,
-                                                bg = sem.safe.copy(alpha = 0.14f)
-                                            )
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = L("Durasi rekaman", "Recording time"),
+                                            color = cs.onSurfaceVariant,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = if (isLoading) "--:--" else BatteryLabSessionManager.formatDuration(displayElapsedSec),
+                                            color = if (sessionState.isRunning) sem.safe else cs.onSurface,
+                                            fontSize = 31.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFamily = FontFamily.Monospace,
+                                            letterSpacing = 1.6.sp
+                                        )
+                                        if (!isLoading && (sessionState.elapsedSeconds > 0 || sessionState.isRunning)) {
+                                            val delta = sessionState.currentLevel - sessionState.startLevel
+                                            Spacer(Modifier.height(6.dp))
                                             Surface(
-                                                onClick = {
-                                                    activeSheet = BatSheet.Events(
-                                                        sessionState.liveEvents,
-                                                        L("Sesi sedang berjalan", "Active session")
-                                                    )
-                                                },
                                                 shape = CircleShape,
                                                 color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
                                             ) {
                                                 Text(
-                                                    text = "${sessionState.liveEvents.size} ${L("event tercatat ›", "events logged ›")}",
+                                                    text = "${sessionState.startLevel}% → ${sessionState.currentLevel}% (${if (delta >= 0) "+$delta" else "$delta"}%)",
                                                     color = cs.primary,
-                                                    fontSize = 10.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                                 )
+                                            }
+                                        }
+                                        if (sessionState.isRunning) {
+                                            Spacer(Modifier.height(8.dp))
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                StatusPill(
+                                                    text = L("Tetap aktif saat layar mati", "Active with screen off"),
+                                                    fg = sem.safe,
+                                                    bg = sem.safe.copy(alpha = 0.14f)
+                                                )
+                                                Surface(
+                                                    onClick = {
+                                                        activeSheet = BatSheet.Events(
+                                                            sessionState.liveEvents,
+                                                            L("Sesi sedang berjalan", "Active session")
+                                                        )
+                                                    },
+                                                    shape = CircleShape,
+                                                    color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
+                                                ) {
+                                                    val evCnt = sessionState.liveEvents.size
+                                                    Text(
+                                                        text = if (en) "$evCnt ${if (evCnt == 1) "event" else "events"} logged ›"
+                                                        else "$evCnt kejadian tercatat ›",
+                                                        color = cs.primary,
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -601,9 +623,9 @@ fun BatteryLabSubscreen(
                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
                                         listOf(
-                                            "live" to L("Arus live", "Live current"),
-                                            "watt" to L("Daya / mnt", "Power / min"),
-                                            "temp" to L("Suhu / mnt", "Temp / min")
+                                            "live" to L("Arus", "Current"),
+                                            "watt" to L("Daya", "Power"),
+                                            "temp" to L("Suhu", "Temp")
                                         ).forEach { (id, lbl) ->
                                             val sel = chartMode == id
                                             Box(
@@ -688,7 +710,7 @@ fun BatteryLabSubscreen(
                                 TappableMetricTile(
                                     title = L("Tegangan", "Voltage"),
                                     value = if (isLoading) "—" else String.format(Locale.US, "%.2f V", curVolt / 1000f),
-                                    sub = L("Normal (3.6–4.4 V)", "Normal (3.6–4.4 V)"),
+                                    sub = if (isLoading) "—" else L("Normal (3.6–4.4 V)", "Normal (3.6–4.4 V)"),
                                     valueColor = cs.onSurface,
                                     onClick = { activeSheet = BatSheet.Metric("volt") },
                                     modifier = Modifier.weight(1f)
@@ -800,7 +822,7 @@ fun BatteryLabSubscreen(
                         )
                         SettingsInsetDivider()
                         SettingsNavRow(
-                            title = L("Milestone sesi aktif", "Active session milestones"),
+                            title = L("Capaian persen sesi aktif", "Active session milestones"),
                             subtitle = L("Catatan waktu per kenaikan persen", "Timestamps per percentage mark"),
                             icon = Icons.Rounded.History,
                             trailingText = "${sessionState.milestones.size}",
@@ -827,6 +849,7 @@ fun BatteryLabSubscreen(
                 val wlInfo = uiState.wakelockBlockerInfo
                 val topWl = uiState.topWakelocks
                 val blockedCount = wlInfo.blockedWakelocks.size
+                val wlBusy = uiState.isLoadingWakelocks || !uiState.wakelocksLoaded
 
                 item(key = "health_card") {
                     Surface(
@@ -844,25 +867,31 @@ fun BatteryLabSubscreen(
                                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
                                     Text(L("Kesehatan baterai", "Battery health"), color = cs.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     Text(
-                                        text = if (partial) L("HP ini tidak menampilkan kapasitas penuh baterai", "This phone doesn't expose full battery capacity")
-                                        else L("Level baterai saat ini $curLevel%", "Current battery level $curLevel%"),
+                                        text = when {
+                                            isLoading -> L("Membaca data baterai…", "Reading battery data…")
+                                            partial -> L("Perangkat ini tidak menampilkan kapasitas penuh baterai", "This device doesn't expose full battery capacity")
+                                            else -> L("Level baterai saat ini $curLevel%", "Current battery level $curLevel%")
+                                        },
                                         color = cs.onSurfaceVariant,
                                         fontSize = 11.8.sp
                                     )
                                 }
                                 StatusPill(
                                     text = when {
+                                        isLoading -> L("Membaca…", "Reading…")
                                         partial -> L("Terbatas", "Limited")
                                         healthPct >= 85 -> L("Sangat baik", "Great")
                                         healthPct >= 75 -> L("Wajar", "Fair")
                                         else -> L("Perlu cek", "Check")
                                     },
                                     fg = when {
+                                        isLoading -> cs.onSurfaceVariant
                                         partial -> cs.onPrimaryContainer
                                         healthPct >= 85 -> sem.safe
                                         else -> sem.warn
                                     },
                                     bg = when {
+                                        isLoading -> settingsControlTrackColor()
                                         partial -> cs.primaryContainer
                                         healthPct >= 85 -> sem.safe.copy(alpha = 0.14f)
                                         else -> sem.warn.copy(alpha = 0.14f)
@@ -872,16 +901,28 @@ fun BatteryLabSubscreen(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 StaticMetricTile(
                                     title = L("Kapasitas awal", "Original capacity"),
-                                    value = if (hasDesign) "${fmtMah(health.designedCapacityMah)} mAh" else stringResource(R.string.bat_lab_unavailable),
-                                    sub = L("Standar pabrik", "Factory rating"),
-                                    valueColor = cs.onSurface,
+                                    value = when {
+                                        isLoading -> "—"
+                                        hasDesign -> "${fmtMah(health.designedCapacityMah, en)} mAh"
+                                        else -> L("Tidak tersedia", "Unavailable")
+                                    },
+                                    sub = if (isLoading) L("Membaca…", "Reading…") else L("Standar pabrik", "Factory rating"),
+                                    valueColor = if (isLoading || !hasDesign) cs.onSurfaceVariant else cs.onSurface,
                                     modifier = Modifier.weight(1f)
                                 )
                                 StaticMetricTile(
                                     title = L("Kapasitas sekarang", "Current capacity"),
-                                    value = if (hasActual) "${fmtMah(health.actualCapacityMah)} mAh" else stringResource(R.string.bat_lab_unavailable),
-                                    sub = if (hasActual) L("Terbaca sistem", "System reading") else L("Data dibatasi HP", "Restricted by phone"),
-                                    valueColor = if (hasActual) sem.safe else cs.onSurfaceVariant,
+                                    value = when {
+                                        isLoading -> "—"
+                                        hasActual -> "${fmtMah(health.actualCapacityMah, en)} mAh"
+                                        else -> L("Tidak tersedia", "Unavailable")
+                                    },
+                                    sub = when {
+                                        isLoading -> L("Membaca…", "Reading…")
+                                        hasActual -> L("Terbaca sistem", "System reading")
+                                        else -> L("Dibatasi perangkat", "Restricted by device")
+                                    },
+                                    valueColor = if (!isLoading && hasActual) sem.safe else cs.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -889,21 +930,33 @@ fun BatteryLabSubscreen(
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(L("Perkiraan sisa kapasitas", "Estimated capacity left"), color = cs.onSurfaceVariant, fontSize = 11.8.sp)
                                     Text(
-                                        if (partial) "N/A" else "$healthPct%",
-                                        color = if (partial) cs.onSurfaceVariant else sem.safe,
+                                        when {
+                                            isLoading || partial -> "—"
+                                            else -> "$healthPct%"
+                                        },
+                                        color = if (isLoading || partial) cs.onSurfaceVariant else sem.safe,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace
                                     )
                                 }
-                                LinearProgressIndicator(
-                                    progress = { if (partial) 0f else (healthPct / 100f).coerceIn(0f, 1f) },
-                                    color = if (partial) cs.outlineVariant else if (healthPct >= 80) sem.safe else sem.warn,
-                                    trackColor = settingsControlTrackColor(),
-                                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
-                                )
+                                if (isLoading) {
+                                    LynxIndeterminateStrip(
+                                        visible = true,
+                                        color = cs.primary,
+                                        height = 6.dp,
+                                        modifier = Modifier.clip(CircleShape)
+                                    )
+                                } else {
+                                    LynxSmoothProgressBar(
+                                        progress = if (partial) 0f else (healthPct / 100f).coerceIn(0f, 1f),
+                                        color = if (partial) cs.outlineVariant else if (healthPct >= 80) sem.safe else sem.warn,
+                                        trackColor = settingsControlTrackColor(),
+                                        height = 7.dp
+                                    )
+                                }
                             }
-                            if (partial) {
+                            if (!isLoading && partial) {
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = settingsControlTrackColor(),
@@ -968,25 +1021,40 @@ fun BatteryLabSubscreen(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = L("Penyebab HP terbangun", "What woke the phone"),
+                                    text = L("Penyebab perangkat terbangun", "What woke the device"),
                                     color = cs.onSurface,
                                     fontSize = 13.8.sp,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = L("${topWl.size} terdeteksi · Ketuk item untuk lihat fungsi & opsi batasi", "${topWl.size} detected · Tap any item to inspect or limit"),
+                                    text = if (wlBusy) {
+                                        L("Memindai penyebab perangkat terbangun…", "Scanning wake triggers…")
+                                    } else {
+                                        L("${topWl.size} terdeteksi · Ketuk item untuk lihat fungsi & opsi batasi", "${topWl.size} detected · Tap any item to inspect or limit")
+                                    },
                                     color = cs.onSurfaceVariant,
                                     fontSize = 11.5.sp
                                 )
                             }
                             StatusPill(
                                 text = when {
+                                    wlBusy -> L("Memindai", "Scanning")
                                     blockedCount > 0 -> L("$blockedCount dibatasi", "$blockedCount limited")
                                     topWl.isEmpty() -> L("Bersih", "Clean")
                                     else -> L("${topWl.size} aktif", "${topWl.size} active")
                                 },
-                                fg = if (blockedCount > 0) sem.warn else if (topWl.isEmpty()) sem.safe else cs.onSurfaceVariant,
-                                bg = if (blockedCount > 0) sem.warn.copy(alpha = 0.14f) else if (topWl.isEmpty()) sem.safe.copy(alpha = 0.14f) else settingsControlTrackColor()
+                                fg = when {
+                                    wlBusy -> cs.primary
+                                    blockedCount > 0 -> sem.warn
+                                    topWl.isEmpty() -> sem.safe
+                                    else -> cs.onSurfaceVariant
+                                },
+                                bg = when {
+                                    wlBusy -> cs.primary.copy(alpha = 0.14f)
+                                    blockedCount > 0 -> sem.warn.copy(alpha = 0.14f)
+                                    topWl.isEmpty() -> sem.safe.copy(alpha = 0.14f)
+                                    else -> settingsControlTrackColor()
+                                }
                             )
                             Icon(
                                 imageVector = if (wlExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
@@ -995,9 +1063,22 @@ fun BatteryLabSubscreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
+                        LynxIndeterminateStrip(
+                            visible = wlBusy,
+                            color = cs.primary,
+                            height = 2.dp
+                        )
                         if (wlExpanded) {
+                            val spinDeg = if (uiState.isLoadingWakelocks) {
+                                rememberInfiniteTransition(label = "wl_refresh_spin").animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = 360f,
+                                    animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
+                                    label = "wl_refresh_deg"
+                                ).value
+                            } else 0f
                             Column(
-                                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp, top = 6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
@@ -1006,10 +1087,10 @@ fun BatteryLabSubscreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = if (wlInfo.isDriverSupported) {
-                                            L("Status Normal = dibiarkan · Dibatasi = ditahan", "Normal = allowed · Limited = held back")
-                                        } else {
-                                            L("Mode lihat saja (kernel tidak mendukung blokir)", "Read-only (blocking unsupported)")
+                                        text = when {
+                                            wlBusy -> L("Sedang memeriksa aktivitas siaga…", "Checking standby activity…")
+                                            wlInfo.isDriverSupported -> L("Status Normal = dibiarkan · Dibatasi = ditahan", "Normal = allowed · Limited = held back")
+                                            else -> L("Mode lihat saja (kernel tidak mendukung blokir)", "Read-only (blocking unsupported)")
                                         },
                                         color = cs.onSurfaceVariant,
                                         fontSize = 11.sp,
@@ -1017,12 +1098,20 @@ fun BatteryLabSubscreen(
                                     )
                                     IconButton(
                                         onClick = { viewModel.refreshWakelocks() },
+                                        enabled = !uiState.isLoadingWakelocks,
                                         modifier = Modifier.size(44.dp)
                                     ) {
-                                        Icon(Icons.Rounded.Refresh, L("Segarkan", "Refresh"), tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                        Icon(
+                                            Icons.Rounded.Refresh,
+                                            L("Segarkan", "Refresh"),
+                                            tint = if (uiState.isLoadingWakelocks) cs.primary else cs.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = spinDeg }
+                                        )
                                     }
                                 }
-                                if (topWl.isEmpty()) {
+                                if (wlBusy) {
+                                    LynxSkeletonList(rowCount = 3, showIcon = false)
+                                } else if (topWl.isEmpty()) {
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = settingsControlTrackColor(),
@@ -1063,7 +1152,7 @@ fun BatteryLabSubscreen(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     Text(
-                                                        text = "${wl.activeCount}× · ${fmtMsHuman(wl.preventSuspendMs, en)} · ${wl.name}",
+                                                        text = "${wl.activeCount}× · ${fmtMsHuman(wl.preventSuspendMs, en)}",
                                                         color = cs.onSurfaceVariant,
                                                         fontSize = 10.8.sp,
                                                         fontFamily = FontFamily.Monospace,
@@ -1095,12 +1184,16 @@ fun BatteryLabSubscreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = L("Riwayat pengujian (${savedSessions.size})", "Saved tests (${savedSessions.size})"),
+                            text = if (sessionsLoaded) {
+                                L("Riwayat pengujian (${savedSessions.size})", "Saved tests (${savedSessions.size})")
+                            } else {
+                                L("Riwayat pengujian", "Saved tests")
+                            },
                             color = cs.primary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        if (savedSessions.isNotEmpty()) {
+                        if (sessionsLoaded && savedSessions.isNotEmpty()) {
                             Surface(
                                 onClick = { showClearAll = true },
                                 shape = RoundedCornerShape(8.dp),
@@ -1119,7 +1212,11 @@ fun BatteryLabSubscreen(
                     }
                 }
 
-                if (savedSessions.isEmpty()) {
+                if (!sessionsLoaded) {
+                    item(key = "loading_history") {
+                        LynxSkeletonList(rowCount = 3, showIcon = false)
+                    }
+                } else if (savedSessions.isEmpty()) {
                     item(key = "empty_history") {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -1138,7 +1235,7 @@ fun BatteryLabSubscreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = L("Mulai rekaman di tab Pengisian lalu tekan 'Berhenti & simpan'.", "Start a recording in the Charging tab, then tap 'Stop & save'."),
+                                    text = L("Mulai rekaman di tab Pengisian lalu tekan \"Berhenti & simpan\".", "Start a recording in the Charging tab, then tap \"Stop & save\"."),
                                     color = cs.onSurfaceVariant,
                                     fontSize = 12.sp,
                                     textAlign = TextAlign.Center
@@ -1154,7 +1251,7 @@ fun BatteryLabSubscreen(
                             val dt = s.peakTempC - prev.peakTempC
                             val dw = s.peakWatt - prev.peakWatt
                             when {
-                                abs(dt) >= 1.5f -> (if (dt < 0) String.format(Locale.US, "%.1f°C %s", abs(dt), L("lebih adem", "cooler"))
+                                abs(dt) >= 1.5f -> (if (dt < 0) String.format(Locale.US, "%.1f°C %s", abs(dt), L("lebih sejuk", "cooler"))
                                     else String.format(Locale.US, "+%.1f°C %s", dt, L("lebih hangat", "warmer"))) to (dt < 0)
                                 abs(dw) >= 1.0f -> (if (dw > 0) String.format(Locale.US, "+%.1fW %s", dw, L("lebih cepat", "faster"))
                                     else String.format(Locale.US, "%.1fW %s", dw, L("lebih pelan", "slower"))) to (dw > 0)
@@ -1305,7 +1402,7 @@ fun BatteryLabSubscreen(
                         }
                     }
                     Text(
-                        text = L("Perubahan penting (arus, suhu, tegangan, selisih UI–FG) direkam otomatis meski di antara pergantian menit.", "Key changes (current, temp, voltage, UI–FG delta) are captured automatically between minutes."),
+                        text = L("Perubahan penting (arus, suhu, tegangan, selisih persen) direkam otomatis meski di antara pergantian menit.", "Key changes (current, temp, voltage, level drift) are captured automatically between minutes."),
                         color = cs.onSurfaceVariant,
                         fontSize = 11.4.sp,
                         lineHeight = 15.sp
@@ -1325,7 +1422,7 @@ fun BatteryLabSubscreen(
                 else -> L("Suhu aman", "Cool & safe")
             }
             val capNote = if (health.designedCapacityMah > 0 && health.actualCapacityMah > 0) {
-                L("Kapasitas baterai saat ini: ${fmtMah(health.actualCapacityMah)} / ${fmtMah(health.designedCapacityMah)} mAh", "Current battery capacity: ${fmtMah(health.actualCapacityMah)} / ${fmtMah(health.designedCapacityMah)} mAh")
+                L("Kapasitas baterai saat ini: ${fmtMah(health.actualCapacityMah, en)} / ${fmtMah(health.designedCapacityMah, en)} mAh", "Current battery capacity: ${fmtMah(health.actualCapacityMah, en)} / ${fmtMah(health.designedCapacityMah, en)} mAh")
             } else {
                 L("Kapasitas baterai saat ini: Tidak tersedia", "Current battery capacity: Unavailable")
             }
@@ -1437,7 +1534,7 @@ fun BatteryLabSubscreen(
                     if (s.milestones.isNotEmpty()) {
                         Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
                             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Milestone (${s.milestones.size})", color = cs.onSurfaceVariant, fontSize = 11.4.sp)
+                                Text(L("Capaian persen (${s.milestones.size})", "Milestones (${s.milestones.size})"), color = cs.onSurfaceVariant, fontSize = 11.4.sp)
                                 s.milestones.forEach { m ->
                                     KvRow("${m.level}% (${BatteryLabSessionManager.formatDuration(m.elapsedSeconds)})", String.format(Locale.US, "%.1fW · %dmA · %.1f°C", m.watt, m.currentMa, m.tempC), mono = true)
                                 }
@@ -1485,9 +1582,15 @@ fun BatteryLabSubscreen(
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f).heightIn(min = 46.dp)
                         ) {
-                            Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(if (isExportingZip) L("Mengemas...", "Packing...") else L("Ekspor .zip", "Export .zip"), fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold)
+                            if (isExportingZip) {
+                                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp), color = cs.onSurface)
+                                Spacer(Modifier.width(6.dp))
+                                Text(L("Menyiapkan…", "Packing…"), fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold)
+                            } else {
+                                Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(L("Ekspor .zip", "Export .zip"), fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                         Button(
                             onClick = {
@@ -1522,7 +1625,7 @@ fun BatteryLabSubscreen(
                         )
                     }
                     Text(
-                        text = L("Ekspor menyimpan arsip lengkap (9 berkas) ke Download/Lynx_Battery_Sesi${s.sessionNumber}_*.zip", "Export saves the complete 9-file archive to Download/Lynx_Battery_Sesi${s.sessionNumber}_*.zip"),
+                        text = L("Arsip lengkap (.zip) akan disimpan ke folder Download.", "The complete archive (.zip) will be saved to your Download folder."),
                         color = cs.onSurfaceVariant,
                         fontSize = 11.4.sp
                     )
@@ -1556,20 +1659,20 @@ fun BatteryLabSubscreen(
                         Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 GuideItem(
-                                    "1. " + L("Cek kabel atau charger masih sehat", "Check cable or charger speed"),
-                                    L("Colok charger, lalu tekan Mulai rekam 2–3 menit dan lihat daya (W) serta arus tertinggi.", "Plug in, tap Start recording for 2–3 min, then check peak W and mA."),
+                                    "1. " + L("Cek kabel atau pengisi daya masih sehat", "Check cable or charger speed"),
+                                    L("Sambungkan pengisi daya, lalu tekan Mulai rekam 2–3 menit dan lihat daya (W) serta arus tertinggi.", "Connect the charger, tap Start recording for 2–3 min, then check peak W and mA."),
                                     L("Buka tab Pengisian", "Open Charging tab")
                                 ) { activeTab = 0; activeSheet = null }
                                 SettingsInsetDivider(fullWidth = true)
                                 GuideItem(
                                     "2. " + L("Baterai boros saat ditinggal tidur", "Battery drains overnight"),
-                                    L("Cek Penyebab HP terbangun dan nyalakan Hemat siaga agresif di tab Kesehatan & riwayat.", "Check wake triggers and enable Aggressive standby saving."),
+                                    L("Cek Penyebab perangkat terbangun dan nyalakan Hemat siaga agresif di tab Kesehatan & riwayat.", "Check wake triggers and enable Aggressive standby saving."),
                                     L("Cek penyebab bangun", "Check wake triggers")
                                 ) { activeTab = 1; wlExpanded = true; activeSheet = null }
                                 SettingsInsetDivider(fullWidth = true)
                                 GuideItem(
-                                    "3. " + L("HP terasa panas saat mengisi", "Phone runs hot while charging"),
-                                    L("Lepas casing tebal, hindari bermain game, atau turunkan batas arus di Tuning → Baterai.", "Remove thick cases, pause gaming, or lower current limit in Tuning → Battery."),
+                                    "3. " + L("Perangkat terasa panas saat mengisi", "Device runs hot while charging"),
+                                    L("Lepas casing tebal, jeda bermain game, atau turunkan batas arus di Tuning → Baterai.", "Remove thick cases, pause gaming, or lower current limit in Tuning → Battery."),
                                     L("Lihat penjelasan setelan", "Explain settings")
                                 ) { activeSheet = BatSheet.TuningInfo }
                             }
@@ -1599,7 +1702,7 @@ fun BatteryLabSubscreen(
                             else -> listOf(
                                 L("Suhu baterai (°C)", "Battery temperature (°C)"),
                                 L("Panas baterai saat dipakai atau diisi. Suhu tinggi mempercepat penurunan kesehatan baterai.", "Cell temperature during use or charging. Excess heat speeds up wear."),
-                                L("Di bawah 39°C = Aman · 39–42°C = Hangat (wajar saat ngecas cepat) · 43°C+ = Panas.", "Under 39°C = Safe · 39–42°C = Warm · 43°C+ = Hot."),
+                                L("Di bawah 39°C = Aman · 39–42°C = Hangat (wajar saat isi daya cepat) · 43°C+ = Panas.", "Under 39°C = Safe · 39–42°C = Warm (normal during fast charge) · 43°C+ = Hot."),
                                 L("Jika 43°C+, hentikan game atau lepas casing agar baterai cepat mendingin.", "At 43°C+, pause gaming or remove thick cases to cool down.")
                             )
                         }
@@ -1618,10 +1721,10 @@ fun BatteryLabSubscreen(
 
                     BatSheet.Stages -> {
                         val stages = listOf(
-                            StageRow(1, L("Isi cepat", "Fast charge"), "0–85%", L("Daya tinggi selama baterai masih adem.", "Higher power while the battery stays cool."), L("Fase arus puncak (CC / sesuai kemampuan IC perangkat).", "Peak current phase (CC / per device charger IC)."), isCharging && curLevel < 85),
-                            StageRow(2, L("Penyesuaian suhu", "Thermal adjust"), "85–92%", L("Daya diturunkan pelan agar suhu tetap nyaman.", "Power steps down gently to keep temps in check."), L("Balanced CC — penyesuaian suhu & resistansi sel.", "Balanced CC — thermal & cell resistance shaping."), isCharging && curLevel in 85..91),
-                            StageRow(3, L("Pengisian halus", "Gentle top-off"), "92–100%", L("Melambat mendekati penuh untuk menjaga umur baterai.", "Slows down near full to preserve battery lifespan."), L("CV tapering — menjaga tegangan puncak tetap stabil.", "CV tapering — stabilizing peak cell voltage."), isCharging && curLevel in 92..99),
-                            StageRow(4, L("Berhenti otomatis", "Auto stop"), "100%", L("Arus diputus saat sudah penuh agar tidak panas.", "Charging cuts off at full to avoid overcharging."), L("AutoCut / trickle termination saat penuh.", "AutoCut / trickle termination at full charge."), curLevel >= 100)
+                            StageRow(1, L("Isi cepat", "Fast charge"), "0–85%", L("Daya tinggi selama baterai masih sejuk.", "Higher power while the battery stays cool."), L("Fase arus puncak (CC / sesuai kemampuan chip pengisi perangkat).", "Peak current phase (CC / per device charger chip)."), isCharging && curLevel < 85),
+                            StageRow(2, L("Penyesuaian suhu", "Thermal adjust"), "85–92%", L("Daya diturunkan pelan agar suhu tetap nyaman.", "Power steps down gently to keep temps in check."), L("Arus seimbang (CC) — penyesuaian suhu & resistansi sel.", "Balanced CC — thermal & cell resistance shaping."), isCharging && curLevel in 85..91),
+                            StageRow(3, L("Pengisian halus", "Gentle top-off"), "92–100%", L("Melambat mendekati penuh untuk menjaga umur baterai.", "Slows down near full to preserve battery lifespan."), L("Pelambatan tegangan (CV) — menjaga tegangan puncak tetap stabil.", "CV tapering — stabilizing peak cell voltage."), isCharging && curLevel in 92..99),
+                            StageRow(4, L("Berhenti otomatis", "Auto stop"), "100%", L("Arus diputus saat sudah penuh agar tidak panas.", "Charging cuts off at full to avoid overcharging."), L("Pemutusan arus otomatis saat pengisian penuh.", "Automatic charge cutoff at full charge."), curLevel >= 100)
                         )
                         SheetTitle(L("Tahap pengisian baterai", "Charging stages"), BatteryLabSessionManager.friendlyStageName(activeStageTitle, en))
                         Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
@@ -1679,11 +1782,11 @@ fun BatteryLabSubscreen(
                     }
 
                     BatSheet.Milestones -> {
-                        SheetTitle(L("Milestone sesi aktif", "Active session milestones"), L("Dicatat otomatis tiap kenaikan level baterai", "Logged automatically as battery level rises"))
+                        SheetTitle(L("Capaian persen sesi aktif", "Active session milestones"), L("Dicatat otomatis tiap kenaikan level baterai", "Logged automatically as battery level rises"))
                         Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (sessionState.milestones.isEmpty()) {
-                                    Text(L("Belum ada milestone tercatat pada sesi ini.", "No milestones logged in this session yet."), color = cs.onSurfaceVariant, fontSize = 12.2.sp)
+                                    Text(L("Belum ada capaian persen tercatat pada sesi ini.", "No milestones logged in this session yet."), color = cs.onSurfaceVariant, fontSize = 12.2.sp)
                                 } else {
                                     sessionState.milestones.forEachIndexed { i, m ->
                                         if (i > 0) SettingsInsetDivider(fullWidth = true)
@@ -1702,9 +1805,9 @@ fun BatteryLabSubscreen(
                         SheetTitle(L("Setelan pengisian di Tuning", "Charging settings in Tuning"), limitSummary)
                         Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                DictRow(L("Batas isi maksimal", "Max charge limit"), cs.primary, "${chgCfg.maxBatteryPercent}% — " + L("Default tetap 100% agar penuh normal. Turunkan ke 80–90% hanya bila HP sering dicolok semalaman.", "Defaults to 100% for full charges. Lower to 80–90% only if plugged in overnight often."))
+                                DictRow(L("Batas isi maksimal", "Max charge limit"), cs.primary, "${chgCfg.maxBatteryPercent}% — " + L("Bawaan 100% untuk pengisian penuh. Turunkan ke 80–90% jika sering terhubung semalaman.", "Defaults to 100% for full charges. Lower to 80–90% if left plugged in overnight."))
                                 SettingsInsetDivider(fullWidth = true)
-                                DictRow("Bypass charging", cs.onSurface, L("Saat main game sambil ngecas, daya dialirkan langsung ke HP (bila didukung) agar baterai tetap adem.", "Powers the phone directly while gaming (if supported) to reduce battery heat."))
+                                DictRow("Bypass charging", cs.onSurface, L("Saat bermain game sambil mengisi daya, daya dialirkan langsung ke perangkat (bila didukung) agar baterai tetap sejuk.", "Powers the device directly while gaming (if supported) to keep the battery cooler."))
                                 SettingsInsetDivider(fullWidth = true)
                                 DictRow(L("Batas kecepatan / arus", "Current speed limit"), cs.onSurface, L("Pilih pengisian lebih pelan saat tidur atau ketika baterai cepat terasa hangat.", "Pick slower charging overnight or whenever the battery warms up quickly."))
                             }
@@ -1756,7 +1859,7 @@ fun BatteryLabSubscreen(
                             }
                         }
                         if (!supported) {
-                            Text(L("HP ini hanya mendukung mode lihat.", "Read-only on this phone."), color = cs.onSurfaceVariant, fontSize = 11.5.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                            Text(L("Perangkat ini hanya mendukung mode lihat.", "Read-only on this device."), color = cs.onSurfaceVariant, fontSize = 11.5.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                             SheetGhostBtn(L("Tutup", "Close")) { activeSheet = null }
                         } else {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1797,6 +1900,7 @@ fun BatteryLabSubscreen(
             title = L("Bersihkan semua riwayat?", "Clear all history?"),
             message = L("Semua ${savedSessions.size} catatan pengujian baterai akan dihapus permanen.", "All ${savedSessions.size} battery test records will be deleted."),
             confirmLabel = L("Bersihkan", "Clear"),
+            dismissLabel = L("Batal", "Cancel"),
             isDestructive = true,
             icon = Icons.Rounded.DeleteOutline,
             onConfirm = { BatteryLabSessionManager.clearAllSessions(context); showClearAll = false },
@@ -1809,6 +1913,7 @@ fun BatteryLabSubscreen(
             title = L("Hapus sesi #${s.sessionNumber}?", "Delete session #${s.sessionNumber}?"),
             message = L("Catatan sesi #${s.sessionNumber} (${s.dateFormatted}, ${s.startLevel}% → ${s.endLevel}%) akan dihapus permanen.", "Session #${s.sessionNumber} (${s.dateFormatted}, ${s.startLevel}% → ${s.endLevel}%) will be permanently deleted."),
             confirmLabel = L("Hapus", "Delete"),
+            dismissLabel = L("Batal", "Cancel"),
             isDestructive = true,
             icon = Icons.Rounded.DeleteOutline,
             onConfirm = { BatteryLabSessionManager.deleteSession(context, s.id); sessionToDelete = null },
@@ -1861,15 +1966,23 @@ private fun MinuteBarChart(
     val avgW = buckets.map { it.watt }.average()
     val avgMa = buckets.map { abs(it.ibatMa) }.average().toInt()
     val readout = if (cur.minuteStart == cur.minuteEnd) {
-        String.format(Locale.US, "Mnt %d · %.1f W · +%d mA · %.1f°C · %d%%", cur.minuteStart, cur.avgWatt, cur.avgMa, cur.maxTempC, cur.levelEnd)
+        if (en) {
+            String.format(Locale.US, "Min %d · %.1f W · +%d mA · %.1f°C · %d%%", cur.minuteStart, cur.avgWatt, cur.avgMa, cur.maxTempC, cur.levelEnd)
+        } else {
+            String.format(Locale.US, "Mnt %d · %.1f W · +%d mA · %.1f°C · %d%%", cur.minuteStart, cur.avgWatt, cur.avgMa, cur.maxTempC, cur.levelEnd)
+        }
     } else {
-        String.format(Locale.US, "Mnt %d–%d · avg %.1f W · maks %.1f°C · %d→%d%%", cur.minuteStart, cur.minuteEnd, cur.avgWatt, cur.maxTempC, cur.levelStart, cur.levelEnd)
+        if (en) {
+            String.format(Locale.US, "Min %d–%d · avg %.1f W · peak %.1f°C · %d→%d%%", cur.minuteStart, cur.minuteEnd, cur.avgWatt, cur.maxTempC, cur.levelStart, cur.levelEnd)
+        } else {
+            String.format(Locale.US, "Mnt %d–%d · rata %.1f W · maks %.1f°C · %d→%d%%", cur.minuteStart, cur.minuteEnd, cur.avgWatt, cur.maxTempC, cur.levelStart, cur.levelEnd)
+        }
     }
     val eta = if (isLive && isCharging && curLevel < 100) {
         val est = ((100 - curLevel) * 1.15f).toInt().coerceAtLeast(5)
-        L("Est. penuh ~$est mnt", "Est. full ~${est}m")
+        L("Perkiraan penuh ~$est menit", "Est. full ~$est min")
     } else {
-        L("${buckets.size} mnt tercatat", "${buckets.size} min logged")
+        L("${buckets.size} menit tercatat", "${buckets.size} min logged")
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

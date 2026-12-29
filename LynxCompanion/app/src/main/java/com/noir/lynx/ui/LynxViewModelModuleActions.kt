@@ -168,16 +168,23 @@ fun LynxViewModel.loadAudioSubsystemData() {
 }
 
 fun LynxViewModel.loadWakelocksData() {
+    _uiState.update { it.copy(isLoadingWakelocks = true) }
     viewModelScope.launch(Dispatchers.IO) {
-        val wl = LynxRepository.readWakelocks()
-        val wlBlocker = LynxRepository.readWakelockBlockerInfo()
-        val topWl = LynxRepository.readTopWakelocks()
-        _uiState.update {
-            it.copy(
-                wakelocks = wl,
-                wakelockBlockerInfo = wlBlocker,
-                topWakelocks = topWl
-            )
+        try {
+            val wl = LynxRepository.readWakelocks()
+            val wlBlocker = LynxRepository.readWakelockBlockerInfo()
+            val topWl = LynxRepository.readTopWakelocks()
+            _uiState.update {
+                it.copy(
+                    wakelocks = wl,
+                    wakelockBlockerInfo = wlBlocker,
+                    topWakelocks = topWl,
+                    isLoadingWakelocks = false,
+                    wakelocksLoaded = true
+                )
+            }
+        } catch (_: Exception) {
+            _uiState.update { it.copy(isLoadingWakelocks = false, wakelocksLoaded = true) }
         }
     }
 }

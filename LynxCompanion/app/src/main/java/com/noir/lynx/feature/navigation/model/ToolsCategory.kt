@@ -21,43 +21,43 @@ enum class ToolsCategory(
 ) {
     BATTERY_LAB(
         id = "battery_lab",
-        title = "Lab Baterai & Daya",
-        subtitle = "Uji & Audit Fuel Gauge",
+        title = "Lab baterai & daya",
+        subtitle = "Pengisian & kesehatan baterai",
         icon = Icons.Default.BatteryChargingFull,
         accentColor = StaticAccentGreen
     ),
     BENCHMARK(
         id = "benchmark",
-        title = "Lab Benchmark & Frame",
-        subtitle = "Profiler FPS & Frame Pacing",
+        title = "Lab benchmark & frame",
+        subtitle = "FPS & kelancaran frame",
         icon = Icons.Default.Assessment,
         accentColor = StaticAccentPurple
     ),
     FLASHER(
         id = "flasher",
-        title = "Flasher & Partisi Boot",
-        subtitle = "AnyKernel3 & Cadangan Partisi",
+        title = "Flasher & partisi boot",
+        subtitle = "AnyKernel3 & cadangan",
         icon = Icons.Default.InstallMobile,
         accentColor = StaticAccentOrange
     ),
     LOG_CENTER(
         id = "log_center",
-        title = "Pusat Log & Forensik",
-        subtitle = "Panic, Crash, Daemon & Dmesg",
+        title = "Pusat log & diagnostik",
+        subtitle = "Crash, reboot & log kernel",
         icon = Icons.Default.Terminal,
         accentColor = StaticAccentBlue
     ),
     MAINTENANCE(
         id = "maintenance",
-        title = "Pemeliharaan Sistem",
-        subtitle = "Penyimpanan, RAM, Audio & Reset",
+        title = "Pemeliharaan sistem",
+        subtitle = "Penyimpanan, RAM, audio & reset",
         icon = Icons.Default.Build,
         accentColor = StaticAccentCyan
     ),
     MEDIA_CODEC(
         id = "media_codec",
-        title = "Akselerasi Video & Codec",
-        subtitle = "Mesin VPU & Mode OMX/C2",
+        title = "Video & codec",
+        subtitle = "OMX & Codec 2.0",
         icon = Icons.Default.Movie,
         accentColor = StaticAccentCyan
     );

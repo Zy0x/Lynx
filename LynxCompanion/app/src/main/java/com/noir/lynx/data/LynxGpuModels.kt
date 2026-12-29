@@ -746,6 +746,8 @@ data class LynxUiState(
     val siliconTopologyDetails: CpuSiliconTopologyDetails = CpuSiliconTopologyDetails(),
     val batteryDetails: BatteryDetails? = null,
     val topWakelocks: List<WakelockItem> = emptyList(),
+    val isLoadingWakelocks: Boolean = false,
+    val wakelocksLoaded: Boolean = false,
     val activeGovernorPreset: String = "balanced",
     // Deep Kernel & System Tunables (Dynamic Auto-Discovery)
     val deepTunables: List<DeepTunable> = emptyList(),

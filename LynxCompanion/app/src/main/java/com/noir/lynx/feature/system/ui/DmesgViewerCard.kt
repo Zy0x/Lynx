@@ -39,7 +39,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,43 +54,52 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.noir.lynx.core.locale.LynxText as Text
-import com.noir.lynx.core.locale.localizeUiText
-import com.noir.lynx.core.locale.localizedUiText
+import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.DmesgLogState
 import com.noir.lynx.designsystem.card.LynxCard
 import com.noir.lynx.designsystem.controls.LynxActionButton
+import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
+import com.noir.lynx.designsystem.controls.LynxProgressCard
 import com.noir.lynx.designsystem.controls.LynxSearchField
+import com.noir.lynx.designsystem.controls.LynxSkeletonList
 import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.LocalLynxSnackbar
 import com.noir.lynx.feature.system.data.LogDiagnosticsRepository
 import com.noir.lynx.feature.system.model.DmesgEntry
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private data class DmesgFilterPreset(
-    val label: String,
+    val key: String,
+    val labelId: String,
+    val labelEn: String,
     val pattern: String,
     val isRegex: Boolean,
     val icon: ImageVector
 )
 
 private val DMESG_FILTER_PRESETS = listOf(
-    DmesgFilterPreset("Semua", "", false, Icons.AutoMirrored.Filled.List),
-    DmesgFilterPreset("Error & Panic", "error|panic|fatal|fail|oops", true, Icons.Default.ErrorOutline),
-    DmesgFilterPreset("CPU & Sched", "cpu|sched", true, Icons.Default.Speed),
-    DmesgFilterPreset("GPU & Driver", "kgsl|gpu|mali", true, Icons.Default.SportsEsports),
-    DmesgFilterPreset("Suhu & Termal", "thermal|temp", true, Icons.Default.Thermostat),
-    DmesgFilterPreset("Daya & Baterai", "battery|charger", true, Icons.Default.BatteryChargingFull),
-    DmesgFilterPreset("Jaringan (WLAN)", "wlan|wifi|cfg80211", true, Icons.Default.Wifi),
-    DmesgFilterPreset("Memori & ZRAM", "zram|oom|lmk", true, Icons.Default.Memory)
+    DmesgFilterPreset("all", "Semua", "All", "", false, Icons.AutoMirrored.Filled.List),
+    DmesgFilterPreset("err", "Error & Panic", "Errors & Panic", "error|panic|fatal|fail|oops", true, Icons.Default.ErrorOutline),
+    DmesgFilterPreset("cpu", "CPU & Jadwal", "CPU & Schedule", "cpu|sched", true, Icons.Default.Speed),
+    DmesgFilterPreset("gpu", "GPU & Driver", "GPU & Drivers", "kgsl|gpu|mali", true, Icons.Default.SportsEsports),
+    DmesgFilterPreset("thermal", "Suhu", "Thermal", "thermal|temp", true, Icons.Default.Thermostat),
+    DmesgFilterPreset("battery", "Daya & Baterai", "Power & Battery", "battery|charger", true, Icons.Default.BatteryChargingFull),
+    DmesgFilterPreset("wifi", "Wi-Fi", "Wi-Fi", "wlan|wifi|cfg80211", true, Icons.Default.Wifi),
+    DmesgFilterPreset("mem", "Memori & ZRAM", "Memory & ZRAM", "zram|oom|lmk", true, Icons.Default.Memory)
 )
+
+private fun bi(isEn: Boolean, id: String, en: String): String = if (isEn) en else id
 
 @Composable
 fun DmesgViewerCard(
@@ -97,6 +108,8 @@ fun DmesgViewerCard(
     onExport: () -> Unit,
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val isEn = remember(context, configuration) { AppLocale.isEnglish(context) }
     val clipboard = LocalClipboard.current
     val snackbarHostState = LocalLynxSnackbar.current
     val coroutineScope = rememberCoroutineScope()
@@ -106,10 +119,10 @@ fun DmesgViewerCard(
     var searchFilter by remember { mutableStateOf(dmesgState.filter) }
     var useRegex by remember { mutableStateOf(dmesgState.filter.contains('|')) }
     var wallClock by remember { mutableStateOf(true) }
-    var activeFilterChip by remember {
+    var activeFilterKey by remember {
         mutableStateOf(
-            DMESG_FILTER_PRESETS.firstOrNull { it.pattern.equals(dmesgState.filter, ignoreCase = true) }?.label
-                ?: if (dmesgState.filter.isBlank()) "Semua" else "Kustom"
+            DMESG_FILTER_PRESETS.firstOrNull { it.pattern.equals(dmesgState.filter, ignoreCase = true) }?.key
+                ?: if (dmesgState.filter.isBlank()) "all" else "custom"
         )
     }
 
@@ -117,38 +130,79 @@ fun DmesgViewerCard(
     // instead of the legacy grep -iF path.
     var localEntries by remember { mutableStateOf<List<DmesgEntry>>(emptyList()) }
     var localLoading by remember { mutableStateOf(false) }
+    var hasLoadedOnce by remember { mutableStateOf(false) }
+    var fetchJob by remember { mutableStateOf<Job?>(null) }
+    var debounceJob by remember { mutableStateOf<Job?>(null) }
 
-    fun reload(query: String, isRegex: Boolean, useWall: Boolean) {
-        coroutineScope.launch {
-            localLoading = true
-            localEntries = LogDiagnosticsRepository.readDmesgEntries(
+    fun reloadImmediate(query: String, isRegex: Boolean, useWall: Boolean) {
+        debounceJob?.cancel()
+        debounceJob = null
+        fetchJob?.cancel()
+        localLoading = true
+        fetchJob = coroutineScope.launch {
+            val loaded = LogDiagnosticsRepository.readDmesgEntries(
                 filter = query,
                 isRegex = isRegex,
                 limit = 200,
                 wallClock = useWall
             )
+            if (!isActive) return@launch
+            localEntries = loaded
+            hasLoadedOnce = true
+            localLoading = false
+        }
+    }
+
+    fun scheduleReloadDebounced(query: String, isRegex: Boolean, useWall: Boolean) {
+        debounceJob?.cancel()
+        fetchJob?.cancel()
+        localLoading = true
+        debounceJob = coroutineScope.launch {
+            delay(250L)
+            if (!isActive) return@launch
+            val loaded = LogDiagnosticsRepository.readDmesgEntries(
+                filter = query,
+                isRegex = isRegex,
+                limit = 200,
+                wallClock = useWall
+            )
+            if (!isActive) return@launch
+            localEntries = loaded
+            hasLoadedOnce = true
             localLoading = false
         }
     }
 
     LaunchedEffect(Unit) {
-        if (localEntries.isEmpty()) {
-            reload(searchFilter, useRegex, wallClock)
+        if (!hasLoadedOnce) {
+            reloadImmediate(searchFilter, useRegex, wallClock)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            debounceJob?.cancel()
+            fetchJob?.cancel()
         }
     }
 
     val errorCount = remember(localEntries) { localEntries.count { it.severity == "err" } }
     val warnCount = remember(localEntries) { localEntries.count { it.severity == "warn" } }
     val totalLogs = localEntries.size
+    val isBusy = localLoading || dmesgState.isLoading
 
     LynxCard(
-        title = "Konsol Log Kernel (dmesg)",
-        subtitle = "Ring buffer kernel real-time untuk diagnosa stabilitas.",
+        title = bi(isEn, "Log Kernel (dmesg)", "Kernel Log (dmesg)"),
+        subtitle = bi(
+            isEn,
+            "Catatan langsung dari kernel untuk cek kestabilan sistem.",
+            "Live kernel records for checking system stability."
+        ),
         icon = Icons.Default.Description,
         accentColor = cs.primary
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // 1. Severity Counter Ribbon
+            // 1. Severity Counter Ribbon (neutral "—" until first load completes)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -165,30 +219,15 @@ fun DmesgViewerCard(
                         modifier = Modifier.padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(text = "$totalLogs", color = cs.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                        Text(text = "Total Log", color = cs.onSurfaceVariant, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (errorCount > 0) cs.errorContainer.copy(alpha = 0.45f) else cs.surfaceContainerLowest,
-                    border = BorderStroke(0.6.dp, if (errorCount > 0) cs.error.copy(alpha = 0.45f) else cs.outlineVariant),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
                         Text(
-                            text = "$errorCount",
-                            color = if (errorCount > 0) cs.error else cs.onSurfaceVariant,
+                            text = if (hasLoadedOnce) "$totalLogs" else "—",
+                            color = if (hasLoadedOnce) cs.onSurface else cs.onSurfaceVariant,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.5.sp
                         )
                         Text(
-                            text = "Error / Panic",
-                            color = if (errorCount > 0) cs.error else cs.onSurfaceVariant,
+                            text = bi(isEn, "Total", "Total"),
+                            color = cs.onSurfaceVariant,
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -196,10 +235,11 @@ fun DmesgViewerCard(
                     }
                 }
 
+                val showErr = hasLoadedOnce && errorCount > 0
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = if (warnCount > 0) sem.warnContainer.copy(alpha = 0.45f) else cs.surfaceContainerLowest,
-                    border = BorderStroke(0.6.dp, if (warnCount > 0) sem.warn.copy(alpha = 0.45f) else cs.outlineVariant),
+                    color = if (showErr) cs.errorContainer.copy(alpha = 0.45f) else cs.surfaceContainerLowest,
+                    border = BorderStroke(0.6.dp, if (showErr) cs.error.copy(alpha = 0.45f) else cs.outlineVariant),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(
@@ -207,14 +247,41 @@ fun DmesgViewerCard(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "$warnCount",
-                            color = if (warnCount > 0) sem.warn else cs.onSurfaceVariant,
+                            text = if (hasLoadedOnce) "$errorCount" else "—",
+                            color = if (showErr) cs.error else cs.onSurfaceVariant,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.5.sp
                         )
                         Text(
-                            text = "Peringatan",
-                            color = if (warnCount > 0) sem.warn else cs.onSurfaceVariant,
+                            text = bi(isEn, "Error & Panic", "Errors & Panic"),
+                            color = if (showErr) cs.error else cs.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                val showWarn = hasLoadedOnce && warnCount > 0
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (showWarn) sem.warnContainer.copy(alpha = 0.45f) else cs.surfaceContainerLowest,
+                    border = BorderStroke(0.6.dp, if (showWarn) sem.warn.copy(alpha = 0.45f) else cs.outlineVariant),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = if (hasLoadedOnce) "$warnCount" else "—",
+                            color = if (showWarn) sem.warn else cs.onSurfaceVariant,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp
+                        )
+                        Text(
+                            text = bi(isEn, "Peringatan", "Warnings"),
+                            color = if (showWarn) sem.warn else cs.onSurfaceVariant,
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -240,7 +307,8 @@ fun DmesgViewerCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             chunk.forEach { preset ->
-                                val isSelected = activeFilterChip == preset.label
+                                val isSelected = activeFilterKey == preset.key
+                                val label = if (isEn) preset.labelEn else preset.labelId
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = if (isSelected) cs.primaryContainer else cs.surfaceContainerLowest,
@@ -252,10 +320,10 @@ fun DmesgViewerCard(
                                         .weight(1f)
                                         .heightIn(min = 44.dp),
                                     onClick = {
-                                        activeFilterChip = preset.label
+                                        activeFilterKey = preset.key
                                         searchFilter = preset.pattern
                                         useRegex = preset.isRegex
-                                        reload(preset.pattern, preset.isRegex, wallClock)
+                                        reloadImmediate(preset.pattern, preset.isRegex, wallClock)
                                         onLoadLogs(preset.pattern)
                                     }
                                 ) {
@@ -275,7 +343,7 @@ fun DmesgViewerCard(
                                         )
                                         Spacer(Modifier.width(5.dp))
                                         Text(
-                                            text = preset.label,
+                                            text = label,
                                             color = if (isSelected) cs.onPrimaryContainer else cs.onSurfaceVariant,
                                             fontSize = 11.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -308,10 +376,14 @@ fun DmesgViewerCard(
                     onValueChange = {
                         searchFilter = it
                         useRegex = it.contains('|')
-                        activeFilterChip = if (it.isBlank()) "Semua" else "Kustom"
-                        reload(it, useRegex, wallClock)
+                        activeFilterKey = if (it.isBlank()) "all" else "custom"
+                        scheduleReloadDebounced(it, useRegex, wallClock)
                     },
-                    placeholder = "Cari keyword atau regex...",
+                    placeholder = bi(
+                        isEn,
+                        "Cari kata kunci atau pola (a|b)...",
+                        "Search keyword or pattern (a|b)..."
+                    ),
                     accentColor = cs.primary,
                     modifier = Modifier.weight(1f)
                 )
@@ -324,7 +396,7 @@ fun DmesgViewerCard(
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
                             wallClock = !wallClock
-                            reload(searchFilter, useRegex, wallClock)
+                            reloadImmediate(searchFilter, useRegex, wallClock)
                         }
                 ) {
                     Box(
@@ -332,24 +404,25 @@ fun DmesgViewerCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (wallClock) "Jam" else "Boot",
+                            text = if (wallClock) bi(isEn, "Jam nyata", "Clock") else bi(isEn, "Waktu boot", "Boot time"),
                             color = cs.onPrimaryContainer,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                     }
                 }
 
                 IconButton(
-                    onClick = { reload(searchFilter, useRegex, wallClock) },
+                    onClick = { reloadImmediate(searchFilter, useRegex, wallClock) },
                     modifier = Modifier.size(48.dp)
                 ) {
-                    if (localLoading || dmesgState.isLoading) {
+                    if (isBusy) {
                         CircularProgressIndicator(color = cs.primary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                     } else {
                         Icon(
                             Icons.Default.Refresh,
-                            contentDescription = localizedUiText("Segarkan"),
+                            contentDescription = bi(isEn, "Segarkan", "Refresh"),
                             tint = cs.primary,
                             modifier = Modifier.size(22.dp)
                         )
@@ -363,13 +436,13 @@ fun DmesgViewerCard(
                             coroutineScope.launch {
                                 clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("dmesg", allText)))
                                 snackbarHostState?.showSnackbar(
-                                    localizeUiText(context, "${localEntries.size} baris log disalin ke papan klip")
+                                    bi(isEn, "${localEntries.size} baris disalin", "${localEntries.size} lines copied")
                                 )
                             }
                         } else {
                             coroutineScope.launch {
                                 snackbarHostState?.showSnackbar(
-                                    localizeUiText(context, "Belum ada log untuk disalin")
+                                    bi(isEn, "Belum ada log untuk disalin", "No logs to copy yet")
                                 )
                             }
                         }
@@ -378,14 +451,14 @@ fun DmesgViewerCard(
                 ) {
                     Icon(
                         Icons.Default.ContentCopy,
-                        contentDescription = localizedUiText("Salin Log"),
+                        contentDescription = bi(isEn, "Salin log", "Copy log"),
                         tint = cs.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            // 4. Virtualized Log Output Terminal Box (Horizontal scroll guarded from parent pager)
+            // 4. Virtualized Log Output Terminal Box with smooth loading strip (keeps previous lines visible)
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = cs.surfaceContainerLowest,
@@ -394,52 +467,77 @@ fun DmesgViewerCard(
                     .fillMaxWidth()
                     .height(270.dp)
             ) {
-                if (localLoading && localEntries.isEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = cs.primary, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
-                            Spacer(Modifier.height(8.dp))
-                            Text("Membaca ring buffer kernel...", color = cs.onSurfaceVariant, fontSize = 11.5.sp)
-                        }
-                    }
-                } else if (localEntries.isEmpty()) {
-                    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "Tidak ada entri log yang cocok dengan filter '$searchFilter'",
-                            color = cs.onSurfaceVariant,
-                            fontSize = 11.5.sp
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .guardParentPagerSwipe()
-                            .horizontalScroll(rememberScrollState())
-                    ) {
-                        LazyColumn(
-                            modifier = Modifier
-                                .width(980.dp)
-                                .padding(10.dp)
-                        ) {
-                            itemsIndexed(localEntries, key = { idx, _ -> "card_dm_$idx" }) { _, entry ->
-                                val lineColor = when (entry.severity) {
-                                    "err" -> cs.error
-                                    "warn" -> sem.warn
-                                    "ok" -> sem.safe
-                                    "pri" -> cs.primary
-                                    else -> cs.onSurface
-                                }
-                                val ts = if (wallClock) entry.wallTime else entry.bootTime
-                                Text(
-                                    text = "[$ts] ${entry.body}",
-                                    color = lineColor,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp,
-                                    softWrap = false,
-                                    maxLines = 1
+                Column(modifier = Modifier.fillMaxSize()) {
+                    LynxIndeterminateStrip(visible = isBusy && hasLoadedOnce)
+                    when {
+                        !hasLoadedOnce || (isBusy && localEntries.isEmpty()) -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                LynxProgressCard(
+                                    title = bi(isEn, "Memuat log kernel…", "Loading kernel log…"),
+                                    subtitle = bi(
+                                        isEn,
+                                        "Membaca catatan terbaru dari sistem.",
+                                        "Reading latest entries from the system."
+                                    )
                                 )
+                                LynxSkeletonList(rowCount = 3, showIcon = false)
+                            }
+                        }
+                        localEntries.isEmpty() -> {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = bi(
+                                        isEn,
+                                        "Tidak ada log yang cocok dengan filter ini.",
+                                        "No logs match this filter."
+                                    ),
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 11.8.sp
+                                )
+                            }
+                        }
+                        else -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .guardParentPagerSwipe()
+                                    .horizontalScroll(rememberScrollState())
+                            ) {
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .width(980.dp)
+                                        .padding(10.dp)
+                                ) {
+                                    itemsIndexed(localEntries, key = { idx, _ -> "card_dm_$idx" }) { _, entry ->
+                                        val lineColor = when (entry.severity) {
+                                            "err" -> cs.error
+                                            "warn" -> sem.warn
+                                            "ok" -> sem.safe
+                                            "pri" -> cs.primary
+                                            else -> cs.onSurface
+                                        }
+                                        val ts = if (wallClock) entry.wallTime else entry.bootTime
+                                        Text(
+                                            text = "[$ts] ${entry.body}",
+                                            color = lineColor,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.sp,
+                                            lineHeight = 15.sp,
+                                            softWrap = false,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -448,9 +546,9 @@ fun DmesgViewerCard(
 
             Spacer(Modifier.height(10.dp))
 
-            // 5. Ekspor Log Lengkap
+            // 5. Export Diagnostic Bundle (.zip)
             LynxActionButton(
-                text = "Ekspor Log Lengkap ke /sdcard/Debug/",
+                text = bi(isEn, "Ekspor paket diagnostik (.zip)", "Export diagnostic bundle (.zip)"),
                 icon = Icons.Default.FileDownload,
                 onClick = onExport,
                 accentColor = cs.primary

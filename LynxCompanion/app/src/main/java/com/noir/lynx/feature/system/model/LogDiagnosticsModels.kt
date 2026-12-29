@@ -4,14 +4,14 @@ package com.noir.lynx.feature.system.model
  * Legacy enum preserved for binary/source compatibility with LynxViewModelDiagnostics.
  */
 enum class LogCategoryTab(val id: Int, val title: String, val subtitle: String) {
-    KERNEL_PANIC(0, "Ringkasan", "Boot, Panic & Status Sumber"),
-    ANDROID_CRASH(1, "Crash & ANR", "Dropbox, ExitInfo & Tombstone"),
-    LYNX_DAEMON(2, "Mesin Lynx", "Layanan & Log Sistem Lynx"),
-    LIVE_DMESG(3, "Kernel & Dmesg", "Ring Buffer & Subsistem")
+    KERNEL_PANIC(0, "Ringkasan", "Boot, Restart & Status Sumber"),
+    ANDROID_CRASH(1, "Crash & ANR", "Riwayat Crash, ANR & Native"),
+    LYNX_DAEMON(2, "Layanan Lynx", "Layanan & Log Sistem Lynx"),
+    LIVE_DMESG(3, "Kernel & Dmesg", "Catatan Kernel & Subsistem")
 }
 
 /**
- * Approved 4 balanced tabs for Pusat log & forensik.
+ * Approved 4 balanced tabs for Pusat log & diagnostik.
  */
 enum class ForensicHubTab(val index: Int, val labelId: String, val labelEn: String) {
     SUMMARY(0, "Ringkasan", "Summary"),
@@ -27,15 +27,15 @@ enum class KernelSubTab(val key: String, val labelId: String, val labelEn: Strin
     DMESG("dmesg", "Dmesg", "Dmesg"),
     SELINUX_LMK("selinux", "SELinux & LMK", "SELinux & LMK"),
     HARDWARE("hw", "Hardware", "Hardware"),
-    LYNX_ENGINE("daemon", "Mesin Lynx", "Lynx engine")
+    LYNX_ENGINE("daemon", "Layanan Lynx", "Lynx service")
 }
 
 enum class CrashFilterCategory(val key: String, val labelId: String, val labelEn: String) {
     ALL("ALL", "Semua", "All"),
-    CRASH("CRASH", "Force Close", "Force Close"),
+    CRASH("CRASH", "Force close", "Force close"),
     ANR("ANR", "ANR", "ANR"),
     NATIVE("NATIVE", "Native", "Native"),
-    EXIT("EXIT", "Exit Info", "Exit Info"),
+    EXIT("EXIT", "Ditutup sistem", "Closed by OS"),
     SYSTEM("SYSTEM", "Sistem", "System")
 }
 
@@ -108,7 +108,8 @@ data class KernelPanicDetails(
     val timestamp: String = "",
     val fullLog: String = "",
     val logSource: String = "",
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val hasRawLog: Boolean = false
 )
 
 /**
@@ -272,7 +273,9 @@ data class LiveRecordingState(
     val capturedLines: Int = 0,
     val savedFileName: String? = null,
     val usedFallback: Boolean = false,
-    val lastError: String? = null
+    val lastError: String? = null,
+    val isSaving: Boolean = false,
+    val lastSavedLocation: String? = null
 )
 
 data class ForensicSummarySnapshot(

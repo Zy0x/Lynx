@@ -92,13 +92,7 @@ class BenchmarkLabReportTest {
         val txt = BenchmarkSessionManager.buildReportText(session, english = false)
         assertTrue("Must honestly report unavailable fields", txt.contains("Tidak tersedia"))
         assertFalse("Must never hardcode Honkai", txt.contains("hkrpgoversea", ignoreCase = true))
-        for (fileName in listOf(
-            "report.txt", "metadata.json", "frames.csv", "events.jsonl",
-            "app_logcat.log", "crashes_anr.log", "dmesg_session.log",
-            "shader_blob_diff.json", "process_mem.csv", "settings_snapshot.json"
-        )) {
-            assertTrue("Missing archive entry $fileName", txt.contains(fileName))
-        }
+        assertTrue("Must summarize archive cleanly without raw filename dump", txt.contains("10 berkas") && !txt.contains("shader_blob_diff.json"))
     }
 
     @Test

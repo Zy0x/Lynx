@@ -56,7 +56,7 @@ class BatteryLabReportTest {
         )
         assertFalse("Must never fake 1000 mAh", report.contains("1000 mAh"))
         assertTrue("Must mark unavailable honestly", report.contains("Tidak tersedia"))
-        assertTrue("Must list all archive files", report.contains("events.jsonl") && report.contains("lynxd_charging.log") && report.contains("sysfs_start.txt"))
+        assertTrue("Must summarize archive cleanly without raw filename dump", report.contains("9 berkas") && !report.contains("lynxd_charging.log"))
         assertTrue("Must include events section", report.contains("Arus turun 20%"))
     }
 

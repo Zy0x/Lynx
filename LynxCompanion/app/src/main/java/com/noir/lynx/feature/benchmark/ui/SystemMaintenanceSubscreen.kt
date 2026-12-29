@@ -4,6 +4,17 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,7 +26,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,8 +85,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -84,14 +96,20 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.BenchmarkResourceSummary
 import com.noir.lynx.data.LynxBenchmarkRepository
-import com.noir.lynx.data.LynxRepository
+import com.noir.lynx.data.LynxKernelDiagnosticsRepository
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
+import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
+import com.noir.lynx.designsystem.controls.LynxLivePulseDot
+import com.noir.lynx.designsystem.controls.LynxProgressCard
+import com.noir.lynx.designsystem.controls.LynxSkeletonList
+import com.noir.lynx.designsystem.controls.LynxSmoothProgressBar
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
 import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
@@ -100,9 +118,13 @@ import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository
 import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository.AppCacheDetail
 import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository.ArtCompileProgress
 import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository.ArtPackageEntry
+import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository.ArtScanProgress
 import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository.ArtScanResult
 import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository.TempAppCacheEntry
+import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository.TempCleanProgress
+import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository.TempFileGroup
 import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository.TempOtherFileEntry
+import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository.TempScanProgress
 import com.noir.lynx.feature.benchmark.data.SystemMaintenanceToolsRepository.TempScanResult
 import com.noir.lynx.feature.settings.ui.SettingsGroupCard
 import com.noir.lynx.feature.settings.ui.SettingsGroupLabel
@@ -141,9 +163,8 @@ private sealed interface MaintOverlay {
 private data class SwapCapacityGb(val usedGb: Float = -1f, val totalGb: Float = -1f)
 
 /**
- * SystemMaintenanceSubscreen v2 — Dedicated maintenance hub with live capacity bars,
- * persisted last-run timestamps, honest kernel maintenance actions, Precision Temp Cleaner,
- * and Per-APK ART Compiler Manager.
+ * SystemMaintenanceSubscreen v3 — Dedicated maintenance hub with live M3 progress animations,
+ * localized user-friendly copy, Precision Temp Cleaner, and Per-App ART Compiler Manager.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -163,7 +184,13 @@ fun SystemMaintenanceSubscreen(
 
     var summary by remember { mutableStateOf(BenchmarkResourceSummary()) }
     var swapCap by remember { mutableStateOf(SwapCapacityGb()) }
+    var isLoadingSummary by remember { mutableStateOf(true) }
+    var isRefreshingAll by remember { mutableStateOf(false) }
+
     val busyMap = remember { mutableStateMapOf<String, Boolean>() }
+    var activeActionKey by remember { mutableStateOf<String?>(null) }
+    var activeActionStatus by remember { mutableStateOf<String?>(null) }
+
     val lastRunMap = remember {
         mutableStateMapOf<String, String>().apply {
             putAll(SystemMaintenanceToolsRepository.getLastRunMap(context))
@@ -174,7 +201,9 @@ fun SystemMaintenanceSubscreen(
 
     // Precision Temp Cleaner state
     var isScanningTemp by remember { mutableStateOf(false) }
+    var tempScanProgress by remember { mutableStateOf<TempScanProgress?>(null) }
     var isCleaningTemp by remember { mutableStateOf(false) }
+    var tempCleanProgress by remember { mutableStateOf<TempCleanProgress?>(null) }
     var tempScan by remember { mutableStateOf<TempScanResult?>(null) }
     var tempTab by remember { mutableIntStateOf(0) } // 0=apps, 1=files
     var tempQuery by remember { mutableStateOf("") }
@@ -183,11 +212,13 @@ fun SystemMaintenanceSubscreen(
 
     // ART Compiler Manager state
     var isScanningArt by remember { mutableStateOf(false) }
+    var artScanProgress by remember { mutableStateOf<ArtScanProgress?>(null) }
     var artScan by remember { mutableStateOf<ArtScanResult?>(null) }
     var artProfile by remember { mutableStateOf("speed-profile") }
     var artTab by remember { mutableStateOf("all") } // all | user | system | unopt
     var artQuery by remember { mutableStateOf("") }
     var isCompilingArt by remember { mutableStateOf(false) }
+    var activeDetailAction by remember { mutableStateOf<String?>(null) } // "compile" | "reset"
     var artProgress by remember { mutableStateOf<ArtCompileProgress?>(null) }
     val artCancelFlag = remember { AtomicBoolean(false) }
 
@@ -196,28 +227,87 @@ fun SystemMaintenanceSubscreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 4 }
     }
 
+    val anyQuickActionBusy = busyMap.values.any { it }
+
+    fun actionTitle(key: String): String = when (key) {
+        "fstrim" -> L("Rapikan penyimpanan", "Trim storage")
+        "clean_memory_and_cache" -> L("Rapikan memori", "Clean memory")
+        "restart_audioserver" -> L("Mulai ulang audio", "Restart audio")
+        "restart_media" -> L("Mulai ulang media", "Restart media")
+        "flush_logs" -> L("Bersihkan log sistem", "Clear system logs")
+        "reset_to_stock" -> L("Reset parameter kernel", "Reset kernel parameters")
+        else -> L("Memproses…", "Working…")
+    }
+
     fun refreshSummary() {
         scope.launch {
             summary = LynxBenchmarkRepository.readResourceSummary()
             swapCap = readSwapCapacityGb()
+            isLoadingSummary = false
         }
     }
 
     fun refreshTempScan() {
         if (isScanningTemp) return
         isScanningTemp = true
+        tempScanProgress = TempScanProgress(L("Menyiapkan pemindaian…", "Preparing scan…"), 0.05f)
         scope.launch {
-            tempScan = SystemMaintenanceToolsRepository.scanTempTargets(context)
+            tempScan = SystemMaintenanceToolsRepository.scanTempTargets(
+                context = context,
+                english = en,
+                onProgress = { p -> scope.launch { tempScanProgress = p } }
+            )
             isScanningTemp = false
+            tempScanProgress = null
         }
     }
 
     fun refreshArtScan() {
         if (isScanningArt || isCompilingArt) return
         isScanningArt = true
+        artScanProgress = ArtScanProgress(L("Menyiapkan pemindaian…", "Preparing scan…"), 0.05f)
         scope.launch {
-            artScan = SystemMaintenanceToolsRepository.scanArtPackages(context)
+            artScan = SystemMaintenanceToolsRepository.scanArtPackages(
+                context = context,
+                english = en,
+                onProgress = { p -> scope.launch { artScanProgress = p } }
+            )
             isScanningArt = false
+            artScanProgress = null
+        }
+    }
+
+    fun refreshAllWithToast() {
+        if (isRefreshingAll) return
+        isRefreshingAll = true
+        scope.launch {
+            summary = LynxBenchmarkRepository.readResourceSummary()
+            swapCap = readSwapCapacityGb()
+            isLoadingSummary = false
+            if (tempScan != null && !isScanningTemp && !isCleaningTemp) {
+                isScanningTemp = true
+                tempScanProgress = TempScanProgress(L("Menyiapkan pemindaian…", "Preparing scan…"), 0.05f)
+                tempScan = SystemMaintenanceToolsRepository.scanTempTargets(
+                    context = context,
+                    english = en,
+                    onProgress = { p -> scope.launch { tempScanProgress = p } }
+                )
+                isScanningTemp = false
+                tempScanProgress = null
+            }
+            if (artScan != null && !isScanningArt && !isCompilingArt) {
+                isScanningArt = true
+                artScanProgress = ArtScanProgress(L("Menyiapkan pemindaian…", "Preparing scan…"), 0.05f)
+                artScan = SystemMaintenanceToolsRepository.scanArtPackages(
+                    context = context,
+                    english = en,
+                    onProgress = { p -> scope.launch { artScanProgress = p } }
+                )
+                isScanningArt = false
+                artScanProgress = null
+            }
+            isRefreshingAll = false
+            Toast.makeText(context, L("Kondisi perangkat diperbarui", "Device status refreshed"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -225,9 +315,19 @@ fun SystemMaintenanceSubscreen(
         if (busyMap[action] == true) return
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         busyMap[action] = true
+        activeActionKey = action
+        activeActionStatus = L("Menyiapkan…", "Preparing…")
         scope.launch {
-            val (ok, msg) = LynxRepository.executeQuickMaintenance(action)
+            val (ok, msg) = LynxKernelDiagnosticsRepository.executeQuickMaintenance(
+                action = action,
+                english = en,
+                onStatus = { status -> scope.launch { if (activeActionKey == action) activeActionStatus = status } }
+            )
             busyMap[action] = false
+            if (activeActionKey == action) {
+                activeActionKey = null
+                activeActionStatus = null
+            }
             if (ok) {
                 lastRunMap[action] = SystemMaintenanceToolsRepository.recordLastRun(context, action)
             }
@@ -250,12 +350,23 @@ fun SystemMaintenanceSubscreen(
     val cleanableMb = remember(tempScan) {
         val scan = tempScan ?: return@remember 0f
         val appBytes = scan.appCaches.filter { !it.isRunning && !it.isWhitelisted }.sumOf { it.cleanableBytes }
-        val fileBytes = scan.otherFiles.filter { it.group != "/data/local/tmp" }.sumOf { it.sizeBytes }
+        val fileBytes = scan.otherFiles.filter { it.groupKey != TempFileGroup.SYSTEM_TEMP }.sumOf { it.sizeBytes }
         (appBytes + fileBytes) / (1024f * 1024f)
     }
 
     val unoptArtCount = remember(artScan) { artScan?.packages?.count { it.isUnoptimized } ?: 0 }
     val totalArtCount = artScan?.packages?.size ?: 0
+
+    val refreshSpinTransition = rememberInfiniteTransition(label = "maint_refresh_spin")
+    val refreshAngle by refreshSpinTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "maint_refresh_angle"
+    )
 
     Column(
         modifier = modifier
@@ -272,17 +383,23 @@ fun SystemMaintenanceSubscreen(
             categoryAccent = cs.primary,
             actions = {
                 IconButton(
-                    onClick = {
-                        refreshSummary()
-                        if (tempScan != null && !isScanningTemp) refreshTempScan()
-                        if (artScan != null && !isScanningArt && !isCompilingArt) refreshArtScan()
-                        Toast.makeText(context, L("Kondisi perangkat diperbarui", "Device status refreshed"), Toast.LENGTH_SHORT).show()
-                    },
+                    onClick = { refreshAllWithToast() },
+                    enabled = !isRefreshingAll,
                     modifier = Modifier.size(44.dp)
                 ) {
-                    Icon(Icons.Rounded.Refresh, L("Segarkan", "Refresh"), tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = L("Segarkan", "Refresh"),
+                        tint = if (isRefreshingAll) cs.primary else cs.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .rotate(if (isRefreshingAll) refreshAngle else 0f)
+                    )
                 }
             }
+        )
+        LynxIndeterminateStrip(
+            visible = isLoadingSummary || isRefreshingAll || anyQuickActionBusy || isScanningTemp || isCleaningTemp || isScanningArt || isCompilingArt
         )
         HorizontalDivider(
             color = if (isScrolled) cs.outlineVariant.copy(alpha = 0.42f) else Color.Transparent,
@@ -295,6 +412,23 @@ fun SystemMaintenanceSubscreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
+            // ── Live progress card for active quick maintenance ──
+            item(key = "live_action_progress") {
+                AnimatedVisibility(
+                    visible = activeActionKey != null && !activeActionStatus.isNullOrBlank(),
+                    enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                    exit = fadeOut(tween(180)) + shrinkVertically(tween(200))
+                ) {
+                    Box(modifier = Modifier.padding(bottom = 10.dp)) {
+                        LynxProgressCard(
+                            title = activeActionKey?.let(::actionTitle) ?: L("Memproses…", "Working…"),
+                            subtitle = activeActionStatus,
+                            progress = null
+                        )
+                    }
+                }
+            }
+
             // ── Kondisi perangkat ──
             item(key = "res_card") {
                 SettingsGroupCard {
@@ -302,20 +436,29 @@ fun SystemMaintenanceSubscreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = L("Kondisi perangkat", "Device status"),
-                            color = cs.onSurface,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = L("Kondisi perangkat", "Device status"),
+                                color = cs.onSurface,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (isRefreshingAll && !isLoadingSummary) {
+                                LynxLivePulseDot(color = cs.primary, size = 7.dp)
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             val ramFreeGb = if (summary.memAvailableMb >= 0L) summary.memAvailableMb / 1024f else -1f
                             val ramTotalGb = if (summary.memTotalMb > 0L) summary.memTotalMb / 1024f else -1f
-                            val ramUsedFrac = if (ramFreeGb >= 0f && ramTotalGb > 0f) {
-                                ((ramTotalGb - ramFreeGb) / ramTotalGb).coerceIn(0f, 1f)
+                            val ramFreeFrac = if (ramFreeGb >= 0f && ramTotalGb > 0f) {
+                                (ramFreeGb / ramTotalGb).coerceIn(0f, 1f)
                             } else 0f
 
                             val swapPct = summary.swapUsedPct.coerceAtLeast(0)
@@ -324,35 +467,49 @@ fun SystemMaintenanceSubscreen(
                             } else L("Terpakai", "Used")
 
                             val dataLow = summary.dataFreeGb in 0f..5f
-                            val dataUsedFrac = if (summary.dataFreeGb >= 0f && summary.dataTotalGb > 0f) {
-                                ((summary.dataTotalGb - summary.dataFreeGb) / summary.dataTotalGb).coerceIn(0f, 1f)
+                            val dataFreeFrac = if (summary.dataFreeGb >= 0f && summary.dataTotalGb > 0f) {
+                                (summary.dataFreeGb / summary.dataTotalGb).coerceIn(0f, 1f)
                             } else 0f
 
                             MaintStatTile(
                                 label = L("RAM bebas", "Free RAM"),
                                 value = if (ramFreeGb >= 0f) String.format(Locale.US, "%.1f GB", ramFreeGb) else "—",
-                                sub = if (ramTotalGb > 0f) L("dari ${String.format(Locale.US, "%.0f", ramTotalGb)} GB", "of ${String.format(Locale.US, "%.0f", ramTotalGb)} GB") else L("Tersedia", "Available"),
-                                progress = ramUsedFrac,
+                                sub = if (ramTotalGb > 0f) {
+                                    L("dari ${String.format(Locale.US, "%.0f", ramTotalGb)} GB", "of ${String.format(Locale.US, "%.0f", ramTotalGb)} GB")
+                                } else {
+                                    L("Sisa ruang", "Remaining")
+                                },
+                                progress = ramFreeFrac,
+                                isLoading = isLoadingSummary,
+                                loadingLabel = L("Memuat…", "Loading…"),
                                 valueColor = cs.onSurface,
                                 barColor = cs.primary,
                                 modifier = Modifier.weight(1f)
                             )
                             MaintStatTile(
-                                label = "Swap",
+                                label = L("Swap terpakai", "Swap used"),
                                 value = if (summary.swapUsedPct >= 0) "$swapPct%" else "—",
                                 sub = swapSub,
                                 progress = if (summary.swapUsedPct >= 0) (swapPct / 100f).coerceIn(0f, 1f) else 0f,
+                                isLoading = isLoadingSummary,
+                                loadingLabel = L("Memuat…", "Loading…"),
                                 valueColor = cs.onSurface,
                                 barColor = cs.primary,
                                 modifier = Modifier.weight(1f)
                             )
                             MaintStatTile(
-                                label = "/data",
+                                label = L("Penyimpanan", "Storage"),
                                 value = if (summary.dataFreeGb >= 0f) String.format(Locale.US, "%.0f GB", summary.dataFreeGb) else "—",
-                                sub = if (summary.dataTotalGb > 0f) L("dari ${String.format(Locale.US, "%.0f", summary.dataTotalGb)} GB", "of ${String.format(Locale.US, "%.0f", summary.dataTotalGb)} GB") else L("Kosong", "Free"),
-                                progress = dataUsedFrac,
+                                sub = if (summary.dataTotalGb > 0f) {
+                                    L("bebas dari ${String.format(Locale.US, "%.0f", summary.dataTotalGb)} GB", "free of ${String.format(Locale.US, "%.0f", summary.dataTotalGb)} GB")
+                                } else {
+                                    L("Ruang bebas", "Free space")
+                                },
+                                progress = dataFreeFrac,
+                                isLoading = isLoadingSummary,
+                                loadingLabel = L("Memuat…", "Loading…"),
                                 valueColor = if (dataLow) sem.warn else sem.safe,
-                                barColor = if (dataLow) sem.warn else cs.primary,
+                                barColor = if (dataLow) sem.warn else sem.safe,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -368,7 +525,11 @@ fun SystemMaintenanceSubscreen(
                         icon = Icons.Rounded.Storage,
                         iconTint = cs.onSurfaceVariant,
                         title = L("Rapikan penyimpanan", "Trim storage"),
-                        subtitle = L("FSTRIM pada partisi /data", "FSTRIM on /data partition") + lastLabel("fstrim"),
+                        subtitle = if (activeActionKey == "fstrim" && !activeActionStatus.isNullOrBlank()) {
+                            activeActionStatus.orEmpty()
+                        } else {
+                            L("Optimasi ruang penyimpanan utama", "Optimize primary storage space") + lastLabel("fstrim")
+                        },
                         buttonLabel = L("Jalankan", "Run"),
                         isBusy = busyMap["fstrim"] == true,
                         isPrimaryTonal = true,
@@ -379,7 +540,11 @@ fun SystemMaintenanceSubscreen(
                         icon = Icons.Rounded.CleaningServices,
                         iconTint = cs.onSurfaceVariant,
                         title = L("Rapikan memori", "Clean memory"),
-                        subtitle = L("Kompaksi RAM & pagecache sementara", "RAM compaction & pagecache") + lastLabel("clean_memory_and_cache"),
+                        subtitle = if (activeActionKey == "clean_memory_and_cache" && !activeActionStatus.isNullOrBlank()) {
+                            activeActionStatus.orEmpty()
+                        } else {
+                            L("Kompaksi RAM & cache sementara", "RAM compaction & temporary cache") + lastLabel("clean_memory_and_cache")
+                        },
                         buttonLabel = L("Rapikan", "Clean"),
                         isBusy = busyMap["clean_memory_and_cache"] == true,
                         isPrimaryTonal = false,
@@ -388,8 +553,8 @@ fun SystemMaintenanceSubscreen(
                                 action = "clean_memory_and_cache",
                                 title = L("Rapikan memori?", "Clean memory?"),
                                 body = L(
-                                    "Menjalankan kompaksi RAM dan membersihkan pagecache sementara. Cache grafis & shader game tetap disimpan.",
-                                    "Runs RAM compaction and clears temporary pagecache. Game graphics and shader caches are kept."
+                                    "Merapikan alokasi RAM dan membersihkan cache sementara. Cache grafis game tetap disimpan.",
+                                    "Compacts RAM allocation and clears temporary cache. Game graphics cache is kept."
                                 ),
                                 confirmLabel = L("Rapikan", "Clean"),
                                 isDestructive = false
@@ -402,17 +567,26 @@ fun SystemMaintenanceSubscreen(
                         iconTint = cs.onSurfaceVariant,
                         title = L("Berkas sementara", "Temporary files"),
                         subtitle = when {
-                            isScanningTemp -> L("Memindai cache & berkas sementara...", "Scanning caches & temp files...")
+                            isCleaningTemp && tempCleanProgress != null -> {
+                                val p = tempCleanProgress!!
+                                L(
+                                    "Membersihkan ${p.completedCount}/${p.total} · ${p.currentLabel}",
+                                    "Cleaning ${p.completedCount}/${p.total} · ${p.currentLabel}"
+                                )
+                            }
+                            isCleaningTemp -> L("Membersihkan berkas terpilih…", "Cleaning selected files…")
+                            isScanningTemp -> tempScanProgress?.phase ?: L("Memindai cache & berkas sementara…", "Scanning caches & temp files…")
                             tempScan?.error != null -> tempScan?.error.orEmpty()
                             tempScan == null -> L("Ketuk Tinjau untuk memindai", "Tap Review to scan")
                             cleanableMb >= 0.1f -> L(
-                                "±${formatSizeMb(cleanableMb)} aman dibersihkan",
-                                "~${formatSizeMb(cleanableMb)} safe to remove"
+                                "Sekitar ${formatSizeMb(cleanableMb)} aman dibersihkan",
+                                "About ${formatSizeMb(cleanableMb)} safe to remove"
                             ) + lastLabel("temp")
                             else -> L("Tidak ada berkas sementara", "No temporary files") + lastLabel("temp")
                         },
                         buttonLabel = L("Tinjau", "Review"),
                         isBusy = isScanningTemp || isCleaningTemp,
+                        buttonEnabled = true,
                         isPrimaryTonal = false,
                         onClick = {
                             activeOverlay = MaintOverlay.TempCleaner
@@ -425,16 +599,22 @@ fun SystemMaintenanceSubscreen(
                         iconTint = cs.onSurfaceVariant,
                         title = L("Kompilasi aplikasi (ART)", "App compilation (ART)"),
                         subtitle = when {
-                            isScanningArt -> L("Memindai status kompilasi paket...", "Scanning package compilation state...")
+                            isCompilingArt && artProgress != null -> {
+                                val p = artProgress!!
+                                "${p.currentIndex}/${p.total} · ${p.currentAppName.ifBlank { L("Menyiapkan…", "Preparing…") }}"
+                            }
+                            isCompilingArt -> L("Mengompilasi aplikasi…", "Compiling apps…")
+                            isScanningArt -> artScanProgress?.phase ?: L("Membaca status optimasi aplikasi…", "Reading app optimization status…")
                             artScan?.error != null -> artScan?.error.orEmpty()
                             artScan == null -> L("Ketuk Kelola untuk memindai", "Tap Manage to scan")
                             else -> L(
-                                "$unoptArtCount belum optimal · $totalArtCount paket",
+                                "$unoptArtCount belum optimal · $totalArtCount aplikasi",
                                 "$unoptArtCount unoptimized · $totalArtCount apps"
                             ) + lastLabel("dexopt")
                         },
                         buttonLabel = L("Kelola", "Manage"),
                         isBusy = isScanningArt || isCompilingArt,
+                        buttonEnabled = true,
                         isPrimaryTonal = false,
                         onClick = {
                             activeOverlay = MaintOverlay.ArtManager
@@ -452,8 +632,12 @@ fun SystemMaintenanceSubscreen(
                         icon = Icons.Rounded.Refresh,
                         iconTint = cs.onSurfaceVariant,
                         title = L("Mulai ulang audio", "Restart audio"),
-                        subtitle = L("Pulihkan audioserver saat suara macet", "Recover audioserver if audio stalls") + lastLabel("restart_audioserver"),
-                        buttonLabel = L("Ulang", "Restart"),
+                        subtitle = if (activeActionKey == "restart_audioserver" && !activeActionStatus.isNullOrBlank()) {
+                            activeActionStatus.orEmpty()
+                        } else {
+                            L("Pulihkan suara saat audio terhenti", "Recover sound if audio stalls") + lastLabel("restart_audioserver")
+                        },
+                        buttonLabel = L("Mulai ulang", "Restart"),
                         isBusy = busyMap["restart_audioserver"] == true,
                         isPrimaryTonal = false,
                         onClick = {
@@ -461,8 +645,8 @@ fun SystemMaintenanceSubscreen(
                                 action = "restart_audioserver",
                                 title = L("Mulai ulang layanan audio?", "Restart audio service?"),
                                 body = L(
-                                    "Suara yang sedang diputar akan terhenti sebentar lalu tersambung kembali.",
-                                    "Playing audio pauses briefly while audioserver restarts."
+                                    "Suara yang sedang diputar akan berhenti sebentar lalu tersambung kembali.",
+                                    "Playing audio pauses briefly while the audio service restarts."
                                 ),
                                 confirmLabel = L("Mulai ulang", "Restart"),
                                 isDestructive = false
@@ -474,8 +658,12 @@ fun SystemMaintenanceSubscreen(
                         icon = Icons.Rounded.Videocam,
                         iconTint = cs.onSurfaceVariant,
                         title = L("Mulai ulang media", "Restart media"),
-                        subtitle = L("Pulihkan layanan video & codec", "Recover video & codec services") + lastLabel("restart_media"),
-                        buttonLabel = L("Ulang", "Restart"),
+                        subtitle = if (activeActionKey == "restart_media" && !activeActionStatus.isNullOrBlank()) {
+                            activeActionStatus.orEmpty()
+                        } else {
+                            L("Pulihkan layanan video & codec", "Recover video & codec services") + lastLabel("restart_media")
+                        },
+                        buttonLabel = L("Mulai ulang", "Restart"),
                         isBusy = busyMap["restart_media"] == true,
                         isPrimaryTonal = false,
                         onClick = {
@@ -483,8 +671,8 @@ fun SystemMaintenanceSubscreen(
                                 action = "restart_media",
                                 title = L("Mulai ulang layanan media?", "Restart media services?"),
                                 body = L(
-                                    "Pemutaran video dan kamera yang aktif akan dihentikan sementara saat mediaserver, media.extractor & media.codec dimulai ulang.",
-                                    "Active video playback and camera streams pause briefly while mediaserver, media.extractor & media.codec restart."
+                                    "Pemutaran video dan kamera yang aktif akan berhenti sementara saat layanan media dimulai ulang.",
+                                    "Active video playback and camera streams pause briefly while media services restart."
                                 ),
                                 confirmLabel = L("Mulai ulang", "Restart"),
                                 isDestructive = false
@@ -495,24 +683,28 @@ fun SystemMaintenanceSubscreen(
                     MaintActionRow(
                         icon = Icons.Rounded.Terminal,
                         iconTint = cs.onSurfaceVariant,
-                        title = L("Kosongkan buffer log", "Flush log buffers"),
-                        subtitle = L("Bersihkan dmesg & logcat saat ini", "Clear current dmesg & logcat") + lastLabel("flush_logs"),
-                        buttonLabel = L("Kosongkan", "Flush"),
+                        title = L("Bersihkan log sistem", "Clear system logs"),
+                        subtitle = if (activeActionKey == "flush_logs" && !activeActionStatus.isNullOrBlank()) {
+                            activeActionStatus.orEmpty()
+                        } else {
+                            L("Hapus catatan sistem & aplikasi saat ini", "Clear current system & app records") + lastLabel("flush_logs")
+                        },
+                        buttonLabel = L("Bersihkan", "Clear"),
                         isBusy = busyMap["flush_logs"] == true,
                         isPrimaryTonal = false,
                         onClick = {
                             confirmSpec = MaintConfirm(
                                 action = "flush_logs",
-                                title = L("Kosongkan buffer log?", "Flush log buffers?"),
+                                title = L("Bersihkan log sistem?", "Clear system logs?"),
                                 body = L(
-                                    "Riwayat dmesg dan logcat saat ini akan dihapus.",
-                                    "Current dmesg and logcat buffers will be cleared."
+                                    "Catatan sistem dan riwayat log aplikasi saat ini akan dihapus.",
+                                    "Current system and app log records will be cleared."
                                 ),
                                 hint = L(
-                                    "Saran: ekspor paket diagnostik (.zip) dulu melalui Pengaturan → Ekspor paket diagnostik jika Anda sedang menyelidiki masalah.",
-                                    "Tip: export a diagnostic archive (.zip) first via Settings → Export diagnostic package if you are investigating an issue."
+                                    "Saran: ekspor paket diagnostik terlebih dahulu jika Anda sedang menyelidiki masalah.",
+                                    "Tip: export a diagnostic package first if you are investigating an issue."
                                 ),
-                                confirmLabel = L("Kosongkan", "Flush"),
+                                confirmLabel = L("Bersihkan", "Clear"),
                                 isDestructive = true
                             )
                         }
@@ -528,7 +720,11 @@ fun SystemMaintenanceSubscreen(
                         icon = Icons.Rounded.RestartAlt,
                         iconTint = sem.warn,
                         title = L("Reset parameter kernel", "Reset kernel parameters"),
-                        subtitle = L("Pulihkan CPU, GPU, thermal & I/O", "Restore CPU, GPU, thermal & I/O") + lastLabel("reset_to_stock"),
+                        subtitle = if (activeActionKey == "reset_to_stock" && !activeActionStatus.isNullOrBlank()) {
+                            activeActionStatus.orEmpty()
+                        } else {
+                            L("Pulihkan prosesor, grafis, suhu & penyimpanan", "Restore processor, graphics, thermal & storage") + lastLabel("reset_to_stock")
+                        },
                         buttonLabel = L("Reset", "Reset"),
                         isBusy = busyMap["reset_to_stock"] == true,
                         isPrimaryTonal = false,
@@ -537,8 +733,8 @@ fun SystemMaintenanceSubscreen(
                                 action = "reset_to_stock",
                                 title = L("Reset parameter kernel?", "Reset kernel parameters?"),
                                 body = L(
-                                    "Parameter CPU, GPU, thermal, dan I/O yang dikelola Lynx dikembalikan ke bawaan perangkat. Skrip boot dan partisi sistem tidak diubah.",
-                                    "CPU, GPU, thermal, and I/O parameters managed by Lynx revert to defaults. Boot scripts and partitions are untouched."
+                                    "Setelan prosesor, grafis, suhu, dan penyimpanan yang dikelola Lynx dikembalikan ke bawaan perangkat. Skrip boot dan partisi sistem tidak diubah.",
+                                    "Processor, graphics, thermal, and storage settings managed by Lynx revert to defaults. Boot scripts and system partitions are untouched."
                                 ),
                                 confirmLabel = L("Reset", "Reset"),
                                 isDestructive = false
@@ -548,8 +744,8 @@ fun SystemMaintenanceSubscreen(
                 }
                 Text(
                     text = L(
-                        "Untuk meninjau riwayat crash atau mengekspor paket diagnostik (.zip), buka Alat → Pusat log & forensik atau Pengaturan → Ekspor paket diagnostik.",
-                        "To inspect crash history or export diagnostic archives (.zip), open Tools → Logs & forensics or Settings → Export diagnostic package."
+                        "Riwayat gangguan dan paket diagnostik tersedia di Alat → Pusat log & forensik.",
+                        "Crash history and diagnostic archives are available under Tools → Logs & forensics."
                     ),
                     color = cs.onSurfaceVariant,
                     fontSize = 11.4.sp,
@@ -650,7 +846,9 @@ fun SystemMaintenanceSubscreen(
             TempCleanerOverlay(
                 scan = tempScan,
                 isScanning = isScanningTemp,
+                scanProgress = tempScanProgress,
                 isCleaning = isCleaningTemp,
+                cleanProgress = tempCleanProgress,
                 selectedTab = tempTab,
                 onTabChange = { tempTab = it },
                 query = tempQuery,
@@ -698,21 +896,25 @@ fun SystemMaintenanceSubscreen(
                     val targetFiles = current.otherFiles.filter { it.selected }
                     if (targetApps.isEmpty() && targetFiles.isEmpty()) return@TempCleanerOverlay
                     isCleaningTemp = true
+                    tempCleanProgress = TempCleanProgress(0, targetApps.size + targetFiles.size, "")
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     scope.launch {
                         val res = SystemMaintenanceToolsRepository.cleanSelectedTargets(
                             context = context,
                             apps = targetApps,
                             files = targetFiles,
-                            knownUserIds = current.userIds
+                            knownUserIds = current.userIds,
+                            english = en,
+                            onProgress = { p -> scope.launch { tempCleanProgress = p } }
                         )
                         isCleaningTemp = false
+                        tempCleanProgress = null
                         lastRunMap["temp"] = SystemMaintenanceToolsRepository.recordLastRun(context, "temp")
                         val freedMb = (if (res.freedBytesReported > 0L) res.freedBytesReported else res.statFsDeltaBytes) / (1024f * 1024f)
                         val skipTotal = res.skippedActiveApps + res.skippedWhitelistedApps
                         val msg = buildString {
                             append(L("Dibebaskan ${formatSizeMb(freedMb)}", "Freed ${formatSizeMb(freedMb)}"))
-                            if (skipTotal > 0) append(L(" · $skipTotal app dilewati", " · $skipTotal skipped"))
+                            if (skipTotal > 0) append(L(" · $skipTotal aplikasi dilewati", " · $skipTotal skipped"))
                             if (res.errors.isNotEmpty()) append(L(" · ${res.errors.size} gagal", " · ${res.errors.size} failed"))
                         }
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -721,14 +923,17 @@ fun SystemMaintenanceSubscreen(
                     }
                 },
                 onDismiss = { if (!isCleaningTemp) activeOverlay = MaintOverlay.None },
+                en = en,
                 L = ::L
             )
         }
 
         is MaintOverlay.AppCacheDetailView -> {
             val latestEntry = tempScan?.appCaches?.firstOrNull { it.id == ov.entry.id } ?: ov.entry
+            val showProfile = (tempScan?.userIds?.size ?: 1) > 1 || latestEntry.userId != 0
             AppCacheDetailOverlay(
                 entry = latestEntry,
+                showProfile = showProfile,
                 isCleaning = isCleaningTemp,
                 onToggleWhitelist = { skip ->
                     SystemMaintenanceToolsRepository.setAppWhitelisted(context, latestEntry.packageName, latestEntry.userId, skip)
@@ -750,27 +955,33 @@ fun SystemMaintenanceSubscreen(
                         }
                         context.startActivity(intent)
                     }.onFailure {
-                        Toast.makeText(context, L("Tidak dapat membuka Info app.", "Unable to open App info."), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, L("Tidak dapat membuka Info aplikasi.", "Unable to open App info."), Toast.LENGTH_SHORT).show()
                     }
                 },
                 onCleanSingle = {
                     val current = tempScan ?: return@AppCacheDetailOverlay
                     isCleaningTemp = true
+                    tempCleanProgress = TempCleanProgress(0, 1, latestEntry.appName)
                     scope.launch {
                         val res = SystemMaintenanceToolsRepository.cleanSelectedTargets(
                             context = context,
                             apps = listOf(latestEntry),
                             files = emptyList(),
-                            knownUserIds = current.userIds
+                            knownUserIds = current.userIds,
+                            english = en,
+                            onProgress = { p -> scope.launch { tempCleanProgress = p } }
                         )
                         isCleaningTemp = false
+                        tempCleanProgress = null
                         lastRunMap["temp"] = SystemMaintenanceToolsRepository.recordLastRun(context, "temp")
                         val freedMb = res.freedBytesReported / (1024f * 1024f)
                         Toast.makeText(
                             context,
-                            if (res.skippedActiveApps > 0) L("${latestEntry.appName} sedang aktif, dilewati.", "${latestEntry.appName} is active, skipped.")
-                            else if (res.skippedWhitelistedApps > 0) L("${latestEntry.appName} masuk daftar lewati.", "${latestEntry.appName} is whitelisted.")
-                            else L("Cache ${latestEntry.appName} dihapus (${formatSizeMb(freedMb)})", "Cleared ${latestEntry.appName} cache (${formatSizeMb(freedMb)})"),
+                            when {
+                                res.skippedActiveApps > 0 -> L("${latestEntry.appName} sedang aktif, dilewati.", "${latestEntry.appName} is active, skipped.")
+                                res.skippedWhitelistedApps > 0 -> L("${latestEntry.appName} masuk daftar lewati.", "${latestEntry.appName} is whitelisted.")
+                                else -> L("Cache ${latestEntry.appName} dihapus (${formatSizeMb(freedMb)})", "Cleared ${latestEntry.appName} cache (${formatSizeMb(freedMb)})")
+                            },
                             Toast.LENGTH_LONG
                         ).show()
                         refreshSummary()
@@ -778,7 +989,7 @@ fun SystemMaintenanceSubscreen(
                         activeOverlay = MaintOverlay.TempCleaner
                     }
                 },
-                onBack = { activeOverlay = MaintOverlay.TempCleaner },
+                onBack = { if (!isCleaningTemp) activeOverlay = MaintOverlay.TempCleaner },
                 L = ::L
             )
         }
@@ -788,17 +999,22 @@ fun SystemMaintenanceSubscreen(
                 entry = ov.entry,
                 userIds = tempScan?.userIds ?: listOf(0),
                 isDeleting = isCleaningTemp,
+                en = en,
                 onDeleteSingle = {
                     val current = tempScan ?: return@FilePreviewOverlay
                     isCleaningTemp = true
+                    tempCleanProgress = TempCleanProgress(0, 1, ov.entry.name)
                     scope.launch {
                         val res = SystemMaintenanceToolsRepository.cleanSelectedTargets(
                             context = context,
                             apps = emptyList(),
                             files = listOf(ov.entry),
-                            knownUserIds = current.userIds
+                            knownUserIds = current.userIds,
+                            english = en,
+                            onProgress = { p -> scope.launch { tempCleanProgress = p } }
                         )
                         isCleaningTemp = false
+                        tempCleanProgress = null
                         lastRunMap["temp"] = SystemMaintenanceToolsRepository.recordLastRun(context, "temp")
                         val ok = res.cleanedFiles > 0
                         Toast.makeText(
@@ -812,7 +1028,7 @@ fun SystemMaintenanceSubscreen(
                         activeOverlay = MaintOverlay.TempCleaner
                     }
                 },
-                onBack = { activeOverlay = MaintOverlay.TempCleaner },
+                onBack = { if (!isCleaningTemp) activeOverlay = MaintOverlay.TempCleaner },
                 L = ::L
             )
         }
@@ -821,6 +1037,7 @@ fun SystemMaintenanceSubscreen(
             ArtCompilerOverlay(
                 scan = artScan,
                 isScanning = isScanningArt,
+                scanProgress = artScanProgress,
                 isCompiling = isCompilingArt,
                 progress = artProgress,
                 selectedProfile = artProfile,
@@ -849,32 +1066,38 @@ fun SystemMaintenanceSubscreen(
                     if (targets.isEmpty() || isCompilingArt) return@ArtCompilerOverlay
                     artCancelFlag.set(false)
                     isCompilingArt = true
-                    artProgress = ArtCompileProgress(0, targets.size, "", "", 0, 0)
+                    artProgress = ArtCompileProgress(1, 0, targets.size, "", "", 0, 0)
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     scope.launch {
                         val res = SystemMaintenanceToolsRepository.compilePackages(
                             packages = targets,
                             profile = artProfile,
-                            onProgress = { p -> artProgress = p },
-                            isCancelled = { artCancelFlag.get() }
+                            onProgress = { p -> scope.launch { artProgress = p } },
+                            isCancelled = { artCancelFlag.get() },
+                            english = en
                         )
                         isCompilingArt = false
                         artProgress = null
                         if (res.succeeded > 0) {
                             lastRunMap["dexopt"] = SystemMaintenanceToolsRepository.recordLastRun(context, "dexopt")
                         }
+                        val modeLbl = artModeLabel(res.profile, en)
                         val msg = when {
                             res.cancelled -> L(
                                 "Kompilasi dihentikan (${res.succeeded}/${res.totalTargeted} selesai)",
                                 "Compilation stopped (${res.succeeded}/${res.totalTargeted} done)"
                             )
                             res.failed > 0 -> L(
-                                "${res.succeeded} berhasil, ${res.failed} gagal (${res.profile})",
-                                "${res.succeeded} succeeded, ${res.failed} failed (${res.profile})"
+                                "${res.succeeded} berhasil, ${res.failed} gagal ($modeLbl)",
+                                "${res.succeeded} succeeded, ${res.failed} failed ($modeLbl)"
+                            )
+                            res.profile == "reset" -> L(
+                                "${res.succeeded} aplikasi dikembalikan ke bawaan",
+                                "${res.succeeded} apps reset to default"
                             )
                             else -> L(
-                                "${res.succeeded} aplikasi dikompilasi (${res.profile})",
-                                "${res.succeeded} apps compiled (${res.profile})"
+                                "${res.succeeded} aplikasi dikompilasi ($modeLbl)",
+                                "${res.succeeded} apps compiled ($modeLbl)"
                             )
                         }
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -892,6 +1115,7 @@ fun SystemMaintenanceSubscreen(
                         activeOverlay = MaintOverlay.None
                     }
                 },
+                en = en,
                 L = ::L
             )
         }
@@ -903,19 +1127,23 @@ fun SystemMaintenanceSubscreen(
                 activeProfile = artProfile,
                 batteryPct = artScan?.batteryPct ?: -1,
                 isCompiling = isCompilingArt,
+                activeAction = activeDetailAction,
                 onCompileSingle = { mode ->
                     if (isCompilingArt) return@ArtDetailOverlay
                     artCancelFlag.set(false)
                     isCompilingArt = true
+                    activeDetailAction = if (mode == "reset") "reset" else "compile"
                     scope.launch {
                         val res = SystemMaintenanceToolsRepository.compilePackages(
                             packages = listOf(latest),
                             profile = mode,
                             onProgress = { },
-                            isCancelled = { artCancelFlag.get() }
+                            isCancelled = { artCancelFlag.get() },
+                            english = en
                         )
                         val refreshed = SystemMaintenanceToolsRepository.readSingleArtStatus(latest.packageName)
                         isCompilingArt = false
+                        activeDetailAction = null
                         if (res.succeeded > 0) {
                             lastRunMap["dexopt"] = SystemMaintenanceToolsRepository.recordLastRun(context, "dexopt")
                         }
@@ -934,16 +1162,24 @@ fun SystemMaintenanceSubscreen(
                                 )
                             }
                         }
+                        val statusLbl = artFilterLabel(refreshed?.first ?: mode, en)
                         Toast.makeText(
                             context,
-                            if (res.succeeded > 0) L("${latest.appName} → ${refreshed?.first ?: mode}", "${latest.appName} → ${refreshed?.first ?: mode}")
-                            else res.errors.firstOrNull().orEmpty().ifBlank { L("Gagal mengompilasi aplikasi.", "Failed to compile app.") },
+                            if (res.succeeded > 0) {
+                                if (mode == "reset") L("${latest.appName} dikembalikan ke bawaan", "${latest.appName} reset to default")
+                                else L("${latest.appName} → $statusLbl", "${latest.appName} → $statusLbl")
+                            } else {
+                                res.errors.firstOrNull().orEmpty().ifBlank {
+                                    L("Gagal mengompilasi aplikasi.", "Failed to compile app.")
+                                }
+                            },
                             Toast.LENGTH_LONG
                         ).show()
                         refreshSummary()
                     }
                 },
-                onBack = { activeOverlay = MaintOverlay.ArtManager },
+                onBack = { if (!isCompilingArt) activeOverlay = MaintOverlay.ArtManager },
+                en = en,
                 L = ::L
             )
         }
@@ -958,7 +1194,9 @@ fun SystemMaintenanceSubscreen(
 private fun TempCleanerOverlay(
     scan: TempScanResult?,
     isScanning: Boolean,
+    scanProgress: TempScanProgress?,
     isCleaning: Boolean,
+    cleanProgress: TempCleanProgress?,
     selectedTab: Int,
     onTabChange: (Int) -> Unit,
     query: String,
@@ -975,12 +1213,14 @@ private fun TempCleanerOverlay(
     onOpenFilePreview: (TempOtherFileEntry) -> Unit,
     onCleanSelected: () -> Unit,
     onDismiss: () -> Unit,
+    en: Boolean,
     L: (String, String) -> String
 ) {
     val cs = MaterialTheme.colorScheme
     val sem = LocalLynxSemanticColors.current
     val allApps = scan?.appCaches.orEmpty()
     val allFiles = scan?.otherFiles.orEmpty()
+    val showProfileLabel = (scan?.userIds?.size ?: 1) > 1
     val q = query.trim().lowercase(Locale.ROOT)
     val minBytes = minMb * 1024L * 1024L
 
@@ -1007,6 +1247,7 @@ private fun TempCleanerOverlay(
     val selFiles = allFiles.filter { it.selected }
     val totalSelCount = selApps.size + selFiles.size
     val totalSelMb = (selApps.sumOf { it.cleanableBytes } + selFiles.sumOf { it.sizeBytes }) / (1024f * 1024f)
+    val hideCounts = isScanning && scan == null
 
     LynxFullScreenOverlay(
         title = L("Cache & berkas sementara", "Cache & temporary files"),
@@ -1048,7 +1289,7 @@ private fun TempCleanerOverlay(
                     if (isCleaning) {
                         CircularProgressIndicator(strokeWidth = 2.dp, color = cs.onPrimary, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(L("Membersihkan...", "Cleaning..."), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(L("Membersihkan…", "Cleaning…"), fontWeight = FontWeight.SemiBold, maxLines = 1)
                     } else {
                         Text(
                             text = if (totalSelCount > 0) {
@@ -1065,307 +1306,365 @@ private fun TempCleanerOverlay(
             }
         }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // Segmented control
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = settingsControlTrackColor(),
-                modifier = Modifier.fillMaxWidth()
+        Column(modifier = Modifier.fillMaxSize()) {
+            LynxIndeterminateStrip(visible = isScanning || isCleaning)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                // Multi-item clean progress card
+                AnimatedVisibility(
+                    visible = isCleaning && cleanProgress != null,
+                    enter = fadeIn(tween(160)) + expandVertically(tween(180)),
+                    exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
                 ) {
-                    MaintSegmentButton(
-                        label = L("Cache aplikasi (${allApps.size})", "App cache (${allApps.size})"),
-                        selected = isAppTab,
-                        onClick = { onTabChange(0) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    MaintSegmentButton(
-                        label = L("Berkas lain (${allFiles.size})", "Other files (${allFiles.size})"),
-                        selected = !isAppTab,
-                        onClick = { onTabChange(1) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    val p = cleanProgress
+                    if (p != null) {
+                        val frac = if (p.completedCount > 0 && p.total > 0) {
+                            (p.completedCount.toFloat() / p.total).coerceIn(0f, 1f)
+                        } else null
+                        LynxProgressCard(
+                            title = L("Membersihkan berkas sementara…", "Cleaning temporary files…"),
+                            subtitle = if (p.currentLabel.isNotBlank()) {
+                                "${p.completedCount}/${p.total} · ${p.currentLabel}"
+                            } else {
+                                L("Menyiapkan pembersihan…", "Preparing cleanup…")
+                            },
+                            progress = frac
+                        )
+                    }
                 }
-            }
 
-            if (isAppTab) {
-                MaintSearchBox(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    placeholder = L("Cari aplikasi...", "Search apps...")
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                // Segmented control
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = settingsControlTrackColor(),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled = selectableApps.isNotEmpty() && !isCleaning) {
-                                onSelectAllVisible(selectableApps.map { it.id }.toSet(), true, !allVisibleChecked)
-                            }
-                            .padding(end = 8.dp)
+                        modifier = Modifier.padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Checkbox(
-                            checked = allVisibleChecked,
-                            onCheckedChange = if (selectableApps.isNotEmpty() && !isCleaning) {
-                                { onSelectAllVisible(selectableApps.map { it.id }.toSet(), true, it) }
-                            } else null,
-                            modifier = Modifier.size(36.dp)
+                        MaintSegmentButton(
+                            label = if (hideCounts) L("Cache aplikasi", "App cache") else L("Cache aplikasi (${allApps.size})", "App cache (${allApps.size})"),
+                            selected = isAppTab,
+                            onClick = { onTabChange(0) },
+                            modifier = Modifier.weight(1f)
                         )
-                        Text(L("Pilih semua", "Select all"), color = cs.onSurfaceVariant, fontSize = 12.sp)
+                        MaintSegmentButton(
+                            label = if (hideCounts) L("Berkas lain", "Other files") else L("Berkas lain (${allFiles.size})", "Other files (${allFiles.size})"),
+                            selected = !isAppTab,
+                            onClick = { onTabChange(1) },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                    MaintPillToggle(
-                        label = if (minMb > 0) "≥ 1 MB" else L("Semua ukuran", "All sizes"),
-                        active = minMb > 0,
-                        onClick = onToggleMinMb
-                    )
                 }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("all" to L("Semua", "All"), "7" to "> 7 h", "30" to "> 30 h").forEach { (key, lbl) ->
-                            MaintPillToggle(
-                                label = lbl,
-                                active = ageFilter == key,
-                                onClick = { onAgeFilterChange(key) }
+
+                if (isAppTab) {
+                    MaintSearchBox(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        placeholder = L("Cari aplikasi…", "Search apps…")
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = selectableApps.isNotEmpty() && !isCleaning && !isScanning) {
+                                    onSelectAllVisible(selectableApps.map { it.id }.toSet(), true, !allVisibleChecked)
+                                }
+                                .padding(end = 8.dp)
+                        ) {
+                            Checkbox(
+                                checked = allVisibleChecked,
+                                onCheckedChange = if (selectableApps.isNotEmpty() && !isCleaning && !isScanning) {
+                                    { onSelectAllVisible(selectableApps.map { it.id }.toSet(), true, it) }
+                                } else null,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Text(L("Pilih semua", "Select all"), color = cs.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
+                        }
+                        MaintPillToggle(
+                            label = if (minMb > 0) "≥ 1 MB" else L("Semua ukuran", "All sizes"),
+                            active = minMb > 0,
+                            onClick = onToggleMinMb
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f).guardParentPagerSwipe().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                "all" to L("Semua", "All"),
+                                "7" to L("> 7 hari", "> 7d"),
+                                "30" to L("> 30 hari", "> 30d")
+                            ).forEach { (key, lbl) ->
+                                MaintPillToggle(
+                                    label = lbl,
+                                    active = ageFilter == key,
+                                    onClick = { onAgeFilterChange(key) }
+                                )
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = visibleFiles.isNotEmpty() && !isCleaning && !isScanning) {
+                                    onSelectAllVisible(visibleFiles.map { it.id }.toSet(), false, !allVisibleChecked)
+                                }
+                                .padding(start = 6.dp, end = 4.dp)
+                        ) {
+                            Checkbox(
+                                checked = allVisibleChecked,
+                                onCheckedChange = if (visibleFiles.isNotEmpty() && !isCleaning && !isScanning) {
+                                    { onSelectAllVisible(visibleFiles.map { it.id }.toSet(), false, it) }
+                                } else null,
+                                modifier = Modifier.size(34.dp)
+                            )
+                            Text(L("Pilih semua", "Select all"), color = cs.onSurfaceVariant, fontSize = 11.5.sp, maxLines = 1)
+                        }
+                    }
+                }
+
+                when {
+                    isScanning -> {
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            LynxProgressCard(
+                                title = L("Memindai berkas sementara…", "Scanning temporary files…"),
+                                subtitle = scanProgress?.phase ?: L("Memeriksa cache aplikasi & berkas sisa…", "Checking app caches & leftover files…"),
+                                progress = scanProgress?.fraction
+                            )
+                            LynxSkeletonList(rowCount = 6, showIcon = isAppTab)
+                        }
+                    }
+
+                    scan?.error != null -> {
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            MaintErrorRetryCard(
+                                message = scan.error,
+                                retryLabel = L("Coba lagi", "Retry"),
+                                onRetry = onRefresh
                             )
                         }
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled = visibleFiles.isNotEmpty() && !isCleaning) {
-                                onSelectAllVisible(visibleFiles.map { it.id }.toSet(), false, !allVisibleChecked)
-                            }
-                            .padding(end = 4.dp)
-                    ) {
-                        Checkbox(
-                            checked = allVisibleChecked,
-                            onCheckedChange = if (visibleFiles.isNotEmpty() && !isCleaning) {
-                                { onSelectAllVisible(visibleFiles.map { it.id }.toSet(), false, it) }
-                            } else null,
-                            modifier = Modifier.size(34.dp)
-                        )
-                        Text(L("Pilih", "All"), color = cs.onSurfaceVariant, fontSize = 11.5.sp)
-                    }
-                }
-            }
 
-            if (isScanning) {
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CircularProgressIndicator(strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
-                        Text(L("Memindai cache multi-user & berkas sementara...", "Scanning multi-user caches & temp files..."), color = cs.onSurfaceVariant, fontSize = 12.2.sp)
-                    }
-                }
-            } else {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = settingsSheetCardColor(),
-                    border = if (LocalLynxThemeDark.current) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                ) {
-                    if (isAppTab) {
-                        if (visibleApps.isEmpty()) {
-                            Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
-                                Text(L("Tidak ada cache aplikasi yang cocok.", "No matching app caches."), color = cs.onSurfaceVariant, fontSize = 12.5.sp)
-                            }
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(vertical = 4.dp, horizontal = 6.dp)
-                            ) {
-                                itemsIndexed(visibleApps, key = { _, item -> item.id }) { idx, item ->
-                                    if (idx > 0) SettingsInsetDivider(startPadding = 48.dp)
-                                    val locked = item.isRunning || item.isWhitelisted
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .defaultMinSize(minHeight = 56.dp)
-                                            .alpha(if (item.isWhitelisted) 0.68f else 1f)
-                                            .padding(vertical = 4.dp, horizontal = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    else -> {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = settingsSheetCardColor(),
+                            border = if (LocalLynxThemeDark.current) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        ) {
+                            if (isAppTab) {
+                                if (visibleApps.isEmpty()) {
+                                    Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                                        Text(L("Tidak ada cache aplikasi yang cocok.", "No matching app caches."), color = cs.onSurfaceVariant, fontSize = 12.5.sp)
+                                    }
+                                } else {
+                                    LazyColumn(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentPadding = PaddingValues(vertical = 4.dp, horizontal = 6.dp)
                                     ) {
-                                        Checkbox(
-                                            checked = item.selected && !locked,
-                                            enabled = !locked && !isCleaning,
-                                            onCheckedChange = { onToggleApp(item.id, it) },
-                                            colors = CheckboxDefaults.colors(checkedColor = cs.primary),
-                                            modifier = Modifier.size(44.dp)
-                                        )
-                                        Row(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .clickable { onOpenAppDetail(item) }
-                                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            AppIconImage(
-                                                packageName = item.packageName,
+                                        itemsIndexed(visibleApps, key = { _, item -> item.id }) { idx, item ->
+                                            if (idx > 0) SettingsInsetDivider(startPadding = 48.dp)
+                                            val locked = item.isRunning || item.isWhitelisted
+                                            Row(
                                                 modifier = Modifier
-                                                    .size(34.dp)
-                                                    .clip(RoundedCornerShape(9.dp))
-                                            )
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                                ) {
-                                                    Text(
-                                                        text = item.appName,
-                                                        color = cs.onSurface,
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.weight(1f, fill = false)
-                                                    )
-                                                    if (item.isRunning) {
-                                                        MaintBadgePill(
-                                                            label = L("Aktif", "Active"),
-                                                            bg = sem.warnContainer,
-                                                            fg = sem.onWarnContainer
-                                                        )
-                                                    }
-                                                    if (item.isWhitelisted) {
-                                                        MaintBadgePill(
-                                                            label = L("Dilewati", "Skipped"),
-                                                            bg = settingsControlTrackColor(),
-                                                            fg = cs.onSurfaceVariant
-                                                        )
-                                                    }
-                                                }
-                                                val meta = buildString {
-                                                    append("${item.fileCount} ${L("berkas", "files")} · u${item.userId}")
-                                                    if (item.shaderBytes > 0L) append(" · ${L("shader disimpan", "shader kept")}")
-                                                }
-                                                Text(
-                                                    text = meta,
-                                                    color = cs.onSurfaceVariant,
-                                                    fontSize = 10.6.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    .fillMaxWidth()
+                                                    .defaultMinSize(minHeight = 56.dp)
+                                                    .alpha(if (item.isWhitelisted) 0.68f else 1f)
+                                                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Checkbox(
+                                                    checked = item.selected && !locked,
+                                                    enabled = !locked && !isCleaning,
+                                                    onCheckedChange = { onToggleApp(item.id, it) },
+                                                    colors = CheckboxDefaults.colors(checkedColor = cs.primary),
+                                                    modifier = Modifier.size(44.dp)
                                                 )
+                                                Row(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .clickable { onOpenAppDetail(item) }
+                                                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    AppIconImage(
+                                                        packageName = item.packageName,
+                                                        modifier = Modifier
+                                                            .size(34.dp)
+                                                            .clip(RoundedCornerShape(9.dp))
+                                                    )
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = item.appName,
+                                                                color = cs.onSurface,
+                                                                fontSize = 13.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.weight(1f, fill = false)
+                                                            )
+                                                            if (item.isRunning) {
+                                                                MaintBadgePill(
+                                                                    label = L("Aktif", "Active"),
+                                                                    bg = sem.warnContainer,
+                                                                    fg = sem.onWarnContainer
+                                                                )
+                                                            }
+                                                            if (item.isWhitelisted) {
+                                                                MaintBadgePill(
+                                                                    label = L("Dilewati", "Skipped"),
+                                                                    bg = settingsControlTrackColor(),
+                                                                    fg = cs.onSurfaceVariant
+                                                                )
+                                                            }
+                                                        }
+                                                        val meta = buildString {
+                                                            append("${item.fileCount} ${L("berkas", "files")}")
+                                                            if (showProfileLabel || item.userId != 0) {
+                                                                append(" · ${userProfileLabel(item.userId, en)}")
+                                                            }
+                                                            if (item.shaderBytes > 0L) {
+                                                                append(" · ${L("cache grafis disimpan", "graphics cache kept")}")
+                                                            }
+                                                        }
+                                                        Text(
+                                                            text = meta,
+                                                            color = cs.onSurfaceVariant,
+                                                            fontSize = 10.6.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = formatSizeMb(item.cleanableMb),
+                                                        color = cs.onSurface,
+                                                        fontSize = 11.6.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontFamily = FontFamily.Monospace
+                                                    )
+                                                    Icon(
+                                                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                        contentDescription = null,
+                                                        tint = cs.onSurfaceVariant.copy(alpha = 0.7f),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                             }
-                                            Text(
-                                                text = formatSizeMb(item.cleanableMb),
-                                                color = cs.onSurface,
-                                                fontSize = 11.6.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                fontFamily = FontFamily.Monospace
-                                            )
-                                            Icon(
-                                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                                contentDescription = null,
-                                                tint = cs.onSurfaceVariant.copy(alpha = 0.7f),
-                                                modifier = Modifier.size(18.dp)
-                                            )
                                         }
                                     }
                                 }
-                            }
-                        }
-                    } else {
-                        if (visibleFiles.isEmpty()) {
-                            Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
-                                Text(L("Tidak ada berkas untuk filter umur ini.", "No files match this age filter."), color = cs.onSurfaceVariant, fontSize = 12.5.sp)
-                            }
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(vertical = 4.dp, horizontal = 6.dp)
-                            ) {
-                                itemsIndexed(visibleFiles, key = { _, item -> item.id }) { idx, file ->
-                                    if (idx > 0) SettingsInsetDivider(startPadding = 48.dp)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .defaultMinSize(minHeight = 56.dp)
-                                            .padding(vertical = 4.dp, horizontal = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            } else {
+                                if (visibleFiles.isEmpty()) {
+                                    Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                                        Text(L("Tidak ada berkas untuk filter umur ini.", "No files match this age filter."), color = cs.onSurfaceVariant, fontSize = 12.5.sp)
+                                    }
+                                } else {
+                                    LazyColumn(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentPadding = PaddingValues(vertical = 4.dp, horizontal = 6.dp)
                                     ) {
-                                        Checkbox(
-                                            checked = file.selected,
-                                            enabled = !isCleaning,
-                                            onCheckedChange = { onToggleFile(file.id, it) },
-                                            colors = CheckboxDefaults.colors(checkedColor = cs.primary),
-                                            modifier = Modifier.size(44.dp)
-                                        )
-                                        Row(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .clickable { onOpenFilePreview(file) }
-                                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
+                                        itemsIndexed(visibleFiles, key = { _, item -> item.id }) { idx, file ->
+                                            if (idx > 0) SettingsInsetDivider(startPadding = 48.dp)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .defaultMinSize(minHeight = 56.dp)
+                                                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Checkbox(
+                                                    checked = file.selected,
+                                                    enabled = !isCleaning,
+                                                    onCheckedChange = { onToggleFile(file.id, it) },
+                                                    colors = CheckboxDefaults.colors(checkedColor = cs.primary),
+                                                    modifier = Modifier.size(44.dp)
+                                                )
                                                 Row(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .clickable { onOpenFilePreview(file) }
+                                                        .padding(horizontal = 4.dp, vertical = 4.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    Text(
-                                                        text = file.name,
-                                                        color = cs.onSurface,
-                                                        fontSize = 12.6.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.weight(1f, fill = false)
-                                                    )
-                                                    file.statusBadge?.let { badge ->
-                                                        MaintBadgePill(
-                                                            label = if (badge == "Sudah terpasang") L("Sudah terpasang", "Installed") else L("Hati-hati", "Caution"),
-                                                            bg = sem.warnContainer,
-                                                            fg = sem.onWarnContainer
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = file.name,
+                                                                color = cs.onSurface,
+                                                                fontSize = 12.6.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.weight(1f, fill = false)
+                                                            )
+                                                            file.badgeType?.let { badge ->
+                                                                MaintBadgePill(
+                                                                    label = badge.label(en),
+                                                                    bg = sem.warnContainer,
+                                                                    fg = sem.onWarnContainer
+                                                                )
+                                                            }
+                                                        }
+                                                        Text(
+                                                            text = "${file.groupKey.label(en)} · ${formatAgeDays(file.ageDays, en)}",
+                                                            color = cs.onSurfaceVariant,
+                                                            fontSize = 10.6.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
                                                         )
                                                     }
+                                                    Text(
+                                                        text = formatSizeMb(file.sizeMb),
+                                                        color = cs.onSurface,
+                                                        fontSize = 11.6.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontFamily = FontFamily.Monospace
+                                                    )
+                                                    Icon(
+                                                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                        contentDescription = null,
+                                                        tint = cs.onSurfaceVariant.copy(alpha = 0.7f),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
                                                 }
-                                                Text(
-                                                    text = "${file.group} · ${file.ageDays} ${L("hari", "d")}",
-                                                    color = cs.onSurfaceVariant,
-                                                    fontSize = 10.6.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
                                             }
-                                            Text(
-                                                text = formatSizeMb(file.sizeMb),
-                                                color = cs.onSurface,
-                                                fontSize = 11.6.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                fontFamily = FontFamily.Monospace
-                                            )
-                                            Icon(
-                                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                                contentDescription = null,
-                                                tint = cs.onSurfaceVariant.copy(alpha = 0.7f),
-                                                modifier = Modifier.size(18.dp)
-                                            )
                                         }
                                     }
                                 }
@@ -1373,25 +1672,25 @@ private fun TempCleanerOverlay(
                         }
                     }
                 }
-            }
 
-            Text(
-                text = if (isAppTab) {
-                    L(
-                        "Login, database, Cookies WebView, dan shader vendor tidak dihapus.",
-                        "Logins, databases, WebView cookies, and vendor shaders are kept."
-                    )
-                } else {
-                    L(
-                        "Berkas /data/local/tmp tidak dicentang otomatis. Ketuk baris untuk pratinjau aman sebelum menghapus.",
-                        "/data/local/tmp files are unchecked by default. Tap a row to preview safely before deleting."
-                    )
-                },
-                color = cs.onSurfaceVariant,
-                fontSize = 10.8.sp,
-                lineHeight = 14.5.sp,
-                modifier = Modifier.padding(horizontal = 2.dp)
-            )
+                Text(
+                    text = if (isAppTab) {
+                        L(
+                            "Login, database, Cookies WebView, dan cache grafis sistem tidak dihapus.",
+                            "Logins, databases, WebView cookies, and system graphics cache are kept."
+                        )
+                    } else {
+                        L(
+                            "Berkas sementara sistem tidak dicentang otomatis. Ketuk baris untuk pratinjau aman sebelum menghapus.",
+                            "System temp files are unchecked by default. Tap a row to preview safely before deleting."
+                        )
+                    },
+                    color = cs.onSurfaceVariant,
+                    fontSize = 10.8.sp,
+                    lineHeight = 14.5.sp,
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                )
+            }
         }
     }
 }
@@ -1403,6 +1702,7 @@ private fun TempCleanerOverlay(
 @Composable
 private fun AppCacheDetailOverlay(
     entry: TempAppCacheEntry,
+    showProfile: Boolean,
     isCleaning: Boolean,
     onToggleWhitelist: (Boolean) -> Unit,
     onOpenAppInfo: () -> Unit,
@@ -1412,6 +1712,8 @@ private fun AppCacheDetailOverlay(
 ) {
     val cs = MaterialTheme.colorScheme
     val sem = LocalLynxSemanticColors.current
+    val context = LocalContext.current
+    val en = AppLocale.isEnglish(context)
     var detail by remember(entry.id) { mutableStateOf<AppCacheDetail?>(null) }
     var loading by remember(entry.id) { mutableStateOf(true) }
 
@@ -1421,9 +1723,15 @@ private fun AppCacheDetailOverlay(
         loading = false
     }
 
+    val subText = if (showProfile) {
+        "${entry.packageName} · ${userProfileLabel(entry.userId, en)}"
+    } else {
+        entry.packageName
+    }
+
     LynxFullScreenOverlay(
         title = entry.appName,
-        subtitle = "${entry.packageName} · u${entry.userId}",
+        subtitle = subText,
         showBackArrow = true,
         onDismiss = onBack,
         scrollableBody = true,
@@ -1434,12 +1742,13 @@ private fun AppCacheDetailOverlay(
             ) {
                 FilledTonalButton(
                     onClick = onBack,
+                    enabled = !isCleaning,
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = settingsControlTrackColor(),
                         contentColor = cs.onSurface
                     ),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(0.45f).defaultMinSize(minHeight = 46.dp)
+                    modifier = Modifier.weight(0.42f).defaultMinSize(minHeight = 46.dp)
                 ) {
                     Text(L("Kembali", "Back"), fontWeight = FontWeight.SemiBold)
                 }
@@ -1447,18 +1756,36 @@ private fun AppCacheDetailOverlay(
                     onClick = onCleanSingle,
                     enabled = !isCleaning && !entry.isRunning && !entry.isWhitelisted && entry.cleanableBytes > 0L,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(0.55f).defaultMinSize(minHeight = 46.dp)
+                    modifier = Modifier.weight(0.58f).defaultMinSize(minHeight = 46.dp)
                 ) {
-                    Text(
-                        L("Hapus (${formatSizeMb(entry.cleanableMb)})", "Clear (${formatSizeMb(entry.cleanableMb)})"),
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
+                    if (isCleaning) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, color = cs.onPrimary, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(L("Membersihkan…", "Cleaning…"), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    } else {
+                        Text(
+                            L("Hapus (${formatSizeMb(entry.cleanableMb)})", "Clear (${formatSizeMb(entry.cleanableMb)})"),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AnimatedVisibility(
+                visible = isCleaning,
+                enter = fadeIn(tween(160)) + expandVertically(tween(180)),
+                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+            ) {
+                LynxProgressCard(
+                    title = L("Membersihkan cache…", "Clearing cache…"),
+                    subtitle = entry.appName,
+                    progress = null
+                )
+            }
+
             Surface(shape = RoundedCornerShape(18.dp), color = settingsSheetCardColor(), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1466,7 +1793,7 @@ private fun AppCacheDetailOverlay(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(entry.appName, color = cs.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                "${entry.packageName} · u${entry.userId}",
+                                subText,
                                 color = cs.onSurfaceVariant,
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace
@@ -1487,7 +1814,7 @@ private fun AppCacheDetailOverlay(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(L("Shader / kode grafis", "Shader / graphics"), color = cs.onSurfaceVariant, fontSize = 12.sp)
+                            Text(L("Cache grafis", "Graphics cache"), color = cs.onSurfaceVariant, fontSize = 12.sp)
                             MaintBadgePill(
                                 label = "${formatSizeMb(shBytes / (1024f * 1024f))} · ${L("disimpan", "kept")}",
                                 bg = sem.safeContainer,
@@ -1522,7 +1849,7 @@ private fun AppCacheDetailOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(L("Info app sistem", "System app info"), color = cs.primary, fontSize = 13.2.sp, fontWeight = FontWeight.SemiBold)
+                        Text(L("Info aplikasi sistem", "System app info"), color = cs.primary, fontSize = 13.2.sp, fontWeight = FontWeight.SemiBold)
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.primary, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -1536,18 +1863,35 @@ private fun AppCacheDetailOverlay(
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
 
-            Surface(shape = RoundedCornerShape(18.dp), color = settingsSheetCardColor(), modifier = Modifier.fillMaxWidth()) {
-                when {
-                    loading -> Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-                    }
-                    detail?.entries.isNullOrEmpty() -> Text(
+            when {
+                loading -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LynxProgressCard(
+                        title = L("Memeriksa rincian cache…", "Inspecting cache details…"),
+                        subtitle = entry.appName,
+                        progress = null
+                    )
+                    LynxSkeletonList(rowCount = 4, showIcon = false)
+                }
+
+                detail?.entries.isNullOrEmpty() -> Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = settingsSheetCardColor(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
                         L("Tidak ada subfolder yang dapat dirinci.", "No subfolders available to inspect."),
                         color = cs.onSurfaceVariant,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(14.dp)
                     )
-                    else -> Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                }
+
+                else -> Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = settingsSheetCardColor(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         detail!!.entries.forEachIndexed { idx, (label, bytes) ->
                             if (idx > 0) SettingsInsetDivider(fullWidth = true)
                             Row(
@@ -1589,6 +1933,7 @@ private fun FilePreviewOverlay(
     entry: TempOtherFileEntry,
     userIds: Collection<Int>,
     isDeleting: Boolean,
+    en: Boolean,
     onDeleteSingle: () -> Unit,
     onBack: () -> Unit,
     L: (String, String) -> String
@@ -1600,13 +1945,13 @@ private fun FilePreviewOverlay(
 
     LaunchedEffect(entry.path) {
         loading = true
-        preview = SystemMaintenanceToolsRepository.previewTempFile(entry.path, userIds)
+        preview = SystemMaintenanceToolsRepository.previewTempFile(entry.path, userIds, english = en)
         loading = false
     }
 
     LynxFullScreenOverlay(
         title = entry.name,
-        subtitle = entry.group,
+        subtitle = entry.groupKey.label(en),
         showBackArrow = true,
         onDismiss = onBack,
         scrollableBody = true,
@@ -1617,12 +1962,13 @@ private fun FilePreviewOverlay(
             ) {
                 FilledTonalButton(
                     onClick = onBack,
+                    enabled = !isDeleting,
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = settingsControlTrackColor(),
                         contentColor = cs.onSurface
                     ),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(0.45f).defaultMinSize(minHeight = 46.dp)
+                    modifier = Modifier.weight(0.42f).defaultMinSize(minHeight = 46.dp)
                 ) {
                     Text(L("Kembali", "Back"), fontWeight = FontWeight.SemiBold)
                 }
@@ -1631,14 +1977,33 @@ private fun FilePreviewOverlay(
                     enabled = !isDeleting,
                     colors = ButtonDefaults.buttonColors(containerColor = cs.error, contentColor = cs.onError),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(0.55f).defaultMinSize(minHeight = 46.dp)
+                    modifier = Modifier.weight(0.58f).defaultMinSize(minHeight = 46.dp)
                 ) {
-                    Text(L("Hapus berkas", "Delete file"), fontWeight = FontWeight.SemiBold)
+                    if (isDeleting) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, color = cs.onError, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(L("Menghapus…", "Deleting…"), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    } else {
+                        Text(L("Hapus berkas", "Delete file"), fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AnimatedVisibility(
+                visible = isDeleting,
+                enter = fadeIn(tween(160)) + expandVertically(tween(180)),
+                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+            ) {
+                LynxProgressCard(
+                    title = L("Menghapus berkas…", "Deleting file…"),
+                    subtitle = entry.name,
+                    progress = null,
+                    accentColor = cs.error
+                )
+            }
+
             Surface(shape = RoundedCornerShape(18.dp), color = settingsSheetCardColor(), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(L("Lokasi", "Location"), color = cs.onSurfaceVariant, fontSize = 11.2.sp)
@@ -1646,9 +2011,9 @@ private fun FilePreviewOverlay(
                     SettingsInsetDivider(fullWidth = true)
                     MaintKvRow(
                         L("Ukuran · Umur", "Size · Age"),
-                        "${formatSizeMb(entry.sizeMb)} · ${entry.ageDays} ${L("hari", "d")}"
+                        "${formatSizeMb(entry.sizeMb)} · ${formatAgeDays(entry.ageDays, en)}"
                     )
-                    entry.statusBadge?.let { badge ->
+                    entry.badgeType?.let { badge ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1656,7 +2021,7 @@ private fun FilePreviewOverlay(
                         ) {
                             Text("Status", color = cs.onSurfaceVariant, fontSize = 12.sp)
                             MaintBadgePill(
-                                label = if (badge == "Sudah terpasang") L("Sudah terpasang", "Installed") else L("Hati-hati", "Caution"),
+                                label = badge.label(en),
                                 bg = sem.warnContainer,
                                 fg = sem.onWarnContainer
                             )
@@ -1665,12 +2030,14 @@ private fun FilePreviewOverlay(
                 }
             }
 
-            Surface(shape = RoundedCornerShape(18.dp), color = settingsSheetCardColor(), modifier = Modifier.fillMaxWidth()) {
-                if (loading) {
-                    Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-                    }
-                } else {
+            if (loading) {
+                LynxProgressCard(
+                    title = L("Memuat pratinjau berkas…", "Loading file preview…"),
+                    subtitle = entry.name,
+                    progress = null
+                )
+            } else {
+                Surface(shape = RoundedCornerShape(18.dp), color = settingsSheetCardColor(), modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = preview,
                         color = cs.onSurfaceVariant,
@@ -1686,13 +2053,14 @@ private fun FilePreviewOverlay(
 }
 
 // ============================================================
-//  OVERLAY D: PER-APK ART COMPILER MANAGER
+//  OVERLAY D: PER-APP ART COMPILER MANAGER
 // ============================================================
 
 @Composable
 private fun ArtCompilerOverlay(
     scan: ArtScanResult?,
     isScanning: Boolean,
+    scanProgress: ArtScanProgress?,
     isCompiling: Boolean,
     progress: ArtCompileProgress?,
     selectedProfile: String,
@@ -1708,6 +2076,7 @@ private fun ArtCompilerOverlay(
     onStartCompile: () -> Unit,
     onStopCompile: () -> Unit,
     onDismiss: () -> Unit,
+    en: Boolean,
     L: (String, String) -> String
 ) {
     val cs = MaterialTheme.colorScheme
@@ -1736,16 +2105,16 @@ private fun ArtCompilerOverlay(
 
     val profileMeta = when (selectedProfile) {
         "speed-profile" -> L("Seimbang (disarankan)", "Balanced (recommended)") to L("Optimasi jalur kode yang sering dipakai.", "Optimizes frequently used code paths.")
-        "speed" -> L("Kecepatan penuh", "Full speed") to L("Kompilasi seluruh metode — ukuran /data naik signifikan.", "Compiles all methods — significantly larger /data usage.")
+        "speed" -> L("Penuh", "Full") to L("Kompilasi seluruh metode — ukuran penyimpanan naik signifikan.", "Compiles all methods — significantly larger storage usage.")
         "space-profile" -> L("Hemat ruang", "Space saver") to L("Ringkas profil kode dengan penggunaan ruang rendah.", "Compact profiled compile for tight storage.")
-        "verify" -> L("Minimal", "Minimal") to L("Hanya verifikasi bytecode; paling hemat ruang.", "Bytecode verification only; lowest disk usage.")
+        "verify" -> L("Minimal", "Minimal") to L("Hanya verifikasi dasar; paling hemat ruang.", "Basic verification only; lowest storage usage.")
         "everything" -> L("Semua kode", "Everything") to L("Kompilasi penuh termasuk kode jarang — lambat & besar.", "Compiles everything — slowest and largest.")
-        else -> L("Reset bawaan", "Reset default") to L("Menghapus hasil kompilasi agar diatur ulang Android.", "Clears compiled artifacts back to Android default.")
+        else -> L("Reset bawaan", "Reset default") to L("Menghapus hasil kompilasi agar diatur ulang Android.", "Clears compiled data back to Android default.")
     }
 
     LynxFullScreenOverlay(
         title = L("Kompilasi aplikasi (ART)", "App compilation (ART)"),
-        subtitle = if (selectedProfile == "reset") "cmd package compile --reset" else "cmd package compile -m $selectedProfile",
+        subtitle = L("Mode: ${artModeLabel(selectedProfile, en)}", "Mode: ${artModeLabel(selectedProfile, en)}"),
         onDismiss = onDismiss,
         scrollableBody = false,
         actions = {
@@ -1790,8 +2159,11 @@ private fun ArtCompilerOverlay(
                         modifier = Modifier.weight(0.58f).defaultMinSize(minHeight = 46.dp)
                     ) {
                         Text(
-                            text = if (lowBattery) L("Baterai < 25%", "Battery < 25%")
-                            else L("Kompilasi (${selectedPkgs.size})", "Compile (${selectedPkgs.size})"),
+                            text = when {
+                                lowBattery -> L("Baterai < 25%", "Battery < 25%")
+                                selectedProfile == "reset" -> L("Reset (${selectedPkgs.size})", "Reset (${selectedPkgs.size})")
+                                else -> L("Kompilasi (${selectedPkgs.size})", "Compile (${selectedPkgs.size})")
+                            },
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
@@ -1800,240 +2172,247 @@ private fun ArtCompilerOverlay(
             }
         }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            // 6 profile chips with pager swipe guard
-            Row(
+        Column(modifier = Modifier.fillMaxSize()) {
+            LynxIndeterminateStrip(visible = isScanning || isCompiling)
+            Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .guardParentPagerSwipe()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                SystemMaintenanceToolsRepository.ALLOWED_ART_PROFILES.forEach { pk ->
-                    val active = selectedProfile == pk
+                // 6 human-labeled profile chips with pager swipe guard
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .guardParentPagerSwipe()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SystemMaintenanceToolsRepository.ALLOWED_ART_PROFILES.forEach { pk ->
+                        val active = selectedProfile == pk
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (active) cs.primaryContainer else settingsControlTrackColor(),
+                            border = if (active) BorderStroke(1.dp, cs.primary.copy(alpha = 0.55f)) else null,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 36.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = !isCompiling) { onProfileChange(pk) }
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = artModeLabel(pk, en),
+                                    color = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                    fontSize = 11.4.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = "${profileMeta.first} · ${profileMeta.second}",
+                    color = cs.onSurfaceVariant,
+                    fontSize = 11.2.sp,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                )
+
+                if (lowBattery || lowStorage) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (active) cs.primaryContainer else settingsControlTrackColor(),
-                        border = if (active) BorderStroke(1.dp, cs.primary.copy(alpha = 0.55f)) else null,
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 36.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(enabled = !isCompiling) { onProfileChange(pk) }
+                        color = sem.warnContainer,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = pk,
-                                color = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                                fontSize = 11.2.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                fontFamily = FontFamily.Monospace
-                            )
+                            Icon(Icons.Rounded.WarningAmber, null, tint = sem.onWarnContainer, modifier = Modifier.size(16.dp))
+                            val warnMsg = buildString {
+                                if (lowBattery) append(L("Baterai ${scan?.batteryPct}% (< 25%) — isi daya dulu sebelum kompilasi.", "Battery ${scan?.batteryPct}% (< 25%) — charge before compiling."))
+                                if (lowBattery && lowStorage) append(" ")
+                                if (lowStorage) append(L("Ruang penyimpanan menipis (${String.format(Locale.US, "%.1f", scan?.dataFreeGb ?: 0f)} GB < 5 GB) untuk mode kompilasi penuh.", "Low storage space (${String.format(Locale.US, "%.1f", scan?.dataFreeGb ?: 0f)} GB < 5 GB) for full compilation."))
+                            }
+                            Text(warnMsg, color = sem.onWarnContainer, fontSize = 11.sp, lineHeight = 14.5.sp)
                         }
                     }
                 }
-            }
 
-            Text(
-                text = "${profileMeta.first} · ${profileMeta.second}",
-                color = cs.onSurfaceVariant,
-                fontSize = 11.2.sp,
-                lineHeight = 15.sp,
-                modifier = Modifier.padding(horizontal = 2.dp)
-            )
+                if (isCompiling && progress != null) {
+                    val determinateProgress = if (progress.completedCount > 0 && progress.total > 0) {
+                        (progress.completedCount.toFloat() / progress.total).coerceIn(0f, 1f)
+                    } else null
+                    LynxProgressCard(
+                        title = "${progress.currentIndex}/${progress.total} · ${progress.currentAppName.ifBlank { L("Menyiapkan…", "Preparing…") }}",
+                        subtitle = L(
+                            "Berhasil: ${progress.succeeded} · Gagal: ${progress.failed}",
+                            "Succeeded: ${progress.succeeded} · Failed: ${progress.failed}"
+                        ),
+                        progress = determinateProgress
+                    )
+                }
 
-            if (lowBattery || lowStorage) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = sem.warnContainer,
-                    modifier = Modifier.fillMaxWidth()
+                MaintSearchBox(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    placeholder = L("Cari aplikasi atau paket…", "Search app or package…")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.weight(1f).guardParentPagerSwipe().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Icon(Icons.Rounded.WarningAmber, null, tint = sem.onWarnContainer, modifier = Modifier.size(16.dp))
-                        val warnMsg = buildString {
-                            if (lowBattery) append(L("Baterai ${scan?.batteryPct}% (< 25%) — isi daya dulu sebelum kompilasi.", "Battery ${scan?.batteryPct}% (< 25%) — charge before compiling."))
-                            if (lowBattery && lowStorage) append(" ")
-                            if (lowStorage) append(L("Ruang /data menipis (${String.format(Locale.US, "%.1f", scan?.dataFreeGb ?: 0f)} GB < 5 GB) untuk mode kompilasi penuh.", "Low /data space (${String.format(Locale.US, "%.1f", scan?.dataFreeGb ?: 0f)} GB < 5 GB) for full compilation."))
+                        listOf(
+                            "all" to L("Semua", "All"),
+                            "user" to L("Pengguna", "User"),
+                            "system" to L("Sistem", "System"),
+                            "unopt" to L("Belum optimal", "Unopt")
+                        ).forEach { (key, lbl) ->
+                            MaintPillToggle(label = lbl, active = selectedTab == key, onClick = { onTabChange(key) })
                         }
-                        Text(warnMsg, color = sem.onWarnContainer, fontSize = 11.sp, lineHeight = 14.5.sp)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = filtered.isNotEmpty() && !isCompiling && !isScanning) {
+                                onSelectAllVisible(filtered.map { it.packageName }.toSet(), !allVisibleChecked)
+                            }
+                            .padding(start = 6.dp)
+                    ) {
+                        Checkbox(
+                            checked = allVisibleChecked,
+                            onCheckedChange = if (filtered.isNotEmpty() && !isCompiling && !isScanning) {
+                                { onSelectAllVisible(filtered.map { it.packageName }.toSet(), it) }
+                            } else null,
+                            modifier = Modifier.size(34.dp)
+                        )
+                        Text(L("Pilih semua", "Select all"), color = cs.onSurfaceVariant, fontSize = 11.2.sp, maxLines = 1)
                     }
                 }
-            }
 
-            if (isCompiling && progress != null) {
-                val frac = if (progress.total > 0) (progress.currentIndex.toFloat() / progress.total).coerceIn(0f, 1f) else 0f
-                val pct = (frac * 100f).toInt()
-                Surface(shape = RoundedCornerShape(14.dp), color = settingsSheetCardColor(), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                when {
+                    isScanning -> {
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                "${progress.currentIndex}/${progress.total} · ${progress.currentAppName.ifBlank { L("Menyiapkan...", "Preparing...") }}",
-                                color = cs.onSurface,
-                                fontSize = 11.6.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            LynxProgressCard(
+                                title = L("Memindai status aplikasi…", "Scanning app status…"),
+                                subtitle = scanProgress?.phase ?: L("Membaca status optimasi semua aplikasi…", "Reading optimization status for installed apps…"),
+                                progress = scanProgress?.fraction
                             )
-                            Text("$pct%", color = cs.primary, fontSize = 11.6.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                            LynxSkeletonList(rowCount = 6, showIcon = true)
                         }
-                        LinearProgressIndicator(
-                            progress = { frac },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp))
-                        )
-                        Text(
-                            L("Berhasil: ${progress.succeeded} · Gagal: ${progress.failed}", "Succeeded: ${progress.succeeded} · Failed: ${progress.failed}"),
-                            color = cs.onSurfaceVariant,
-                            fontSize = 10.6.sp
-                        )
                     }
-                }
-            }
 
-            MaintSearchBox(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = L("Cari APK atau paket...", "Search app or package...")
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f).guardParentPagerSwipe().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    listOf(
-                        "all" to L("Semua", "All"),
-                        "user" to L("Pengguna", "User"),
-                        "system" to L("Sistem", "System"),
-                        "unopt" to L("Belum optimal", "Unopt")
-                    ).forEach { (key, lbl) ->
-                        MaintPillToggle(label = lbl, active = selectedTab == key, onClick = { onTabChange(key) })
-                    }
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(enabled = filtered.isNotEmpty() && !isCompiling) {
-                            onSelectAllVisible(filtered.map { it.packageName }.toSet(), !allVisibleChecked)
-                        }
-                        .padding(start = 6.dp)
-                ) {
-                    Checkbox(
-                        checked = allVisibleChecked,
-                        onCheckedChange = if (filtered.isNotEmpty() && !isCompiling) {
-                            { onSelectAllVisible(filtered.map { it.packageName }.toSet(), it) }
-                        } else null,
-                        modifier = Modifier.size(34.dp)
-                    )
-                    Text(L("Semua", "All"), color = cs.onSurfaceVariant, fontSize = 11.2.sp)
-                }
-            }
-
-            if (isScanning) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CircularProgressIndicator(strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
-                        Text(L("Membaca status dexopt semua paket...", "Reading dexopt state for installed apps..."), color = cs.onSurfaceVariant, fontSize = 12.2.sp)
-                    }
-                }
-            } else {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = settingsSheetCardColor(),
-                    border = if (LocalLynxThemeDark.current) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                ) {
-                    if (filtered.isEmpty()) {
-                        Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
-                            Text(L("Tidak ada aplikasi yang cocok.", "No matching apps."), color = cs.onSurfaceVariant, fontSize = 12.5.sp)
-                        }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(vertical = 4.dp, horizontal = 6.dp)
+                    scan?.error != null -> {
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentAlignment = Alignment.Center
                         ) {
-                            itemsIndexed(filtered, key = { _, item -> item.packageName }) { idx, item ->
-                                if (idx > 0) SettingsInsetDivider(startPadding = 48.dp)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 54.dp)
-                                        .padding(vertical = 3.dp, horizontal = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            MaintErrorRetryCard(
+                                message = scan.error,
+                                retryLabel = L("Coba lagi", "Retry"),
+                                onRetry = onRefresh
+                            )
+                        }
+                    }
+
+                    else -> {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = settingsSheetCardColor(),
+                            border = if (LocalLynxThemeDark.current) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        ) {
+                            if (filtered.isEmpty()) {
+                                Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                                    Text(L("Tidak ada aplikasi yang cocok.", "No matching apps."), color = cs.onSurfaceVariant, fontSize = 12.5.sp)
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(vertical = 4.dp, horizontal = 6.dp)
                                 ) {
-                                    Checkbox(
-                                        checked = item.selected,
-                                        enabled = !isCompiling,
-                                        onCheckedChange = { onTogglePackage(item.packageName, it) },
-                                        colors = CheckboxDefaults.colors(checkedColor = cs.primary),
-                                        modifier = Modifier.size(44.dp)
-                                    )
-                                    Row(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable(enabled = !isCompiling) { onOpenDetail(item) }
-                                            .padding(horizontal = 4.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                                    ) {
-                                        AppIconImage(
-                                            packageName = item.packageName,
+                                    itemsIndexed(filtered, key = { _, item -> item.packageName }) { idx, item ->
+                                        if (idx > 0) SettingsInsetDivider(startPadding = 48.dp)
+                                        Row(
                                             modifier = Modifier
-                                                .size(32.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = item.appName,
-                                                color = cs.onSurface,
-                                                fontSize = 12.6.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                .fillMaxWidth()
+                                                .defaultMinSize(minHeight = 54.dp)
+                                                .padding(vertical = 3.dp, horizontal = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Checkbox(
+                                                checked = item.selected,
+                                                enabled = !isCompiling,
+                                                onCheckedChange = { onTogglePackage(item.packageName, it) },
+                                                colors = CheckboxDefaults.colors(checkedColor = cs.primary),
+                                                modifier = Modifier.size(44.dp)
                                             )
-                                            val kindLbl = if (item.isSystem) L("Sistem", "Sys") else L("Pengguna", "User")
-                                            val szLbl = if (item.odexBytes > 0L) formatSizeMb(item.odexMb) else "—"
-                                            Text(
-                                                text = "$kindLbl · ${item.abi} · $szLbl",
-                                                color = cs.onSurfaceVariant,
-                                                fontSize = 10.4.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable(enabled = !isCompiling) { onOpenDetail(item) }
+                                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                            ) {
+                                                AppIconImage(
+                                                    packageName = item.packageName,
+                                                    modifier = Modifier
+                                                        .size(32.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = item.appName,
+                                                        color = cs.onSurface,
+                                                        fontSize = 12.6.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    val kindLbl = if (item.isSystem) L("Sistem", "System") else L("Pengguna", "User")
+                                                    val szLbl = if (item.odexBytes > 0L) formatSizeMb(item.odexMb) else "—"
+                                                    Text(
+                                                        text = "$kindLbl · $szLbl",
+                                                        color = cs.onSurfaceVariant,
+                                                        fontSize = 10.4.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                MaintBadgePill(
+                                                    label = artFilterLabel(item.compilerFilter, en),
+                                                    bg = if (item.isUnoptimized) sem.warnContainer else sem.safeContainer,
+                                                    fg = if (item.isUnoptimized) sem.onWarnContainer else sem.onSafeContainer,
+                                                    mono = false
+                                                )
+                                                Icon(
+                                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                    contentDescription = null,
+                                                    tint = cs.onSurfaceVariant.copy(alpha = 0.7f),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
                                         }
-                                        MaintBadgePill(
-                                            label = item.compilerFilter,
-                                            bg = if (item.isUnoptimized) sem.warnContainer else sem.safeContainer,
-                                            fg = if (item.isUnoptimized) sem.onWarnContainer else sem.onSafeContainer,
-                                            mono = true
-                                        )
-                                        Icon(
-                                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                            contentDescription = null,
-                                            tint = cs.onSurfaceVariant.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(18.dp)
-                                        )
                                     }
                                 }
                             }
@@ -2055,14 +2434,18 @@ private fun ArtDetailOverlay(
     activeProfile: String,
     batteryPct: Int,
     isCompiling: Boolean,
+    activeAction: String?,
     onCompileSingle: (String) -> Unit,
     onBack: () -> Unit,
+    en: Boolean,
     L: (String, String) -> String
 ) {
     val cs = MaterialTheme.colorScheme
     val sem = LocalLynxSemanticColors.current
     val lowBattery = batteryPct in 0..24
     val compileMode = if (activeProfile == "reset") "speed-profile" else activeProfile
+    val isCompilingNow = isCompiling && activeAction == "compile"
+    val isResettingNow = isCompiling && activeAction == "reset"
 
     LynxFullScreenOverlay(
         title = entry.appName,
@@ -2093,13 +2476,13 @@ private fun ArtDetailOverlay(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(0.58f).defaultMinSize(minHeight = 46.dp)
                 ) {
-                    if (isCompiling) {
+                    if (isCompilingNow) {
                         CircularProgressIndicator(strokeWidth = 2.dp, color = cs.onPrimary, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(L("Memproses...", "Working..."), fontWeight = FontWeight.SemiBold)
+                        Text(L("Mengompilasi…", "Compiling…"), fontWeight = FontWeight.SemiBold, maxLines = 1)
                     } else {
                         Text(
-                            L("Kompilasi: $compileMode", "Compile: $compileMode"),
+                            L("Kompilasi: ${artModeLabel(compileMode, en)}", "Compile: ${artModeLabel(compileMode, en)}"),
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -2110,6 +2493,22 @@ private fun ArtDetailOverlay(
         }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AnimatedVisibility(
+                visible = isCompiling,
+                enter = fadeIn(tween(160)) + expandVertically(tween(180)),
+                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+            ) {
+                LynxProgressCard(
+                    title = if (isResettingNow) {
+                        L("Mengembalikan ke setelan bawaan…", "Resetting to default…")
+                    } else {
+                        L("Mengompilasi aplikasi…", "Compiling app…")
+                    },
+                    subtitle = entry.appName,
+                    progress = null
+                )
+            }
+
             Surface(shape = RoundedCornerShape(18.dp), color = settingsSheetCardColor(), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2129,17 +2528,17 @@ private fun ArtDetailOverlay(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(L("Status saat ini", "Current filter"), color = cs.onSurfaceVariant, fontSize = 12.sp)
+                        Text(L("Status saat ini", "Current status"), color = cs.onSurfaceVariant, fontSize = 12.sp)
                         MaintBadgePill(
-                            label = entry.compilerFilter,
+                            label = artFilterLabel(entry.compilerFilter, en),
                             bg = if (entry.isUnoptimized) sem.warnContainer else sem.safeContainer,
                             fg = if (entry.isUnoptimized) sem.onWarnContainer else sem.onSafeContainer,
-                            mono = true
+                            mono = false
                         )
                     }
-                    MaintKvRow(L("Pemicu terakhir", "Last reason"), entry.reason, mono = true)
+                    MaintKvRow(L("Pemicu terakhir", "Last reason"), artReasonLabel(entry.reason, en), mono = false)
                     MaintKvRow(
-                        L("Ukuran odex / vdex", "odex / vdex size"),
+                        L("Ukuran berkas optimasi", "Optimization data size"),
                         if (entry.odexBytes > 0L) formatSizeMb(entry.odexMb) else "—",
                         mono = true
                     )
@@ -2167,7 +2566,13 @@ private fun ArtDetailOverlay(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp)
             ) {
-                Text(L("Reset ke bawaan (--reset)", "Reset to default (--reset)"), fontWeight = FontWeight.SemiBold)
+                if (isResettingNow) {
+                    CircularProgressIndicator(strokeWidth = 2.dp, color = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(L("Mereset…", "Resetting…"), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                } else {
+                    Text(L("Reset ke bawaan", "Reset to default"), fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
@@ -2183,6 +2588,8 @@ private fun MaintStatTile(
     value: String,
     sub: String,
     progress: Float,
+    isLoading: Boolean,
+    loadingLabel: String,
     valueColor: Color,
     barColor: Color,
     modifier: Modifier = Modifier
@@ -2196,29 +2603,38 @@ private fun MaintStatTile(
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
             Text(label, color = cs.onSurfaceVariant, fontSize = 10.4.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                value,
-                color = valueColor,
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
+                text = if (isLoading) loadingLabel else value,
+                color = if (isLoading) cs.onSurfaceVariant else valueColor,
+                fontSize = if (isLoading) 12.2.sp else 14.5.sp,
+                fontWeight = if (isLoading) FontWeight.Medium else FontWeight.Bold,
+                fontFamily = if (isLoading) FontFamily.Default else FontFamily.Monospace,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(sub, color = cs.onSurfaceVariant.copy(alpha = 0.8f), fontSize = 9.8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = if (isLoading) " " else sub,
+                color = cs.onSurfaceVariant.copy(alpha = 0.8f),
+                fontSize = 9.8.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Spacer(Modifier.height(5.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(cs.outlineVariant.copy(alpha = 0.35f))
-            ) {
-                Box(
+            if (isLoading) {
+                LinearProgressIndicator(
                     modifier = Modifier
-                        .fillMaxWidth(progress.coerceIn(0f, 1f))
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(barColor)
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp)),
+                    color = barColor,
+                    trackColor = cs.outlineVariant.copy(alpha = 0.35f),
+                    strokeCap = StrokeCap.Round
+                )
+            } else {
+                LynxSmoothProgressBar(
+                    progress = progress,
+                    color = barColor,
+                    trackColor = cs.outlineVariant.copy(alpha = 0.35f),
+                    height = 4.dp
                 )
             }
         }
@@ -2234,7 +2650,8 @@ private fun MaintActionRow(
     buttonLabel: String,
     isBusy: Boolean,
     isPrimaryTonal: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    buttonEnabled: Boolean = !isBusy
 ) {
     val cs = MaterialTheme.colorScheme
     Row(
@@ -2252,7 +2669,7 @@ private fun MaintActionRow(
         }
         FilledTonalButton(
             onClick = onClick,
-            enabled = !isBusy,
+            enabled = buttonEnabled,
             colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = if (isPrimaryTonal) cs.primaryContainer else settingsControlTrackColor(),
                 contentColor = if (isPrimaryTonal) cs.onPrimaryContainer else cs.onSurface
@@ -2261,10 +2678,62 @@ private fun MaintActionRow(
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.defaultMinSize(minHeight = 40.dp)
         ) {
-            if (isBusy) {
+            if (isBusy && !buttonEnabled) {
                 CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp), color = cs.onSurfaceVariant)
+            } else if (isBusy) {
+                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(13.dp), color = cs.primary)
+                Spacer(Modifier.width(6.dp))
+                Text(buttonLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             } else {
                 Text(buttonLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MaintErrorRetryCard(
+    message: String,
+    retryLabel: String,
+    onRetry: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val sem = LocalLynxSemanticColors.current
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = settingsSheetCardColor(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.WarningAmber,
+                contentDescription = null,
+                tint = sem.warn,
+                modifier = Modifier.size(28.dp)
+            )
+            Text(
+                text = message,
+                color = cs.onSurface,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                textAlign = TextAlign.Center
+            )
+            FilledTonalButton(
+                onClick = onRetry,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = cs.primaryContainer,
+                    contentColor = cs.onPrimaryContainer
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.defaultMinSize(minHeight = 42.dp)
+            ) {
+                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(retryLabel, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -2414,6 +2883,63 @@ private fun MaintKvRow(label: String, value: String, mono: Boolean = false) {
             overflow = TextOverflow.Ellipsis
         )
     }
+}
+
+private fun artModeLabel(profile: String, en: Boolean): String = when (profile) {
+    "speed-profile" -> if (en) "Balanced" else "Seimbang"
+    "speed" -> if (en) "Full" else "Penuh"
+    "space-profile" -> if (en) "Space saver" else "Hemat ruang"
+    "verify" -> if (en) "Minimal" else "Minimal"
+    "everything" -> if (en) "Everything" else "Semua kode"
+    "reset" -> if (en) "Reset" else "Reset"
+    else -> if (en) "Balanced" else "Seimbang"
+}
+
+private fun artFilterLabel(filter: String, en: Boolean): String = when (filter.lowercase(Locale.ROOT)) {
+    "speed-profile" -> if (en) "Balanced" else "Seimbang"
+    "speed" -> if (en) "Full" else "Penuh"
+    "space-profile" -> if (en) "Space saver" else "Hemat ruang"
+    "space" -> if (en) "Compact" else "Ringkas"
+    "verify" -> if (en) "Minimal" else "Minimal"
+    "quicken" -> if (en) "Quick" else "Cepat"
+    "assume-verified" -> if (en) "Basic" else "Dasar"
+    "extract" -> if (en) "Extracted" else "Terekstrak"
+    "run-from-apk" -> if (en) "Not compiled" else "Belum dikompilasi"
+    "everything" -> if (en) "Everything" else "Semua kode"
+    "everything-profile" -> if (en) "All used" else "Semua terpakai"
+    "reset" -> if (en) "Reset" else "Reset"
+    "unknown", "" -> if (en) "Unknown" else "Tidak diketahui"
+    else -> filter.replace('-', ' ').replaceFirstChar { it.uppercase(Locale.US) }
+}
+
+private fun artReasonLabel(reason: String, en: Boolean): String = when (reason.lowercase(Locale.ROOT)) {
+    "install", "first-boot" -> if (en) "First install" else "Instalasi awal"
+    "install-fast" -> if (en) "Fast install" else "Instalasi cepat"
+    "install-bulk", "install-bulk-secondary", "install-bulk-downgraded", "install-bulk-secondary-downgraded" ->
+        if (en) "Bulk install" else "Instalasi massal"
+    "install-dm" -> if (en) "Store profile" else "Profil toko"
+    "bg-dexopt", "background" -> if (en) "Background" else "Latar belakang"
+    "cmdline" -> if (en) "Manual" else "Manual"
+    "boot-after-ota", "ota" -> if (en) "System update" else "Pembaruan sistem"
+    "boot-after-mainline-update" -> if (en) "Module update" else "Pembaruan modul"
+    "inactive" -> if (en) "Inactive app" else "Aplikasi jarang dipakai"
+    "shared" -> if (en) "Shared app" else "Aplikasi bersama"
+    "vdex", "vdex-dm" -> if (en) "Verified cache" else "Cache terverifikasi"
+    "unknown", "" -> if (en) "Unknown" else "Tidak diketahui"
+    else -> reason.replace('-', ' ').replaceFirstChar { it.uppercase(Locale.US) }
+}
+
+private fun userProfileLabel(userId: Int, en: Boolean): String =
+    if (userId == 0) {
+        if (en) "Primary profile" else "Profil utama"
+    } else {
+        if (en) "Profile $userId" else "Profil $userId"
+    }
+
+private fun formatAgeDays(days: Int, en: Boolean): String = when {
+    days <= 0 -> if (en) "Today" else "Hari ini"
+    days == 1 -> if (en) "1d" else "1 hari"
+    else -> if (en) "${days}d" else "$days hari"
 }
 
 private fun formatSizeMb(mb: Float): String = when {

@@ -1,3 +1,28 @@
+# Lynx [Tools Anti-Slop Copy Polish, Localization & M3 Progress Animations] 7.0.0-RC648 / Companion v3.4.255
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.255` (`versionCode: 20261701`)
+
+### Perbaikan & Peningkatan
+- **Komponen Animasi Progress Terpadu (`LynxProgressComponents`)**:
+  - Menambahkan `LynxIndeterminateStrip`, `LynxSmoothProgressBar` (interpolasi `animateFloatAsState` 240 ms), `LynxLivePulseDot`, `LynxProgressCard`, dan `LynxSkeletonList` yang ringan dan konsisten di seluruh halaman **Alat** serta overlay-nya.
+- **Hub Alat, Sumber Daya & Lokalisasi (`ToolsTabContent`, `ToolsCategory`, `strings.xml`, `LynxGpuModels`)**:
+  - Menambahkan `<plurals>` bahasa Indonesia dan Inggris, menyelaraskan gaya kalimat serta menghilangkan istilah teknis mentah (`VPU`, `kmsg`, `forensik`, `Audit Fuel Gauge`, `Profiler`).
+  - Menambahkan pelacakan `isLoadingWakelocks` / `wakelocksLoaded` dan status pemeriksaan diagnostik agar tidak menampilkan status hijau palsu (`Normal` / `Bersih`) saat data belum dimuat.
+- **Pemeliharaan Sistem (`SystemMaintenanceSubscreen`, `SystemMaintenanceToolsRepository`, `LynxKernelDiagnosticsRepository`)**:
+  - Membersihkan seluruh istilah backend/CLI mentah (`cmd package compile -m`, `--reset`, `pagecache`, `FSTRIM`, `dexopt`, `u0`, `/data/local/tmp`, output stdout/exception mentah), memperbaiki label EN `> 7 h` → `> 7d` / `> 7 hari`, melokalisasi ID/EN penuh, serta melabeli tombol Reset & detail cache dengan akurat.
+  - Memasang animasi progress bertahap & skeleton di ringkasan perangkat, pemindaian & pembersihan berkas sementara (termasuk perbaikan `off-by-one` progres kompilasi ART), detail cache, serta pratinjau berkas.
+- **Flasher & Partisi Boot (`FlasherModels`, `FlasherManager`, `FlasherSubscreen`)**:
+  - Menyeragamkan batas peringatan penyimpanan, melokalisasi pesan validasi/integritas ke ID/EN, memindahkan detail teknis (`VBMeta`, output `dd`, kode header) ke bagian lanjutan/catatan proses, serta menghilangkan kebocoran path dan istilah teknis di toast/dialog.
+  - Menambahkan kartu progres 5-tahap beranimasi (`Periksa → Cadangkan → Tulis → Sinkron → Verifikasi`), skeleton partisi/cadangan/berkas terbaru, progres `i/N` saat mencadangkan semua partisi, dan indikator pemeriksaan SHA-256.
+- **Pusat Log & Diagnostik (`LogDiagnosticsModels`, `LogDiagnosticsRepository`, `LogDiagnosticsSubscreen`, `DmesgViewerCard`)**:
+  - Mengganti nama arsip `02_DROPBOX_11TAG.txt` menjadi `02_DROPBOX_14TAG.txt` sesuai jumlah tag aktual, mencegah kilatan status hijau palsu sebelum pemindaian selesai pada seluruh tab/sub-tab, memperbaiki race condition & menambahkan debounce 250 ms pada pencarian `dmesg`, dan melokalisasi probe/label ekspor tanpa membocorkan path internal.
+  - Memasang `LynxSmoothProgressBar` pada ekspor `.zip` dan banner rekaman langsung (dengan indikator `isSaving` agar toast selesai muncul tepat setelah berkas tertulis).
+- **Video & Codec (`MediaDecoderRepository`, `MediaDecoderViewModel`, `MediaCodecSubscreen`)**:
+  - Memisahkan status `isLoading`, `isApplying`, dan `isRefreshing` (menghilangkan label tombol keliru saat menerapkan mode), menerjemahkan kode error ke pesan ramah pengguna, menghilangkan kebocoran nama layanan/properti di dialog, dan mencegah snackbar terulang via `consumeApplied()`.
+  - Menambahkan skeleton kartu format 2×2, indikator progress 3-tahap saat pemulihan/reset, serta loading strip & skeleton di overlay **Daftar codec**.
+- **Lab Baterai & Benchmark (`BatteryLabSessionManager`, `BatteryLabSubscreen`, `BenchmarkSessionManager`, `BenchmarkLabSubscreen`)**:
+  - Memperbaiki bug lokalisasi `saveSession` dan locale tanggal, menyamarkan flag/nama berkas mentah di pratinjau laporan, menyelaraskan konfirmasi `LynxConfirmDialog` dan hitungan riwayat, mencegah penutupan sheet saat ekspor `.zip`, serta menambahkan spinner/skeleton/bar progress halus di semua aksi asinkron.
+
 # Lynx [Instant Lazy Scans, Clean Headers & Honest Crash Timeline] 7.0.0-RC648 / Companion v3.4.254
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.254` (`versionCode: 20261700`)

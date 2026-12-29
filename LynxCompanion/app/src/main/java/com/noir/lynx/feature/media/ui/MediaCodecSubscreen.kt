@@ -4,6 +4,13 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.Display
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,6 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -80,9 +88,12 @@ import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
+import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
 import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
+import com.noir.lynx.designsystem.controls.LynxProgressCard
 import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
+import com.noir.lynx.designsystem.controls.LynxSkeletonList
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
 import com.noir.lynx.designsystem.controls.LynxSwitch
 import com.noir.lynx.designsystem.controls.LynxTabItem
@@ -127,10 +138,21 @@ private fun readHdrSupportSummary(context: Context): String {
     }.getOrDefault("—")
 }
 
+private fun humanizeMediaError(key: String?, en: Boolean): String {
+    fun L(id: String, eng: String) = if (en) eng else id
+    return when (key?.trim()) {
+        "invalid_mode" -> L("Mode decoder yang dipilih tidak dikenali.", "The selected decoder mode is not recognized.")
+        "native_unavailable" -> L("Layanan kontrol media belum tersedia di perangkat ini.", "Media control service is not available on this device.")
+        "status_unavailable" -> L("Status layanan media belum dapat dibaca.", "Media service status could not be read.")
+        "apply_failed" -> L("Gagal menerapkan mode decoder. Coba lagi sebentar.", "Failed to apply decoder mode. Please try again.")
+        else -> L("Terjadi kendala saat mengatur layanan media.", "Could not update media service settings.")
+    }
+}
+
 /**
  * MediaCodecSubscreen — Redesigned M3 dark/light aware Video Acceleration & Codec lab.
  * Uses algorithmic C2/OMX stack detection with zero hardcoded device/vendor assumptions,
- * safe ccodec backup/restore, and full-screen Codec Catalog overlay.
+ * safe decoder backup/restore, and full-screen Codec Catalog overlay.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -148,11 +170,21 @@ fun MediaCodecSubscreen(
     fun L(id: String, eng: String) = if (en) eng else id
 
     var isHealing by remember { mutableStateOf(false) }
-    var healStatus by remember { mutableStateOf<String?>(null) }
-    var ccodecProp by remember { mutableStateOf("") }
-    var swapIntervalProp by remember { mutableStateOf("1") }
+    var healStageIndex by remember { mutableStateOf(0) }
+    var healStageLabel by remember { mutableStateOf("") }
+    var ccodecProp by remember { mutableStateOf<String?>(null) }
+    var swapIntervalProp by remember { mutableStateOf<String?>(null) }
     val isSafeguardActive by LynxMediaSafeguardManager.isSafeguardEngaged.collectAsState()
     val protectedApp by LynxMediaSafeguardManager.activeProtectedPackage.collectAsState()
+
+    val protectedAppLabel = remember(protectedApp, context) {
+        val pkg = protectedApp?.trim().orEmpty()
+        if (pkg.isEmpty()) null else runCatching {
+            val pm = context.packageManager
+            val ai = pm.getApplicationInfo(pkg, 0)
+            pm.getApplicationLabel(ai).toString().takeIf { it.isNotBlank() }
+        }.getOrNull()
+    }
 
     var showCodecExplorer by rememberSaveable { mutableStateOf(false) }
     var explorerInitialQuery by rememberSaveable { mutableStateOf("") }
@@ -161,12 +193,13 @@ fun MediaCodecSubscreen(
     var showApplyCodecConfirm by remember { mutableStateOf(false) }
     var showMediaRestoreConfirm by remember { mutableStateOf(false) }
     var isRestoringStockMedia by remember { mutableStateOf(false) }
-    var mediaRestoreFeedback by remember { mutableStateOf<String?>(null) }
+    var restoreStageIndex by remember { mutableStateOf(0) }
+    var restoreStageLabel by remember { mutableStateOf("") }
 
     val state by mediaViewModel.state.collectAsState()
     val hdrSummary = remember(context) { readHdrSupportSummary(context) }
     val stateCcodec = state.status.properties["debug.stagefright.ccodec"]
-    val effectiveCcodec = stateCcodec?.takeIf { it.isNotBlank() } ?: ccodecProp
+    val effectiveCcodec = stateCcodec?.takeIf { it.isNotBlank() } ?: ccodecProp.orEmpty()
 
     val plan = remember(state.status.registeredDecoders) {
         MediaDecoderRepository.computeCodecPlan(state.status.registeredDecoders)
@@ -184,11 +217,11 @@ fun MediaCodecSubscreen(
                     "echo \"SW:\$(getprop debug.egl.swapinterval 2>/dev/null)\""
             ).exec().out
             var cc = ""
-            var sw = "1"
+            var sw = ""
             for (line in out) {
                 when {
                     line.startsWith("CC:") -> cc = line.removePrefix("CC:").trim()
-                    line.startsWith("SW:") -> sw = line.removePrefix("SW:").trim().ifEmpty { "1" }
+                    line.startsWith("SW:") -> sw = line.removePrefix("SW:").trim()
                 }
             }
             withContext(Dispatchers.Main) {
@@ -206,11 +239,16 @@ fun MediaCodecSubscreen(
     fun executeSelfHeal() {
         if (isHealing) return
         isHealing = true
-        healStatus = null
+        healStageIndex = 1
+        healStageLabel = L("Menyimpan cadangan…", "Saving backup…")
         scope.launch {
             val alive = withContext(Dispatchers.IO) {
-                // Save original ccodec once before any recovery; never blindly force ccodec=1
+                // Save original decoder property once before recovery
                 MediaDecoderRepository.backupOriginalCcodecIfNeeded(context)
+                withContext(Dispatchers.Main) {
+                    healStageIndex = 2
+                    healStageLabel = L("Memulai ulang layanan…", "Restarting services…")
+                }
                 Shell.cmd(
                     "resetprop -d debug.stagefright.omx_default_rank 2>/dev/null || true",
                     "resetprop -d debug.stagefright.omx_default_rank.sw-other 2>/dev/null || true",
@@ -218,18 +256,23 @@ fun MediaCodecSubscreen(
                     "setprop debug.egl.swapinterval 1 2>/dev/null || true",
                     "killall -9 android.hardware.media.c2@1.0-service android.hardware.media.c2@1.1-service android.hardware.media.c2@1.2-service mediaserver cameraserver media.swcodec 2>/dev/null || true"
                 ).exec()
+                withContext(Dispatchers.Main) {
+                    healStageIndex = 3
+                    healStageLabel = L("Memeriksa status…", "Checking status…")
+                }
                 delay(900L)
                 val check = Shell.cmd("pidof mediaserver media.swcodec 2>/dev/null").exec().out.joinToString(" ").trim()
                 check.isNotBlank()
             }
             refreshAll(forceViewModel = true)
             isHealing = false
+            healStageIndex = 0
+            healStageLabel = ""
             val msg = if (alive) {
                 L("Layanan media pulih dan aktif kembali.", "Media services recovered and active.")
             } else {
-                L("Restart selesai — uji putar video untuk memastikan layanan aktif.", "Restart sent — test video playback to confirm status.")
+                L("Restart selesai. Uji putar video untuk memastikan layanan aktif.", "Restart sent. Test video playback to confirm status.")
             }
-            healStatus = msg
             snackbarHostState?.showSnackbar(msg)
         }
     }
@@ -237,10 +280,15 @@ fun MediaCodecSubscreen(
     fun executeRestoreDefaults() {
         if (isRestoringStockMedia) return
         isRestoringStockMedia = true
-        mediaRestoreFeedback = null
+        restoreStageIndex = 1
+        restoreStageLabel = L("Menyimpan cadangan…", "Saving backup…")
         scope.launch {
-            val savedOriginal = withContext(Dispatchers.IO) {
+            withContext(Dispatchers.IO) {
                 val orig = MediaDecoderRepository.getSavedOriginalCcodec(context)
+                withContext(Dispatchers.Main) {
+                    restoreStageIndex = 2
+                    restoreStageLabel = L("Memulai ulang layanan…", "Restarting services…")
+                }
                 val ccodecCmd = when {
                     orig == null || orig.isBlank() -> "resetprop -p --delete debug.stagefright.ccodec 2>/dev/null || true"
                     else -> "setprop debug.stagefright.ccodec ${ShellEscape.quote(orig)} 2>/dev/null || true"
@@ -257,24 +305,27 @@ fun MediaCodecSubscreen(
                 if (state.status.available) {
                     MediaDecoderRepository.apply("system", false)
                 }
-                orig
+                withContext(Dispatchers.Main) {
+                    restoreStageIndex = 3
+                    restoreStageLabel = L("Memeriksa status…", "Checking status…")
+                }
+                delay(800L)
             }
-            delay(800L)
             isRestoringStockMedia = false
-            val msg = if (!savedOriginal.isNullOrBlank()) {
-                L("Setelan media kembali ke bawaan perangkat (ccodec: $savedOriginal).", "Media settings restored to device defaults (ccodec: $savedOriginal).")
-            } else {
-                L("Setelan media kembali ke nilai asli perangkat.", "Media settings restored to device defaults.")
-            }
-            mediaRestoreFeedback = msg
+            restoreStageIndex = 0
+            restoreStageLabel = ""
             refreshAll(forceViewModel = true)
-            snackbarHostState?.showSnackbar(msg)
+            snackbarHostState?.showSnackbar(
+                L("Setelan video & codec kembali ke bawaan perangkat.", "Video & codec settings restored to device defaults.")
+            )
         }
     }
 
-    LaunchedEffect(Unit) { refreshAll(forceViewModel = false) }
+    // ViewModel.init already performs the initial status read; only probe display props here.
+    LaunchedEffect(Unit) { refreshPropsAsync() }
     LaunchedEffect(state.applied) {
         if (state.applied) {
+            mediaViewModel.consumeApplied()
             snackbarHostState?.showSnackbar(
                 L("Mode decoder diterapkan. Uji putar video untuk memastikan kestabilan.", "Decoder mode applied. Test video playback to confirm stability.")
             )
@@ -291,12 +342,15 @@ fun MediaCodecSubscreen(
     }
 
     val hasCatalog = state.status.registeredDecoders.isNotEmpty()
+    val isInitialLoading = state.isLoading && !hasCatalog
+    val anyBusy = state.busy || isHealing || isRestoringStockMedia
     val statusBadge = when {
+        isInitialLoading -> L("Memeriksa…", "Checking…") to cs.primary
         state.status.pendingRestart -> L("Menunggu restart", "Pending restart") to sem.warn
         plan.stackKind == "hybrid_mixed" -> (if (en) plan.stackLabelEn else plan.stackLabelId) to sem.warn
         plan.stackKind == "hybrid_dual" -> (if (en) plan.stackLabelEn else plan.stackLabelId) to cs.primary
         state.status.sessionPropertyVerified -> (if (en) plan.stackLabelEn else plan.stackLabelId) to sem.safe
-        else -> L("Standby", "Standby") to cs.onSurfaceVariant
+        else -> (if (en) plan.stackLabelEn else plan.stackLabelId) to cs.onSurfaceVariant
     }
 
     Column(
@@ -313,14 +367,36 @@ fun MediaCodecSubscreen(
             categoryIcon = Icons.Rounded.Movie,
             categoryAccent = cs.primary,
             actions = {
-                IconButton(onClick = { refreshAll(true) }, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Rounded.Refresh, L("Segarkan", "Refresh"), tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                IconButton(
+                    onClick = { refreshAll(true) },
+                    enabled = !anyBusy,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    val rot = if (state.isLoading || state.isRefreshing) {
+                        val inf = rememberInfiniteTransition(label = "media_refresh_spin")
+                        inf.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 360f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 900, easing = LinearEasing),
+                                repeatMode = RepeatMode.Restart
+                            ),
+                            label = "media_refresh_angle"
+                        ).value
+                    } else 0f
+                    Icon(
+                        Icons.Rounded.Refresh,
+                        L("Segarkan", "Refresh"),
+                        tint = if (state.isLoading || state.isRefreshing) cs.primary else cs.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rot }
+                    )
                 }
-                IconButton(onClick = { showGuideSheet = true }, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = { showGuideSheet = true }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.HelpOutline, L("Panduan", "Guide"), tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }
             }
         )
+        LynxIndeterminateStrip(visible = anyBusy)
         HorizontalDivider(
             color = if (isScrolled) cs.outlineVariant.copy(alpha = 0.42f) else Color.Transparent,
             thickness = 0.6.dp
@@ -352,10 +428,10 @@ fun MediaCodecSubscreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = if (hasCatalog) {
-                                        "${plan.hwCount} HW · ${plan.swCount} SW · ${plan.encoderCount} encoder"
-                                    } else {
-                                        L("Daftar codec belum terbaca", "Codec catalog unavailable")
+                                    text = when {
+                                        isInitialLoading -> L("Memeriksa codec perangkat…", "Checking device codecs…")
+                                        hasCatalog -> "${plan.hwCount} HW · ${plan.swCount} SW · ${plan.encoderCount} encoder"
+                                        else -> L("Daftar codec belum terbaca", "Codec catalog unavailable")
                                     },
                                     color = cs.onSurfaceVariant,
                                     fontSize = 12.sp
@@ -375,22 +451,26 @@ fun MediaCodecSubscreen(
                             }
                         }
 
-                        // 2x2 tappable dynamic format matrix
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            plan.formats.chunked(2).forEach { pair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    pair.forEach { fmt ->
-                                        CodecFormatTile(
-                                            summary = fmt,
-                                            modifier = Modifier.weight(1f),
-                                            onClick = {
-                                                explorerInitialQuery = fmt.queryToken
-                                                showCodecExplorer = true
-                                            }
-                                        )
+                        // 2x2 tappable dynamic format matrix (skeleton while loading)
+                        if (isInitialLoading) {
+                            CodecFormatSkeletonGrid()
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                plan.formats.chunked(2).forEach { pair ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        pair.forEach { fmt ->
+                                            CodecFormatTile(
+                                                summary = fmt,
+                                                modifier = Modifier.weight(1f),
+                                                onClick = {
+                                                    explorerInitialQuery = fmt.queryToken
+                                                    showCodecExplorer = true
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -569,48 +649,61 @@ fun MediaCodecSubscreen(
 
                         Button(
                             onClick = { showApplyCodecConfirm = true },
-                            enabled = state.status.available && !state.busy,
+                            enabled = state.status.available && !anyBusy,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 6.dp, vertical = 4.dp)
                                 .heightIn(min = 48.dp)
                         ) {
-                            if (state.busy) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = cs.onPrimary
+                            when {
+                                state.isApplying -> {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = cs.onPrimary
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(L("Menerapkan…", "Applying…"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                state.isLoading || state.isRefreshing -> {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = cs.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(L("Memuat…", "Loading…"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                else -> {
+                                    Text(L("Terapkan & muat ulang media", "Apply & restart media"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+
+                        if (!state.isLoading && !state.status.available) {
+                            val reasonMsg = humanizeMediaError(state.unavailableReason ?: state.readError, en)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = sem.warn.copy(alpha = if (isDark) 0.14f else 0.10f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp)
+                            ) {
+                                Text(
+                                    text = reasonMsg,
+                                    color = sem.warn,
+                                    fontSize = 11.4.sp,
+                                    lineHeight = 15.5.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                 )
-                                Spacer(Modifier.width(8.dp))
-                                Text(L("Memuat status media...", "Loading media status..."), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            } else {
-                                Text(L("Terapkan & muat ulang media", "Apply & restart media"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
                 }
             }
 
-            if (state.applied) {
-                item(key = "applied_ok") {
-                    Spacer(Modifier.height(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = sem.safe.copy(alpha = 0.13f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = L("Mode decoder diterapkan. Uji putar video untuk memastikan kestabilan.", "Decoder mode applied. Test video playback to confirm stability."),
-                            color = sem.safe,
-                            fontSize = 11.8.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                        )
-                    }
-                }
-            }
-
-            state.error?.let { err ->
+            state.applyError?.let { errKey ->
                 item(key = "apply_err") {
                     Spacer(Modifier.height(8.dp))
                     Surface(
@@ -619,7 +712,7 @@ fun MediaCodecSubscreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = L("Gagal menerapkan konfigurasi: $err", "Failed to apply settings: $err"),
+                            text = humanizeMediaError(errKey, en),
                             color = sem.warn,
                             fontSize = 11.8.sp,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
@@ -653,7 +746,7 @@ fun MediaCodecSubscreen(
                             ) {
                                 Text(
                                     text = if (isSafeguardActive) {
-                                        protectedApp?.let { L("Aktif ($it)", "Active ($it)") } ?: L("Aktif", "Active")
+                                        protectedAppLabel?.let { L("Aktif ($it)", "Active ($it)") } ?: L("Aktif", "Active")
                                     } else L("Mati", "Off"),
                                     color = if (isSafeguardActive) sem.safe else cs.onSurfaceVariant,
                                     fontSize = 11.sp,
@@ -667,31 +760,59 @@ fun MediaCodecSubscreen(
 
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val stackText = when {
+                                isInitialLoading -> L("Memeriksa…", "Checking…")
                                 effectiveCcodec == "0" -> "OMX"
                                 plan.stackKind.startsWith("hybrid") -> "C2 + OMX"
                                 else -> "Codec2"
                             }
+                            val vsyncText = when (swapIntervalProp) {
+                                null -> L("Memeriksa…", "Checking…")
+                                "0" -> L("Nonaktif", "Off")
+                                "1" -> L("Aktif", "On")
+                                else -> L("Bawaan", "Default")
+                            }
+                            val vsyncColor = when (swapIntervalProp) {
+                                null -> cs.onSurfaceVariant
+                                "0" -> sem.warn
+                                "1" -> sem.safe
+                                else -> cs.onSurfaceVariant
+                            }
                             CodecMiniTile(
                                 label = L("Stack sesi", "Session stack"),
                                 value = stackText,
-                                valueColor = if (effectiveCcodec == "0") sem.warn else cs.onSurface,
+                                valueColor = when {
+                                    isInitialLoading -> cs.onSurfaceVariant
+                                    effectiveCcodec == "0" -> sem.warn
+                                    else -> cs.onSurface
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                             CodecMiniTile(
                                 label = L("Sinkron layar", "VSync sync"),
-                                value = if (swapIntervalProp == "0") L("Lepas (0)", "Bypass (0)") else L("Aktif (1)", "On (1)"),
-                                valueColor = if (swapIntervalProp == "0") sem.warn else sem.safe,
+                                value = vsyncText,
+                                valueColor = vsyncColor,
                                 modifier = Modifier.weight(1f)
                             )
                         }
 
-                        healStatus?.let { msg ->
-                            Text(msg, color = sem.safe, fontSize = 11.8.sp, fontWeight = FontWeight.Medium)
+                        if (isHealing) {
+                            val healProgress = when (healStageIndex) {
+                                1 -> 0.25f
+                                2 -> 0.65f
+                                3 -> 0.92f
+                                else -> 0.15f
+                            }
+                            LynxProgressCard(
+                                title = L("Memulihkan layanan media", "Recovering media services"),
+                                subtitle = healStageLabel,
+                                progress = healProgress,
+                                accentColor = cs.primary
+                            )
                         }
 
                         FilledTonalButton(
                             onClick = { if (!isHealing) showSelfHealConfirm = true },
-                            enabled = !isHealing,
+                            enabled = !isHealing && !isRestoringStockMedia,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
@@ -702,7 +823,7 @@ fun MediaCodecSubscreen(
                             }
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                if (isHealing) L("Memulihkan layanan...", "Recovering services...") else L("Pulihkan layanan media", "Recover media services"),
+                                if (isHealing) L("Memulihkan layanan…", "Recovering services…") else L("Pulihkan layanan media", "Recover media services"),
                                 fontSize = 12.8.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -730,7 +851,11 @@ fun MediaCodecSubscreen(
                         Icon(Icons.Rounded.Search, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = L("Daftar codec (${state.status.registeredDecoders.size})", "Codec catalog (${state.status.registeredDecoders.size})"),
+                                text = if (isInitialLoading) {
+                                    L("Daftar codec", "Codec catalog")
+                                } else {
+                                    L("Daftar codec (${state.status.registeredDecoders.size})", "Codec catalog (${state.status.registeredDecoders.size})")
+                                },
                                 color = cs.onSurface,
                                 fontSize = 13.8.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -756,19 +881,30 @@ fun MediaCodecSubscreen(
                     ) {
                         Text(
                             text = L(
-                                "Nilai ccodec asli perangkat disimpan sebelum diubah dan dipulihkan utuh saat reset.",
-                                "Original device ccodec value is saved before changes and restored on reset."
+                                "Pengaturan decoder asli perangkat disimpan sebelum diubah dan dipulihkan saat reset.",
+                                "Original device decoder settings are saved before changes and restored on reset."
                             ),
                             color = cs.onSurfaceVariant,
                             fontSize = 11.8.sp,
                             lineHeight = 16.sp
                         )
-                        mediaRestoreFeedback?.let { msg ->
-                            Text(msg, color = sem.safe, fontSize = 11.8.sp, fontWeight = FontWeight.Medium)
+                        if (isRestoringStockMedia) {
+                            val restoreProgress = when (restoreStageIndex) {
+                                1 -> 0.25f
+                                2 -> 0.65f
+                                3 -> 0.92f
+                                else -> 0.15f
+                            }
+                            LynxProgressCard(
+                                title = L("Mengembalikan setelan bawaan", "Restoring device defaults"),
+                                subtitle = restoreStageLabel,
+                                progress = restoreProgress,
+                                accentColor = cs.error
+                            )
                         }
                         OutlinedButton(
                             onClick = { if (!isRestoringStockMedia) showMediaRestoreConfirm = true },
-                            enabled = !isRestoringStockMedia,
+                            enabled = !isRestoringStockMedia && !isHealing,
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, cs.error.copy(alpha = 0.45f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
@@ -777,7 +913,7 @@ fun MediaCodecSubscreen(
                             if (isRestoringStockMedia) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = cs.error)
                                 Spacer(Modifier.width(8.dp))
-                                Text(L("Mengembalikan...", "Restoring..."), fontSize = 12.8.sp, fontWeight = FontWeight.SemiBold)
+                                Text(L("Mengembalikan…", "Restoring…"), fontSize = 12.8.sp, fontWeight = FontWeight.SemiBold)
                             } else {
                                 Icon(Icons.Rounded.RestartAlt, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
@@ -827,8 +963,8 @@ fun MediaCodecSubscreen(
         LynxConfirmDialog(
             title = L("Pulihkan layanan media?", "Recover media services?"),
             message = L(
-                "Layanan mediaserver, cameraserver, dan media.swcodec akan dimulai ulang lalu diverifikasi aktif kembali. Pemutaran video, audio, atau kamera yang sedang berjalan akan terhenti sementara.",
-                "mediaserver, cameraserver, and media.swcodec will restart and be verified. Active video, audio, or camera playback may pause briefly."
+                "Layanan video, audio, dan kamera sistem akan dimulai ulang lalu diperiksa kembali. Pemutaran yang sedang berjalan akan terhenti sementara.",
+                "System video, audio, and camera services will restart and be verified. Active playback or camera may pause briefly."
             ),
             confirmLabel = L("Pulihkan", "Recover"),
             dismissLabel = L("Batal", "Cancel"),
@@ -869,8 +1005,8 @@ fun MediaCodecSubscreen(
         LynxConfirmDialog(
             title = L("Kembalikan setelan media?", "Restore media defaults?"),
             message = L(
-                "Mode boot direset, nilai ccodec asli dipulihkan, override rank/swapinterval dihapus, lalu layanan media dimulai ulang.",
-                "Resets boot mode, restores original ccodec value, clears rank/swapinterval overrides, and restarts media services."
+                "Mode boot direset, pengaturan decoder dan sinkronisasi layar dikembalikan ke bawaan perangkat, lalu layanan media dimulai ulang.",
+                "Resets boot mode, restores decoder and display-sync settings to device defaults, and restarts media services."
             ),
             confirmLabel = L("Kembalikan", "Restore"),
             dismissLabel = L("Batal", "Cancel"),
@@ -963,6 +1099,75 @@ private fun GuideBlock(title: String, body: String) {
 }
 
 @Composable
+private fun CodecFormatSkeletonGrid() {
+    val cs = MaterialTheme.colorScheme
+    val transition = rememberInfiniteTransition(label = "codec_fmt_skel")
+    val pulse by transition.animateFloat(
+        initialValue = 0.42f,
+        targetValue = 0.82f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 820, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "codec_fmt_skel_alpha"
+    )
+    val bone = cs.surfaceContainerHighest
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        repeat(2) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                repeat(2) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = settingsControlTrackColor(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 56.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 11.dp, vertical = 10.dp)
+                                .alpha(pulse),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(46.dp)
+                                        .height(12.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(bone)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(42.dp)
+                                        .height(10.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(bone.copy(alpha = 0.78f))
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.65f)
+                                    .height(9.dp)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(bone.copy(alpha = 0.65f))
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CodecCatalogOverlay(
     initialCatalog: List<RegisteredDecoder>,
     initialQuery: String,
@@ -974,6 +1179,7 @@ private fun CodecCatalogOverlay(
     val sem = LocalLynxSemanticColors.current
 
     var catalog by remember(initialCatalog) { mutableStateOf(initialCatalog) }
+    var isLoadingFull by remember { mutableStateOf(true) }
     var searchQuery by remember(initialQuery) { mutableStateOf(initialQuery) }
     var roleIdx by rememberSaveable { mutableStateOf(0) } // 0 = Decoder, 1 = Encoder
     var hwFilter by rememberSaveable { mutableStateOf("ALL") }
@@ -981,8 +1187,10 @@ private fun CodecCatalogOverlay(
 
     // Enrich lazily with encoders & max resolution/fps when user opens explorer
     LaunchedEffect(Unit) {
+        isLoadingFull = true
         val full = MediaDecoderRepository.readFullCodecCatalog()
         if (full.isNotEmpty()) catalog = full
+        isLoadingFull = false
     }
 
     val byRole = remember(catalog, roleIdx) {
@@ -1005,20 +1213,27 @@ private fun CodecCatalogOverlay(
         }.distinctBy { Triple(it.name, it.mime, it.isEncoder) }
     }
 
+    val showSkeleton = isLoadingFull && catalog.isEmpty()
+
     LynxFullScreenOverlay(
         title = L("Daftar codec", "Codec catalog"),
-        subtitle = L("${filtered.size} dari ${byRole.size} entri", "${filtered.size} of ${byRole.size} entries"),
+        subtitle = if (showSkeleton) {
+            L("Memuat daftar codec…", "Loading codec catalog…")
+        } else {
+            L("${filtered.size} dari ${byRole.size} entri", "${filtered.size} of ${byRole.size} entries")
+        },
         onDismiss = onDismiss,
         scrollableBody = false
     ) {
         LynxSegmentedTabRow(
             tabs = listOf(
-                LynxTabItem("Decoder ($decCount)"),
-                LynxTabItem("Encoder ($encCount)")
+                LynxTabItem(if (showSkeleton) "Decoder" else "Decoder ($decCount)"),
+                LynxTabItem(if (showSkeleton) "Encoder" else "Encoder ($encCount)")
             ),
             selectedIndex = roleIdx,
             onSelect = { roleIdx = it }
         )
+        LynxIndeterminateStrip(visible = isLoadingFull)
 
         Column(
             modifier = Modifier
@@ -1029,7 +1244,7 @@ private fun CodecCatalogOverlay(
             LynxSearchField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = L("Cari codec (avc, hevc, vp9)...", "Search codec (avc, hevc, vp9)...")
+                placeholder = L("Cari codec (avc, hevc, vp9, av1)…", "Search codec (avc, hevc, vp9, av1)…")
             )
 
             Row(
@@ -1063,7 +1278,11 @@ private fun CodecCatalogOverlay(
 
         Spacer(Modifier.height(10.dp))
 
-        if (filtered.isEmpty()) {
+        if (showSkeleton) {
+            Box(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                LynxSkeletonList(rowCount = 6, showIcon = false)
+            }
+        } else if (filtered.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(L("Tidak ada codec yang cocok.", "No matching codecs."), color = cs.onSurfaceVariant, fontSize = 13.sp)
             }

@@ -73,7 +73,8 @@ data class MediaDecoderStatus(
     val activeDecoders: List<String> = emptyList(),
     val registeredDecoders: List<RegisteredDecoder> = emptyList(),
     val properties: Map<String, String> = emptyMap(),
-    val isCodecAsymmetric: Boolean = false
+    val isCodecAsymmetric: Boolean = false,
+    val unavailableReason: String? = null
 )
 
 object MediaDecoderRepository {
@@ -137,7 +138,7 @@ object MediaDecoderRepository {
         when {
             decs.isEmpty() -> {
                 stackKind = "unknown"
-                labelId = "Standby"
+                labelId = "Menunggu"
                 labelEn = "Standby"
                 recMode = null
             }
@@ -146,20 +147,20 @@ object MediaDecoderRepository {
                 labelId = "Campuran"
                 labelEn = "Mixed"
                 recMode = "prefer_hardware"
-                adviceTitleId = "Stack campuran terdeteksi"
-                adviceTitleEn = "Mixed C2 + OMX stack"
-                adviceBodyId = "${omxOnly.joinToString(", ")} hanya hardware di OMX, sedangkan format lain sudah ada di Codec2. Disarankan Prioritas hardware agar Codec2 tetap aktif."
-                adviceBodyEn = "${omxOnly.joinToString(", ")} is HW-only on OMX while other formats have Codec2 HW. Prefer hardware keeps Codec2 active."
+                adviceTitleId = "Dukungan Codec2 & OMX terbagi"
+                adviceTitleEn = "Split Codec2 & OMX support"
+                adviceBodyId = "${omxOnly.joinToString(", ")} hanya mendukung hardware di OMX, sedangkan format lain sudah ada di Codec2. Disarankan mode “Prioritas hardware” agar Codec2 tetap aktif."
+                adviceBodyEn = "${omxOnly.joinToString(", ")} only supports hardware on OMX while other formats use Codec2. “Prefer hardware” keeps Codec2 active."
             }
             anyC2Hw && anyOmxHw -> {
                 stackKind = "hybrid_dual"
-                labelId = "Hybrid"
-                labelEn = "Hybrid"
+                labelId = "Ganda"
+                labelEn = "Dual HW"
                 recMode = "system"
-                adviceTitleId = "Dual HW (C2 + OMX)"
+                adviceTitleId = "Ganda (C2 + OMX)"
                 adviceTitleEn = "Dual HW (C2 + OMX)"
-                adviceBodyId = "Keduanya mendukung hardware. Tetap gunakan Bawaan sistem kecuali pemutaran bermasalah."
-                adviceBodyEn = "Both stacks provide HW decode. Keep System default unless playback glitches."
+                adviceBodyId = "Kedua jalur mendukung hardware. Tetap gunakan mode “Bawaan sistem” kecuali pemutaran bermasalah."
+                adviceBodyEn = "Both stacks support hardware decoding. Keep “System default” unless playback glitches."
             }
             anyOmxHw && !anyC2Hw -> {
                 stackKind = "omx_only"
@@ -168,8 +169,8 @@ object MediaDecoderRepository {
                 recMode = "omx_compat"
                 adviceTitleId = "Hardware hanya di OMX"
                 adviceTitleEn = "OMX-only hardware"
-                adviceBodyId = "Decoder hardware hanya tersedia via OMX. Kompatibilitas OMX lebih stabil dan hemat daya."
-                adviceBodyEn = "Hardware decode is only available via OMX. OMX compatibility is more stable and efficient."
+                adviceBodyId = "Decoder hardware hanya tersedia lewat OMX. Mode “Kompatibilitas OMX” lebih stabil dan hemat daya."
+                adviceBodyEn = "Hardware decoding is only available via OMX. “OMX compatibility” is more stable and efficient."
             }
             anyC2Hw -> {
                 stackKind = "c2_full"
@@ -269,7 +270,9 @@ object MediaDecoderRepository {
         // Query native XML declaration catalog FIRST so opening stays fast (<20ms)
         // and never stalls on a wedged mediaserver or media.swcodec Binder service.
         val qEngine = ShellEscape.quote(ENGINE)
-        val result = Shell.cmd("[ -x $qEngine ] && $qEngine media status").exec()
+        val result = Shell.cmd(
+            "if [ -x $qEngine ]; then $qEngine media status; else echo '{\"ok\":false,\"error\":\"native_unavailable\"}'; fi"
+        ).exec()
         val json = runCatching { JSONObject(result.out.joinToString("\n")) }.getOrNull()
 
         val nativeDeclared = buildList {
@@ -294,9 +297,12 @@ object MediaDecoderRepository {
         val isAsymmetric = json?.optBoolean("codec2_hardware_missing")
             ?: (plan.stackKind == "omx_only" || plan.stackKind == "hybrid_mixed")
         if (!result.isSuccess || json?.optBoolean("ok") != true) {
+            val errKey = json?.optString("error")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: if (json == null || !result.isSuccess) "native_unavailable" else "status_unavailable"
             return@withContext MediaDecoderStatus(
                 registeredDecoders = registered,
-                isCodecAsymmetric = isAsymmetric
+                isCodecAsymmetric = isAsymmetric,
+                unavailableReason = errKey
             )
         }
         val supported = json.optJSONArray("supported_modes")
@@ -322,9 +328,16 @@ object MediaDecoderRepository {
         val qEngine = ShellEscape.quote(ENGINE)
         val qMode = ShellEscape.quote(mode)
         val qBoot = ShellEscape.quote(boot.toString())
-        val result = Shell.cmd("[ -x $qEngine ] && $qEngine media set $qMode $qBoot --restart-player").exec()
+        val result = Shell.cmd(
+            "if [ -x $qEngine ]; then $qEngine media set $qMode $qBoot --restart-player; else echo '{\"ok\":false,\"error\":\"native_unavailable\"}'; fi"
+        ).exec()
         val json = runCatching { JSONObject(result.out.joinToString("\n")) }.getOrNull()
-        if (result.isSuccess && json?.optBoolean("ok") == true) Result.success(Unit)
-        else Result.failure(IllegalStateException(json?.optString("error", "native_unavailable") ?: "native_unavailable"))
+        if (result.isSuccess && json?.optBoolean("ok") == true) {
+            Result.success(Unit)
+        } else {
+            val errKey = json?.optString("error")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: if (json == null || !result.isSuccess) "native_unavailable" else "apply_failed"
+            Result.failure(IllegalStateException(errKey))
+        }
     }
 }
