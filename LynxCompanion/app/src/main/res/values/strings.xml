@@ -8299,4 +8299,12 @@
     <string name="settings_v2_report_err_title">Judul minimal 3 karakter.</string>
     <string name="settings_v2_report_err_desc">Mohon isi detail laporan atau saran terlebih dahulu.</string>
     <string name="settings_v2_report_err_zip_large">Ukuran arsip ZIP melebihi batas 15 MB.</string>
+    <string name="settings_v2_cat_label_optional">Kategori (opsional)</string>
+    <string name="settings_v2_cat_battery">Baterai</string>
+    <string name="settings_v2_cat_performance">Performa</string>
+    <string name="settings_v2_cat_hud">HUD</string>
+    <string name="settings_v2_cat_thermal">Suhu</string>
+    <string name="settings_v2_cat_feature">Fitur baru</string>
+    <string name="settings_v2_cat_ui">Tampilan</string>
+    <string name="settings_v2_cat_other">Lainnya</string>
 </resources>

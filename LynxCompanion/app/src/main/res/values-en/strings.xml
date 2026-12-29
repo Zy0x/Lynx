@@ -8275,4 +8275,12 @@
     <string name="settings_v2_report_err_title">Title must be at least 3 characters.</string>
     <string name="settings_v2_report_err_desc">Please enter report details or your suggestion first.</string>
     <string name="settings_v2_report_err_zip_large">ZIP archive exceeds the 15 MB limit.</string>
+    <string name="settings_v2_cat_label_optional">Category (optional)</string>
+    <string name="settings_v2_cat_battery">Battery</string>
+    <string name="settings_v2_cat_performance">Performance</string>
+    <string name="settings_v2_cat_hud">HUD</string>
+    <string name="settings_v2_cat_thermal">Thermal</string>
+    <string name="settings_v2_cat_feature">New feature</string>
+    <string name="settings_v2_cat_ui">Interface</string>
+    <string name="settings_v2_cat_other">Other</string>
 </resources>

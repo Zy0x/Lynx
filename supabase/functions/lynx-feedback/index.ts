@@ -235,6 +235,7 @@ async function uploadToGoogleDrive(
 async function sendTelegramSummary(params: {
   reportCode: string;
   kind: "bug" | "suggestion";
+  category: string | null;
   title: string;
   description: string;
   appVersion: string;
@@ -256,11 +257,12 @@ async function sendTelegramSummary(params: {
   const threadId = threadRaw && /^\d+$/.test(threadRaw) ? Number(threadRaw) : undefined;
 
   const badge = params.kind === "bug" ? "🐞 BUG REPORT" : "💡 SARAN & IDE";
+  const catSuffix = params.category ? ` · ${escapeHtml(params.category.toUpperCase())}` : "";
   const descPreview = escapeHtml(params.description.slice(0, 700)) +
     (params.description.length > 700 ? "…" : "");
 
   const lines: string[] = [
-    `<b>${badge}</b> · <code>${escapeHtml(params.reportCode)}</code>`,
+    `<b>${badge}${catSuffix}</b> · <code>${escapeHtml(params.reportCode)}</code>`,
     `<b>${escapeHtml(params.title)}</b>`,
     "",
     descPreview,
@@ -327,6 +329,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   try {
     const contentType = (req.headers.get("content-type") ?? "").toLowerCase();
     let kindRaw = "";
+    let categoryRaw = "";
     let titleRaw = "";
     let descRaw = "";
     let contactRaw = "";
@@ -340,6 +343,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (contentType.includes("multipart/form-data")) {
       const form = await req.formData();
       kindRaw = String(form.get("kind") ?? "");
+      categoryRaw = String(form.get("category") ?? "");
       titleRaw = String(form.get("title") ?? "");
       descRaw = String(form.get("description") ?? "");
       contactRaw = String(form.get("contact") ?? "");
@@ -355,6 +359,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     } else if (contentType.includes("application/json")) {
       const body = await req.json() as Record<string, unknown>;
       kindRaw = String(body.kind ?? "");
+      categoryRaw = String(body.category ?? "");
       titleRaw = String(body.title ?? "");
       descRaw = String(body.description ?? "");
       contactRaw = String(body.contact ?? "");
@@ -373,6 +378,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (kind !== "bug" && kind !== "suggestion") {
       return jsonResponse({ ok: false, error: "kind must be 'bug' or 'suggestion'" }, 400);
     }
+    const allowedCategories = new Set(["battery", "performance", "hud", "thermal", "feature", "ui", "other"]);
+    const categoryClean = categoryRaw.trim().toLowerCase();
+    const category = allowedCategories.has(categoryClean) ? categoryClean : null;
     const title = scrubString(titleRaw, MAX_TITLE_LEN);
     const description = scrubString(descRaw, MAX_DESC_LEN);
     if (title.length < 3) {
@@ -436,6 +444,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         const reportPayload = {
           report_code: reportCode,
           kind,
+          category,
           title,
           description,
           contact,
@@ -486,6 +495,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       telegramSent = await sendTelegramSummary({
         reportCode,
         kind,
+        category,
         title,
         description,
         appVersion,
@@ -519,6 +529,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           body: JSON.stringify({
             report_code: reportCode,
             kind,
+            category,
             title,
             description,
             contact,

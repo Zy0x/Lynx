@@ -10,6 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -93,6 +94,7 @@ import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.designsystem.theme.LynxDisplayScale
 import com.noir.lynx.designsystem.theme.LynxMd3Palettes
 import com.noir.lynx.designsystem.theme.parseHexColorOrNull
+import com.noir.lynx.feature.settings.data.FeedbackCategory
 import com.noir.lynx.feature.settings.data.FeedbackDraftStore
 import com.noir.lynx.feature.settings.data.FeedbackKind
 import com.noir.lynx.feature.settings.data.FeedbackSubmissionPayload
@@ -1042,13 +1044,27 @@ internal fun ReportBugSheetContent(
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
 
-    // Draft lives in FeedbackDraftStore so input survives sheet dismissal until app closes.
+    // Each mode keeps an isolated draft with smart defaults (Bug: info+ZIP ON, Idea: both OFF).
     val kind = FeedbackDraftStore.kind
-    val title = FeedbackDraftStore.title
-    val description = FeedbackDraftStore.description
-    val contact = FeedbackDraftStore.contact
-    val includeSysInfo = FeedbackDraftStore.includeSysInfo
-    val attachFullZip = FeedbackDraftStore.attachFullZip
+    val draft = FeedbackDraftStore.draftFor(kind)
+    val title = draft.title
+    val description = draft.description
+    val contact = draft.contact
+    val selectedCategory = draft.category
+    val includeSysInfo = draft.includeSysInfo
+    val attachFullZip = draft.attachFullZip
+    val availableCategories = remember(kind) { FeedbackCategory.forKind(kind) }
+
+    fun categoryLabelFor(cat: FeedbackCategory, ctx: Context): String = when (cat) {
+        FeedbackCategory.BATTERY -> ctx.getString(R.string.settings_v2_cat_battery)
+        FeedbackCategory.PERFORMANCE -> ctx.getString(R.string.settings_v2_cat_performance)
+        FeedbackCategory.HUD -> ctx.getString(R.string.settings_v2_cat_hud)
+        FeedbackCategory.THERMAL -> ctx.getString(R.string.settings_v2_cat_thermal)
+        FeedbackCategory.FEATURE -> ctx.getString(R.string.settings_v2_cat_feature)
+        FeedbackCategory.UI -> ctx.getString(R.string.settings_v2_cat_ui)
+        FeedbackCategory.OTHER -> ctx.getString(R.string.settings_v2_cat_other)
+    }
+    val selectedCategoryLabel = selectedCategory?.let { categoryLabelFor(it, context) }
 
     var isWorking by remember { mutableStateOf(false) }
     var progressFrac by remember { mutableFloatStateOf(0f) }
@@ -1087,7 +1103,7 @@ internal fun ReportBugSheetContent(
     val msgServerBusy = stringResource(R.string.settings_v2_report_server_busy)
     val msgZipFailed = stringResource(R.string.settings_v2_report_zip_failed)
 
-    // Segmented Bug / Suggestion selector
+    // Segmented Bug / Suggestion selector with calm semantic tint
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = settingsSheetCardColor(),
@@ -1104,15 +1120,19 @@ internal fun ReportBugSheetContent(
                 FeedbackKind.SUGGESTION to (Icons.Rounded.Lightbulb to stringResource(R.string.settings_v2_report_kind_suggestion))
             ).forEach { (k, pair) ->
                 val sel = kind == k
+                val activeBg = if (k == FeedbackKind.BUG) cs.errorContainer else cs.primaryContainer
+                val activeFg = if (k == FeedbackKind.BUG) cs.onErrorContainer else cs.onPrimaryContainer
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 44.dp)
                         .clip(RoundedCornerShape(11.dp))
-                        .background(if (sel) cs.primaryContainer else Color.Transparent)
-                        .clickable {
+                        .background(if (sel) activeBg else Color.Transparent)
+                        .clickable(enabled = !isWorking) {
                             FeedbackDraftStore.kind = k
-                            if (k == FeedbackKind.BUG) FeedbackDraftStore.attachFullZip = true
+                            statusState = null
+                            pendingGithubUrl = null
+                            pendingGithubZipPath = null
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -1123,12 +1143,12 @@ internal fun ReportBugSheetContent(
                         Icon(
                             pair.first,
                             contentDescription = null,
-                            tint = if (sel) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                            tint = if (sel) activeFg else cs.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = pair.second,
-                            color = if (sel) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                            color = if (sel) activeFg else cs.onSurfaceVariant,
                             fontSize = 12.5.sp,
                             fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
@@ -1140,9 +1160,71 @@ internal fun ReportBugSheetContent(
         }
     }
 
+    // Optional 1-row category chips (tap again to clear)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = stringResource(R.string.settings_v2_cat_label_optional),
+            color = cs.onSurfaceVariant,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(start = 2.dp)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            availableCategories.forEach { cat ->
+                val isCatSel = selectedCategory == cat
+                val chipBg = when {
+                    isCatSel && kind == FeedbackKind.BUG -> cs.errorContainer
+                    isCatSel -> cs.primaryContainer
+                    else -> settingsSheetCardColor()
+                }
+                val chipFg = when {
+                    isCatSel && kind == FeedbackKind.BUG -> cs.onErrorContainer
+                    isCatSel -> cs.onPrimaryContainer
+                    else -> cs.onSurfaceVariant
+                }
+                Surface(
+                    onClick = {
+                        if (!isWorking) {
+                            draft.category = if (isCatSel) null else cat
+                        }
+                    },
+                    shape = RoundedCornerShape(11.dp),
+                    color = chipBg,
+                    border = BorderStroke(
+                        if (isCatSel) 1.dp else 0.7.dp,
+                        when {
+                            isCatSel && kind == FeedbackKind.BUG -> cs.error.copy(alpha = 0.45f)
+                            isCatSel -> cs.primary.copy(alpha = 0.45f)
+                            else -> cs.outlineVariant.copy(alpha = 0.45f)
+                        }
+                    ),
+                    modifier = Modifier.heightIn(min = 40.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = categoryLabelFor(cat, context),
+                            color = chipFg,
+                            fontSize = 12.sp,
+                            fontWeight = if (isCatSel) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     OutlinedTextField(
         value = title,
-        onValueChange = { if (it.length <= LynxFeedbackClient.MAX_TITLE_LEN) FeedbackDraftStore.title = it },
+        onValueChange = { if (it.length <= LynxFeedbackClient.MAX_TITLE_LEN) draft.title = it },
         label = { Text(stringResource(R.string.settings_v2_report_title_label)) },
         placeholder = {
             Text(
@@ -1160,7 +1242,7 @@ internal fun ReportBugSheetContent(
 
     OutlinedTextField(
         value = description,
-        onValueChange = { if (it.length <= LynxFeedbackClient.MAX_DESC_LEN) FeedbackDraftStore.description = it },
+        onValueChange = { if (it.length <= LynxFeedbackClient.MAX_DESC_LEN) draft.description = it },
         label = { Text(stringResource(R.string.settings_v2_report_desc_label)) },
         placeholder = {
             Text(
@@ -1179,7 +1261,7 @@ internal fun ReportBugSheetContent(
 
     OutlinedTextField(
         value = contact,
-        onValueChange = { if (it.length <= 120) FeedbackDraftStore.contact = it },
+        onValueChange = { if (it.length <= 120) draft.contact = it },
         label = { Text(stringResource(R.string.settings_v2_report_contact_label)) },
         singleLine = true,
         enabled = !isWorking,
@@ -1197,7 +1279,7 @@ internal fun ReportBugSheetContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = !isWorking) { FeedbackDraftStore.includeSysInfo = !includeSysInfo },
+                    .clickable(enabled = !isWorking) { draft.includeSysInfo = !includeSysInfo },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1216,7 +1298,7 @@ internal fun ReportBugSheetContent(
                 }
                 Switch(
                     checked = includeSysInfo,
-                    onCheckedChange = { FeedbackDraftStore.includeSysInfo = it },
+                    onCheckedChange = { draft.includeSysInfo = it },
                     enabled = !isWorking
                 )
             }
@@ -1242,7 +1324,7 @@ internal fun ReportBugSheetContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = !isWorking) { FeedbackDraftStore.attachFullZip = !attachFullZip },
+                    .clickable(enabled = !isWorking) { draft.attachFullZip = !attachFullZip },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1262,7 +1344,7 @@ internal fun ReportBugSheetContent(
                 }
                 Switch(
                     checked = attachFullZip,
-                    onCheckedChange = { FeedbackDraftStore.attachFullZip = it },
+                    onCheckedChange = { draft.attachFullZip = it },
                     enabled = !isWorking
                 )
             }
@@ -1479,8 +1561,8 @@ internal fun ReportBugSheetContent(
                         statusState = true to msgServerBusy
                         return@launch
                     }
-                    FeedbackDraftStore.lastZipDisplayPath = created.displayLocation
-                    FeedbackDraftStore.lastZipFileName = created.cacheFile.name
+                    draft.lastZipDisplayPath = created.displayLocation
+                    draft.lastZipFileName = created.cacheFile.name
                     created
                 } else null
 
@@ -1502,6 +1584,7 @@ internal fun ReportBugSheetContent(
                         kind = kind,
                         title = title,
                         description = description,
+                        category = selectedCategory?.wireValue.orEmpty(),
                         contact = contact,
                         socLabel = chipsetLabel,
                         androidRelease = androidRelease,
@@ -1519,7 +1602,7 @@ internal fun ReportBugSheetContent(
                         statusState = false to msg
                         showFallbackChannels = false
                         onToastMessage(false, msg)
-                        FeedbackDraftStore.clearAfterSubmit()
+                        FeedbackDraftStore.clearAfterSubmit(kind)
                     }
                     FeedbackSubmitResult.NotConfigured -> {
                         showFallbackChannels = true
@@ -1570,7 +1653,9 @@ internal fun ReportBugSheetContent(
                     description = description,
                     systemSummary = systemSummary,
                     zipFileName = null,
-                    includeSystemInfo = includeSysInfo
+                    includeSystemInfo = includeSysInfo,
+                    categoryLabel = selectedCategoryLabel,
+                    english = isEn
                 )
                 openExternalUrl(context, url)
                 return@OutlinedButton
@@ -1600,11 +1685,13 @@ internal fun ReportBugSheetContent(
                     description = description,
                     systemSummary = systemSummary,
                     zipFileName = created?.cacheFile?.name,
-                    includeSystemInfo = includeSysInfo
+                    includeSystemInfo = includeSysInfo,
+                    categoryLabel = selectedCategoryLabel,
+                    english = isEn
                 )
                 if (created != null) {
-                    FeedbackDraftStore.lastZipDisplayPath = created.displayLocation
-                    FeedbackDraftStore.lastZipFileName = created.cacheFile.name
+                    draft.lastZipDisplayPath = created.displayLocation
+                    draft.lastZipFileName = created.cacheFile.name
                     pendingGithubUrl = url
                     pendingGithubZipPath = created.displayLocation
                     statusState = null
@@ -1644,15 +1731,17 @@ internal fun ReportBugSheetContent(
                     title = title,
                     description = description,
                     systemSummary = systemSummary,
-                    zipFileName = FeedbackDraftStore.lastZipDisplayPath,
-                    includeSystemInfo = includeSysInfo
+                    zipFileName = draft.lastZipDisplayPath,
+                    includeSystemInfo = includeSysInfo,
+                    categoryLabel = selectedCategoryLabel,
+                    english = isEn
                 )
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 cm?.setPrimaryClip(ClipData.newPlainText("Lynx Report", plain))
-                val notice = if (FeedbackDraftStore.lastZipDisplayPath != null) {
+                val notice = if (draft.lastZipDisplayPath != null) {
                     context.getString(
                         R.string.settings_v2_report_telegram_copied_zip,
-                        FeedbackDraftStore.lastZipDisplayPath.orEmpty()
+                        draft.lastZipDisplayPath.orEmpty()
                     )
                 } else {
                     context.getString(R.string.settings_v2_report_telegram_copied)

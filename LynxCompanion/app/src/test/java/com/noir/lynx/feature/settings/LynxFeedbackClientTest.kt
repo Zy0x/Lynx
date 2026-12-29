@@ -63,18 +63,23 @@ class LynxFeedbackClientTest {
             title = "Tambah jadwal Hemat",
             description = "Aktifkan otomatis malam hari",
             systemSummary = "Chipset: Helio G96",
-            includeSystemInfo = false
+            includeSystemInfo = false,
+            categoryLabel = "Fitur baru",
+            english = false
         )
-        assertTrue(withoutSys.contains("[Lynx Suggestion]"))
+        assertTrue(withoutSys.contains("[SARAN & IDE · Fitur baru]"))
         assertFalse(withoutSys.contains("Helio G96"))
 
         val withSys = LynxFeedbackClient.formatPlainReport(
             kind = FeedbackKind.SUGGESTION,
-            title = "Tambah jadwal Hemat",
-            description = "Aktifkan otomatis malam hari",
+            title = "Add night schedule",
+            description = "Auto enable powersave at night",
             systemSummary = "Chipset: Helio G96",
-            includeSystemInfo = true
+            includeSystemInfo = true,
+            categoryLabel = "New feature",
+            english = true
         )
+        assertTrue(withSys.contains("[IDEA · New feature]"))
         assertTrue(withSys.contains("Helio G96"))
     }
 
@@ -99,14 +104,25 @@ class LynxFeedbackClientTest {
     }
 
     @Test
-    fun feedbackDraftStorePersistsAndClearsOnlyOnSubmit() {
-        com.noir.lynx.feature.settings.data.FeedbackDraftStore.title = "Suhu melonjak"
-        com.noir.lynx.feature.settings.data.FeedbackDraftStore.description = "Terjadi di mode performa"
-        com.noir.lynx.feature.settings.data.FeedbackDraftStore.contact = "@tester"
-        assertEquals("Suhu melonjak", com.noir.lynx.feature.settings.data.FeedbackDraftStore.title)
-        com.noir.lynx.feature.settings.data.FeedbackDraftStore.clearAfterSubmit()
-        assertEquals("", com.noir.lynx.feature.settings.data.FeedbackDraftStore.title)
-        assertEquals("", com.noir.lynx.feature.settings.data.FeedbackDraftStore.description)
-        assertEquals("", com.noir.lynx.feature.settings.data.FeedbackDraftStore.contact)
+    fun feedbackDraftStoreIsolatesBugAndIdeaDraftsWithSmartDefaults() {
+        val bug = com.noir.lynx.feature.settings.data.FeedbackDraftStore.bugDraft
+        val idea = com.noir.lynx.feature.settings.data.FeedbackDraftStore.suggestionDraft
+        assertTrue(bug.includeSysInfo)
+        assertTrue(bug.attachFullZip)
+        assertFalse(idea.includeSysInfo)
+        assertFalse(idea.attachFullZip)
+
+        bug.title = "Bug HUD"
+        bug.description = "Overlap di lanskap"
+        bug.category = com.noir.lynx.feature.settings.data.FeedbackCategory.HUD
+        idea.title = "Jadwal malam"
+        assertEquals("Bug HUD", bug.title)
+        assertEquals("Jadwal malam", idea.title)
+        com.noir.lynx.feature.settings.data.FeedbackDraftStore.clearAfterSubmit(FeedbackKind.BUG)
+        assertEquals("", bug.title)
+        assertNull(bug.category)
+        assertEquals("Jadwal malam", idea.title)
+        com.noir.lynx.feature.settings.data.FeedbackDraftStore.clearAfterSubmit(FeedbackKind.SUGGESTION)
+        assertEquals("", idea.title)
     }
 }

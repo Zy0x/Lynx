@@ -22,6 +22,7 @@ data class FeedbackSubmissionPayload(
     val kind: FeedbackKind,
     val title: String,
     val description: String,
+    val category: String = "",
     val contact: String = "",
     val appVersion: String = BuildConfig.VERSION_NAME,
     val moduleVersion: String = BuildConfig.MODULE_VERSION_NAME,
@@ -134,26 +135,47 @@ object LynxFeedbackClient {
         put("active_profile", activeProfile)
     }
 
+    fun buildPrefixTag(
+        kind: FeedbackKind,
+        categoryLabel: String? = null,
+        english: Boolean = false
+    ): String {
+        val base = when {
+            kind == FeedbackKind.BUG && english -> "BUG REPORT"
+            kind == FeedbackKind.BUG -> "LAPORAN BUG"
+            english -> "IDEA"
+            else -> "SARAN & IDE"
+        }
+        val cleanCat = categoryLabel?.trim().orEmpty()
+        return if (cleanCat.isNotEmpty()) "[$base · $cleanCat]" else "[$base]"
+    }
+
     fun formatPlainReport(
         kind: FeedbackKind,
         title: String,
         description: String,
         systemSummary: String,
         zipFileName: String? = null,
-        includeSystemInfo: Boolean = true
+        includeSystemInfo: Boolean = true,
+        categoryLabel: String? = null,
+        english: Boolean = false
     ): String = buildString {
-        appendLine(if (kind == FeedbackKind.BUG) "[Lynx Bug Report]" else "[Lynx Suggestion]")
-        appendLine("Judul: ${redactSecrets(title.trim())}")
+        appendLine(buildPrefixTag(kind, categoryLabel, english))
+        val titleLbl = if (english) "Title" else "Judul"
+        appendLine("$titleLbl: ${redactSecrets(title.trim())}")
         appendLine()
         appendLine(redactSecrets(description.trim()))
         if (includeSystemInfo && systemSummary.isNotBlank()) {
             appendLine()
-            appendLine("--- Info Sistem ---")
+            appendLine(if (english) "--- Device Info ---" else "--- Info Sistem ---")
             appendLine(redactSecrets(systemSummary.trim()))
         }
         if (!zipFileName.isNullOrBlank()) {
             appendLine()
-            appendLine("Lampiran ZIP: $zipFileName (lengkapi/lampirkan file ZIP jika mengirim manual)")
+            appendLine(
+                if (english) "Diagnostic ZIP: $zipFileName (attach manually if sending outside the app)"
+                else "Lampiran ZIP: $zipFileName (lampirkan manual jika mengirim di luar aplikasi)"
+            )
         }
     }.trim()
 
@@ -163,22 +185,35 @@ object LynxFeedbackClient {
         description: String,
         systemSummary: String,
         zipFileName: String? = null,
-        includeSystemInfo: Boolean = true
+        includeSystemInfo: Boolean = true,
+        categoryLabel: String? = null,
+        english: Boolean = false
     ): String {
-        val cleanTitle = redactSecrets(title.trim()).take(MAX_TITLE_LEN)
+        val tagPrefix = buildPrefixTag(kind, categoryLabel, english)
+        val cleanTitle = "$tagPrefix ${redactSecrets(title.trim())}".take(MAX_TITLE_LEN)
         val rawBody = buildString {
-            appendLine(if (kind == FeedbackKind.BUG) "### Deskripsi Bug" else "### Saran / Ide Fitur")
+            appendLine(
+                when {
+                    kind == FeedbackKind.BUG && english -> "### Bug Description"
+                    kind == FeedbackKind.BUG -> "### Deskripsi Bug"
+                    english -> "### Suggestion / Feature Idea"
+                    else -> "### Saran & Ide Fitur"
+                }
+            )
             appendLine(redactSecrets(description.trim()).take(2200))
             if (includeSystemInfo && systemSummary.isNotBlank()) {
                 appendLine()
-                appendLine("### Info Sistem (Non-Pribadi)")
+                appendLine(if (english) "### Device Info (Non-Personal)" else "### Info Sistem (Non-Pribadi)")
                 appendLine("```")
                 appendLine(redactSecrets(systemSummary.trim()).take(1200))
                 appendLine("```")
             }
             if (!zipFileName.isNullOrBlank()) {
                 appendLine()
-                appendLine("> Lampirkan file diagnostik lokal: `$zipFileName`")
+                appendLine(
+                    if (english) "> Attach local diagnostic archive manually: `$zipFileName`"
+                    else "> Lampirkan file diagnostik secara manual: `$zipFileName`"
+                )
             }
         }.trim()
         val encTitle = URLEncoder.encode(cleanTitle, Charsets.UTF_8.name())
@@ -229,6 +264,9 @@ object LynxFeedbackClient {
                 }
 
                 writeField("kind", payload.kind.wireValue)
+                if (payload.category.isNotBlank()) {
+                    writeField("category", redactSecrets(payload.category.trim()).take(32))
+                }
                 writeField("title", redactSecrets(payload.title.trim()).take(MAX_TITLE_LEN))
                 writeField("description", redactSecrets(payload.description.trim()).take(MAX_DESC_LEN))
                 if (payload.contact.isNotBlank()) {

@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS public.lynx_feedback_reports (
     id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     report_code         text NOT NULL UNIQUE,
     kind                text NOT NULL CHECK (kind IN ('bug', 'suggestion')),
+    category            text CHECK (category IS NULL OR category IN ('battery', 'performance', 'hud', 'thermal', 'feature', 'ui', 'other')),
     status              text NOT NULL DEFAULT 'new'
                         CHECK (status IN ('new', 'triaged', 'resolved', 'closed')),
     title               text NOT NULL CHECK (char_length(title) BETWEEN 3 AND 160),
@@ -90,6 +91,11 @@ CREATE POLICY "deny_anon_delete_feedback"
 REVOKE ALL ON TABLE public.lynx_feedback_reports FROM anon, authenticated;
 
 -- ============================================================================
+-- Safe migration if the table already existed before `category` was added:
+--   ALTER TABLE public.lynx_feedback_reports
+--     ADD COLUMN IF NOT EXISTS category text
+--     CHECK (category IS NULL OR category IN ('battery', 'performance', 'hud', 'thermal', 'feature', 'ui', 'other'));
+--
 -- Verification Query (run after applying above):
 --   SELECT tablename, rowsecurity FROM pg_tables
 --   WHERE schemaname = 'public' AND tablename = 'lynx_feedback_reports';
