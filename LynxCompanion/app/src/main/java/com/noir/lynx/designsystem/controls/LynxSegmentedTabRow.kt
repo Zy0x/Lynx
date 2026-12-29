@@ -88,6 +88,7 @@ fun LynxSegmentedTabRow(
             val rowModifier = if (useScrollable) {
                 Modifier
                     .fillMaxWidth()
+                    .guardParentPagerSwipe()
                     .horizontalScroll(tabScrollState)
                     .padding(4.dp)
             } else {

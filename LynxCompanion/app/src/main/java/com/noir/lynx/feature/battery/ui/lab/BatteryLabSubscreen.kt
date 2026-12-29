@@ -97,7 +97,9 @@ import com.noir.lynx.data.ChargingConfig
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.data.WakelockItem
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
+import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
+import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.feature.battery.lab.BatteryLabEvent
@@ -1213,7 +1215,7 @@ fun BatteryLabSubscreen(
                                     }
                                 }
                                 Row(
-                                    modifier = Modifier.padding(end = 8.dp).horizontalScroll(rememberScrollState()),
+                                    modifier = Modifier.padding(end = 8.dp).guardParentPagerSwipe().horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     StatChip("${s.startLevel}%→${s.endLevel}%", sem.safe)
@@ -1252,8 +1254,283 @@ fun BatteryLabSubscreen(
         }
     }
 
-    // ── Progressive-disclosure Modal Bottom Sheets ───────────────────────────
-    activeSheet?.let { sheet ->
+    // ── Full-screen Overlays for dense/scrolling views (matches HTML & isolates swipes) ──
+    when (val sheet = activeSheet) {
+        is BatSheet.Events -> {
+            LynxFullScreenOverlay(
+                title = L("Log event tercatat", "Recorded event log"),
+                subtitle = sheet.subtitle,
+                onDismiss = { activeSheet = null },
+                scrollableBody = true,
+                bottomBar = {
+                    SheetGhostBtn(L("Tutup", "Close"), Modifier.fillMaxWidth()) { activeSheet = null }
+                }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor(), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            if (sheet.list.isEmpty()) {
+                                Text(L("Belum ada event tercatat.", "No events logged yet."), color = cs.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+                            } else {
+                                sheet.list.forEachIndexed { i, ev ->
+                                    if (i > 0) SettingsInsetDivider(fullWidth = true)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Text(
+                                            text = BatteryLabSessionManager.formatDuration(ev.elapsedSeconds),
+                                            color = cs.onSurfaceVariant,
+                                            fontSize = 10.8.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            modifier = Modifier.width(44.dp).padding(top = 1.dp)
+                                        )
+                                        Text(
+                                            text = ev.message,
+                                            color = when (ev.severity) {
+                                                "err" -> cs.error
+                                                "warn" -> sem.warn
+                                                "ok" -> sem.safe
+                                                else -> cs.onSurface
+                                            },
+                                            fontSize = 12.2.sp,
+                                            lineHeight = 16.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        text = L("Perubahan penting (arus, suhu, tegangan, selisih UI–FG) direkam otomatis meski di antara pergantian menit.", "Key changes (current, temp, voltage, UI–FG delta) are captured automatically between minutes."),
+                        color = cs.onSurfaceVariant,
+                        fontSize = 11.4.sp,
+                        lineHeight = 15.sp
+                    )
+                }
+            }
+        }
+
+        is BatSheet.SessionDetail -> {
+            val s = sheet.session
+            var shMode by remember(s.id) { mutableStateOf("watt") }
+            var shView by remember(s.id) { mutableStateOf("auto") }
+            var shSel by remember(s.id) { mutableStateOf<Int?>(null) }
+            val tempNote = when {
+                s.peakTempC >= 43f -> L("Tinggi — baterai bisa dibatasi", "High — may throttle")
+                s.peakTempC >= 39f -> L("Hangat wajar", "Warm, normal")
+                else -> L("Suhu aman", "Cool & safe")
+            }
+            val capNote = if (health.designedCapacityMah > 0 && health.actualCapacityMah > 0) {
+                L("Kapasitas baterai saat ini: ${fmtMah(health.actualCapacityMah)} / ${fmtMah(health.designedCapacityMah)} mAh", "Current battery capacity: ${fmtMah(health.actualCapacityMah)} / ${fmtMah(health.designedCapacityMah)} mAh")
+            } else {
+                L("Kapasitas baterai saat ini: Tidak tersedia", "Current battery capacity: Unavailable")
+            }
+            LynxFullScreenOverlay(
+                title = L("Detail sesi #${s.sessionNumber}", "Session #${s.sessionNumber} detail"),
+                subtitle = s.dateFormatted,
+                onDismiss = { activeSheet = null },
+                scrollableBody = true,
+                bottomBar = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SheetGhostBtn(L("Tutup", "Close"), Modifier.weight(1f)) { activeSheet = null }
+                        Button(
+                            onClick = { activeSheet = BatSheet.SessionReport(s) },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1.3f).heightIn(min = 46.dp)
+                        ) {
+                            Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(L("Bagikan", "Share"), fontSize = 12.6.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StaticMetricTile("Level", "${s.startLevel}→${s.endLevel}%", "${if (s.endLevel >= s.startLevel) "+" else ""}${s.endLevel - s.startLevel}%", sem.safe, Modifier.weight(1f))
+                            StaticMetricTile(L("Durasi", "Duration"), BatteryLabSessionManager.formatDuration(s.durationSeconds), L("Aktif", "Active"), cs.onSurface, Modifier.weight(1f))
+                            StaticMetricTile(L("Masuk", "Added"), "+${s.absorbedMah}", "mAh", cs.primary, Modifier.weight(1f))
+                        }
+                    }
+                    if (s.buckets.isNotEmpty()) {
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsControlTrackColor()) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(L("Riwayat per menit", "Per-minute log"), color = cs.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest)
+                                            .padding(2.dp)
+                                    ) {
+                                        listOf("watt" to L("Daya", "Power"), "temp" to L("Suhu", "Temp")).forEach { (id, lbl) ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(if (shMode == id) cs.primaryContainer else Color.Transparent)
+                                                    .clickable { shMode = id; shSel = null }
+                                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                            ) {
+                                                Text(lbl, color = if (shMode == id) cs.onPrimaryContainer else cs.onSurfaceVariant, fontSize = 10.8.sp, fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
+                                    }
+                                }
+                                MinuteBarChart(
+                                    buckets = s.buckets,
+                                    mode = shMode,
+                                    selectedIdx = shSel,
+                                    onSelectIdx = { shSel = it },
+                                    viewMode = shView,
+                                    onViewModeChange = { shView = it; shSel = null },
+                                    isLive = false,
+                                    isCharging = false,
+                                    curLevel = s.endLevel,
+                                    en = en
+                                )
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StaticMetricTile(L("Daya tertinggi", "Peak power"), String.format(Locale.US, "%.1f W", s.peakWatt), "", cs.primary, Modifier.weight(1f))
+                        StaticMetricTile(L("Arus tertinggi", "Peak current"), "${s.peakCurrentMa} mA", "", cs.onSurface, Modifier.weight(1f))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StaticMetricTile(L("Tegangan akhir", "End voltage"), String.format(Locale.US, "%.2f V", s.endVoltageMv / 1000f), String.format(Locale.US, "%s: %.2f V", L("Awal", "Start"), s.startVoltageMv / 1000f), cs.onSurface, Modifier.weight(1f))
+                        StaticMetricTile(L("Suhu tertinggi", "Peak temp"), String.format(Locale.US, "%.1f°C", s.peakTempC), tempNote, if (s.peakTempC >= 43f) cs.error else if (s.peakTempC >= 39f) sem.warn else cs.onSurface, Modifier.weight(1f))
+                    }
+                    Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                            Text(L("Tahap akhir", "Final stage"), color = cs.onSurfaceVariant, fontSize = 11.2.sp)
+                            Text(BatteryLabSessionManager.friendlyStageName(s.activeStageName, en), color = cs.onSurface, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text(capNote, color = cs.onSurfaceVariant, fontSize = 11.4.sp)
+                        }
+                    }
+                    if (s.events.isNotEmpty()) {
+                        Surface(
+                            onClick = { activeSheet = BatSheet.Events(s.events, L("Sesi #${s.sessionNumber} · ${s.dateFormatted}", "Session #${s.sessionNumber} · ${s.dateFormatted}")) },
+                            shape = RoundedCornerShape(16.dp),
+                            color = settingsSheetCardColor(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(L("Log event tercatat", "Recorded event log"), color = cs.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(L("Perubahan penting di antara pergantian menit", "Key changes captured between minutes"), color = cs.onSurfaceVariant, fontSize = 11.4.sp)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    StatusPill("${s.events.size}", cs.onSurfaceVariant, settingsControlTrackColor())
+                                    Icon(Icons.Rounded.ChevronRight, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                    if (s.milestones.isNotEmpty()) {
+                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Milestone (${s.milestones.size})", color = cs.onSurfaceVariant, fontSize = 11.4.sp)
+                                s.milestones.forEach { m ->
+                                    KvRow("${m.level}% (${BatteryLabSessionManager.formatDuration(m.elapsedSeconds)})", String.format(Locale.US, "%.1fW · %dmA · %.1f°C", m.watt, m.currentMa, m.tempC), mono = true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        is BatSheet.SessionReport -> {
+            val s = sheet.session
+            val reportText = remember(s.id, health, en) {
+                BatteryLabSessionManager.buildBatteryReportText(s, health, details, chgCfg, en)
+            }
+            LynxFullScreenOverlay(
+                title = L("Laporan lengkap sesi", "Full session report"),
+                subtitle = L("Sesi #${s.sessionNumber} · ${s.dateFormatted}", "Session #${s.sessionNumber} · ${s.dateFormatted}"),
+                onDismiss = { if (!isExportingZip) activeSheet = null },
+                scrollableBody = true,
+                bottomBar = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                if (isExportingZip) return@Button
+                                isExportingZip = true
+                                scope.launch {
+                                    val res = BatteryLabSessionManager.exportSessionZip(context, s, health, details, chgCfg)
+                                    isExportingZip = false
+                                    if (res != null) {
+                                        Toast.makeText(
+                                            context,
+                                            L("Tersimpan di ${res.displayLocation} (${res.entryCount} berkas)", "Saved to ${res.displayLocation} (${res.entryCount} files)"),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        activeSheet = null
+                                        BatteryLabSessionManager.shareZipFile(context, res.cacheFile)
+                                    } else {
+                                        Toast.makeText(context, L("Gagal membuat arsip .zip", "Failed to create .zip archive"), Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
+                            enabled = !isExportingZip,
+                            colors = ButtonDefaults.buttonColors(containerColor = settingsControlTrackColor(), contentColor = cs.onSurface),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                        ) {
+                            Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(if (isExportingZip) L("Mengemas...", "Packing...") else L("Ekspor .zip", "Export .zip"), fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Button(
+                            onClick = {
+                                if (BatteryLabSessionManager.copyReportToClipboard(context, s, health, details, chgCfg)) {
+                                    Toast.makeText(context, L("Laporan lengkap disalin", "Full report copied"), Toast.LENGTH_SHORT).show()
+                                }
+                                activeSheet = null
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(L("Salin teks", "Copy text"), fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = settingsSheetCardColor(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = reportText,
+                            color = cs.onSurfaceVariant,
+                            fontSize = 10.8.sp,
+                            lineHeight = 15.8.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
+                    Text(
+                        text = L("Ekspor menyimpan arsip lengkap (9 berkas) ke Download/Lynx_Battery_Sesi${s.sessionNumber}_*.zip", "Export saves the complete 9-file archive to Download/Lynx_Battery_Sesi${s.sessionNumber}_*.zip"),
+                        color = cs.onSurfaceVariant,
+                        fontSize = 11.4.sp
+                    )
+                }
+            }
+        }
+
+        else -> activeSheet?.let { sheet ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { if (!isExportingZip) activeSheet = null },
@@ -1442,53 +1719,7 @@ fun BatteryLabSubscreen(
                         }
                     }
 
-                    is BatSheet.Events -> {
-                        SheetTitle(L("Log event tercatat", "Recorded event log"), sheet.subtitle)
-                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                if (sheet.list.isEmpty()) {
-                                    Text(L("Belum ada event tercatat.", "No events logged yet."), color = cs.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
-                                } else {
-                                    sheet.list.forEachIndexed { i, ev ->
-                                        if (i > 0) SettingsInsetDivider(fullWidth = true)
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            verticalAlignment = Alignment.Top
-                                        ) {
-                                            Text(
-                                                text = BatteryLabSessionManager.formatDuration(ev.elapsedSeconds),
-                                                color = cs.onSurfaceVariant,
-                                                fontSize = 10.8.sp,
-                                                fontFamily = FontFamily.Monospace,
-                                                modifier = Modifier.width(44.dp).padding(top = 1.dp)
-                                            )
-                                            Text(
-                                                text = ev.message,
-                                                color = when (ev.severity) {
-                                                    "err" -> cs.error
-                                                    "warn" -> sem.warn
-                                                    "ok" -> sem.safe
-                                                    else -> cs.onSurface
-                                                },
-                                                fontSize = 12.2.sp,
-                                                lineHeight = 16.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Text(
-                            text = L("Perubahan penting (arus, suhu, tegangan, selisih UI–FG) direkam otomatis meski di antara pergantian menit.", "Key changes (current, temp, voltage, UI–FG delta) are captured automatically between minutes."),
-                            color = cs.onSurfaceVariant,
-                            fontSize = 11.4.sp,
-                            lineHeight = 15.sp
-                        )
-                        SheetGhostBtn(L("Tutup", "Close")) { activeSheet = null }
-                    }
+                    is BatSheet.Events -> Unit
 
                     is BatSheet.Wakelock -> {
                         val wl = sheet.item
@@ -1554,205 +1785,11 @@ fun BatteryLabSubscreen(
                         }
                     }
 
-                    is BatSheet.SessionDetail -> {
-                        val s = sheet.session
-                        var shMode by remember { mutableStateOf("watt") }
-                        var shView by remember { mutableStateOf("summary") }
-                        var shSel by remember { mutableStateOf<Int?>(null) }
-                        val tempNote = when {
-                            s.peakTempC >= 43f -> L("Tinggi — perhatikan suhu", "High — watch temp")
-                            s.peakTempC >= 39f -> L("Hangat", "Warm")
-                            else -> L("Aman", "Safe")
-                        }
-                        val capNote = if (health.designedCapacityMah > 0 && health.actualCapacityMah > 0) {
-                            L("Kapasitas baterai saat ini: ${fmtMah(health.actualCapacityMah)} / ${fmtMah(health.designedCapacityMah)} mAh", "Current battery capacity: ${fmtMah(health.actualCapacityMah)} / ${fmtMah(health.designedCapacityMah)} mAh")
-                        } else {
-                            L("Kapasitas baterai saat ini: Tidak tersedia", "Current battery capacity: Unavailable")
-                        }
-                        SheetTitle(L("Detail sesi #${s.sessionNumber}", "Session #${s.sessionNumber} detail"), s.dateFormatted)
-                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
-                            Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                StaticMetricTile("Level", "${s.startLevel}→${s.endLevel}%", "${if (s.endLevel >= s.startLevel) "+" else ""}${s.endLevel - s.startLevel}%", sem.safe, Modifier.weight(1f))
-                                StaticMetricTile(L("Durasi", "Duration"), BatteryLabSessionManager.formatDuration(s.durationSeconds), L("Aktif", "Active"), cs.onSurface, Modifier.weight(1f))
-                                StaticMetricTile(L("Masuk", "Added"), "+${s.absorbedMah}", "mAh", cs.primary, Modifier.weight(1f))
-                            }
-                        }
-                        if (s.buckets.isNotEmpty()) {
-                            Surface(shape = RoundedCornerShape(16.dp), color = settingsControlTrackColor()) {
-                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text(L("Riwayat per menit", "Per-minute log"), color = cs.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                        Row(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest)
-                                                .padding(2.dp)
-                                        ) {
-                                            listOf("watt" to L("Daya", "Power"), "temp" to L("Suhu", "Temp")).forEach { (id, lbl) ->
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(6.dp))
-                                                        .background(if (shMode == id) cs.primaryContainer else Color.Transparent)
-                                                        .clickable { shMode = id; shSel = null }
-                                                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                                                ) {
-                                                    Text(lbl, color = if (shMode == id) cs.onPrimaryContainer else cs.onSurfaceVariant, fontSize = 10.8.sp, fontWeight = FontWeight.SemiBold)
-                                                }
-                                            }
-                                        }
-                                    }
-                                    MinuteBarChart(
-                                        buckets = s.buckets,
-                                        mode = shMode,
-                                        selectedIdx = shSel,
-                                        onSelectIdx = { shSel = it },
-                                        viewMode = shView,
-                                        onViewModeChange = { shView = it; shSel = null },
-                                        isLive = false,
-                                        isCharging = false,
-                                        curLevel = s.endLevel,
-                                        en = en
-                                    )
-                                }
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StaticMetricTile(L("Daya tertinggi", "Peak power"), String.format(Locale.US, "%.1f W", s.peakWatt), "", cs.primary, Modifier.weight(1f))
-                            StaticMetricTile(L("Arus tertinggi", "Peak current"), "${s.peakCurrentMa} mA", "", cs.onSurface, Modifier.weight(1f))
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StaticMetricTile(L("Tegangan akhir", "End voltage"), String.format(Locale.US, "%.2f V", s.endVoltageMv / 1000f), String.format(Locale.US, "%s: %.2f V", L("Awal", "Start"), s.startVoltageMv / 1000f), cs.onSurface, Modifier.weight(1f))
-                            StaticMetricTile(L("Suhu tertinggi", "Peak temp"), String.format(Locale.US, "%.1f°C", s.peakTempC), tempNote, if (s.peakTempC >= 43f) cs.error else if (s.peakTempC >= 39f) sem.warn else cs.onSurface, Modifier.weight(1f))
-                        }
-                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
-                            Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                                Text(L("Tahap akhir", "Final stage"), color = cs.onSurfaceVariant, fontSize = 11.2.sp)
-                                Text(BatteryLabSessionManager.friendlyStageName(s.activeStageName, en), color = cs.onSurface, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                                Text(capNote, color = cs.onSurfaceVariant, fontSize = 11.4.sp)
-                            }
-                        }
-                        if (s.events.isNotEmpty()) {
-                            Surface(
-                                onClick = { activeSheet = BatSheet.Events(s.events, L("Sesi #${s.sessionNumber} · ${s.dateFormatted}", "Session #${s.sessionNumber} · ${s.dateFormatted}")) },
-                                shape = RoundedCornerShape(16.dp),
-                                color = settingsSheetCardColor(),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(13.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(L("Log event tercatat", "Recorded event log"), color = cs.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                        Text(L("Perubahan penting di antara pergantian menit", "Key changes captured between minutes"), color = cs.onSurfaceVariant, fontSize = 11.4.sp)
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        StatusPill("${s.events.size}", cs.onSurfaceVariant, settingsControlTrackColor())
-                                        Icon(Icons.Rounded.ChevronRight, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                                    }
-                                }
-                            }
-                        }
-                        if (s.milestones.isNotEmpty()) {
-                            Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
-                                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("Milestone (${s.milestones.size})", color = cs.onSurfaceVariant, fontSize = 11.4.sp)
-                                    s.milestones.forEach { m ->
-                                        KvRow("${m.level}% (${BatteryLabSessionManager.formatDuration(m.elapsedSeconds)})", String.format(Locale.US, "%.1fW · %dmA · %.1f°C", m.watt, m.currentMa, m.tempC), mono = true)
-                                    }
-                                }
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SheetGhostBtn(L("Tutup", "Close"), Modifier.weight(1f)) { activeSheet = null }
-                            Button(
-                                onClick = { activeSheet = BatSheet.SessionReport(s) },
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1.3f).heightIn(min = 46.dp)
-                            ) {
-                                Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(L("Bagikan", "Share"), fontSize = 12.6.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-
-                    is BatSheet.SessionReport -> {
-                        val s = sheet.session
-                        val reportText = remember(s.id, health, en) {
-                            BatteryLabSessionManager.buildBatteryReportText(s, health, details, chgCfg, en)
-                        }
-                        SheetTitle(L("Laporan lengkap sesi", "Full session report"), L("Sesi #${s.sessionNumber} · ${s.dateFormatted}", "Session #${s.sessionNumber} · ${s.dateFormatted}"))
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = settingsSheetCardColor(),
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
-                        ) {
-                            Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
-                                Text(
-                                    text = reportText,
-                                    color = cs.onSurfaceVariant,
-                                    fontSize = 10.6.sp,
-                                    lineHeight = 15.5.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                        }
-                        Text(
-                            text = L("Ekspor menyimpan arsip lengkap (9 berkas) ke Download/Lynx_Battery_Sesi${s.sessionNumber}_*.zip", "Export saves the complete 9-file archive to Download/Lynx_Battery_Sesi${s.sessionNumber}_*.zip"),
-                            color = cs.onSurfaceVariant,
-                            fontSize = 11.4.sp
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = {
-                                    if (isExportingZip) return@Button
-                                    isExportingZip = true
-                                    scope.launch {
-                                        val res = BatteryLabSessionManager.exportSessionZip(context, s, health, details, chgCfg)
-                                        isExportingZip = false
-                                        if (res != null) {
-                                            Toast.makeText(
-                                                context,
-                                                L("Tersimpan di ${res.displayLocation} (${res.entryCount} berkas)", "Saved to ${res.displayLocation} (${res.entryCount} files)"),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                            activeSheet = null
-                                            BatteryLabSessionManager.shareZipFile(context, res.cacheFile)
-                                        } else {
-                                            Toast.makeText(context, L("Gagal membuat arsip .zip", "Failed to create .zip archive"), Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                },
-                                enabled = !isExportingZip,
-                                colors = ButtonDefaults.buttonColors(containerColor = settingsControlTrackColor(), contentColor = cs.onSurface),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f).heightIn(min = 46.dp)
-                            ) {
-                                Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text(if (isExportingZip) L("Mengemas...", "Packing...") else L("Ekspor .zip", "Export .zip"), fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Button(
-                                onClick = {
-                                    if (BatteryLabSessionManager.copyReportToClipboard(context, s, health, details, chgCfg)) {
-                                        Toast.makeText(context, L("Laporan lengkap disalin", "Full report copied"), Toast.LENGTH_SHORT).show()
-                                    }
-                                    activeSheet = null
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f).heightIn(min = 46.dp)
-                            ) {
-                                Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text(L("Salin teks", "Copy text"), fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
+                    is BatSheet.SessionDetail, is BatSheet.SessionReport -> Unit
                 }
             }
         }
+    }
     }
 
     if (showClearAll) {
@@ -1880,7 +1917,7 @@ private fun MinuteBarChart(
             if (effView == "scroll" && selectedIdx == null) scrollState.scrollTo(scrollState.maxValue)
         }
         val rowModifier = if (effView == "scroll") {
-            Modifier.horizontalScroll(scrollState).height(66.dp)
+            Modifier.guardParentPagerSwipe().horizontalScroll(scrollState).height(66.dp)
         } else {
             Modifier.fillMaxWidth().height(66.dp)
         }

@@ -84,6 +84,7 @@ fun SafeSlider(
                 }
             }
             .focusable(enabled)
+            .guardParentPagerSwipe(enabled)
             .pointerInput(enabled, min, max, safeSteps, rtl) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {

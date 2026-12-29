@@ -410,6 +410,12 @@ fun ToolsTabContent(
             com.noir.lynx.feature.media.ui.MediaCodecSubscreen(
                 onBack = { onSelectedCategoryChange(null) }
             )
+        } else if (currentCategory == ToolsCategory.FLASHER.id) {
+            FlasherSubscreen(
+                uiState = uiState,
+                viewModel = viewModel,
+                onBack = { onSelectedCategoryChange(null) }
+            )
         } else {
             // Existing subscreens kept untouched per user scope instruction
             val cat = ToolsCategory.fromId(currentCategory) ?: ToolsCategory.BENCHMARK

@@ -1,3 +1,30 @@
+# Lynx [Full Tools Suite Overhaul, Gesture Guard, Temp Cleaner & ART Manager] 7.0.0-RC648 / Companion v3.4.253
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.253` (`versionCode: 20261699`)
+
+### Perbaikan & Fitur Baru
+- **Navigasi & Anti-Konflik Swipe (`LynxSwipeGuard`, `LynxTabPager`, `MainDashboard`, `DeviceInfoHubScreen`, `LynxSegmentedTabRow`, `SafeSlider`)**:
+  - Menambahkan `LocalLynxPagerSwipeGuard` berantai dan modifier `guardParentPagerSwipe()` pada strip tab/filter horizontal, slider, grafik riwayat, serta viewport log monospace agar geseran horizontal tidak pernah membajak pindah tab atau navigasi bawah.
+  - Menonaktifkan geser navigasi bawah saat berada di dalam halaman sub-menu maupun **Info Perangkat** (10 tab internal), serta menambahkan `programmaticTarget` pada `LynxTabPager` untuk mencegah tab memantul saat ditekan.
+  - Menambahkan `LynxFullScreenOverlay` (dialog layar penuh terisolasi dengan header & footer tersemat) untuk seluruh layar padat/gulir di seluruh halaman **Alat**.
+- **Flasher & partisi boot (`FlasherModels`, `FlasherManager`, `FlasherSubscreen`)**:
+  - Alur pemasangan 3-lapis lebih ringkas dengan 1 pill status, pemilih partisi tujuan berbasis sheet, pemeriksaan tambahan & SHA-256 terlipat default, switch cadangan otomatis terlihat, konfirmasi risiko berlapis, dan pembedaan jelas antara **Bootloader** dan **Fastbootd**.
+  - Memperbaiki validasi `RECOVERY`, verifikasi baca-ulang SHA-256 agar tidak lolos tanpa hasil sah, cadangan otomatis yang membatalkan pemasangan bila gagal, pemeriksaan baterai/`/data`, sidecar `.sha256` & fitur cek integritas cadangan, pembacaan slot A/B & status AVB, serta tampilan seluruh partisi terdeteksi (termasuk `RECOVERY`/`INIT_BOOT`).
+- **Pusat log & forensik (`LogDiagnosticsModels`, `LogDiagnosticsRepository`, `LogDiagnosticsSubscreen`, `DmesgViewerCard`)**:
+  - Tata letak 4 tab seimbang (`Ringkasan | Crash & ANR | Logcat | Kernel & Lynx` dengan sub-tab `Dmesg | SELinux & LMK | Hardware | Mesin Lynx`) yang hanya memantau saat layar dibuka.
+  - Memperbaiki filter regex `dmesg`, pembacaan `pstore`/`last_kmsg` independen dari hasil Dropbox, memperluas koleksi tag Dropbox, serta menambahkan pembaca `logcat -g`, `tombstones`/`anr`, `exit-info`/LMK/PSI, SELinux `avc: denied`, dan snapshot/live Logcat 6 buffer.
+  - **Ekspor diagnostik** kini tampil sebagai overlay layar penuh berisi ringkasan perangkat dan cakupan arsip manusiawi dengan progres langsung; **Simpan Logcat** menulis berkas bernomor unik tanpa menimpa, disertai cek duplikat.
+  - Menambahkan ikon aplikasi asli di daftar Crash/ANR, filter aplikasi Logcat, dan detail LMK, serta overlay penuh untuk detail crash & logcat.
+- **Pemeliharaan sistem v2 (`LynxKernelDiagnosticsRepository`, `SystemMaintenanceToolsRepository`, `SystemMaintenanceSubscreen`)**:
+  - Ringkasan `Kondisi perangkat` dengan kapasitas total & progress bar, penyimpanan waktu terakhir dijalankan secara persisten, pelaporan jujur `FSTRIM`, pembersihan memori gabungan dengan selisih RAM aktual, verifikasi PID saat restart audio/media, serta pemulihan parameter kernel (MTK & Adreno/devfreq) **tanpa** menghapus skrip boot pengguna.
+  - Menambahkan overlay **Cache & berkas sementara** multi-pengguna (pengecualian otomatis aplikasi aktif, daftar *Selalu lewati*, perlindungan penuh `code_cache`/shader/data aplikasi, filter ukuran & usia berkas, pratinjau berkas aman, serta ikon aplikasi asli).
+  - Menambahkan overlay **Kompilasi aplikasi (ART)** per-APK (6 profil kompilasi, filter pengguna/sistem/belum optimal, info ABI/ukuran/alasan, guard baterai/`/data`, progres per aplikasi + tombol **Berhenti**, dan ikon aplikasi asli).
+- **Akselerasi video & codec (`MediaDecoderRepository`, `MediaDecoderViewModel`, `MediaCodecSubscreen`)**:
+  - Deteksi dinamis tumpukan Codec2/OMX (`Codec2 HW`, `OMX HW`, `Hybrid`, `Campuran`) tanpa asumsi hardcoded perangkat/vendor, rekomendasi profil algoritmik, matriks format 2×2 + info HDR, serta peringatan saat memaksa OMX pada perangkat dual-HW.
+  - Memperbaiki klasifikasi `c2.*` vendor & format kosong, menyimpan dan memulihkan nilai asli `ccodec` perangkat, menonaktifkan toggle *Terapkan saat boot* pada mode bawaan sistem, menyelaraskan warna terang/gelap Material 3, dan memutakhirkan **Daftar codec** ke overlay layar penuh dengan filter `Decoder/Encoder`, `HW/SW`, dan `C2/OMX`.
+- **Polesan Lab benchmark & Lab baterai (`BenchmarkSessionManager`, `BenchmarkLabSubscreen`, `BatteryLabSubscreen`)**:
+  - Memperbaiki kesimpulan `verdictFor()` saat `0` frame terekam agar menampilkan `"Belum ada data frame"`, membersihkan subjudul pemilih aplikasi, memasang ikon aplikasi asli di **Pilih aplikasi target**, dan menaikkan tampilan detail/laporan/timeline ke overlay layar penuh.
+
 # Lynx [Benchmark Lab Overhaul, Zero-Miss Recorder & Dedicated System Maintenance] 7.0.0-RC648 / Companion v3.4.252
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.252` (`versionCode: 20261698`)

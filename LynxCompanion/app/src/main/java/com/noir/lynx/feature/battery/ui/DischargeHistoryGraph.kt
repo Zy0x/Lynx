@@ -33,6 +33,7 @@ import com.noir.lynx.data.DischargeStepItem
 import com.noir.lynx.designsystem.theme.BgElevated
 import com.noir.lynx.designsystem.theme.BorderSubtle
 import com.noir.lynx.designsystem.theme.TextSecondary
+import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
 
 /** Immutable boundary lets the graph skip battery-only updates when its history is unchanged. */
 @Immutable
@@ -65,6 +66,7 @@ fun DischargeHistoryGraph(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .guardParentPagerSwipe()
                 .pointerInput(series) {
                     val edgeGuardPx = 24.dp.toPx()
                     val touchSlop = viewConfiguration.touchSlop

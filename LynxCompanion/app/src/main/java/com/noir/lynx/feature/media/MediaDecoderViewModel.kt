@@ -1,5 +1,6 @@
 package com.noir.lynx.feature.media
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.noir.lynx.feature.media.data.MediaDecoderRepository
@@ -27,11 +28,19 @@ class MediaDecoderViewModel : ViewModel() {
 
     fun select(mode: String) {
         if (mutable.value.busy || mode !in mutable.value.status.supportedModes) return
-        mutable.update { it.copy(selectedMode = mode, applyOnBoot = it.applyOnBoot && mode != "system", applied = false, error = null) }
+        mutable.update {
+            it.copy(
+                selectedMode = mode,
+                applyOnBoot = if (mode == "system") false else it.applyOnBoot,
+                applied = false,
+                error = null
+            )
+        }
     }
 
     fun setBoot(enabled: Boolean) {
-        if (!mutable.value.busy) mutable.update { it.copy(applyOnBoot = enabled && it.selectedMode != "system", applied = false) }
+        if (mutable.value.busy || mutable.value.selectedMode == "system") return
+        mutable.update { it.copy(applyOnBoot = enabled, applied = false) }
     }
 
     fun refresh(force: Boolean = true) {
@@ -41,21 +50,43 @@ class MediaDecoderViewModel : ViewModel() {
         viewModelScope.launch {
             runCatching { MediaDecoderRepository.read() }.onSuccess { status ->
                 lastLoadedAtMs = System.currentTimeMillis()
-                mutable.update { it.copy(status = status, selectedMode = status.configuredMode,
-                    applyOnBoot = status.applyOnBoot, busy = false, error = null) }
-            }.onFailure { mutable.update { it.copy(busy = false, error = "status_unavailable") } }
+                mutable.update {
+                    it.copy(
+                        status = status,
+                        selectedMode = status.configuredMode,
+                        applyOnBoot = if (status.configuredMode == "system") false else status.applyOnBoot,
+                        busy = false,
+                        error = null
+                    )
+                }
+            }.onFailure {
+                mutable.update { it.copy(busy = false, error = "status_unavailable") }
+            }
         }
     }
 
-    fun apply() {
+    fun apply(context: Context? = null) {
         val selected = mutable.value
         if (selected.busy || !selected.status.available) return
+        val effectiveBoot = selected.applyOnBoot && selected.selectedMode != "system"
         mutable.update { it.copy(busy = true, applied = false, error = null) }
         viewModelScope.launch {
-            val result = runCatching { MediaDecoderRepository.apply(selected.selectedMode, selected.applyOnBoot).getOrThrow() }
+            if (context != null) {
+                runCatching { MediaDecoderRepository.backupOriginalCcodecIfNeeded(context) }
+            }
+            val result = runCatching {
+                MediaDecoderRepository.apply(selected.selectedMode, effectiveBoot).getOrThrow()
+            }
             val status = runCatching { MediaDecoderRepository.read() }.getOrDefault(selected.status)
-            mutable.update { it.copy(status = status, busy = false, applied = result.isSuccess,
-                error = result.exceptionOrNull()?.message ?: if (result.isFailure) "apply_failed" else null) }
+            mutable.update {
+                it.copy(
+                    status = status,
+                    applyOnBoot = if (status.configuredMode == "system") false else status.applyOnBoot,
+                    busy = false,
+                    applied = result.isSuccess,
+                    error = result.exceptionOrNull()?.message ?: if (result.isFailure) "apply_failed" else null
+                )
+            }
         }
     }
 }

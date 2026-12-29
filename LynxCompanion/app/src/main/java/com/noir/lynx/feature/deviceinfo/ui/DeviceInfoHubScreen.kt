@@ -43,6 +43,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.noir.lynx.designsystem.theme.LocalLynxSnackbar
+import com.noir.lynx.designsystem.controls.LocalLynxPagerSwipeGuard
+import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
+import com.noir.lynx.designsystem.controls.rememberLynxPagerSwipeGuard
 import com.noir.lynx.designsystem.theme.rememberFluidFlingBehavior
 import com.noir.lynx.feature.deviceinfo.data.DeviceExportOptions
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
@@ -334,10 +337,14 @@ fun DeviceInfoHubScreen(
         }
 
         // ── Calm M3 Secondary Scrollable Tab Strip (>= 48.dp + Role.Tab Semantics) ──
+        val innerSwipeGuard = rememberLynxPagerSwipeGuard()
+        CompositionLocalProvider(LocalLynxPagerSwipeGuard provides innerSwipeGuard) {
         Column(modifier = Modifier.fillMaxWidth()) {
             LazyRow(
                 state = tabStripState,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .guardParentPagerSwipe(),
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -468,6 +475,7 @@ fun DeviceInfoHubScreen(
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
+                userScrollEnabled = !innerSwipeGuard.isLocked,
                 key = { tabs[it].name },
                 modifier = Modifier.fillMaxSize()
             ) { pageIndex ->
@@ -580,6 +588,7 @@ fun DeviceInfoHubScreen(
                 }
             }
         }
+    }
     }
 
     // ── App Inspector Deep Detail Sheet ──

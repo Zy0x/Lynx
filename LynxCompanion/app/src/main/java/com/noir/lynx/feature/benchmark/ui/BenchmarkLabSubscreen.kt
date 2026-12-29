@@ -94,7 +94,10 @@ import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.AppInfo
 import com.noir.lynx.data.LynxRepository
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
+import com.noir.lynx.ui.AppIconImage
+import com.noir.lynx.ui.AppIconLoader
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.feature.benchmark.BenchmarkEvent
@@ -942,8 +945,274 @@ fun BenchmarkLabSubscreen(
         }
     }
 
-    // Bottom sheets
-    activeSheet?.let { sheet ->
+    // Full-screen overlays for dense / scrolling views (matches HTML preview & avoids pager swipe conflict)
+    when (val sheet = activeSheet) {
+        BenchSheet.AppPicker -> {
+            val q = appQuery.trim()
+            val ql = q.lowercase(Locale.ROOT)
+            val looksLikePkg = Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$""").matches(q)
+            val filtered = installedApps.filter {
+                (appFilter != "game" || it.isGame) &&
+                    (ql.isEmpty() || it.label.lowercase(Locale.ROOT).contains(ql) || it.packageName.lowercase(Locale.ROOT).contains(ql))
+            }
+            LaunchedEffect(filtered.size) {
+                AppIconLoader.preload(context, filtered.take(40).map { it.packageName })
+            }
+            LynxFullScreenOverlay(
+                title = L("Pilih aplikasi target", "Select target app"),
+                subtitle = L("Aplikasi terpasang di perangkat", "Installed apps on device"),
+                onDismiss = { activeSheet = null },
+                scrollableBody = false
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = appQuery,
+                        onValueChange = { appQuery = it },
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(18.dp)) },
+                        trailingIcon = {
+                            if (appQuery.isNotEmpty()) {
+                                IconButton(onClick = { appQuery = "" }) { Icon(Icons.Rounded.Close, null, modifier = Modifier.size(18.dp)) }
+                            }
+                        },
+                        placeholder = { Text(L("Cari nama atau ketik paket...", "Search name or type package..."), fontSize = 13.sp) },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Surface(shape = RoundedCornerShape(10.dp), color = settingsControlTrackColor(), modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            BenchMiniSeg(L("Semua", "All"), appFilter == "all", true, { appFilter = "all" }, Modifier.weight(1f))
+                            BenchMiniSeg(L("Game", "Games"), appFilter == "game", true, { appFilter = "game" }, Modifier.weight(1f))
+                        }
+                    }
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        item(key = "auto_detect") {
+                            AppPickerRow(
+                                title = L("Deteksi otomatis", "Auto-detect"),
+                                subtitle = L("Pakai aplikasi yang aktif saat mulai uji", "Uses the active app on start"),
+                                glyph = "A",
+                                packageName = null,
+                                selected = targetApp == null,
+                                onClick = { targetApp = null; appQuery = ""; activeSheet = null }
+                            )
+                        }
+                        if (looksLikePkg) {
+                            item(key = "custom_pkg") {
+                                AppPickerRow(
+                                    title = L("Gunakan paket ini", "Use this package"),
+                                    subtitle = q,
+                                    glyph = "+",
+                                    packageName = q,
+                                    selected = false,
+                                    onClick = {
+                                        targetApp = AppInfo(q, q.substringAfterLast('.'), false)
+                                        appQuery = ""
+                                        activeSheet = null
+                                    }
+                                )
+                            }
+                        }
+                        if (isLoadingApps) {
+                            item(key = "loading_apps") {
+                                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                                }
+                            }
+                        } else {
+                            items(filtered, key = { it.packageName }) { app ->
+                                AppPickerRow(
+                                    title = app.label.ifBlank { app.packageName },
+                                    subtitle = app.packageName + if (app.isGame) " · Game" else "",
+                                    glyph = (app.label.ifBlank { app.packageName }).firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                                    packageName = app.packageName,
+                                    selected = targetApp?.packageName == app.packageName,
+                                    onClick = { targetApp = app; appQuery = ""; activeSheet = null }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        is BenchSheet.Events -> {
+            LynxFullScreenOverlay(
+                title = L("Garis waktu event sesi", "Session event timeline"),
+                subtitle = sheet.subtitle,
+                onDismiss = { activeSheet = null },
+                scrollableBody = true,
+                bottomBar = {
+                    FilledTonalButton(
+                        onClick = { activeSheet = null },
+                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text(L("Tutup", "Close")) }
+                }
+            ) {
+                Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor(), modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (sheet.list.isEmpty()) {
+                            Text(L("Tidak ada event penting tercatat.", "No notable events recorded."), color = cs.onSurfaceVariant, fontSize = 12.2.sp)
+                        } else {
+                            sheet.list.forEach { ev ->
+                                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        BenchmarkSessionManager.formatDuration(ev.elapsedSec),
+                                        color = cs.onSurfaceVariant.copy(alpha = 0.72f),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.6.sp,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    )
+                                    val fg = when (ev.severity) {
+                                        "warn" -> sem.warn
+                                        "err" -> cs.error
+                                        "ok" -> sem.safe
+                                        else -> cs.onSurfaceVariant
+                                    }
+                                    BenchPill(ev.source, fg, fg.copy(alpha = 0.14f))
+                                    Text(ev.message, color = cs.onSurface, fontSize = 11.8.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        is BenchSheet.SessionDetail -> {
+            val s = sheet.session
+            val (tone, verdict) = BenchmarkSessionManager.verdictFor(
+                s.jankyFramesPercent,
+                max(s.peakTempC, s.avgBatteryTempC),
+                en,
+                sampledFrames = s.sampledFrames
+            )
+            val vFg = when (tone) { "ok" -> sem.safe; "warn" -> sem.warn; "neutral" -> cs.onSurfaceVariant; else -> cs.primary }
+            LynxFullScreenOverlay(
+                title = L("Detail sesi #${s.sessionNumber}", "Session #${s.sessionNumber} detail"),
+                subtitle = "${s.appName.ifBlank { s.appPackage }} · ${s.dateFormatted}",
+                onDismiss = { activeSheet = null },
+                scrollableBody = true,
+                bottomBar = {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = { activeSheet = null }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp), shape = RoundedCornerShape(14.dp)) {
+                            Text(L("Tutup", "Close"))
+                        }
+                        Button(onClick = { activeSheet = BenchSheet.SessionReport(s) }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp), shape = RoundedCornerShape(14.dp)) {
+                            Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.size(5.dp))
+                            Text(L("Bagikan", "Share"))
+                        }
+                    }
+                }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = vFg.copy(alpha = 0.12f), modifier = Modifier.fillMaxWidth()) {
+                        Text(verdict, color = cs.onSurface, fontSize = 12.2.sp, modifier = Modifier.padding(11.dp))
+                    }
+                    if (s.frametimes.size >= 2) {
+                        FrametimeMiniChart(s.frametimes, sem.safe, sem.warn, cs.primary)
+                    }
+                    Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                            BenchKvRow(L("FPS / 1% / 0.1%", "FPS / 1% / 0.1%"), String.format(Locale.US, "%.1f / %.1f / %.1f", s.averageFps, s.fps1PercentLow, s.fps01PercentLow))
+                            SettingsInsetDivider(fullWidth = true)
+                            BenchKvRow("p50 / p95 / p99", String.format(Locale.US, "%.1f / %.1f / %.1f ms", s.p50Ms, s.p95Ms, s.p99Ms))
+                            SettingsInsetDivider(fullWidth = true)
+                            BenchKvRow(L("Proses & RSS", "Process & RSS"), if (s.pidStart > 0) "PID ${s.pidStart} · ${String.format(Locale.US, "%.0f MB", s.rssEndMb.coerceAtLeast(0f))}" else "—")
+                            SettingsInsetDivider(fullWidth = true)
+                            BenchKvRow(L("Cache shader & blob", "Shader & blob cache"), if (s.shaderAvailable && s.shaderStartMb >= 0f && s.shaderEndMb >= 0f) String.format(Locale.US, "%.1f→%.1f MB (%+d)", s.shaderStartMb, s.shaderEndMb, s.shaderDeltaFiles) else "—")
+                            SettingsInsetDivider(fullWidth = true)
+                            BenchKvRow("Crash / ANR / LMK / dmesg", "${s.crashCount} / ${s.anrCount} / ${s.lmkCount} / ${s.dmesgCount}")
+                        }
+                    }
+                }
+            }
+        }
+
+        is BenchSheet.SessionReport -> {
+            val s = sheet.session
+            val reportText = remember(s, en) { BenchmarkSessionManager.buildReportText(s, en) }
+            LynxFullScreenOverlay(
+                title = L("Laporan lengkap sesi", "Full session report"),
+                subtitle = L("Sesi #${s.sessionNumber} · ${s.appName.ifBlank { s.appPackage }}", "Session #${s.sessionNumber} · ${s.appName.ifBlank { s.appPackage }}"),
+                onDismiss = { activeSheet = null },
+                scrollableBody = true,
+                bottomBar = {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = {
+                                if (!isExportingZip) {
+                                    isExportingZip = true
+                                    scope.launch {
+                                        val res = BenchmarkSessionManager.exportSessionZip(context, s)
+                                        isExportingZip = false
+                                        if (res != null) {
+                                            Toast.makeText(context, L("Tersimpan di ${res.displayLocation} (${res.entryCount} berkas)", "Saved to ${res.displayLocation} (${res.entryCount} files)"), Toast.LENGTH_LONG).show()
+                                            BenchmarkSessionManager.shareZipFile(context, res.cacheFile)
+                                            activeSheet = null
+                                        } else {
+                                            Toast.makeText(context, L("Gagal mengekspor arsip .zip", "Failed to export .zip archive"), Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !isExportingZip,
+                            colors = ButtonDefaults.filledTonalButtonColors(containerColor = settingsControlTrackColor(), contentColor = cs.onSurface),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp)
+                        ) {
+                            if (isExportingZip) {
+                                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                            } else {
+                                Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.size(5.dp))
+                                Text(L("Ekspor .zip", "Export .zip"), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                BenchmarkSessionManager.exportSavedSessionReport(context, s)
+                                activeSheet = null
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.size(5.dp))
+                            Text(L("Salin teks", "Copy text"), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor(), modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = reportText,
+                            color = cs.onSurface,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.8.sp,
+                            lineHeight = 15.5.sp,
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
+                    Text(
+                        L("Ekspor menyimpan arsip lengkap 10 berkas ke Download/Lynx_Frame_Sesi${s.sessionNumber}.zip", "Export saves the 10-file archive to Download/Lynx_Frame_Sesi${s.sessionNumber}.zip"),
+                        color = cs.onSurfaceVariant,
+                        fontSize = 11.4.sp
+                    )
+                }
+            }
+        }
+
+        else -> activeSheet?.let { sheet ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { activeSheet = null },
@@ -987,83 +1256,7 @@ fun BenchmarkLabSubscreen(
                         ) { Text(L("Mengerti", "Got it")) }
                     }
 
-                    BenchSheet.AppPicker -> {
-                        Text(L("Pilih aplikasi target", "Select target app"), color = cs.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(L("Diambil langsung dari PackageManager perangkat", "Loaded live from device PackageManager"), color = cs.onSurfaceVariant, fontSize = 11.6.sp)
-                        OutlinedTextField(
-                            value = appQuery,
-                            onValueChange = { appQuery = it },
-                            singleLine = true,
-                            leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(18.dp)) },
-                            trailingIcon = {
-                                if (appQuery.isNotEmpty()) {
-                                    IconButton(onClick = { appQuery = "" }) { Icon(Icons.Rounded.Close, null, modifier = Modifier.size(18.dp)) }
-                                }
-                            },
-                            placeholder = { Text(L("Cari nama atau ketik paket...", "Search name or type package..."), fontSize = 13.sp) },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Surface(shape = RoundedCornerShape(10.dp), color = settingsControlTrackColor(), modifier = Modifier.fillMaxWidth()) {
-                            Row(modifier = Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                BenchMiniSeg(L("Semua", "All"), appFilter == "all", true, { appFilter = "all" }, Modifier.weight(1f))
-                                BenchMiniSeg(L("Game", "Games"), appFilter == "game", true, { appFilter = "game" }, Modifier.weight(1f))
-                            }
-                        }
-                        val q = appQuery.trim()
-                        val ql = q.lowercase(Locale.ROOT)
-                        val looksLikePkg = Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$""").matches(q)
-                        val filtered = installedApps.filter {
-                            (appFilter != "game" || it.isGame) &&
-                                (ql.isEmpty() || it.label.lowercase(Locale.ROOT).contains(ql) || it.packageName.lowercase(Locale.ROOT).contains(ql))
-                        }
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            item {
-                                AppPickerRow(
-                                    title = L("Deteksi otomatis", "Auto-detect"),
-                                    subtitle = L("Pakai aplikasi yang aktif saat mulai uji", "Uses the active app on start"),
-                                    glyph = "A",
-                                    selected = targetApp == null,
-                                    onClick = { targetApp = null; appQuery = ""; activeSheet = null }
-                                )
-                            }
-                            if (looksLikePkg) {
-                                item {
-                                    AppPickerRow(
-                                        title = L("Gunakan paket ini", "Use this package"),
-                                        subtitle = q,
-                                        glyph = "+",
-                                        selected = false,
-                                        onClick = {
-                                            targetApp = AppInfo(q, q.substringAfterLast('.'), false)
-                                            appQuery = ""
-                                            activeSheet = null
-                                        }
-                                    )
-                                }
-                            }
-                            if (isLoadingApps) {
-                                item {
-                                    Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-                                    }
-                                }
-                            } else {
-                                items(filtered, key = { it.packageName }) { app ->
-                                    AppPickerRow(
-                                        title = app.label.ifBlank { app.packageName },
-                                        subtitle = app.packageName + if (app.isGame) " · Game" else "",
-                                        glyph = (app.label.ifBlank { app.packageName }).firstOrNull()?.uppercaseChar()?.toString() ?: "?",
-                                        selected = targetApp?.packageName == app.packageName,
-                                        onClick = { targetApp = app; appQuery = ""; activeSheet = null }
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    BenchSheet.AppPicker, is BenchSheet.Events, is BenchSheet.SessionDetail, is BenchSheet.SessionReport -> Unit
 
                     is BenchSheet.Metric -> {
                         val (title, meaning, comfort, check) = when (sheet.key) {
@@ -1107,143 +1300,6 @@ fun BenchmarkLabSubscreen(
                         }
                     }
 
-                    is BenchSheet.Events -> {
-                        Text(L("Garis waktu event sesi", "Session event timeline"), color = cs.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(sheet.subtitle, color = cs.onSurfaceVariant, fontSize = 11.5.sp)
-                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
-                            Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (sheet.list.isEmpty()) {
-                                    Text(L("Tidak ada event penting tercatat.", "No notable events recorded."), color = cs.onSurfaceVariant, fontSize = 12.2.sp)
-                                } else {
-                                    sheet.list.forEach { ev ->
-                                        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Text(
-                                                BenchmarkSessionManager.formatDuration(ev.elapsedSec),
-                                                color = cs.onSurfaceVariant.copy(alpha = 0.72f),
-                                                fontFamily = FontFamily.Monospace,
-                                                fontSize = 10.6.sp,
-                                                modifier = Modifier.padding(top = 2.dp)
-                                            )
-                                            val fg = when (ev.severity) {
-                                                "warn" -> sem.warn
-                                                "err" -> cs.error
-                                                "ok" -> sem.safe
-                                                else -> cs.onSurfaceVariant
-                                            }
-                                            BenchPill(ev.source, fg, fg.copy(alpha = 0.14f))
-                                            Text(ev.message, color = cs.onSurface, fontSize = 11.8.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        FilledTonalButton(onClick = { activeSheet = null }, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 46.dp), shape = RoundedCornerShape(14.dp)) {
-                            Text(L("Tutup", "Close"))
-                        }
-                    }
-
-                    is BenchSheet.SessionDetail -> {
-                        val s = sheet.session
-                        val (tone, verdict) = BenchmarkSessionManager.verdictFor(s.jankyFramesPercent, max(s.peakTempC, s.avgBatteryTempC), en)
-                        val vFg = when (tone) { "ok" -> sem.safe; "warn" -> sem.warn; else -> cs.primary }
-                        Text(L("Detail sesi #${s.sessionNumber}", "Session #${s.sessionNumber} detail"), color = cs.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("${s.appName.ifBlank { s.appPackage }} · ${s.dateFormatted}", color = cs.onSurfaceVariant, fontSize = 11.6.sp)
-                        Surface(shape = RoundedCornerShape(12.dp), color = vFg.copy(alpha = 0.12f), modifier = Modifier.fillMaxWidth()) {
-                            Text(verdict, color = cs.onSurface, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
-                        }
-                        if (s.frametimes.size >= 2) {
-                            FrametimeMiniChart(s.frametimes, sem.safe, sem.warn, cs.primary)
-                        }
-                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
-                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                                BenchKvRow(L("FPS / 1% / 0.1%", "FPS / 1% / 0.1%"), String.format(Locale.US, "%.1f / %.1f / %.1f", s.averageFps, s.fps1PercentLow, s.fps01PercentLow))
-                                SettingsInsetDivider(fullWidth = true)
-                                BenchKvRow("p50 / p95 / p99", String.format(Locale.US, "%.1f / %.1f / %.1f ms", s.p50Ms, s.p95Ms, s.p99Ms))
-                                SettingsInsetDivider(fullWidth = true)
-                                BenchKvRow(L("Proses & RSS", "Process & RSS"), if (s.pidStart > 0) "PID ${s.pidStart} · ${String.format(Locale.US, "%.0f MB", s.rssEndMb.coerceAtLeast(0f))}" else "—")
-                                SettingsInsetDivider(fullWidth = true)
-                                BenchKvRow(L("Cache shader & blob", "Shader & blob cache"), if (s.shaderAvailable && s.shaderStartMb >= 0f && s.shaderEndMb >= 0f) String.format(Locale.US, "%.1f→%.1f MB (%+d)", s.shaderStartMb, s.shaderEndMb, s.shaderDeltaFiles) else "—")
-                                SettingsInsetDivider(fullWidth = true)
-                                BenchKvRow("Crash / ANR / LMK / dmesg", "${s.crashCount} / ${s.anrCount} / ${s.lmkCount} / ${s.dmesgCount}")
-                            }
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(onClick = { activeSheet = null }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp), shape = RoundedCornerShape(14.dp)) {
-                                Text(L("Tutup", "Close"))
-                            }
-                            Button(onClick = { activeSheet = BenchSheet.SessionReport(s) }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp), shape = RoundedCornerShape(14.dp)) {
-                                Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.size(5.dp))
-                                Text(L("Bagikan", "Share"))
-                            }
-                        }
-                    }
-
-                    is BenchSheet.SessionReport -> {
-                        val s = sheet.session
-                        val reportText = remember(s, en) { BenchmarkSessionManager.buildReportText(s, en) }
-                        Text(L("Laporan lengkap sesi", "Full session report"), color = cs.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(L("Sesi #${s.sessionNumber} · ${s.appName.ifBlank { s.appPackage }}", "Session #${s.sessionNumber} · ${s.appName.ifBlank { s.appPackage }}"), color = cs.onSurfaceVariant, fontSize = 11.6.sp)
-                        Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor(), modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = reportText,
-                                color = cs.onSurface,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.6.sp,
-                                lineHeight = 15.sp,
-                                modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(12.dp)
-                            )
-                        }
-                        Text(
-                            L("Ekspor menyimpan arsip lengkap 10 berkas ke Download/Lynx_Frame_Sesi${s.sessionNumber}.zip", "Export saves the 10-file archive to Download/Lynx_Frame_Sesi${s.sessionNumber}.zip"),
-                            color = cs.onSurfaceVariant,
-                            fontSize = 11.2.sp
-                        )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(
-                                onClick = {
-                                    if (!isExportingZip) {
-                                        isExportingZip = true
-                                        scope.launch {
-                                            val res = BenchmarkSessionManager.exportSessionZip(context, s)
-                                            isExportingZip = false
-                                            if (res != null) {
-                                                Toast.makeText(context, L("Tersimpan di ${res.displayLocation} (${res.entryCount} berkas)", "Saved to ${res.displayLocation} (${res.entryCount} files)"), Toast.LENGTH_LONG).show()
-                                                BenchmarkSessionManager.shareZipFile(context, res.cacheFile)
-                                                activeSheet = null
-                                            } else {
-                                                Toast.makeText(context, L("Gagal mengekspor arsip .zip", "Failed to export .zip archive"), Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                    }
-                                },
-                                enabled = !isExportingZip,
-                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = settingsControlTrackColor(), contentColor = cs.onSurface),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp)
-                            ) {
-                                if (isExportingZip) {
-                                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                                } else {
-                                    Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.size(5.dp))
-                                    Text(L("Ekspor .zip", "Export .zip"), fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                            Button(
-                                onClick = {
-                                    BenchmarkSessionManager.exportSavedSessionReport(context, s)
-                                    activeSheet = null
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp)
-                            ) {
-                                Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.size(5.dp))
-                                Text(L("Salin teks", "Copy text"), fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
 
                     is BenchSheet.ConfirmDelete -> {
                         val s = sheet.session
@@ -1295,6 +1351,7 @@ fun BenchmarkLabSubscreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -1420,7 +1477,14 @@ private fun FrametimeMiniChart(samples: List<Float>, safeColor: Color, warnColor
 }
 
 @Composable
-private fun AppPickerRow(title: String, subtitle: String, glyph: String, selected: Boolean, onClick: () -> Unit) {
+private fun AppPickerRow(
+    title: String,
+    subtitle: String,
+    glyph: String,
+    packageName: String?,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
     val cs = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
@@ -1435,11 +1499,18 @@ private fun AppPickerRow(title: String, subtitle: String, glyph: String, selecte
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(cs.primary.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(glyph, color = cs.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (!packageName.isNullOrBlank()) {
+                AppIconImage(
+                    packageName = packageName,
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp))
+                )
+            } else {
+                Box(
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(cs.primary.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(glyph, color = cs.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
             }
             Column(Modifier.weight(1f)) {
                 Text(title, color = cs.onSurface, fontSize = 13.2.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)

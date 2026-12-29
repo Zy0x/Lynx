@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.core.locale.localizedUiText
+import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -160,6 +161,7 @@ internal fun LazyListScope.appsInspectorTabItems(
 
         item(key = "apps_filter_row") {
             LazyRow(
+                modifier = Modifier.fillMaxWidth().guardParentPagerSwipe(),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {

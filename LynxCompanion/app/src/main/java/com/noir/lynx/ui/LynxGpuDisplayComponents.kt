@@ -3,6 +3,7 @@ package com.noir.lynx.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -179,6 +180,7 @@ fun PerAppGraphicsHubCard(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(top = 8.dp)
+                                        .guardParentPagerSwipe()
                                         .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {

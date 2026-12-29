@@ -411,7 +411,17 @@ object BenchmarkSessionManager {
         return Triple(sMb, eMb, end.totalFiles - start.totalFiles)
     }
 
-    fun verdictFor(jankPct: Float, peakTempC: Float, english: Boolean): Pair<String, String> = when {
+    fun verdictFor(
+        jankPct: Float,
+        peakTempC: Float,
+        english: Boolean,
+        sampledFrames: Int = -1
+    ): Pair<String, String> = when {
+        sampledFrames == 0 -> "neutral" to if (english) {
+            "No frame data recorded yet."
+        } else {
+            "Belum ada data frame."
+        }
         jankPct <= 5f && peakTempC < 43f -> "ok" to if (english) {
             "Smooth — frame pacing stayed very consistent."
         } else {
@@ -516,7 +526,12 @@ object BenchmarkSessionManager {
         } else {
             if (english) "Auto duration" else "Durasi otomatis"
         }
-        val (_, verdict) = verdictFor(session.jankyFramesPercent, max(session.peakTempC, session.avgBatteryTempC), english)
+        val (_, verdict) = verdictFor(
+            session.jankyFramesPercent,
+            max(session.peakTempC, session.avgBatteryTempC),
+            english,
+            sampledFrames = session.sampledFrames
+        )
         val shaderLine = if (session.shaderAvailable && session.shaderStartMb >= 0f && session.shaderEndMb >= 0f) {
             val diff = session.shaderEndMb - session.shaderStartMb
             val sign = if (diff >= 0f) "+" else ""
@@ -877,7 +892,12 @@ object BenchmarkSessionManager {
         val now = System.currentTimeMillis()
         val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID"))
         val nextNumber = (_savedSessions.value.maxOfOrNull { it.sessionNumber } ?: 0) + 1
-        val (_, grade) = verdictFor(result.jankyFramesPercent, result.avgBatteryTempC, false)
+        val (_, grade) = verdictFor(
+            result.jankyFramesPercent,
+            result.avgBatteryTempC,
+            false,
+            sampledFrames = result.sampledFrames
+        )
         val session = SavedBenchmarkSession(
             id = UUID.randomUUID().toString(),
             sessionNumber = nextNumber,

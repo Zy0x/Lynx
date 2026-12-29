@@ -124,6 +124,7 @@ fun MainDashboard(
 
     val isSubscreenOpen = (uiState.currentTab == 1 && uiState.selectedTuningCategory != null) ||
         (uiState.currentTab == 3 && selectedToolsCategory != null)
+    val outerSwipeGuard = rememberLynxPagerSwipeGuard()
     val mainPagerState = rememberPagerState(
         initialPage = uiState.currentTab.coerceIn(0, 4),
         pageCount = { 5 },
@@ -242,16 +243,18 @@ fun MainDashboard(
         )
     }
 
+    CompositionLocalProvider(LocalLynxPagerSwipeGuard provides outerSwipeGuard) {
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(BgDeepOled)
     ) {
         // ── 1. Full Edge-to-Edge Swipeable Top-Level Tabs (Glides behind Navbar) ────
+        // Disable outer swipe on subscreens, Device Info (owns inner 10-tab pager), or guarded horizontal strips
         HorizontalPager(
             state = mainPagerState,
             beyondViewportPageCount = 0,
-            userScrollEnabled = !isSubscreenOpen,
+            userScrollEnabled = !isSubscreenOpen && uiState.currentTab != 2 && !outerSwipeGuard.isLocked,
             key = { page -> page },
             flingBehavior = PagerDefaults.flingBehavior(
                 state = mainPagerState,
@@ -427,6 +430,7 @@ fun MainDashboard(
                 }
             }
         }
+    }
     }
 }
 

@@ -38,62 +38,83 @@ fun LynxTabPager(
 ) {
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
+    val swipeGuard = rememberLynxPagerSwipeGuard()
 
     val safeCount = pageCount.coerceAtLeast(1)
     val initialIndex = selectedPage.coerceIn(0, safeCount - 1)
+    val latestSelected by rememberUpdatedState(selectedPage)
+    var programmaticTarget by remember { mutableStateOf<Int?>(null) }
 
     val pagerState = rememberPagerState(
         initialPage = initialIndex,
         pageCount = { safeCount }
     )
 
-    // Synchronize external tab clicks to animated page scrolling
+    // Synchronize external tab clicks to animated page scrolling without racing gesture settling
     LaunchedEffect(selectedPage) {
-        if (selectedPage != pagerState.currentPage && selectedPage in 0 until safeCount) {
-            if (!pagerState.isScrollInProgress) {
+        val target = selectedPage.coerceIn(0, safeCount - 1)
+        if (target != pagerState.currentPage) {
+            programmaticTarget = target
+            try {
                 pagerState.animateScrollToPage(
-                    page = selectedPage,
-                    animationSpec = tween(durationMillis = 240)
+                    page = target,
+                    animationSpec = tween(durationMillis = 220)
                 )
+            } finally {
+                if (programmaticTarget == target) programmaticTarget = null
             }
         }
     }
 
     // Synchronize settled page from gesture swipe back to parent with haptic confirmation
-    LaunchedEffect(pagerState.settledPage) {
-        val settled = pagerState.settledPage
-        if (settled != selectedPage && settled in 0 until safeCount) {
+    LaunchedEffect(pagerState.settledPage, pagerState.isScrollInProgress) {
+        val settled = pagerState.settledPage.coerceIn(0, safeCount - 1)
+        if (!pagerState.isScrollInProgress &&
+            programmaticTarget == null &&
+            settled != latestSelected
+        ) {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onPageSelected(settled)
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        tabRow?.invoke(pagerState.currentPage) { targetPage ->
-            if (targetPage != pagerState.currentPage && targetPage in 0 until safeCount) {
-                coroutineScope.launch {
-                    pagerState.animateScrollToPage(
-                        page = targetPage,
-                        animationSpec = tween(durationMillis = 240)
-                    )
+    CompositionLocalProvider(LocalLynxPagerSwipeGuard provides swipeGuard) {
+        Column(modifier = modifier.fillMaxSize()) {
+            tabRow?.invoke(pagerState.currentPage) { targetPage ->
+                val target = targetPage.coerceIn(0, safeCount - 1)
+                if (target != pagerState.currentPage) {
+                    coroutineScope.launch {
+                        programmaticTarget = target
+                        try {
+                            pagerState.animateScrollToPage(
+                                page = target,
+                                animationSpec = tween(durationMillis = 220)
+                            )
+                        } finally {
+                            if (programmaticTarget == target) programmaticTarget = null
+                        }
+                        if (latestSelected != target) {
+                            onPageSelected(target)
+                        }
+                    }
                 }
             }
-        }
 
-        HorizontalPager(
-            state = pagerState,
-            userScrollEnabled = userScrollEnabled,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            key = { page -> page },
-            flingBehavior = PagerDefaults.flingBehavior(
+            HorizontalPager(
                 state = pagerState,
-                pagerSnapDistance = PagerSnapDistance.atMost(1)
-            )
-        ) { page ->
-            Box(modifier = Modifier.fillMaxSize()) {
-                content(page)
+                userScrollEnabled = userScrollEnabled && !swipeGuard.isLocked,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                key = { page -> page },
+                flingBehavior = PagerDefaults.flingBehavior(
+                    state = pagerState,
+                    pagerSnapDistance = PagerSnapDistance.atMost(1)
+                )
+            ) { page ->
+                Box(modifier = Modifier.fillMaxSize()) {
+                    content(page)
+                }
             }
         }
     }
