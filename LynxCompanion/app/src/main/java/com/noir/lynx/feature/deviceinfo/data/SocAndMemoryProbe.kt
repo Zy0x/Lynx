@@ -368,8 +368,10 @@ object SocAndMemoryProbe {
                 }
         } catch (_: Throwable) { emptyList() }
 
-        // getprop
-        val propLines = DeviceInfoShell.execLines("getprop 2>/dev/null")
+        // getprop (lossless shared snapshot via SystemProbeCache)
+        val propLines = SystemProbeCache.readAllPropsLines {
+            DeviceInfoShell.execLines("getprop 2>/dev/null")
+        }
         val props = propLines.mapNotNull { line ->
             val m = Regex("^\\[([^\\]]+)\\]: \\[(.*)\\]$").find(line.trim()) ?: return@mapNotNull null
             val k = m.groupValues[1]

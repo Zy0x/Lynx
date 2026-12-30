@@ -1,5 +1,7 @@
 package com.noir.lynx.core.cache
 
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.os.Environment
 import android.os.StatFs
 import java.io.File
@@ -34,8 +36,11 @@ object SystemProbeCache {
     private const val DEFAULT_PROP_TTL_MS = 30_000L
     private const val DEFAULT_MEMINFO_TTL_MS = 1_500L
     private const val DEFAULT_STATFS_TTL_MS = 3_000L
+    private const val DEFAULT_ALL_PROPS_TTL_MS = 20_000L
 
     private val propCache = ConcurrentHashMap<String, CacheEntry<String>>()
+    @Volatile private var allPropsLinesCache: CacheEntry<List<String>>? = null
+    @Volatile private var allCodecInfosCache: Array<MediaCodecInfo>? = null
     @Volatile private var memInfoCache: CacheEntry<MemInfoSnapshot>? = null
     @Volatile private var dataFreeBytesCache: CacheEntry<Long>? = null
     @Volatile private var dataTotalBytesCache: CacheEntry<Long>? = null
@@ -142,18 +147,62 @@ object SystemProbeCache {
         return bytes
     }
 
+    /**
+     * Shares a lossless raw `getprop` snapshot across System Properties & Device Info
+     * for [ttlMs] to avoid duplicate full-table root dumps. Invalidated on prop writes.
+     */
+    fun readAllPropsLines(
+        ttlMs: Long = DEFAULT_ALL_PROPS_TTL_MS,
+        force: Boolean = false,
+        loader: () -> List<String>
+    ): List<String> {
+        val now = System.currentTimeMillis()
+        val cached = allPropsLinesCache
+        if (!force && cached != null && cached.value.isNotEmpty() && now - cached.timestampMs < ttlMs) {
+            return cached.value
+        }
+        val lines = loader()
+        if (lines.isNotEmpty()) {
+            allPropsLinesCache = CacheEntry(lines, now)
+        }
+        return lines
+    }
+
+    /**
+     * Caches immutable `MediaCodecList(ALL_CODECS).codecInfos` once per process lifetime
+     * so Video & Codec, Device Info, and HUD Screen Recorder reuse the exact same HAL inventory.
+     */
+    fun readAllCodecInfos(): Array<MediaCodecInfo> {
+        allCodecInfosCache?.let { return it }
+        val loaded = runCatching { MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos }
+            .getOrDefault(emptyArray())
+        if (loaded.isNotEmpty()) {
+            allCodecInfosCache = loaded
+        }
+        return loaded
+    }
+
     fun invalidateProp(key: String) {
         propCache.remove(key)
+        allPropsLinesCache = null
+    }
+
+    fun invalidateAllProps() {
+        allPropsLinesCache = null
+        propCache.keys.removeIf { !it.startsWith("ro.") }
     }
 
     fun invalidateDynamic() {
         memInfoCache = null
         dataFreeBytesCache = null
+        allPropsLinesCache = null
         propCache.keys.removeIf { !it.startsWith("ro.") }
     }
 
     fun clear() {
         propCache.clear()
+        allPropsLinesCache = null
+        allCodecInfosCache = null
         memInfoCache = null
         dataFreeBytesCache = null
         dataTotalBytesCache = null

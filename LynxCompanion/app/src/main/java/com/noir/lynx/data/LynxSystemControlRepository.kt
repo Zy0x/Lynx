@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.noir.lynx.LynxApp
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
@@ -389,10 +390,12 @@ object LynxSystemControlRepository {
             var cellNetType = ""
             var cellOp = ""
             if (cellularConnected || activeTransport == "cellular") {
-                val propsOut = Shell.cmd("getprop gsm.network.type; echo '---'; getprop gsm.operator.alpha").exec().out.joinToString("\n")
-                val parts = propsOut.split("---")
-                cellNetType = parts.getOrNull(0)?.trim()?.split(',')?.firstOrNull { it.isNotBlank() && it != "Unknown" } ?: "Seluler Data"
-                cellOp = parts.getOrNull(1)?.trim()?.split(',')?.firstOrNull { it.isNotBlank() } ?: ""
+                val rawType = SystemProbeCache.getProp("gsm.network.type", ttlMs = 3_000L).trim()
+                    .ifBlank { Shell.cmd("getprop gsm.network.type 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
+                val rawOp = SystemProbeCache.getProp("gsm.operator.alpha", ttlMs = 3_000L).trim()
+                    .ifBlank { Shell.cmd("getprop gsm.operator.alpha 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
+                cellNetType = rawType.split(',').firstOrNull { it.isNotBlank() && it != "Unknown" } ?: "Seluler Data"
+                cellOp = rawOp.split(',').firstOrNull { it.isNotBlank() } ?: ""
             }
 
             WifiTelemetryInfo(
@@ -1451,9 +1454,12 @@ object LynxSystemControlRepository {
             val apiLevel = android.os.Build.VERSION.SDK_INT
             val securityPatch = try { android.os.Build.VERSION.SECURITY_PATCH ?: "" } catch (_: Exception) { "" }
 
-            val flavor = Shell.cmd("getprop ro.system.build.flavor 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
-            val incr = Shell.cmd("getprop ro.build.version.incremental 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
-            val treble = Shell.cmd("getprop ro.treble.enabled 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
+            val flavor = SystemProbeCache.getProp("ro.system.build.flavor").trim()
+                .ifBlank { Shell.cmd("getprop ro.system.build.flavor 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
+            val incr = SystemProbeCache.getProp("ro.build.version.incremental").trim()
+                .ifBlank { Shell.cmd("getprop ro.build.version.incremental 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
+            val treble = SystemProbeCache.getProp("ro.treble.enabled").trim()
+                .ifBlank { Shell.cmd("getprop ro.treble.enabled 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
 
             val isGsi = flavor.contains("gsi", ignoreCase = true) ||
                     incr.contains("phh", ignoreCase = true) ||
@@ -1467,7 +1473,8 @@ object LynxSystemControlRepository {
 
             val selinux = readSelinuxMode()
 
-            val verity = Shell.cmd("getprop ro.boot.veritymode 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
+            val verity = SystemProbeCache.getProp("ro.boot.veritymode").trim()
+                .ifBlank { Shell.cmd("getprop ro.boot.veritymode 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
             val protection = if (verity.isNotBlank()) "dm-verity ($verity)" else "dm-verity Enforced"
 
             SystemFrameworkSummary(
@@ -1509,7 +1516,8 @@ object LynxSystemControlRepository {
 
     suspend fun readDisableWindowBlurs(): Boolean = withContext(Dispatchers.IO) {
         try {
-            val sfBlur = Shell.cmd("getprop persist.sys.sf.disable_blurs 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
+            val sfBlur = SystemProbeCache.getProp("persist.sys.sf.disable_blurs", ttlMs = 5_000L).trim()
+                .ifBlank { Shell.cmd("getprop persist.sys.sf.disable_blurs 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
             val globalBlur = Shell.cmd("settings get global disable_window_blurs 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
             sfBlur == "1" || globalBlur == "1"
         } catch (_: Exception) { false }
@@ -1522,21 +1530,24 @@ object LynxSystemControlRepository {
                 "setprop persist.sys.sf.disable_blurs $v 2>/dev/null",
                 "settings put global disable_window_blurs $v 2>/dev/null",
                 "wm disable-blur $v 2>/dev/null || true"
-            ).exec().isSuccess
+            ).exec().isSuccess.also {
+                SystemProbeCache.invalidateProp("persist.sys.sf.disable_blurs")
+            }
         } catch (_: Exception) { false }
     }
 
     suspend fun readDisablePhantomProcesses(): Boolean = withContext(Dispatchers.IO) {
         try {
             val maxPhantom = Shell.cmd("device_config get activity_manager max_phantom_processes 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
-            val prop = Shell.cmd("getprop persist.sys.fflag.override.settings_enable_monitor_phantom_procs 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
+            val prop = SystemProbeCache.getProp("persist.sys.fflag.override.settings_enable_monitor_phantom_procs", ttlMs = 5_000L).trim()
+                .ifBlank { Shell.cmd("getprop persist.sys.fflag.override.settings_enable_monitor_phantom_procs 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
             maxPhantom == "2147483647" || prop == "false"
         } catch (_: Exception) { false }
     }
 
     suspend fun applyDisablePhantomProcesses(disabled: Boolean): Boolean = withContext(Dispatchers.IO) {
         try {
-            if (disabled) {
+            val ok = if (disabled) {
                 Shell.cmd(
                     "device_config set_sync_disabled_for_tests persistent 2>/dev/null",
                     "device_config put activity_manager max_phantom_processes 2147483647 2>/dev/null",
@@ -1548,13 +1559,17 @@ object LynxSystemControlRepository {
                     "setprop persist.sys.fflag.override.settings_enable_monitor_phantom_procs true 2>/dev/null"
                 ).exec().isSuccess
             }
+            SystemProbeCache.invalidateProp("persist.sys.fflag.override.settings_enable_monitor_phantom_procs")
+            ok
         } catch (_: Exception) { false }
     }
 
     suspend fun readQemuMainkeys(): Boolean = withContext(Dispatchers.IO) {
         try {
-            val v = Shell.cmd("getprop qemu.hw.mainkeys 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
-            val pv = Shell.cmd("getprop persist.sys.qemu.hw.mainkeys 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
+            val v = SystemProbeCache.getProp("qemu.hw.mainkeys", ttlMs = 5_000L).trim()
+                .ifBlank { Shell.cmd("getprop qemu.hw.mainkeys 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
+            val pv = SystemProbeCache.getProp("persist.sys.qemu.hw.mainkeys", ttlMs = 5_000L).trim()
+                .ifBlank { Shell.cmd("getprop persist.sys.qemu.hw.mainkeys 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
             v == "0" || pv == "0"
         } catch (_: Exception) { false }
     }
@@ -1565,7 +1580,10 @@ object LynxSystemControlRepository {
             Shell.cmd(
                 "setprop qemu.hw.mainkeys $v 2>/dev/null",
                 "setprop persist.sys.qemu.hw.mainkeys $v 2>/dev/null"
-            ).exec().isSuccess
+            ).exec().isSuccess.also {
+                SystemProbeCache.invalidateProp("qemu.hw.mainkeys")
+                SystemProbeCache.invalidateProp("persist.sys.qemu.hw.mainkeys")
+            }
         } catch (_: Exception) { false }
     }
 

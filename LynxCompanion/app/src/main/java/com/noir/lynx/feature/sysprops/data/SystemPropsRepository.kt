@@ -313,15 +313,17 @@ object SystemPropsRepository {
         }
     }
 
-    suspend fun loadProps(baseline: Map<String, String> = emptyMap()): List<SystemPropEntry> =
+    suspend fun loadProps(baseline: Map<String, String> = emptyMap(), force: Boolean = false): List<SystemPropEntry> =
         withContext(Dispatchers.IO) {
-            val lines = if (Shell.isAppGrantedRoot() != false) {
-                Shell.cmd("getprop 2>/dev/null").exec().out
-            } else {
-                runCatching {
-                    val proc = ProcessBuilder("getprop").start()
-                    proc.inputStream.bufferedReader().readLines()
-                }.getOrDefault(emptyList())
+            val lines = SystemProbeCache.readAllPropsLines(force = force) {
+                if (Shell.isAppGrantedRoot() != false) {
+                    Shell.cmd("getprop 2>/dev/null").exec().out
+                } else {
+                    runCatching {
+                        val proc = ProcessBuilder("getprop").start()
+                        proc.inputStream.bufferedReader().readLines()
+                    }.getOrDefault(emptyList())
+                }
             }
             parseGetpropOutput(lines, baseline).also { cachedProps = it }
         }

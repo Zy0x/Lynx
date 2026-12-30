@@ -1,3 +1,13 @@
+# Lynx [Shared Raw Getprop & MediaCodec HAL Cache] 7.0.0-RC648 / Companion v3.4.274
+Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.274` (`versionCode: 20261720`)
+
+### Penyatuan Cache Properti & Inventaris Codec Tanpa Kehilangan Data
+- **`SystemProbeCache` (Snapshot Lossless)**: Menambahkan `readAllPropsLines` (TTL 20 detik, langsung diinvalidasi saat properti diubah) agar `Properti sistem` dan `Info Perangkat -> Sistem` berbagi hasil `getprop` mentah yang identik tanpa memanggil shell root dua kali, serta `readAllCodecInfos` (cache seumur sesi proses untuk `MediaCodecList(ALL_CODECS)`).
+- **Pembagian Codec Lintas Fitur**: `HardwareAndMediaProbe` (`Info Perangkat`), `MediaDecoderRepository` (`Video & codec`), dan `HudScreenRecorder` kini memakai satu inventaris codec HAL yang sama secara akurat.
+- **`LynxSystemControlRepository`**: Memindahkan 10 pembacaan `getprop` ke `SystemProbeCache.getProp` dengan TTL akurat (`3 dtk` untuk `gsm.*`, `5 dtk` untuk `persist.*`/`qemu.*`, `10 mnt` untuk `ro.*`) serta invalidasi instan setelah setiap `applyDisableWindowBlurs`, `applyDisablePhantomProcesses`, dan `applyQemuMainkeys`.
+- *(Catatan)* Pemindai paket driver di `GraphicsPipelineProbe.kt` sengaja tetap di dalam satu skrip shell gabungan agar mencakup paket tersembunyi/nonaktif dalam satu putaran eksekusi tanpa menurunkan akurasi maupun kecepatan.
+
 # Lynx [Shared Cache Hub & Instant View Synchronization] 7.0.0-RC648 / Companion v3.4.273
 Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.273` (`versionCode: 20261719`)

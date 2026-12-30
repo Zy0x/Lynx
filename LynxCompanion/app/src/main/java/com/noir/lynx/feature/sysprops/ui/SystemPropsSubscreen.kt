@@ -174,7 +174,7 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
         scope.launch {
             if (isManualRefresh) isRefreshing = true else isLoading = true
             try {
-                val loaded = SystemPropsRepository.loadProps(baseline)
+                val loaded = SystemPropsRepository.loadProps(baseline, force = isManualRefresh)
                 if (baseline.isEmpty()) {
                     loaded.forEach { baseline[it.key] = it.value }
                     SystemPropsRepository.cachedBaseline.putAll(baseline)

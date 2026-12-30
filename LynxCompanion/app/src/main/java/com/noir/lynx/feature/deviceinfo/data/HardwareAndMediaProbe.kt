@@ -24,6 +24,7 @@ import android.provider.Settings
 import android.telephony.TelephonyManager
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.noir.lynx.feature.deviceinfo.model.*
 import com.noir.lynx.feature.thermal.model.ThermalZoneClassifier
 import java.net.Inet4Address
@@ -542,9 +543,9 @@ object HardwareAndMediaProbe {
         }
         val ckSupported = if (try { MediaDrm.isCryptoSchemeSupported(CLEARKEY_UUID) } catch (_: Throwable) { false }) "Didukung" else "Tidak"
 
-        // MediaCodecList
+        // MediaCodecList (shared immutable HAL inventory via SystemProbeCache)
         val codecs = try {
-            MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.map { info ->
+            SystemProbeCache.readAllCodecInfos().map { info ->
                 val isHw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.isHardwareAccelerated else !info.name.startsWith("OMX.google.") && !info.name.startsWith("c2.android.")
                 val types = info.supportedTypes.joinToString(", ")
                 val capDetails = info.supportedTypes.firstOrNull()?.let { mime ->

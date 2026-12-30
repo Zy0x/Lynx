@@ -3,6 +3,7 @@ package com.noir.lynx.feature.media.data
 import android.content.Context
 import android.media.MediaCodecList
 import android.os.Build
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
@@ -205,7 +206,7 @@ object MediaDecoderRepository {
 
     private fun queryAndroidRegisteredCodecs(includeEncoders: Boolean = true): List<RegisteredDecoder> {
         return runCatching {
-            MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.flatMap { info ->
+            SystemProbeCache.readAllCodecInfos().flatMap { info ->
                 if (!includeEncoders && info.isEncoder) return@flatMap emptyList()
                 info.supportedTypes.filter { it.startsWith("video/") }.map { mime ->
                     val kind = if (Build.VERSION.SDK_INT >= 29) {

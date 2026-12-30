@@ -19,6 +19,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.WindowManager
 import androidx.annotation.Keep
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,10 +94,11 @@ class HudScreenRecorder(private val context: Context) {
     private fun resolveSoftwareCodec(): String? {
         if (softwareCodec != null) return softwareCodec
         softwareCodec = runCatching {
-            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
+            val allCodecs = SystemProbeCache.readAllCodecInfos()
+            allCodecs.firstOrNull { info ->
                 info.isEncoder && info.isSoftwareOnly && info.supportedTypes.any { it.equals("video/avc", true) }
             }?.name?.takeIf { it.matches(Regex("[A-Za-z0-9._-]+")) }
-                ?: MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.firstOrNull { info ->
+                ?: allCodecs.firstOrNull { info ->
                     info.isEncoder && (info.name.contains("google", ignoreCase = true) || info.name.contains("c2.android", ignoreCase = true)) &&
                             info.supportedTypes.any { it.equals("video/avc", true) }
                 }?.name?.takeIf { it.matches(Regex("[A-Za-z0-9._-]+")) }
