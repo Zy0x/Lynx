@@ -477,7 +477,7 @@ private fun AppManagerHubContent(
                     SettingsGroupCard {
                         AppManagerHubRow(
                             title = amL(en, "Izin lanjutan", "Advanced permissions"),
-                            subtitle = amL(en, "Lokasi, clipboard, kamera & overlay", "Location, clipboard, camera & overlay"),
+                            subtitle = amL(en, "Lokasi, kamera, mikrofon & izin khusus", "Location, camera, mic & special access"),
                             icon = Icons.Rounded.Shield,
                             isTonal = isTonal,
                             tone = AmTone.PRIMARY,
@@ -488,7 +488,7 @@ private fun AppManagerHubContent(
                         SettingsInsetDivider(startPadding = dividerPad)
                         AppManagerHubRow(
                             title = amL(en, "Aktivitas latar", "Background activity"),
-                            subtitle = amL(en, "Bucket siaga & pengecualian Doze", "Standby buckets & Doze exemptions"),
+                            subtitle = amL(en, "Prioritas siaga & hemat daya", "Standby priority & battery saving"),
                             icon = Icons.Rounded.DarkMode,
                             isTonal = isTonal,
                             tone = AmTone.PRIMARY,
@@ -506,8 +506,8 @@ private fun AppManagerHubContent(
                     )
                     SettingsGroupCard {
                         AppManagerHubRow(
-                            title = amL(en, "Bekukan & debloat", "Freeze & debloat"),
-                            subtitle = amL(en, "Nonaktifkan sementara & simpan daftar", "Disable safely & export freeze list"),
+                            title = amL(en, "Bekukan aplikasi", "Freeze apps"),
+                            subtitle = amL(en, "Nonaktifkan sementara & simpan daftar", "Disable safely & back up list"),
                             icon = Icons.Rounded.AcUnit,
                             isTonal = isTonal,
                             tone = freezeTone,
@@ -518,7 +518,7 @@ private fun AppManagerHubContent(
                         SettingsInsetDivider(startPadding = dividerPad)
                         AppManagerHubRow(
                             title = amL(en, "Cadangan APK", "APK backup"),
-                            subtitle = amL(en, "Simpan APK tunggal & split bundle", "Export single & split APK bundles"),
+                            subtitle = amL(en, "Simpan APK & split ke /sdcard/Lynx/", "Save APK & splits to /sdcard/Lynx/"),
                             icon = Icons.Rounded.Inventory2,
                             isTonal = isTonal,
                             tone = AmTone.PRIMARY,

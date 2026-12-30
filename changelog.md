@@ -1,3 +1,12 @@
+# Lynx [Permissions, Freeze Apps & APK Backup Overhaul] 7.0.0-RC648 / Companion v3.4.266
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.266` (`versionCode: 20261712`)
+
+### Perombakan Total 3 Sub-halaman Manajer Aplikasi (`PermissionsSubpage`, `FreezeAppsSubpage`, `ApkBackupSubpage`, `AppManagerRepository`)
+- **Izin lanjutan**: Pembaca Android 12–15 berbasis `Uid mode:` dan ringkasan `dumpsys appops` terfilter, status jujur `Bawaan` (`default`), pemisahan izin 3-mode (`Lokasi`, `Kamera`, `Mikrofon`), 2-mode (`Baca clipboard`, `Tampil di atas aplikasi`, `Notifikasi`, `Jalan di latar`), dan 5 izin khusus sistem, kotak `Detail teknis` dengan cakupan (`uid`/`pkg`) serta riwayat pakai/tolak, konfirmasi `Reset bawaan`, header/pencarian/chip tetap di atas + tombol `↑`, dan lembar `Urutkan & tampilkan`.
+- **Bekukan aplikasi**: Ganti nama dari `Bekukan & debloat` agar lebih ramah awam, header/pencarian/chip tetap di atas + tombol `↑`, default aman (aplikasi pengguna saja) dengan pemisah grup `Aplikasi pengguna` / `Aplikasi sistem`, peringatan & konfirmasi sebelum membekukan aplikasi sistem, pembeda `packageName` saat nama kembar, perbaikan status `restoreApp()` (`enableOk && unsuspendOk`), serta overlay cadangan 3-blok di `/sdcard/Lynx/apps/` (tanpa JSON mentah) dengan tinjauan diff sebelum memulihkan.
+- **Cadangan APK**: Selaraskan jalur ke `/sdcard/Lynx/apps/apk/`, guard ruang bebas `StatFs` nyata dengan buffer aman 300 MB, progres ekspor per-byte real-time + tombol Batal (hapus berkas parsial), pembeda nama berkas otomatis saat label kembar, fallback salin root untuk split APK, daftar file bundle di overlay detail, overlay `Cadangan tersimpan` (bagikan/hapus), header/pencarian/chip tetap di atas + tombol `↑`, dan lembar `Urutkan & tampilkan`.
+
 # Lynx [Background Activity Android 15 Fix, Anti-Redundancy & Safe Sort Sheet] 7.0.0-RC648 / Companion v3.4.265
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.265` (`versionCode: 20261711`)

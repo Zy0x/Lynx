@@ -282,35 +282,101 @@ data class StartupRestoreDiffItem(
 )
 
 /**
- * Supported App Ops categories matching `app_manager_1to1.html`.
+ * Supported App Ops categories — splits runtime UID-scoped 3-mode ops (`Location`, `Camera`,
+ * `Microphone`) from 2-mode package ops (`Clipboard`, `Overlay`, `Notifications`, `Background`)
+ * and 5 Special System Access ops.
  */
 enum class AppOpKey(
     val key: String,
     val opName: String,
-    val fallbackOps: List<String>,
+    val extraOps: List<String>,
+    val supportsForeground: Boolean,
+    val useUidScope: Boolean,
+    val isSpecial: Boolean,
     val labelId: String,
-    val labelEn: String
+    val labelEn: String,
+    val subId: String,
+    val subEn: String
 ) {
-    BG_LOCATION("bg_loc", "ACCESS_BACKGROUND_LOCATION", listOf("COARSE_LOCATION", "FINE_LOCATION"), "Lokasi latar belakang", "Background location"),
-    CAM_MIC("cam_mic", "CAMERA", listOf("RECORD_AUDIO"), "Kamera & mikrofon", "Camera & microphone"),
-    CLIPBOARD("clipboard", "READ_CLIPBOARD", emptyList(), "Baca clipboard", "Read clipboard"),
-    OVERLAY("overlay", "SYSTEM_ALERT_WINDOW", emptyList(), "Tampil di atas aplikasi", "Display over apps"),
-    NOTIFICATIONS("notif", "POST_NOTIFICATION", emptyList(), "Notifikasi", "Notifications"),
-    BG_RUN("bg_run", "RUN_ANY_IN_BACKGROUND", emptyList(), "Jalan di latar", "Run in background")
+    LOCATION(
+        "loc", "COARSE_LOCATION", listOf("FINE_LOCATION"), true, true, false,
+        "Lokasi", "Location",
+        "Saat aktif memblokir akses GPS di latar belakang", "In use blocks background GPS access"
+    ),
+    CAMERA(
+        "cam", "CAMERA", emptyList(), true, true, false,
+        "Kamera", "Camera",
+        "Terpisah dari mikrofon", "Separate from microphone"
+    ),
+    MICROPHONE(
+        "mic", "RECORD_AUDIO", emptyList(), true, true, false,
+        "Mikrofon", "Microphone",
+        "Terpisah dari kamera", "Separate from camera"
+    ),
+    CLIPBOARD(
+        "clip", "READ_CLIPBOARD", emptyList(), false, false, false,
+        "Baca clipboard", "Read clipboard",
+        "Membaca teks yang Anda salin", "Reads text you copied"
+    ),
+    OVERLAY(
+        "ovl", "SYSTEM_ALERT_WINDOW", emptyList(), false, false, false,
+        "Tampil di atas aplikasi", "Display over apps",
+        "Gelembung chat & jendela mengambang", "Floating bubbles & overlays"
+    ),
+    NOTIFICATIONS(
+        "notif", "POST_NOTIFICATION", emptyList(), false, false, false,
+        "Notifikasi", "Notifications",
+        "Izin menampilkan pemberitahuan", "Permission to show alerts"
+    ),
+    BG_RUN(
+        "bg_run", "RUN_ANY_IN_BACKGROUND", emptyList(), false, false, false,
+        "Jalan di latar", "Run in background",
+        "Sinkron dengan menu Aplikasi startup", "Synced with Startup apps menu"
+    ),
+    ALL_FILES(
+        "files", "MANAGE_EXTERNAL_STORAGE", emptyList(), false, false, true,
+        "Akses semua berkas", "All files access",
+        "Kelola seluruh folder penyimpanan", "Manage all storage folders"
+    ),
+    INSTALL_UNKNOWN(
+        "inst", "REQUEST_INSTALL_PACKAGES", emptyList(), false, false, true,
+        "Pasang aplikasi tak dikenal", "Install unknown apps",
+        "Memasang APK di luar toko resmi", "Sideload APK files"
+    ),
+    WRITE_SETTINGS(
+        "wset", "WRITE_SETTINGS", emptyList(), false, false, true,
+        "Ubah setelan sistem", "Modify system settings",
+        "Kecerahan, volume, & nada dering", "Brightness, volume, and ringtones"
+    ),
+    USAGE_STATS(
+        "usage", "GET_USAGE_STATS", emptyList(), false, false, true,
+        "Akses data pemakaian", "Usage access",
+        "Melihat aplikasi apa yang dibuka", "Reads which apps were opened"
+    ),
+    EXACT_ALARM(
+        "alarm", "SCHEDULE_EXACT_ALARM", emptyList(), false, false, true,
+        "Alarm presisi", "Exact alarms",
+        "Jadwal tepat waktu tanpa ditunda", "Exact-time scheduled triggers"
+    );
+
+    val allOpNames: List<String> get() = listOf(opName) + extraOps
 }
 
 enum class AppOpMode(val cmdValue: String, val labelId: String, val labelEn: String) {
     ALLOW("allow", "Izinkan", "Allow"),
     FOREGROUND("foreground", "Saat aktif", "In use"),
-    IGNORE("ignore", "Abaikan", "Ignore");
+    IGNORE("ignore", "Abaikan", "Ignore"),
+    DEFAULT("default", "Bawaan", "Default");
 
     companion object {
         fun fromRaw(raw: String): AppOpMode {
-            val low = raw.lowercase()
+            val low = raw.trim().lowercase()
             return when {
-                "ignore" in low || "deny" in low -> IGNORE
+                low.isEmpty() || "default" in low -> DEFAULT
+                "ignore" in low || "deny" in low || "errored" in low -> IGNORE
                 "foreground" in low -> FOREGROUND
-                else -> ALLOW
+                "allow" in low -> ALLOW
+                else -> DEFAULT
             }
         }
     }
@@ -318,9 +384,12 @@ enum class AppOpMode(val cmdValue: String, val labelId: String, val labelEn: Str
 
 data class AppOpsEntry(
     val core: CoreAppInfo,
-    val ops: Map<AppOpKey, AppOpMode>
+    val ops: Map<AppOpKey, AppOpMode>,
+    val history: Map<AppOpKey, String> = emptyMap()
 ) {
     val deniedCount: Int get() = ops.values.count { it == AppOpMode.IGNORE }
+    val inUseCount: Int get() = ops.values.count { it == AppOpMode.FOREGROUND }
+    val specialAllowCount: Int get() = ops.entries.count { it.key.isSpecial && it.value == AppOpMode.ALLOW }
 }
 
 /**
@@ -403,12 +472,41 @@ data class FreezeListItem(
 data class FreezeListPayload(
     val format: String = FORMAT_V1,
     val count: Int,
-    val packages: List<FreezeListItem>
+    val packages: List<FreezeListItem>,
+    val createdAtMs: Long = 0L,
+    val androidRelease: String = "",
+    val deviceModel: String = "",
+    val appVersion: String = ""
 ) {
     companion object {
         const val FORMAT_V1 = "lynx_freeze_list_v1"
     }
 }
+
+data class FreezeBackupFileSummary(
+    val name: String,
+    val absolutePath: String,
+    val sizeBytes: Long,
+    val lastModifiedMs: Long,
+    val appCount: Int?,
+    val androidRelease: String
+)
+
+enum class FreezeDiffStatus {
+    CHANGED,
+    SAME,
+    SKIP_NOT_INSTALLED,
+    SKIP_PROTECTED
+}
+
+data class FreezeRestoreDiffItem(
+    val pkg: String,
+    val label: String,
+    val mode: String, // "disable-user" or "suspend"
+    val detailId: String,
+    val detailEn: String,
+    val status: FreezeDiffStatus
+)
 
 data class FreezeActionResult(
     val ok: Boolean,
@@ -416,15 +514,26 @@ data class FreezeActionResult(
     val messageEn: String
 )
 
+data class ApkBackupFileSummary(
+    val name: String,
+    val absolutePath: String,
+    val sizeBytes: Long,
+    val lastModifiedMs: Long,
+    val isSplit: Boolean
+)
+
 data class ApkExportProgress(
     val doneCount: Int,
     val totalCount: Int,
     val currentAppLabel: String,
-    val fraction: Float
+    val fraction: Float,
+    val currentBytes: Long = 0L,
+    val totalBytes: Long = 0L
 )
 
 data class ApkExportResult(
     val exportedCount: Int,
     val failedCount: Int,
-    val displayLocation: String
+    val displayLocation: String,
+    val cancelled: Boolean = false
 )

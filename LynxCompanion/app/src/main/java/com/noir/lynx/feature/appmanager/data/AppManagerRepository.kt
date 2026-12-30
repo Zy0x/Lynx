@@ -2,22 +2,22 @@ package com.noir.lynx.feature.appmanager.data
 
 import android.app.role.RoleManager
 import android.content.ComponentName
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import android.os.Environment
-import android.provider.MediaStore
-import android.provider.Settings
+import android.os.StatFs
 import com.noir.lynx.BuildConfig
 import com.noir.lynx.core.apps.CoreAppInfo
 import com.noir.lynx.core.apps.CorePackageGuard
 import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.core.storage.LynxStoragePaths
+import com.noir.lynx.feature.appmanager.model.ApkBackupFileSummary
 import com.noir.lynx.feature.appmanager.model.ApkExportProgress
 import com.noir.lynx.feature.appmanager.model.ApkExportResult
 import com.noir.lynx.feature.appmanager.model.AppOpKey
@@ -29,8 +29,11 @@ import com.noir.lynx.feature.appmanager.model.BootTriggerGroup
 import com.noir.lynx.feature.appmanager.model.DozeWhitelistKind
 import com.noir.lynx.feature.appmanager.model.ExtensionHandlerEntry
 import com.noir.lynx.feature.appmanager.model.FreezeActionResult
+import com.noir.lynx.feature.appmanager.model.FreezeBackupFileSummary
+import com.noir.lynx.feature.appmanager.model.FreezeDiffStatus
 import com.noir.lynx.feature.appmanager.model.FreezeListItem
 import com.noir.lynx.feature.appmanager.model.FreezeListPayload
+import com.noir.lynx.feature.appmanager.model.FreezeRestoreDiffItem
 import com.noir.lynx.feature.appmanager.model.StandbyBucket
 import com.noir.lynx.feature.appmanager.model.StartupAppEntry
 import com.noir.lynx.feature.appmanager.model.StartupBackupFileSummary
@@ -80,6 +83,8 @@ object AppManagerRepository {
 
     // ── Pure helpers (unit-testable) ─────────────────────────────────────────
 
+    const val APK_EXPORT_SAFETY_BUFFER_BYTES: Long = 300L * 1024L * 1024L
+
     fun buildFreezeListJson(items: List<FreezeListItem>): String {
         val clean = items.filter {
             ShellEscape.isSafePackageName(it.pkg) &&
@@ -88,6 +93,10 @@ object AppManagerRepository {
         val root = JSONObject()
         root.put("format", FreezeListPayload.FORMAT_V1)
         root.put("count", clean.size)
+        root.put("createdAtMs", System.currentTimeMillis())
+        root.put("androidRelease", Build.VERSION.RELEASE.orEmpty())
+        root.put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+        root.put("appVersion", BuildConfig.VERSION_NAME)
         val arr = JSONArray()
         clean.forEach { item ->
             arr.put(JSONObject().put("pkg", item.pkg).put("mode", item.mode))
@@ -98,7 +107,7 @@ object AppManagerRepository {
 
     fun parseFreezeListJson(raw: String): Result<FreezeListPayload> = runCatching {
         val trimmed = raw.trim()
-        require(trimmed.isNotEmpty() && trimmed.length <= 512_000) { "Empty or oversized freeze list" }
+        require(trimmed.isNotEmpty() && trimmed.length <= LynxStoragePaths.MAX_IMPORT_BYTES) { "Empty or oversized freeze list" }
         val obj = JSONObject(trimmed)
         val format = obj.optString("format", "")
         require(format == FreezeListPayload.FORMAT_V1) { "Unsupported freeze list format" }
@@ -116,8 +125,42 @@ object AppManagerRepository {
         FreezeListPayload(
             format = FreezeListPayload.FORMAT_V1,
             count = dedup.size,
-            packages = dedup
+            packages = dedup,
+            createdAtMs = obj.optLong("createdAtMs", 0L),
+            androidRelease = obj.optString("androidRelease", "").trim(),
+            deviceModel = obj.optString("deviceModel", "").trim(),
+            appVersion = obj.optString("appVersion", "").trim()
         )
+    }
+
+    fun buildFreezeRestoreDiff(
+        payload: FreezeListPayload,
+        catalogApps: List<CoreAppInfo>,
+        protectedPackages: Set<String> = emptySet()
+    ): List<FreezeRestoreDiffItem> {
+        val byPkg = catalogApps.associateBy { it.packageName }
+        return payload.packages.map { item ->
+            val app = byPkg[item.pkg]
+            val label = app?.label ?: item.pkg
+            val (status, dId, dEn) = when {
+                app == null -> Triple(FreezeDiffStatus.SKIP_NOT_INSTALLED, "Belum terpasang di HP ini", "Not installed on this device")
+                app.isCoreProtected || item.pkg in protectedPackages -> Triple(FreezeDiffStatus.SKIP_PROTECTED, "Aplikasi inti dilindungi", "Core app protected")
+                item.mode == "suspend" && app.isSuspended -> Triple(FreezeDiffStatus.SAME, "Sudah ditangguhkan", "Already suspended")
+                item.mode == "disable-user" && !app.isEnabled -> Triple(FreezeDiffStatus.SAME, "Sudah dibekukan", "Already frozen")
+                item.mode == "suspend" -> Triple(FreezeDiffStatus.CHANGED, "Tangguhkan aplikasi", "Suspend app")
+                app.isSystem -> Triple(FreezeDiffStatus.CHANGED, "Bekukan aplikasi sistem", "Freeze system app")
+                else -> Triple(FreezeDiffStatus.CHANGED, "Bekukan aplikasi", "Freeze app")
+            }
+            FreezeRestoreDiffItem(item.pkg, label, item.mode, dId, dEn, status)
+        }
+    }
+
+    fun buildApkExportFileName(app: CoreAppInfo, isDuplicateLabel: Boolean): String {
+        val safeName = app.label.replace(Regex("[^a-zA-Z0-9._-]"), "_").trim('_').ifEmpty { app.packageName }
+        val safeVer = app.versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifEmpty { "0" }
+        val ext = if (app.isSplit && app.splitSourceDirs.isNotEmpty()) "apks" else "apk"
+        val dupPart = if (isDuplicateLabel) "_${app.packageName}" else ""
+        return "${safeName}${dupPart}_v${safeVer}.$ext"
     }
 
     fun buildSafeComponentTarget(pkg: String, rawClassName: String): String? {
@@ -740,7 +783,7 @@ object AppManagerRepository {
         Triple(applied, failed, skipped)
     }
 
-    // ── 3. Advanced Permissions (App Ops) ────────────────────────────────────
+    // ── 3. Advanced Permissions (App Ops — Android 12–15 UID-mode aware) ─────
 
     private fun queryOpsWithMode(opName: String, targetModes: Set<String>): Set<String> {
         if (!opName.matches(Regex("^[A-Z0-9_]+$"))) return emptySet()
@@ -752,6 +795,168 @@ object AppManagerRepository {
         }.toSet()
     }
 
+    /**
+     * Pure parser for `cmd appops get --user 0 <pkg>`:
+     * - Parses `Uid mode: OP: mode` properly (never drops it or lets history `allow; time=` override!)
+     * - Keeps `default` honest as [AppOpMode.DEFAULT]
+     * - Extracts concise last-used / last-rejected summary into `history`
+     */
+    fun parseAppOpsGetOutput(lines: List<String>): Pair<Map<AppOpKey, AppOpMode>, Map<AppOpKey, String>> {
+        val uidModes = HashMap<String, AppOpMode>()
+        val pkgModes = HashMap<String, AppOpMode>()
+        val rawHist = HashMap<String, String>()
+        var inUidHeader = false
+
+        lines.forEach { rawLine ->
+            val line = rawLine.trim()
+            if (line.isEmpty()) return@forEach
+            val body = if (line.startsWith("Uid mode:", ignoreCase = true)) {
+                inUidHeader = true
+                line.substringAfter(':').trim()
+            } else {
+                // Indented continuation or subsequent bare OP: mode lines right after `Uid mode:`
+                if (inUidHeader && !line.contains(';')) {
+                    line
+                } else {
+                    inUidHeader = false
+                    line
+                }
+            }
+            val op = body.substringBefore(':').trim()
+            if (!op.matches(Regex("^[A-Z0-9_]+$"))) return@forEach
+            val rhs = body.substringAfter(':', "").trim()
+            val modeToken = rhs.substringBefore(';').substringBefore(',').trim()
+            if (modeToken.isEmpty()) return@forEach
+            val mode = AppOpMode.fromRaw(modeToken)
+            if (inUidHeader) {
+                uidModes[op] = mode
+            } else {
+                // Only record package mode if not already seen; keep history timestamp separately.
+                if (op !in pkgModes || mode != AppOpMode.DEFAULT) {
+                    pkgModes[op] = mode
+                }
+                val used = Regex("time=\\+?([^;]+?)(?:\\s+ago)?(?:;|$)").find(rhs)?.groupValues?.getOrNull(1)?.trim()
+                val rej = Regex("rejectTime=\\+?([^;]+?)(?:\\s+ago)?(?:;|$)").find(rhs)?.groupValues?.getOrNull(1)?.trim()
+                val compact = buildList {
+                    if (!used.isNullOrBlank()) add("used: $used")
+                    if (!rej.isNullOrBlank()) add("rejected: $rej")
+                }.joinToString(" · ")
+                if (compact.isNotEmpty() && op !in rawHist) {
+                    rawHist[op] = compact
+                }
+            }
+        }
+
+        val opsOut = LinkedHashMap<AppOpKey, AppOpMode>()
+        val histOut = LinkedHashMap<AppOpKey, String>()
+        AppOpKey.entries.forEach { key ->
+            val resolved = if (key.useUidScope) {
+                uidModes[key.opName] ?: key.extraOps.firstNotNullOfOrNull { uidModes[it] }
+                    ?: pkgModes[key.opName] ?: key.extraOps.firstNotNullOfOrNull { pkgModes[it] }
+                    ?: AppOpMode.DEFAULT
+            } else {
+                pkgModes[key.opName] ?: uidModes[key.opName] ?: AppOpMode.DEFAULT
+            }
+            opsOut[key] = resolved
+            val h = rawHist[key.opName] ?: key.extraOps.firstNotNullOfOrNull { rawHist[it] }
+            if (!h.isNullOrBlank()) histOut[key] = h
+        }
+        return opsOut to histOut
+    }
+
+    /**
+     * Pure parser for filtered `dumpsys appops` summary (`Uid <uid>:`, `Package <pkg>:`, `<OP>: mode=<m>`).
+     * Returns `(uidModesByUid, pkgModesByPkg)`.
+     */
+    fun parseDumpsysAppOpsSummary(
+        lines: List<String>
+    ): Pair<Map<Int, Map<String, AppOpMode>>, Map<String, Map<String, AppOpMode>>> {
+        val uidModes = HashMap<Int, MutableMap<String, AppOpMode>>()
+        val pkgModes = HashMap<String, MutableMap<String, AppOpMode>>()
+        var curUid = -1
+        var curPkg: String? = null
+        val uidRe = Regex("^\\s*Uid\\s+(u0a\\d+|\\d+):")
+        val pkgRe = Regex("^\\s*Package\\s+([a-zA-Z][a-zA-Z0-9_]*(?:\\.[a-zA-Z0-9_]+)+):")
+        val opRe = Regex("^\\s*([A-Z0-9_]+):\\s+mode=([a-zA-Z_]+)")
+
+        lines.forEach { line ->
+            val um = uidRe.find(line)
+            if (um != null) {
+                val tok = um.groupValues[1]
+                curUid = if (tok.startsWith("u0a")) 10_000 + (tok.removePrefix("u0a").toIntOrNull() ?: -10_000) else (tok.toIntOrNull() ?: -1)
+                curPkg = null
+                return@forEach
+            }
+            val pm = pkgRe.find(line)
+            if (pm != null) {
+                val p = pm.groupValues[1]
+                curPkg = if (ShellEscape.isSafePackageName(p)) p else null
+                return@forEach
+            }
+            val om = opRe.find(line)
+            if (om != null) {
+                val op = om.groupValues[1]
+                val mode = AppOpMode.fromRaw(om.groupValues[2])
+                if (curPkg != null) {
+                    pkgModes.getOrPut(curPkg!!) { HashMap() }[op] = mode
+                } else if (curUid >= 0) {
+                    uidModes.getOrPut(curUid) { HashMap() }[op] = mode
+                }
+            }
+        }
+        return uidModes to pkgModes
+    }
+
+    /**
+     * Pure filter & sort helper for `Izin lanjutan`.
+     * Fixes old bug where `loc`/`cam` matched all apps defaulting to ALLOW.
+     */
+    fun filterAndSortAppOps(
+        entries: List<AppOpsEntry>,
+        query: String,
+        filter: String,
+        sortMode: String,
+        includeSystem: Boolean = false,
+        includeCore: Boolean = false
+    ): List<AppOpsEntry> {
+        val q = query.trim().lowercase(Locale.ROOT)
+        val filtered = entries.filter { entry ->
+            if (!includeSystem && entry.core.isSystem) return@filter false
+            if (!includeCore && entry.core.isCoreProtected) return@filter false
+            val matchQ = q.isEmpty() ||
+                entry.core.label.lowercase(Locale.ROOT).contains(q) ||
+                entry.core.packageName.lowercase(Locale.ROOT).contains(q)
+            val matchF = when (filter) {
+                "lim" -> entry.deniedCount > 0
+                "loc" -> (entry.ops[AppOpKey.LOCATION] ?: AppOpMode.DEFAULT) != AppOpMode.DEFAULT || entry.history.containsKey(AppOpKey.LOCATION)
+                "cam" -> (entry.ops[AppOpKey.CAMERA] ?: AppOpMode.DEFAULT) != AppOpMode.DEFAULT ||
+                    (entry.ops[AppOpKey.MICROPHONE] ?: AppOpMode.DEFAULT) != AppOpMode.DEFAULT
+                "ovl" -> entry.ops[AppOpKey.OVERLAY] == AppOpMode.ALLOW || entry.history.containsKey(AppOpKey.OVERLAY)
+                "spc" -> entry.specialAllowCount > 0
+                "bg" -> entry.ops[AppOpKey.BG_RUN] == AppOpMode.IGNORE
+                else -> true
+            }
+            matchQ && matchF
+        }
+        return when (sortMode) {
+            "denied" -> filtered.sortedWith(
+                compareByDescending<AppOpsEntry> { it.deniedCount }
+                    .thenByDescending { it.inUseCount }
+                    .thenBy { it.core.isSystem }
+                    .thenBy { it.core.label.lowercase(Locale.ROOT) }
+            )
+            "special" -> filtered.sortedWith(
+                compareByDescending<AppOpsEntry> { it.specialAllowCount }
+                    .thenBy { it.core.isSystem }
+                    .thenBy { it.core.label.lowercase(Locale.ROOT) }
+            )
+            else -> filtered.sortedWith(
+                compareBy<AppOpsEntry> { it.core.isSystem }
+                    .thenBy { it.core.label.lowercase(Locale.ROOT) }
+            )
+        }
+    }
+
     suspend fun loadAppOpsSummary(
         context: Context,
         forceRefresh: Boolean = false,
@@ -761,43 +966,37 @@ object AppManagerRepository {
         val catalog = LynxAppCatalog.getApps(appCtx, forceRefresh = forceRefresh, onProgress = onProgress)
 
         return withContext(Dispatchers.IO) {
-            // Query restricted/ignored and foreground-only sets across all 6 App Ops keys once
-            val ignoreMap = HashMap<AppOpKey, Set<String>>()
-            val fgMap = HashMap<AppOpKey, Set<String>>()
-            AppOpKey.values().forEach { key ->
-                ignoreMap[key] = queryOpsWithMode(key.opName, setOf("ignore", "deny"))
-                fgMap[key] = queryOpsWithMode(key.opName, setOf("foreground"))
-            }
+            val opNames = AppOpKey.entries.flatMap { it.allOpNames }.distinct().joinToString("|")
+            val (_, lines) = runRootOut(
+                "dumpsys appops 2>/dev/null | grep -E '^  Uid |^    Package |^      ($opNames): mode='"
+            )
+            val (uidModes, pkgModes) = parseDumpsysAppOpsSummary(lines)
 
             catalog.map { core ->
-                val ops = AppOpKey.values().associateWith { key ->
-                    when {
-                        core.packageName in ignoreMap[key].orEmpty() -> AppOpMode.IGNORE
-                        core.packageName in fgMap[key].orEmpty() -> AppOpMode.FOREGROUND
-                        else -> AppOpMode.ALLOW
+                val uMap = uidModes[core.uid].orEmpty()
+                val pMap = pkgModes[core.packageName].orEmpty()
+                val ops = LinkedHashMap<AppOpKey, AppOpMode>()
+                AppOpKey.entries.forEach { key ->
+                    val mode = if (key.useUidScope) {
+                        uMap[key.opName] ?: key.extraOps.firstNotNullOfOrNull { uMap[it] }
+                            ?: pMap[key.opName] ?: key.extraOps.firstNotNullOfOrNull { pMap[it] }
+                            ?: AppOpMode.DEFAULT
+                    } else {
+                        pMap[key.opName] ?: uMap[key.opName] ?: AppOpMode.DEFAULT
                     }
+                    ops[key] = mode
                 }
                 AppOpsEntry(core = core, ops = ops)
             }
         }
     }
 
-    suspend fun loadAppOpsForPackage(context: Context, pkg: String): Map<AppOpKey, AppOpMode> =
+    suspend fun loadAppOpsDetail(context: Context, pkg: String): Pair<Map<AppOpKey, AppOpMode>, Map<AppOpKey, String>>? =
         withContext(Dispatchers.IO) {
-            if (!ShellEscape.isSafePackageName(pkg)) return@withContext emptyMap()
+            if (!ShellEscape.isSafePackageName(pkg)) return@withContext null
             val (ok, lines) = runRootOut("cmd appops get --user 0 ${ShellEscape.quote(pkg)} 2>/dev/null")
-            if (!ok) return@withContext AppOpKey.values().associateWith { AppOpMode.ALLOW }
-            val rawMap = HashMap<String, AppOpMode>()
-            lines.forEach { line ->
-                val op = line.substringBefore(':').trim()
-                val rest = line.substringAfter(':', "").trim().substringBefore(';').substringBefore(',')
-                if (op.isNotEmpty() && rest.isNotEmpty()) {
-                    rawMap[op] = AppOpMode.fromRaw(rest)
-                }
-            }
-            AppOpKey.values().associateWith { key ->
-                rawMap[key.opName] ?: key.fallbackOps.firstNotNullOfOrNull { rawMap[it] } ?: AppOpMode.ALLOW
-            }
+            if (!ok) return@withContext null
+            parseAppOpsGetOutput(lines)
         }
 
     suspend fun setAppOpMode(context: Context, pkg: String, key: AppOpKey, mode: AppOpMode): FreezeActionResult =
@@ -808,12 +1007,15 @@ object AppManagerRepository {
             if (!ShellEscape.isSafePackageName(pkg)) {
                 return@withContext FreezeActionResult(false, "Nama paket tidak valid.", "Invalid package name.")
             }
+            if (mode == AppOpMode.FOREGROUND && !key.supportsForeground) {
+                return@withContext FreezeActionResult(false, "Izin ini tidak mendukung mode Saat aktif.", "This permission does not support In use mode.")
+            }
             val cmdMode = mode.cmdValue
-            val targets = listOf(key.opName) + key.fallbackOps
+            val scopeFlag = if (key.useUidScope) "--uid " else ""
             var anyOk = false
-            targets.forEach { op ->
+            key.allOpNames.forEach { op ->
                 if (op.matches(Regex("^[A-Z0-9_]+$"))) {
-                    val (ok, _) = runRootOut("cmd appops set --user 0 ${ShellEscape.quote(pkg)} $op $cmdMode 2>/dev/null")
+                    val (ok, _) = runRootOut("cmd appops set --user 0 $scopeFlag${ShellEscape.quote(pkg)} $op $cmdMode 2>/dev/null")
                     if (ok) anyOk = true
                 }
             }
@@ -1043,22 +1245,29 @@ object AppManagerRepository {
             }
         }
 
-    suspend fun restoreApp(context: Context, pkg: String): FreezeActionResult =
+    suspend fun restoreApp(context: Context, pkg: String, currentlyDisabled: Boolean = true, currentlySuspended: Boolean = true): FreezeActionResult =
         withContext(Dispatchers.IO) {
             if (!ShellEscape.isSafePackageName(pkg)) {
                 return@withContext FreezeActionResult(false, "Nama paket tidak valid.", "Invalid package name.")
             }
-            val (ok1, _) = runRootOut("pm enable --user 0 ${ShellEscape.quote(pkg)} 2>/dev/null")
-            val (ok2, _) = runRootOut("pm unsuspend --user 0 ${ShellEscape.quote(pkg)} 2>/dev/null")
-            if (ok1 || ok2) {
+            val enableOk = if (currentlyDisabled) {
+                runRootOut("pm enable --user 0 ${ShellEscape.quote(pkg)} 2>/dev/null").first
+            } else true
+            val unsuspendOk = if (currentlySuspended) {
+                runRootOut("pm unsuspend --user 0 ${ShellEscape.quote(pkg)} 2>/dev/null").first
+            } else true
+            if (enableOk && unsuspendOk) {
                 LynxAppCatalog.markPackageState(pkg, enabled = true, suspended = false)
                 FreezeActionResult(true, "Aplikasi diaktifkan kembali.", "App restored.")
+            } else if (!enableOk && currentlyDisabled) {
+                FreezeActionResult(false, "Gagal mengaktifkan kembali aplikasi.", "Failed to re-enable app.")
             } else {
-                FreezeActionResult(false, "Gagal mengaktifkan kembali aplikasi.", "Failed to restore app.")
+                LynxAppCatalog.markPackageState(pkg, enabled = true, suspended = false)
+                FreezeActionResult(false, "Gagal mencabut penangguhan aplikasi.", "Failed to unsuspend app.")
             }
         }
 
-    suspend fun exportFreezeListToDownloads(context: Context, apps: List<CoreAppInfo>): FreezeActionResult =
+    suspend fun exportFreezeBackup(context: Context, apps: List<CoreAppInfo>): FreezeActionResult =
         withContext(Dispatchers.IO) {
             val items = apps.filter { !it.isCoreProtected && (!it.isEnabled || it.isSuspended) }
                 .map { FreezeListItem(it.packageName, if (!it.isEnabled) "disable-user" else "suspend") }
@@ -1077,117 +1286,245 @@ object AppManagerRepository {
             }
         }
 
-    suspend fun applyFreezeList(context: Context, payload: FreezeListPayload): Pair<Int, Int> =
-        withContext(Dispatchers.IO) {
-            val installed = LynxAppCatalog.getApps(context, forceRefresh = false).associateBy { it.packageName }
-            var okCount = 0
-            var skipCount = 0
-            payload.packages.forEach { item ->
-                val target = installed[item.pkg]
-                if (target == null || target.isCoreProtected) {
-                    skipCount++
-                } else {
-                    val res = if (item.mode == "suspend") suspendApp(context, item.pkg) else freezeApp(context, item.pkg)
-                    if (res.ok) okCount++ else skipCount++
-                }
+    suspend fun listFreezeBackups(): List<FreezeBackupFileSummary> = withContext(Dispatchers.IO) {
+        LynxStoragePaths.listFiles(LynxStoragePaths.SUB_APPS, prefix = "lynx_freeze_list_", suffix = ".json")
+            .take(20)
+            .map { e ->
+                val raw = LynxStoragePaths.readTextBounded(e.absolutePath)
+                val parsed = raw?.let { parseFreezeListJson(it).getOrNull() }
+                FreezeBackupFileSummary(
+                    name = e.name,
+                    absolutePath = e.absolutePath,
+                    sizeBytes = e.sizeBytes,
+                    lastModifiedMs = e.lastModifiedMs,
+                    appCount = parsed?.count,
+                    androidRelease = parsed?.androidRelease.orEmpty()
+                )
             }
-            okCount to skipCount
+    }
+
+    suspend fun readFreezeBackupFile(summary: FreezeBackupFileSummary): FreezeListPayload? = withContext(Dispatchers.IO) {
+        val raw = LynxStoragePaths.readTextBounded(summary.absolutePath) ?: return@withContext null
+        parseFreezeListJson(raw).getOrNull()
+    }
+
+    suspend fun deleteFreezeBackupFile(fileName: String): Boolean = withContext(Dispatchers.IO) {
+        LynxStoragePaths.deleteFile(LynxStoragePaths.SUB_APPS, fileName)
+    }
+
+    fun shareFreezeBackupFile(context: Context, summary: FreezeBackupFileSummary, en: Boolean) {
+        val ok = LynxStoragePaths.shareStoredFile(
+            context = context,
+            entry = LynxStoragePaths.StoredFileEntry(summary.name, summary.absolutePath, summary.sizeBytes, summary.lastModifiedMs),
+            mimeType = "application/json",
+            chooserTitle = if (en) "Share freeze backup" else "Bagikan cadangan bekukan"
+        )
+        if (!ok) {
+            android.widget.Toast.makeText(
+                context,
+                if (en) "Unable to share backup file." else "Gagal membagikan berkas cadangan.",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
         }
+    }
+
+    suspend fun applySelectedFreezeRestore(
+        context: Context,
+        items: List<FreezeRestoreDiffItem>,
+        onProgress: (done: Int, total: Int, label: String) -> Unit
+    ): Triple<Int, Int, Int> = withContext(Dispatchers.IO) {
+        var okCnt = 0
+        var failCnt = 0
+        var skipCnt = 0
+        val total = items.size
+        items.forEachIndexed { idx, item ->
+            onProgress(idx, total, item.label)
+            if (item.status == FreezeDiffStatus.SKIP_NOT_INSTALLED || item.status == FreezeDiffStatus.SKIP_PROTECTED || isProtected(context, item.pkg)) {
+                skipCnt++
+                return@forEachIndexed
+            }
+            val res = if (item.mode == "suspend") suspendApp(context, item.pkg) else freezeApp(context, item.pkg)
+            if (res.ok) okCnt++ else failCnt++
+        }
+        onProgress(total, total, "")
+        Triple(okCnt, failCnt, skipCnt)
+    }
 
     // ── 6. APK / Split (.apks) Backup ────────────────────────────────────────
+
+    fun getDataFreeBytes(): Long = runCatching {
+        StatFs(Environment.getDataDirectory().path).availableBytes
+    }.getOrDefault(-1L)
+
+    suspend fun listApkBackups(): List<ApkBackupFileSummary> = withContext(Dispatchers.IO) {
+        LynxStoragePaths.listFiles(LynxStoragePaths.SUB_APPS_APK)
+            .filter { it.name.endsWith(".apk", ignoreCase = true) || it.name.endsWith(".apks", ignoreCase = true) }
+            .take(60)
+            .map { e ->
+                ApkBackupFileSummary(
+                    name = e.name,
+                    absolutePath = e.absolutePath,
+                    sizeBytes = e.sizeBytes,
+                    lastModifiedMs = e.lastModifiedMs,
+                    isSplit = e.name.endsWith(".apks", ignoreCase = true)
+                )
+            }
+    }
+
+    suspend fun deleteApkBackupFile(fileName: String): Boolean = withContext(Dispatchers.IO) {
+        LynxStoragePaths.deleteFile(LynxStoragePaths.SUB_APPS_APK, fileName)
+    }
+
+    fun shareApkBackupFile(context: Context, summary: ApkBackupFileSummary, en: Boolean) {
+        val mime = if (summary.isSplit) "application/zip" else "application/vnd.android.package-archive"
+        val ok = LynxStoragePaths.shareStoredFile(
+            context = context,
+            entry = LynxStoragePaths.StoredFileEntry(summary.name, summary.absolutePath, summary.sizeBytes, summary.lastModifiedMs),
+            mimeType = mime,
+            chooserTitle = if (en) "Share APK backup" else "Bagikan cadangan APK"
+        )
+        if (!ok) {
+            android.widget.Toast.makeText(
+                context,
+                if (en) "Unable to share backup file." else "Gagal membagikan berkas cadangan.",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     suspend fun exportApkBundles(
         context: Context,
         apps: List<CoreAppInfo>,
+        duplicateLabels: Set<String> = emptySet(),
+        isCancelled: () -> Boolean = { false },
         onProgress: (ApkExportProgress) -> Unit
     ): ApkExportResult = withContext(Dispatchers.IO) {
         val total = apps.size
         if (total == 0) return@withContext ApkExportResult(0, 0, LynxStoragePaths.displayDir(LynxStoragePaths.SUB_APPS_APK))
         var exported = 0
         var failed = 0
+        var cancelled = false
         var lastDir = LynxStoragePaths.displayDir(LynxStoragePaths.SUB_APPS_APK)
+        val totalAllBytes = apps.sumOf { it.apkSizeBytes.coerceAtLeast(1L) }
+        var cumulativeBytes = 0L
+
+        fun openApkStream(path: String): Pair<java.io.InputStream?, File?> {
+            val f = File(path)
+            if (f.isFile && f.canRead()) return BufferedInputStream(FileInputStream(f), 32 * 1024) to null
+            // Root fallback when /data/app entry is unreadable directly.
+            val stageDir = File(context.cacheDir, "apk_stage").apply { mkdirs() }
+            val stage = File(stageDir, f.name.ifBlank { "pkg.apk" })
+            val ok = Shell.cmd("cp -f ${ShellEscape.quote(path)} ${ShellEscape.quote(stage.absolutePath)} && chmod 600 ${ShellEscape.quote(stage.absolutePath)}").exec().isSuccess
+            return if (ok && stage.isFile) BufferedInputStream(FileInputStream(stage), 32 * 1024) to stage else null to stage
+        }
+
+        fun copyWithProgress(inp: java.io.InputStream, out: OutputStream, appIdx: Int, label: String): Long {
+            val buf = ByteArray(64 * 1024)
+            var copied = 0L
+            var lastEmitMs = 0L
+            while (true) {
+                if (isCancelled()) throw java.util.concurrent.CancellationException("Export cancelled")
+                val n = inp.read(buf)
+                if (n <= 0) break
+                out.write(buf, 0, n)
+                copied += n
+                val now = System.currentTimeMillis()
+                if (now - lastEmitMs >= 120L) {
+                    lastEmitMs = now
+                    val curTotal = (cumulativeBytes + copied).coerceAtMost(totalAllBytes)
+                    onProgress(
+                        ApkExportProgress(
+                            doneCount = appIdx,
+                            totalCount = total,
+                            currentAppLabel = label,
+                            fraction = (curTotal.toFloat() / totalAllBytes.toFloat()).coerceIn(0f, 1f),
+                            currentBytes = curTotal,
+                            totalBytes = totalAllBytes
+                        )
+                    )
+                }
+            }
+            return copied
+        }
+
         apps.forEachIndexed { idx, app ->
+            if (isCancelled()) {
+                cancelled = true
+                return@forEachIndexed
+            }
             onProgress(
                 ApkExportProgress(
                     doneCount = idx,
                     totalCount = total,
                     currentAppLabel = app.label,
-                    fraction = (idx.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                    fraction = (cumulativeBytes.toFloat() / totalAllBytes.toFloat()).coerceIn(0f, 1f),
+                    currentBytes = cumulativeBytes,
+                    totalBytes = totalAllBytes
                 )
             )
-            val safeName = app.label.replace(Regex("[^a-zA-Z0-9._-]"), "_").trim('_').ifEmpty { app.packageName }
-            val safeVer = app.versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifEmpty { "0" }
-            val res = if (app.isSplit && app.splitSourceDirs.isNotEmpty()) {
-                val fileName = "${safeName}_v${safeVer}.apks"
-                LynxStoragePaths.writeStream(context, LynxStoragePaths.SUB_APPS_APK, fileName, "application/zip") { out ->
-                    ZipOutputStream(BufferedOutputStream(out, 32 * 1024)).use { zos ->
-                        val allPaths = buildList {
-                            if (app.sourceDir.isNotBlank()) add(app.sourceDir)
-                            addAll(app.splitSourceDirs)
-                        }
-                        allPaths.forEachIndexed { pIdx, path ->
-                            val f = File(path)
-                            if (f.isFile && f.canRead()) {
-                                val entryName = if (pIdx == 0) "base.apk" else f.name.ifBlank { "split_$pIdx.apk" }
-                                zos.putNextEntry(ZipEntry(entryName))
-                                BufferedInputStream(FileInputStream(f), 32 * 1024).use { it.copyTo(zos) }
-                                zos.closeEntry()
+            val isDup = app.label.trim().lowercase(Locale.ROOT) in duplicateLabels
+            val fileName = buildApkExportFileName(app, isDup)
+            val isSplitBundle = app.isSplit && app.splitSourceDirs.isNotEmpty()
+            var copiedForApp = 0L
+            val res = runCatching {
+                if (isSplitBundle) {
+                    LynxStoragePaths.writeStream(context, LynxStoragePaths.SUB_APPS_APK, fileName, "application/zip") { out ->
+                        ZipOutputStream(BufferedOutputStream(out, 64 * 1024)).use { zos ->
+                            val allPaths = buildList {
+                                if (app.sourceDir.isNotBlank()) add(app.sourceDir)
+                                addAll(app.splitSourceDirs)
+                            }
+                            allPaths.forEachIndexed { pIdx, path ->
+                                val (inp, stage) = openApkStream(path)
+                                try {
+                                    if (inp != null) {
+                                        val entryName = if (pIdx == 0) "base.apk" else File(path).name.ifBlank { "split_$pIdx.apk" }
+                                        zos.putNextEntry(ZipEntry(entryName))
+                                        inp.use { copiedForApp += copyWithProgress(it, zos, idx, app.label) }
+                                        zos.closeEntry()
+                                    } else {
+                                        error("Missing split: $path")
+                                    }
+                                } finally {
+                                    stage?.delete()
+                                }
                             }
                         }
                     }
-                }
-            } else {
-                val f = File(app.sourceDir)
-                val fileName = "${safeName}_v${safeVer}.apk"
-                if (f.isFile && f.canRead()) {
+                } else {
                     LynxStoragePaths.writeStream(context, LynxStoragePaths.SUB_APPS_APK, fileName, "application/vnd.android.package-archive") { out ->
-                        BufferedInputStream(FileInputStream(f), 32 * 1024).use { inp ->
-                            BufferedOutputStream(out, 32 * 1024).use { bos -> inp.copyTo(bos) }
+                        val (inp, stage) = openApkStream(app.sourceDir)
+                        try {
+                            if (inp != null) {
+                                BufferedOutputStream(out, 64 * 1024).use { bos ->
+                                    inp.use { copiedForApp += copyWithProgress(it, bos, idx, app.label) }
+                                }
+                            } else {
+                                error("Unreadable APK: ${app.sourceDir}")
+                            }
+                        } finally {
+                            stage?.delete()
                         }
                     }
-                } else null
+                }
+            }.getOrElse { t ->
+                runCatching { LynxStoragePaths.deleteFile(LynxStoragePaths.SUB_APPS_APK, fileName) }
+                if (t is java.util.concurrent.CancellationException) {
+                    cancelled = true
+                }
+                null
             }
+            if (cancelled) return@forEachIndexed
             if (res?.ok == true) {
                 exported++
                 lastDir = res.displayPath.substringBeforeLast('/') + "/"
-            } else failed++
+                cumulativeBytes += app.apkSizeBytes.coerceAtLeast(copiedForApp)
+            } else {
+                failed++
+                cumulativeBytes += app.apkSizeBytes.coerceAtLeast(1L)
+            }
         }
-        onProgress(ApkExportProgress(total, total, "", 1f))
-        ApkExportResult(exported, failed, lastDir)
+        onProgress(ApkExportProgress(exported + failed, total, "", if (cancelled) (cumulativeBytes.toFloat() / totalAllBytes.toFloat()).coerceIn(0f, 1f) else 1f, cumulativeBytes, totalAllBytes))
+        ApkExportResult(exported, failed, lastDir, cancelled = cancelled)
     }
-
-    internal fun writeDownloadBytes(
-        context: Context,
-        subFolder: String,
-        fileName: String,
-        mimeType: String,
-        writer: (OutputStream) -> Unit
-    ): Boolean = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val resolver = context.contentResolver
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                put(MediaStore.Downloads.MIME_TYPE, mimeType)
-                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$subFolder")
-                put(MediaStore.Downloads.IS_PENDING, 1)
-            }
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@runCatching false
-            try {
-                resolver.openOutputStream(uri)?.use { writer(it) } ?: error("null output stream")
-                val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-                resolver.update(uri, done, null, null)
-                true
-            } catch (t: Throwable) {
-                resolver.delete(uri, null, null)
-                throw t
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), subFolder)
-            if (!dir.exists()) dir.mkdirs()
-            val outFile = File(dir, fileName)
-            FileOutputStream(outFile).use { writer(it) }
-            true
-        }
-    }.getOrDefault(false)
 }

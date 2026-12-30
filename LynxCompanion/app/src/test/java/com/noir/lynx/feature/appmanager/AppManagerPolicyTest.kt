@@ -9,6 +9,9 @@ import com.noir.lynx.feature.appmanager.data.DefaultAppsRepository
 import com.noir.lynx.feature.appmanager.model.AppLinkDomainEntry
 import com.noir.lynx.feature.appmanager.model.AppLinkDomainState
 import com.noir.lynx.feature.appmanager.model.AppLinkPackageEntry
+import com.noir.lynx.feature.appmanager.model.AppOpKey
+import com.noir.lynx.feature.appmanager.model.AppOpMode
+import com.noir.lynx.feature.appmanager.model.AppOpsEntry
 import com.noir.lynx.feature.appmanager.model.BackgroundAppEntry
 import com.noir.lynx.feature.appmanager.model.BootReceiverEntry
 import com.noir.lynx.feature.appmanager.model.BootTriggerGroup
@@ -17,6 +20,7 @@ import com.noir.lynx.feature.appmanager.model.DefaultsDiffStatus
 import com.noir.lynx.feature.appmanager.model.DefaultsRoleBackupItem
 import com.noir.lynx.feature.appmanager.model.DefaultsWebLinkBackupItem
 import com.noir.lynx.feature.appmanager.model.DozeWhitelistKind
+import com.noir.lynx.feature.appmanager.model.FreezeDiffStatus
 import com.noir.lynx.feature.appmanager.model.FreezeListItem
 import com.noir.lynx.feature.appmanager.model.FreezeListPayload
 import com.noir.lynx.feature.appmanager.model.StandbyBucket
@@ -573,5 +577,111 @@ class AppManagerPolicyTest {
 
         val neverChip = AppManagerRepository.filterAndSortBackgroundApps(list, "", "never", "name", includeSystem = false, includeCore = false)
         assertEquals(listOf("com.example.unused"), neverChip.map { it.core.packageName })
+    }
+
+    @Test
+    fun appOps_parsesUidModeDefaultAndHistoryAccurately() {
+        val sample = listOf(
+            "Uid mode: COARSE_LOCATION: foreground",
+            "COARSE_LOCATION: allow; time=+5m ago",
+            "CAMERA: ignore; rejectTime=+12m ago",
+            "SYSTEM_ALERT_WINDOW: default; rejectTime=+2h ago",
+            "RUN_ANY_IN_BACKGROUND: ignore"
+        )
+        val (ops, hist) = AppManagerRepository.parseAppOpsGetOutput(sample)
+        assertEquals(AppOpMode.FOREGROUND, ops[AppOpKey.LOCATION])
+        assertEquals("used: 5m", hist[AppOpKey.LOCATION])
+        assertEquals(AppOpMode.IGNORE, ops[AppOpKey.CAMERA])
+        assertEquals("rejected: 12m", hist[AppOpKey.CAMERA])
+        assertEquals(AppOpMode.DEFAULT, ops[AppOpKey.OVERLAY])
+        assertEquals("rejected: 2h", hist[AppOpKey.OVERLAY])
+        assertEquals(AppOpMode.IGNORE, ops[AppOpKey.BG_RUN])
+    }
+
+    @Test
+    fun appOps_parsesDumpsysSummaryAndFiltersAccurately() {
+        val sample = listOf(
+            "  Uid u0a471:",
+            "      COARSE_LOCATION: mode=foreground",
+            "      CAMERA: mode=ignore",
+            "    Package com.example.wa:",
+            "      SYSTEM_ALERT_WINDOW: mode=allow",
+            "      RUN_ANY_IN_BACKGROUND: mode=ignore",
+            "  Uid 10472:",
+            "    Package com.example.blank:",
+            "      READ_CLIPBOARD: mode=default"
+        )
+        val (uidModes, pkgModes) = AppManagerRepository.parseDumpsysAppOpsSummary(sample)
+        assertEquals(AppOpMode.FOREGROUND, uidModes[10_471]?.get("COARSE_LOCATION"))
+        assertEquals(AppOpMode.IGNORE, uidModes[10_471]?.get("CAMERA"))
+        assertEquals(AppOpMode.ALLOW, pkgModes["com.example.wa"]?.get("SYSTEM_ALERT_WINDOW"))
+        assertEquals(AppOpMode.IGNORE, pkgModes["com.example.wa"]?.get("RUN_ANY_IN_BACKGROUND"))
+        assertEquals(AppOpMode.DEFAULT, pkgModes["com.example.blank"]?.get("READ_CLIPBOARD"))
+
+        val wa = AppOpsEntry(
+            core = testCoreApp("com.example.wa", "WhatsApp"),
+            ops = mapOf(
+                AppOpKey.LOCATION to AppOpMode.FOREGROUND,
+                AppOpKey.CAMERA to AppOpMode.IGNORE,
+                AppOpKey.OVERLAY to AppOpMode.ALLOW,
+                AppOpKey.BG_RUN to AppOpMode.IGNORE,
+                AppOpKey.ALL_FILES to AppOpMode.ALLOW
+            ),
+            history = emptyMap()
+        )
+        val blank = AppOpsEntry(
+            core = testCoreApp("com.example.blank", "Blank"),
+            ops = mapOf(
+                AppOpKey.LOCATION to AppOpMode.DEFAULT,
+                AppOpKey.CAMERA to AppOpMode.DEFAULT,
+                AppOpKey.OVERLAY to AppOpMode.DEFAULT
+            ),
+            history = emptyMap()
+        )
+        val all = listOf(wa, blank)
+        assertEquals(listOf("com.example.wa"), AppManagerRepository.filterAndSortAppOps(all, "", "loc", "name").map { it.core.packageName })
+        assertEquals(listOf("com.example.wa"), AppManagerRepository.filterAndSortAppOps(all, "", "cam", "name").map { it.core.packageName })
+        assertEquals(listOf("com.example.wa"), AppManagerRepository.filterAndSortAppOps(all, "", "ovl", "name").map { it.core.packageName })
+        assertEquals(listOf("com.example.wa"), AppManagerRepository.filterAndSortAppOps(all, "", "spc", "name").map { it.core.packageName })
+        assertEquals(listOf("com.example.wa"), AppManagerRepository.filterAndSortAppOps(all, "", "bg", "name").map { it.core.packageName })
+        assertEquals(listOf("com.example.wa"), AppManagerRepository.filterAndSortAppOps(all, "", "lim", "name").map { it.core.packageName })
+    }
+
+    @Test
+    fun freezeBackup_buildsDiffAndSkipsProtectedAndMissing() {
+        val payload = FreezeListPayload(
+            count = 4,
+            packages = listOf(
+                FreezeListItem("com.example.active", "disable-user"),
+                FreezeListItem("com.example.frozen", "disable-user"),
+                FreezeListItem("com.example.missing", "disable-user"),
+                FreezeListItem("com.android.gms", "disable-user")
+            )
+        )
+        val catalog = listOf(
+            testCoreApp("com.example.active", "Active").copy(isEnabled = true),
+            testCoreApp("com.example.frozen", "Frozen").copy(isEnabled = false),
+            testCoreApp("com.android.gms", "GMS", isSystem = true).copy(isCoreProtected = true)
+        )
+        val diff = AppManagerRepository.buildFreezeRestoreDiff(payload, catalog, setOf("com.android.gms"))
+        assertEquals(FreezeDiffStatus.CHANGED, diff.first { it.pkg == "com.example.active" }.status)
+        assertEquals(FreezeDiffStatus.SAME, diff.first { it.pkg == "com.example.frozen" }.status)
+        assertEquals(FreezeDiffStatus.SKIP_NOT_INSTALLED, diff.first { it.pkg == "com.example.missing" }.status)
+        assertEquals(FreezeDiffStatus.SKIP_PROTECTED, diff.first { it.pkg == "com.android.gms" }.status)
+    }
+
+    @Test
+    fun apkExportFileName_disambiguatesDuplicateLabels() {
+        val single = testCoreApp("com.google.android.apps.authenticator2", "Authenticator").copy(versionName = "7.0")
+        val dupSplit = testCoreApp("com.azure.authenticator", "Authenticator").copy(
+            versionName = "6.24",
+            isSplit = true,
+            splitSourceDirs = listOf("/data/app/split_config.arm64_v8a.apk")
+        )
+        assertEquals("Authenticator_v7.0.apk", AppManagerRepository.buildApkExportFileName(single, isDuplicateLabel = false))
+        assertEquals(
+            "Authenticator_com.azure.authenticator_v6.24.apks",
+            AppManagerRepository.buildApkExportFileName(dupSplit, isDuplicateLabel = true)
+        )
     }
 }
