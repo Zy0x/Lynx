@@ -18,11 +18,10 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.core.locale.localizedUiText
+import com.noir.lynx.designsystem.controls.LynxCompactSearchBar
 import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -63,9 +62,10 @@ private fun RememberedAppIcon(packageName: String, modifier: Modifier = Modifier
         }
     }
 
-    if (bitmap != null) {
+    val cachedBitmap = bitmap
+    if (cachedBitmap != null) {
         Image(
-            bitmap = bitmap!!,
+            bitmap = cachedBitmap,
             contentDescription = null,
             modifier = modifier.clip(RoundedCornerShape(10.dp))
         )
@@ -105,36 +105,13 @@ internal fun LazyListScope.appsInspectorTabItems(
 
     if (globalQuery.isBlank()) {
         item(key = "apps_search_bar") {
-            OutlinedTextField(
+            LynxCompactSearchBar(
                 value = appSearchQuery,
                 onValueChange = onAppSearchChange,
-                placeholder = {
-                    Text(
-                        "Cari nama atau paket aplikasi...",
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                trailingIcon = if (appSearchQuery.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { onAppSearchChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = localizedUiText("Hapus"), modifier = Modifier.size(18.dp))
-                        }
-                    }
-                } else null,
-                singleLine = true,
-                shape = CircleShape,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                placeholder = localizedUiText("Cari nama atau paket aplikasi..."),
+                clearContentDescription = localizedUiText("Bersihkan"),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
         }
 

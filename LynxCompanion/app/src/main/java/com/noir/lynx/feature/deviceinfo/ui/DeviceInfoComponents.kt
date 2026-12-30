@@ -19,8 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -44,7 +42,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noir.lynx.designsystem.controls.LynxCompactSearchBar
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
+import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.feature.deviceinfo.model.DetailSheetItem
 import com.noir.lynx.feature.deviceinfo.model.DetailSheetPayload
 import java.util.Locale
@@ -236,7 +236,7 @@ fun M3AtomicSpecRow(
     val sensExtra = if (isSensitiveValue) 4 else 0
     val monoFactor = if (mono || isMasked) 1.2f else 1.0f
     val valCost = displayVal.length * monoFactor + badgeExtra + sensExtra
-    val stacked = forceStacked || displayVal.contains('\n') || valCost > 28f || (label.length + valCost) > 38f
+    val stacked = forceStacked || displayVal.contains('\n') || valCost > 32f || (label.length + valCost) > 46f
 
     val shape = m3RowShape(position)
     val interactionSource = remember { MutableInteractionSource() }
@@ -603,6 +603,7 @@ fun M3DetailBottomSheet(
         else payload.items.filter { matchesQueryTokens(query, it.label, it.value, it.tag) }
     }
     val semantic = LocalLynxSemanticColors.current
+    val isDark = LocalLynxThemeDark.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -613,6 +614,8 @@ fun M3DetailBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.85f)
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 16.dp)
         ) {
             Row(
@@ -656,27 +659,12 @@ fun M3DetailBottomSheet(
 
             if (payload.searchable && payload.items.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
+                LynxCompactSearchBar(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Cari di dalam daftar...", fontSize = 13.sp) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = if (query.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus"), modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    } else null,
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = com.noir.lynx.core.locale.localizedUiText("Cari di dalam daftar..."),
+                    clearContentDescription = com.noir.lynx.core.locale.localizedUiText("Bersihkan"),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 )
             }
 
@@ -713,8 +701,8 @@ fun M3DetailBottomSheet(
                         val rowInteraction = remember { MutableInteractionSource() }
                         val tagColor = when (item.tag.uppercase(Locale.ROOT)) {
                             "PANAS", "DANGER", "KRITIS", "TIDAK DIIZINKAN" -> MaterialTheme.colorScheme.error
-                            "WASPADA", "WARN", "SEDANG" -> semantic.warn
-                            "AMAN", "NORMAL", "DIIZINKAN", "OK" -> semantic.safe
+                            "WASPADA", "WARN", "SEDANG" -> if (isDark) semantic.warn else semantic.onWarnContainer
+                            "AMAN", "NORMAL", "DIIZINKAN", "OK" -> if (isDark) semantic.safe else semantic.onSafeContainer
                             else -> MaterialTheme.colorScheme.primary
                         }
                         Box(

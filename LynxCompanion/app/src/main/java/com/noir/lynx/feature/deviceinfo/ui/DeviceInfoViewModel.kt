@@ -112,7 +112,7 @@ class DeviceInfoViewModel : ViewModel() {
         }
         if (prefetchJob?.isActive != true) {
             prefetchJob = viewModelScope.launch(Dispatchers.IO) {
-                delay(180L)
+                delay(900L)
                 val rootOrder = listOf(
                     DeviceInfoTab.SYSTEM,
                     DeviceInfoTab.SOC_GPU,

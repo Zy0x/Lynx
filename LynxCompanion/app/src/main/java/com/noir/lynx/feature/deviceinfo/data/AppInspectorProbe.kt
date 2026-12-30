@@ -9,7 +9,6 @@ import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.feature.deviceinfo.model.AppDetailPayload
 import com.noir.lynx.feature.deviceinfo.model.AppEntrySummary
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.security.MessageDigest
@@ -27,10 +26,10 @@ import java.util.zip.ZipFile
  */
 object AppInspectorProbe {
 
-    fun loadAllApps(context: Context): List<AppEntrySummary> {
+    suspend fun loadAllApps(context: Context): List<AppEntrySummary> {
         val pm = context.packageManager
         val coreApps = try {
-            runBlocking { LynxAppCatalog.getApps(context) }
+            LynxAppCatalog.getApps(context)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

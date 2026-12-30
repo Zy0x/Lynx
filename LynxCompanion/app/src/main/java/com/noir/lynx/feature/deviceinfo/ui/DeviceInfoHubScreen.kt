@@ -2,6 +2,12 @@ package com.noir.lynx.feature.deviceinfo.ui
 
 import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -29,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -41,12 +48,17 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.noir.lynx.designsystem.theme.LocalLynxSnackbar
+import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.designsystem.controls.LocalLynxPagerSwipeGuard
+import com.noir.lynx.designsystem.controls.LynxCompactSearchBar
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
+import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
 import com.noir.lynx.designsystem.controls.rememberLynxPagerSwipeGuard
+import com.noir.lynx.designsystem.theme.LocalLynxSnackbar
 import com.noir.lynx.designsystem.theme.rememberFluidFlingBehavior
 import com.noir.lynx.feature.deviceinfo.data.DeviceExportOptions
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
@@ -129,12 +141,14 @@ fun DeviceInfoHubScreen(
             }
     }
 
-    // Live auto-refresh (<1ms, zero root shell) while user is actively viewing Tab Baterai & Termal
-    LaunchedEffect(pagerState.settledPage) {
+    // Live auto-refresh (<1ms, zero root shell) strictly while foregrounded on Tab Baterai & Termal
+    LaunchedEffect(pagerState.settledPage, lifecycleOwner) {
         if (tabs[pagerState.settledPage] == DeviceInfoTab.BATTERY) {
-            while (true) {
-                delay(2000L)
-                deviceInfoViewModel.refreshBatteryLive(context)
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(2000L)
+                    deviceInfoViewModel.refreshBatteryLive(context)
+                }
             }
         }
     }
@@ -192,6 +206,7 @@ fun DeviceInfoHubScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
             .statusBarsPadding()
+            .imePadding()
     ) {
         // ── Calm Single-Line M3 TopAppBar (56.dp, localized Indonesian title) ──
         Row(
@@ -250,10 +265,21 @@ fun DeviceInfoHubScreen(
                     modifier = Modifier.size(48.dp)
                 ) {
                     if (activeTabRefreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
+                        val spin = rememberInfiniteTransition(label = "di_refresh_spin")
+                        val angle by spin.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 360f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 850, easing = LinearEasing),
+                                repeatMode = RepeatMode.Restart
+                            ),
+                            label = "di_refresh_angle"
+                        )
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = localizedUiText("Segarkan"),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.graphicsLayer { rotationZ = angle }
                         )
                     } else {
                         Icon(
@@ -310,41 +336,13 @@ fun DeviceInfoHubScreen(
 
         // ── Expandable M3 Search Pill ──
         AnimatedVisibility(visible = state.isSearchOpen || state.searchQuery.isNotBlank()) {
-            OutlinedTextField(
+            LynxCompactSearchBar(
                 value = state.searchQuery,
                 onValueChange = { deviceInfoViewModel.setSearchQuery(it, context) },
-                placeholder = { Text("Cari: baterai, layar, RAM, kamera, Wi-Fi, IMEI...", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                trailingIcon = if (state.isSearchOpen || state.searchQuery.isNotEmpty()) {
-                    {
-                        IconButton(
-                            onClick = {
-                                if (state.searchQuery.isNotEmpty()) {
-                                    deviceInfoViewModel.setSearchQuery("", context)
-                                } else {
-                                    deviceInfoViewModel.toggleSearch()
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = localizedUiText(if (state.searchQuery.isNotEmpty()) "Hapus" else "Tutup pencarian"),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                } else null,
-                singleLine = true,
-                shape = CircleShape,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                placeholder = localizedUiText("Cari: baterai, layar, RAM, kamera, Wi-Fi..."),
+                clearContentDescription = localizedUiText("Bersihkan"),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
         }
 
@@ -512,9 +510,7 @@ fun DeviceInfoHubScreen(
                     }
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        if (isPageRefreshing) {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        }
+                        LynxIndeterminateStrip(visible = isPageRefreshing)
                         LynxPullToRefreshBox(
                             isRefreshing = isPageRefreshing,
                             onRefresh = {
@@ -651,36 +647,23 @@ fun DeviceInfoHubScreen(
 
     // ── Confirm Sensitive Export Dialog ──
     if (showSensitiveConfirm) {
-        AlertDialog(
-            onDismissRequest = { showSensitiveConfirm = false },
-            title = { Text("Sertakan Data Sensitif?") },
-            text = {
-                Text("Mode ini menyertakan IMEI, IMSI, ICCID, Serial, MAC, IP Publik, detail Key Attestation, dan daftar modul root aktif. Hanya gunakan untuk cadangan pribadi — jangan dibagikan ke publik.")
+        LynxConfirmDialog(
+            title = "Sertakan Data Sensitif?",
+            message = "Mode ini menyertakan IMEI, IMSI, ICCID, Serial, MAC, IP Publik, detail Key Attestation, dan daftar modul root aktif. Hanya gunakan untuk cadangan pribadi — jangan dibagikan ke publik.",
+            confirmLabel = "Ya, Sertakan",
+            dismissLabel = "Batal",
+            isDestructive = true,
+            onConfirm = {
+                exportIncludeSensitive = true
+                showSensitiveConfirm = false
             },
-            confirmButton = {
-                Button(onClick = {
-                    exportIncludeSensitive = true
-                    showSensitiveConfirm = false
-                }) {
-                    Text("Ya, Sertakan")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSensitiveConfirm = false }) {
-                    Text("Batal")
-                }
-            }
+            onDismiss = { showSensitiveConfirm = false }
         )
     }
 
     // ── Export Snapshot ModalBottomSheet (Guaranteed Full-Load Gate + Off-Thread Prep) ──
     if (showExportSheet) {
-        val isEnglishExport = remember(context) {
-            val selected = com.noir.lynx.core.locale.AppLocale.selected(context)
-            selected == com.noir.lynx.core.locale.AppLocale.ENGLISH ||
-                (selected == com.noir.lynx.core.locale.AppLocale.SYSTEM &&
-                    context.resources.configuration.locales[0]?.language == "en")
-        }
+        val isEnglishExport = remember(context) { AppLocale.isEnglish(context) }
         val exportOptions = remember(exportAsJson, exportIncludeSensitive, exportIncludeApps, exportIncludeKernelDump, isEnglishExport) {
             DeviceExportOptions(
                 asJson = exportAsJson,
@@ -720,6 +703,8 @@ fun DeviceInfoHubScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 18.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)

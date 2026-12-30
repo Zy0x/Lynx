@@ -980,8 +980,8 @@ internal fun LazyListScope.identityTabItems(
             val heroChips = buildList {
                 if (sys.androidVersion.isNotBlank()) add(sys.androidVersion)
                 if (mem.totalRamReadable.isNotBlank()) add("${mem.totalRamReadable} RAM")
-                if (mem.storageTotalReadable.isNotBlank()) add(mem.storageTotalReadable)
-                if (bat.levelPercent > 0) add("${bat.levelPercent}%")
+                if (mem.storageTotalReadable.isNotBlank()) add("${mem.storageTotalReadable} Ruang")
+                if (bat.levelPercent > 0) add("Baterai ${bat.levelPercent}%")
             }
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -1073,7 +1073,7 @@ internal fun LazyListScope.identityTabItems(
                         onClick = { onSelectTab(DeviceInfoTab.BATTERY) }
                     )
                     HealthSummaryTile(
-                        title = "Health Baterai",
+                        title = "Kesehatan baterai",
                         value = if (healthVal.isNotBlank()) healthVal else "Memindai...",
                         isLoading = healthVal.isBlank(),
                         badge = batHealthBadge,
@@ -1087,7 +1087,7 @@ internal fun LazyListScope.identityTabItems(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     HealthSummaryTile(
-                        title = "Flash Pre-EOL",
+                        title = "Umur memori",
                         value = if (eolVal.isNotBlank()) eolVal else "Memindai...",
                         isLoading = eolVal.isBlank(),
                         badge = eolBadge,
@@ -1456,7 +1456,7 @@ internal fun LazyListScope.systemTabItems(
         item(key = "sys_pi_hdr") {
             M3SectionHeader(
                 title = "Key Attestation & Integritas",
-                badge = "On-demand",
+                badge = "Sesuai permintaan",
                 hint = "Memeriksa apakah sertifikat keamanan perangkat asli dan belum dicabut (hanya dijalankan saat diminta)."
             )
         }
@@ -1634,7 +1634,7 @@ internal fun LazyListScope.systemTabItems(
     val securityEntries = buildList {
         add(
             SpecEntry(
-                label = "SELinux Mode",
+                label = "Mode SELinux",
                 value = sys.selinuxMode,
                 badgeText = seBadge?.first,
                 badgeTone = seBadge?.second ?: StatusTone.NEUTRAL,
@@ -1643,7 +1643,7 @@ internal fun LazyListScope.systemTabItems(
         )
         add(
             SpecEntry(
-                label = "Verified Boot State",
+                label = "Status Verified Boot",
                 value = formatVerifiedBootState(sys.verifiedBootState),
                 badgeText = vbBadge?.first,
                 badgeTone = vbBadge?.second ?: StatusTone.NEUTRAL,
@@ -1652,14 +1652,14 @@ internal fun LazyListScope.systemTabItems(
         )
         add(
             SpecEntry(
-                label = "Audit Risiko Debugging",
+                label = "Audit mode debugging",
                 value = sys.debuggingRiskSummary,
                 badgeText = dbgBadge?.first,
                 badgeTone = dbgBadge?.second ?: StatusTone.NEUTRAL,
                 hint = "Matikan saat tidak dipakai untuk keamanan perbankan."
             )
         )
-        add(SpecEntry("DM-Verity Mode", sys.dmVerityMode))
+        add(SpecEntry("Mode dm-verity", sys.dmVerityMode))
         add(SpecEntry("AVB VBMeta Digest", sys.vbmetaDigest, mono = true))
         add(SpecEntry("Enkripsi Penyimpanan", sys.encryptionState))
         add(SpecEntry("Lingkungan Root", sys.rootEnvironment.ifBlank { id.rootEnvironment }))
@@ -1742,7 +1742,7 @@ internal fun LazyListScope.systemTabItems(
         ),
         DrillItemSpec(
             key = "sys_exp_modprops",
-            title = "Module system.prop Overrides",
+            title = "Override properti modul root",
             subtitle = if (sys.modulePropOverrides.isNotEmpty()) "Properti yang diubah oleh modul root aktif (nilai pribadi disensor)" else "Tidak ada override system.prop terdeteksi",
             trailingText = if (sys.modulePropOverrides.isNotEmpty()) "${sys.modulePropOverrides.size} prop" else "0",
             enabled = sys.modulePropOverrides.isNotEmpty(),
@@ -1755,13 +1755,13 @@ internal fun LazyListScope.systemTabItems(
                         tag = if (state.privacyShield) "Modul Root" else item.tag
                     )
                 }
-                onOpenSheet(DetailSheetPayload("Module system.prop Overrides", "/data/adb/modules/*/system.prop", true, masked))
+                onOpenSheet(DetailSheetPayload("Override properti modul root", "/data/adb/modules/*/system.prop", true, masked))
             }
         ),
         DrillItemSpec(
             key = "sys_exp_props",
-            title = "System Properties (getprop)",
-            subtitle = if (sys.systemProperties.isNotEmpty()) "Seluruh properti ro.*, persist.*, vendor.* (nilai pribadi disensor)" else "Tidak ada properti terbaca",
+            title = "Properti sistem (getprop)",
+            subtitle = if (sys.systemProperties.isNotEmpty()) "Seluruh properti sistem yang terbaca (nilai pribadi disensor)" else "Tidak ada properti terbaca",
             trailingText = if (sys.systemProperties.isNotEmpty()) "${sys.systemProperties.size} prop" else "0",
             enabled = sys.systemProperties.isNotEmpty(),
             searchKeywords = "getprop properti ro persist vendor",
@@ -1769,7 +1769,7 @@ internal fun LazyListScope.systemTabItems(
                 val masked = sys.systemProperties.map { item ->
                     item.copy(value = sanitizePropValue(item.label, item.value))
                 }
-                onOpenSheet(DetailSheetPayload("System Properties (getprop)", "Seluruh properti sistem terbaca (serial/IMEI/IMSI/ICCID disensor)", true, masked))
+                onOpenSheet(DetailSheetPayload("Properti sistem (getprop)", "Seluruh properti sistem terbaca (serial/IMEI/IMSI/ICCID disensor)", true, masked))
             }
         ),
         DrillItemSpec(
@@ -2396,7 +2396,7 @@ internal fun LazyListScope.partitionsTabItems(
         val parts = pm.partitions.filter { pt -> matchesQueryTokens(q, pt.name, pt.blockDevice, pt.byNamePath, "partisi block") }
         if (parts.isNotEmpty()) {
             emitted = true
-            item(key = "part_hdr") { M3SectionHeader("Partisi Blok (/proc/partitions & by-name)") }
+            item(key = "part_hdr") { M3SectionHeader("Partisi blok internal") }
             items(parts.size, key = { i -> "part_row_$i" }) { i ->
                 val pt = parts[i]
                 val subtitle = buildString {
@@ -2578,12 +2578,12 @@ internal fun LazyListScope.batteryTabItems(
             itemsList = listOf(
                 DrillItemSpec(
                     key = "bat_wake_btn",
-                    title = "Top Kernel Wakelocks",
+                    title = "Wakelock kernel teratas",
                     subtitle = if (b.topWakelocks.isNotEmpty()) "Aktivitas kernel yang menahan perangkat tetap terjaga" else "Tidak ada wakelock terbaca (butuh akses root/debugfs)",
                     trailingText = if (b.topWakelocks.isNotEmpty()) "${b.topWakelocks.size} top" else "0",
                     enabled = b.topWakelocks.isNotEmpty(),
                     searchKeywords = "wakelock standby baterai boros",
-                    onClick = { onOpenSheet(DetailSheetPayload("Top Kernel Wakelocks", "/sys/kernel/debug/wakeup_sources", true, b.topWakelocks)) }
+                    onClick = { onOpenSheet(DetailSheetPayload("Wakelock kernel teratas", "/sys/kernel/debug/wakeup_sources", true, b.topWakelocks)) }
                 )
             ),
             query = state.searchQuery
@@ -2620,12 +2620,12 @@ internal fun LazyListScope.batteryTabItems(
         add(
             DrillItemSpec(
                 key = "bat_regulators",
-                title = "Voltage Regulator Rails",
-                subtitle = if (sg.regulators.isNotEmpty()) "Status & tegangan rail /sys/class/regulator/*" else "Tidak diekspos kernel / butuh akses root",
+                title = "Regulator tegangan",
+                subtitle = if (sg.regulators.isNotEmpty()) "Status & tegangan jalur daya kernel" else "Tidak diekspos kernel / butuh akses root",
                 trailingText = "${sg.regulators.size} rail",
                 enabled = sg.regulators.isNotEmpty(),
                 searchKeywords = "voltage regulator rail pmic voltase",
-                onClick = { onOpenSheet(DetailSheetPayload("Voltage Regulators", "/sys/class/regulator/regulator.*", true, sg.regulators)) }
+                onClick = { onOpenSheet(DetailSheetPayload("Regulator tegangan", "/sys/class/regulator/regulator.*", true, sg.regulators)) }
             )
         )
         b.powerSupplyNodes.forEachIndexed { i, node ->

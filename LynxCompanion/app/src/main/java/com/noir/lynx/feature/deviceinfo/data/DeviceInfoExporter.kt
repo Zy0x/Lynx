@@ -236,7 +236,7 @@ object DeviceInfoExporter {
                     val ig = s.playIntegrity
                     put("keyAttestation", JSONObject().apply {
                         put("securityLevel", ig.securityLevel)
-                        put("keybox", "${ig.keyboxState}: ${ig.keyboxLabel}")
+                        put("keybox", if (opt.includeSensitive) "${ig.keyboxState}: ${ig.keyboxLabel}" else "${ig.keyboxState}: $redacted")
                         put("crlStatus", ig.crlStatus)
                         if (ig.crlRevokedSerial.isNotBlank()) put("crlRevokedSerial", sens(ig.crlRevokedSerial))
                         put("rootOfTrust", "${ig.rootOfTrustState}: ${ig.rootOfTrustLabel}")
@@ -811,7 +811,7 @@ object DeviceInfoExporter {
             if (s.playIntegrity.isChecked) {
                 val ig = s.playIntegrity
                 kv(t("Tingkat Keamanan", "Security Level"), ig.securityLevel)
-                kv("Keybox / CRL", "${ig.keyboxState} (${ig.keyboxLabel}) · ${ig.crlStatus}")
+                kv("Keybox / CRL", "${ig.keyboxState} (${if (opt.includeSensitive) ig.keyboxLabel else redacted}) · ${ig.crlStatus}")
                 if (ig.crlRevokedSerial.isNotBlank()) kv(t("Serial CRL Dicabut", "Revoked CRL Serial"), sens(ig.crlRevokedSerial), mono = true)
                 kv(t("Akar Kepercayaan", "Root of Trust"), "${ig.rootOfTrustState} (${ig.rootOfTrustLabel}) · locked=${ig.deviceLocked ?: "—"} · ${ig.verifiedBootState}")
                 kv(t("Lingkungan", "Environment"), "${ig.environmentState} (${ig.environmentLabel})")

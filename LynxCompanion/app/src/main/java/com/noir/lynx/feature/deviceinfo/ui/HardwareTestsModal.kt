@@ -519,14 +519,15 @@ fun HapticAudioTestSheet(onDismiss: () -> Unit) {
                     )
                 }
             }
-            if (!audioError.isNullOrBlank()) {
+            val currentAudioError = audioError
+            if (!currentAudioError.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = audioError!!,
+                        text = currentAudioError,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -1884,8 +1885,9 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
                         },
                         trackColor = MaterialTheme.colorScheme.surfaceContainerLowest
                     )
-                    if (!micError.isNullOrBlank()) {
-                        Text(micError!!, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.error)
+                    val currentMicError = micError
+                    if (!currentMicError.isNullOrBlank()) {
+                        Text(currentMicError, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -1904,8 +1906,9 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
                     )
                 }
             }
-            if (!earpieceError.isNullOrBlank()) {
-                Text(earpieceError!!, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.error)
+            val currentEarpieceError = earpieceError
+            if (!currentEarpieceError.isNullOrBlank()) {
+                Text(currentEarpieceError, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.error)
             }
 
             FilledTonalButton(

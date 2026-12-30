@@ -9,7 +9,6 @@ import android.system.OsConstants
 import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.core.cache.SystemProbeCache
 import com.noir.lynx.feature.deviceinfo.model.*
-import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -299,7 +298,7 @@ object SocAndMemoryProbe {
         )
     }
 
-    fun loadSystem(context: Context): SystemDetailInfo {
+    suspend fun loadSystem(context: Context): SystemDetailInfo {
         val pm = context.packageManager
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm 'UTC'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
@@ -382,7 +381,7 @@ object SocAndMemoryProbe {
         // Fast package count only (full APK inspection lives in AppInspectorProbe / Apps tab)
         val appsSummary = try {
             val pkgs = LynxAppCatalog.getCached().takeIf { it.isNotEmpty() }
-                ?: runBlocking { LynxAppCatalog.getApps(context) }
+                ?: LynxAppCatalog.getApps(context)
             val userCount = pkgs.count { !it.isSystem }
             val sysCount = pkgs.size - userCount
             "${pkgs.size} aplikasi ($userCount User · $sysCount System)"

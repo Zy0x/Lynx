@@ -547,10 +547,10 @@ object DeepForensicsProbe {
             val eq = l.indexOf('=')
             if (eq > 0) l.substring(0, eq) to l.substring(eq + 1).trim() else "" to ""
         }
-        val hasOpenClIcd = !oclKv["ICD"].isNullOrBlank()
+        val openClIcd = oclKv["ICD"]?.takeIf { it.isNotBlank() }
         val hasOpenClLib = !oclKv["LIB"].isNullOrBlank()
         val openClLabel = when {
-            hasOpenClIcd -> "ICD Tersedia (${oclKv["ICD"]!!.substringAfterLast('/')})"
+            openClIcd != null -> "ICD Tersedia (${openClIcd.substringAfterLast('/')})"
             hasOpenClLib -> "libOpenCL.so ada (tanpa .icd)"
             else -> "Tidak ada"
         }

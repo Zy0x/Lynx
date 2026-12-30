@@ -1,3 +1,12 @@
+# Lynx [Device Info Audit Fixes: Safety, Search, Insets & Copy] 7.0.0-RC648 / Companion v3.4.272
+Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.272` (`versionCode: 20261718`)
+
+### Perbaikan Menyeluruh Halaman Info Perangkat
+- **Keandalan & Keamanan**: Mengubah `AppInspectorProbe.loadAllApps` dan `SocAndMemoryProbe.loadSystem` menjadi `suspend` (menghapus `runBlocking`), menghapus penggunaan `!!` berisiko pada `DeepForensicsProbe`, `AppInspectorTab`, dan `HardwareTestsModal`, menambahkan `repeatOnLifecycle(STARTED)` pada polling live baterai, menunda prefetch latar tab root agar pembukaan singkat lebih ringan, serta menyensor `keyboxLabel` saat ekspor mode aman.
+- **Unifikasi Pencarian, Inset & Dialog**: Mengganti 3 kotak pencarian duplikat (`DeviceInfoHubScreen`, `AppInspectorTab`, `M3DetailBottomSheet`) dengan `LynxCompactSearchBar`, menambahkan `imePadding()` dan `navigationBarsPadding()` pada layar utama/detail/ekspor, mengganti `AlertDialog` konfirmasi data sensitif dengan `LynxConfirmDialog`, mengganti `LinearProgressIndicator` mentah dengan `LynxIndeterminateStrip`, serta menambahkan animasi putar pada ikon `Segarkan`.
+- **Kontras, Label & Kejelasan**: Memperbaiki kontras tag mode terang di `M3DetailBottomSheet`, memberi konteks jelas pada chip ringkasan atas (`Ruang`, `Baterai`), melonggarkan ambang penumpukan baris pada `M3AtomicSpecRow`, serta merapikan campuran istilah ID/EN dan jalur kernel mentah pada tab `Ringkasan`, `Sistem`, `Penyimpanan`, dan `Baterai`.
+
 # Lynx [Header Spacing, Unified Search Bar & Inset Polish] 7.0.0-RC648 / Companion v3.4.271
 Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.271` (`versionCode: 20261717`)
