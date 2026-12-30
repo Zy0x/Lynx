@@ -272,38 +272,6 @@ fun TuningBentoCard(
     )
 }
 
-@Composable
-fun ToolCategoryCard(
-    category: ToolsCategory,
-    badgeText: String,
-    detailText1: String,
-    detailText2: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val activePrimary = MaterialTheme.colorScheme.primary
-    val activeSecondary = MaterialTheme.colorScheme.secondary
-    val activeTertiary = MaterialTheme.colorScheme.tertiary
-    val roleAccent = when (category) {
-        ToolsCategory.BATTERY_LAB, ToolsCategory.FLASHER, ToolsCategory.HOSTS_MANAGER -> activePrimary
-        ToolsCategory.LOG_CENTER, ToolsCategory.MAINTENANCE, ToolsCategory.APP_MANAGER, ToolsCategory.SYSTEM_PROPS, ToolsCategory.ROOT_MODULES -> activeSecondary
-        ToolsCategory.BENCHMARK, ToolsCategory.MEDIA_CODEC -> activeTertiary
-    }
-    HubCategoryCard(
-        id = category.id,
-        logTag = "ToolCategoryCard",
-        title = category.title,
-        subtitle = category.subtitle,
-        icon = category.icon,
-        roleAccent = roleAccent,
-        badgeText = badgeText,
-        detailText1 = detailText1,
-        detailText2 = detailText2,
-        onClick = onClick,
-        modifier = modifier
-    )
-}
-
 // ============================================================
 //  CORE PARKING & CPU IDLE (C-STATES) CARD
 // ============================================================

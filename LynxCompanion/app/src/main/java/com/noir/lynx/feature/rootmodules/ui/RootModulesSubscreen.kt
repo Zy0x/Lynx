@@ -3,6 +3,8 @@ package com.noir.lynx.feature.rootmodules.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -395,15 +397,19 @@ fun RootModulesSubscreen(
 
                     Spacer(Modifier.height(8.dp))
 
-                    val chips = listOf(
-                        "all" to t("Semua", "All"),
-                        "on" to t("Aktif", "Active"),
-                        "off" to t("Nonaktif", "Disabled"),
-                        "conflict" to t("Bentrok (${conflicts.size})", "Conflicts (${conflicts.size})"),
-                        "webui" to "WebUI",
-                        "action" to t("Aksi", "Action"),
-                        "update" to t("Pembaruan ($updateCount)", "Updates ($updateCount)")
-                    )
+                    val chips = buildList {
+                        add("all" to t("Semua", "All"))
+                        add("on" to t("Aktif", "Active"))
+                        add("off" to t("Nonaktif", "Disabled"))
+                        if (conflicts.isNotEmpty() || activeChip == "conflict") {
+                            add("conflict" to t("Bentrok (${conflicts.size})", "Conflicts (${conflicts.size})"))
+                        }
+                        add("webui" to "WebUI")
+                        add("action" to t("Aksi", "Action"))
+                        if (updateCount > 0 || activeChip == "update") {
+                            add("update" to t("Pembaruan ($updateCount)", "Updates ($updateCount)"))
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -472,7 +478,7 @@ fun RootModulesSubscreen(
                                     ModCapTile(t("Aktif", "Active"), "$activeCount/${modules.size}", sem.safe, Modifier.weight(1f))
                                     ModCapTile("Zygisk", if (host.hasZygisk) host.zygiskLabel else t("Mati", "Off"), cs.onSurface, Modifier.weight(1f))
                                     ModCapTile("SELinux", host.selinuxMode, cs.onSurface, Modifier.weight(1f))
-                                    ModCapTile(t("Bentrok", "Conflict"), "${conflicts.size}", if (conflicts.isNotEmpty()) sem.warn else cs.onSurface, Modifier.weight(1f))
+                                    ModCapTile("Skip mount", "${modules.count { it.isSkipMount }}", cs.onSurface, Modifier.weight(1f))
                                 }
                             }
                         }
@@ -708,6 +714,7 @@ fun RootModulesSubscreen(
                                                 else -> ModPill(t("Nonaktif", "Disabled"), cs.onSurfaceVariant)
                                             }
                                             if (mod.isSkipMount) ModPill("skip_mount", cs.onSurfaceVariant)
+                                            if (mod.isPendingUpdate) ModPill(t("Update · restart", "Update · reboot"), cs.tertiary)
                                             if (hasConflict) ModPill(t("Bentrok", "Conflict"), sem.warn)
                                             if (mod.isSelf) ModPill(t("Modul ini", "This module"), cs.primary)
                                             if (upd?.hasUpdate == true) ModPill(upd.remoteVersion, cs.tertiary)
@@ -900,7 +907,49 @@ fun RootModulesSubscreen(
                         SettingsInsetDivider(startPadding = 14.dp)
                         ModKvRow(t("Ukuran", "Size"), String.format(Locale.US, "%.1f MB", activeMod.sizeMb))
                         SettingsInsetDivider(startPadding = 14.dp)
-                        ModKvRow(t("Status", "Status"), if (activeMod.isPendingRemove) t("Hapus saat restart", "Remove on reboot") else if (activeMod.isEnabled) t("Aktif", "Active") else t("Nonaktif", "Disabled"))
+                        ModKvRow(t("Status", "Status"), if (activeMod.isPendingRemove) t("Hapus saat restart", "Remove on reboot") else if (activeMod.isPendingUpdate) t("Update · perlu restart", "Update · reboot needed") else if (activeMod.isEnabled) t("Aktif", "Active") else t("Nonaktif", "Disabled"))
+                    }
+                }
+                val activeUpd = updates[activeMod.id]
+                if (activeUpd?.hasUpdate == true) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = cs.primaryContainer.copy(alpha = 0.65f),
+                        border = BorderStroke(0.7.dp, cs.primary.copy(alpha = 0.35f))
+                    ) {
+                        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = t(
+                                    "Pembaruan tersedia: ${activeUpd.remoteVersion}",
+                                    "Update available: ${activeUpd.remoteVersion}"
+                                ),
+                                color = cs.onPrimaryContainer,
+                                fontSize = 12.8.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                if (activeUpd.changelogUrl.startsWith("https://")) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeUpd.changelogUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 40.dp)
+                                    ) { Text(t("Changelog", "Changelog"), fontSize = 11.4.sp, maxLines = 1) }
+                                }
+                                if (activeUpd.zipUrl.startsWith("https://")) {
+                                    Button(
+                                        onClick = {
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeUpd.zipUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 40.dp)
+                                    ) { Text(t("Unduh ZIP", "Download ZIP"), fontSize = 11.4.sp, maxLines = 1) }
+                                }
+                            }
+                        }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

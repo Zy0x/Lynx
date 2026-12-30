@@ -430,22 +430,13 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
                                     Icon(Icons.Rounded.WarningAmber, null, tint = sem.warn, modifier = Modifier.size(18.dp))
                                     Text(
                                         text = t(
-                                            "${changedProps.size} properti berubah pada sesi ini. Simpan cadangan bila ingin memulihkan cepat.",
-                                            "${changedProps.size} properties changed in this session. Save a backup for quick restore."
+                                            "${changedProps.size} properti berubah pada sesi ini. Gunakan ikon simpan di atas bila ingin mencadangkan.",
+                                            "${changedProps.size} properties changed in this session. Use the save icon above to back them up."
                                         ),
                                         color = sem.warn,
                                         fontSize = 11.5.sp,
                                         lineHeight = 15.5.sp,
                                         modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = t("Cadangkan", "Back up"),
-                                        color = sem.warn,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .clickable { showBackupOverlay = true; reloadBackups() }
-                                            .padding(horizontal = 6.dp, vertical = 4.dp)
                                     )
                                 }
                             }

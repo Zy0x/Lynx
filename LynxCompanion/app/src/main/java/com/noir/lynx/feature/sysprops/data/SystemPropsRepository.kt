@@ -46,14 +46,14 @@ object SystemPropsRepository {
             PropRisk.MEDIUM
         ),
         "debug.egl.swapinterval" to PropMeta(
-            "Pengatur sinkronisasi vertikal (VSync) grafis. Nilai 0 melepas batas VSync.",
-            "Vertical sync (VSync) interval for graphics surfaces. 0 disables pacing.",
+            "Pengatur sinkronisasi vertikal (VSync) grafis. Nilai 0 melepas batas VSync. Dikelola juga di Video & codec.",
+            "Vertical sync (VSync) interval for graphics surfaces. 0 disables pacing. Also managed in Video & codec.",
             listOf("0", "1"),
             PropRisk.MEDIUM
         ),
         "debug.stagefright.ccodec" to PropMeta(
-            "Prioritas penggunaan Codec 2.0 saat memutar video dan media.",
-            "Priority setting for Codec 2.0 during media playback.",
+            "Prioritas penggunaan Codec 2.0 saat memutar video dan media. Dikelola juga di Video & codec.",
+            "Priority setting for Codec 2.0 during media playback. Also managed in Video & codec.",
             listOf("0", "1", "4"),
             PropRisk.MEDIUM
         ),

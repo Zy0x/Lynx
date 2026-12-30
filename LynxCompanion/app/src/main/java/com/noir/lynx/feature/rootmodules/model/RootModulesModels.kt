@@ -119,7 +119,7 @@ enum class RebootTarget(
     ),
     FASTBOOTD(
         "fastboot",
-        "Mulai ulang ke Fastboot (userspace)", "Reboot to Fastboot (userspace)",
+        "Mulai ulang ke Fastbootd (userspace)", "Reboot to Fastbootd (userspace)",
         "Untuk mengelola partisi dinamis (system, vendor, product).", "For dynamic partitions (system, vendor, product)."
     )
 }

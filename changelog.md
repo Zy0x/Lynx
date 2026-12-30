@@ -1,3 +1,13 @@
+# Lynx [Cross-Page Deduplication & Hosts Cache Persistence] 7.0.0-RC648 / Companion v3.4.270
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.270` (`versionCode: 20261716`)
+
+### Eliminasi Redundansi Lintas Halaman & Perbaikan State
+- **`Aplikasi startup` (`StartupAppsSubpage`, `AppManagerSubscreen`)**: Menghapus sakelar ganda `RUN_ANY_IN_BACKGROUND` dan menggantinya dengan kartu informasi baca-saja menuju `Izin lanjutan` sebagai satu sumber pengaturan; aksi `Aktifkan semua` juga tidak lagi mengubah `BG_RUN` secara diam-diam.
+- **`Pemblokir domain` (`HostsRepository`, `HostsManagerSubscreen`)**: Menyimpan cache daftar domain dan metadata sumber secara lokal di penyimpanan privat aplikasi agar toggle jeda/aktifkan tetap akurat lintas sesi, serta menghapus dua ikon duplikat (`Sumber daftar`, `Cadangan`) di *top bar*.
+- **`Modul root` (`RootModulesSubscreen`, `RootModulesModels`)**: Menghilangkan pengulangan 3× label `Bentrok (0)` (tile host diganti `Skip mount`; chip `Bentrok`/`Pembaruan` tampil kontekstual bila ada data), menampilkan badge `Update · restart` untuk `isPendingUpdate`, serta mengaktifkan tombol `Changelog` & `Unduh ZIP` dari hasil `updateJson`.
+- **Keseragaman & Kebersihan**: Menyeragamkan label `Fastbootd (userspace)` di `Modul root` dan `Flasher`, menambahkan keterangan `"Dikelola juga di Video & codec"` pada kunci terkait di `Properti sistem`, menghapus tautan ganda `Cadangkan` di banner `Properti sistem`, serta membersihkan fungsi mati `ToolCategoryCard` di `LynxNavigationCards.kt`.
+
 # Lynx [Fix Root Module Separator Bug, Banners & Tile Truncation] 7.0.0-RC648 / Companion v3.4.269
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.269` (`versionCode: 20261715`)

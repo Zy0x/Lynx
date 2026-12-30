@@ -29,6 +29,8 @@ object HostsRepository {
 
     const val SYSTEM_HOSTS = "/system/etc/hosts"
     private const val RULES_FILE_NAME = "lynx_hosts_rules.json"
+    private const val SOURCES_CACHE_FILE_NAME = "lynx_hosts_sources_cache.txt"
+    private const val SOURCES_META_FILE_NAME = "lynx_hosts_sources_meta.json"
     private const val MAX_SOURCE_BYTES = 20L * 1024L * 1024L
     private const val MAX_CUSTOM_DOMAINS = 5_000
 
@@ -196,6 +198,81 @@ object HostsRepository {
             hasRoot = true
         )
     }
+
+    fun serializeSourcesMeta(sources: List<HostsSourceEntry>): String {
+        val arr = JSONArray()
+        sources.forEach { s ->
+            arr.put(
+                JSONObject()
+                    .put("id", s.id)
+                    .put("enabled", s.enabled)
+                    .put("domainCount", s.domainCount)
+                    .put("updatedLabel", s.updatedLabel)
+            )
+        }
+        return JSONObject().put("sources", arr).toString(2)
+    }
+
+    fun applySourcesMetaJson(base: List<HostsSourceEntry>, raw: String): List<HostsSourceEntry> = runCatching {
+        val arr = JSONObject(raw.trim()).optJSONArray("sources") ?: return@runCatching base
+        val byId = HashMap<String, JSONObject>()
+        for (i in 0 until arr.length()) {
+            val row = arr.optJSONObject(i) ?: continue
+            val id = row.optString("id", "").trim()
+            if (id.isNotEmpty()) byId[id] = row
+        }
+        base.map { s ->
+            val m = byId[s.id] ?: return@map s
+            s.copy(
+                enabled = m.optBoolean("enabled", s.enabled),
+                domainCount = m.optInt("domainCount", s.domainCount).coerceAtLeast(0),
+                updatedLabel = m.optString("updatedLabel", s.updatedLabel).trim()
+            )
+        }
+    }.getOrDefault(base)
+
+    suspend fun loadSourcesState(context: Context): Pair<List<HostsSourceEntry>, Set<String>> = withContext(Dispatchers.IO) {
+        val metaFile = File(context.filesDir, SOURCES_META_FILE_NAME)
+        val mergedSources = if (metaFile.isFile && metaFile.canRead()) {
+            val raw = runCatching { metaFile.readText(Charsets.UTF_8) }.getOrNull().orEmpty()
+            applySourcesMetaJson(DEFAULT_SOURCES, raw)
+        } else {
+            DEFAULT_SOURCES
+        }
+        val cacheFile = File(context.filesDir, SOURCES_CACHE_FILE_NAME)
+        val cachedDomains = if (cacheFile.isFile && cacheFile.canRead() && cacheFile.length() <= MAX_SOURCE_BYTES) {
+            runCatching {
+                cacheFile.useLines(Charsets.UTF_8) { lines ->
+                    lines.map { it.trim().lowercase(Locale.ROOT) }
+                        .filter { ShellEscape.isSafeHostsDomain(it) }
+                        .toCollection(LinkedHashSet())
+                }
+            }.getOrDefault(emptySet())
+        } else {
+            emptySet()
+        }
+        mergedSources to cachedDomains
+    }
+
+    suspend fun saveSourcesState(context: Context, sources: List<HostsSourceEntry>, domains: Set<String>?) =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                File(context.filesDir, SOURCES_META_FILE_NAME).writeText(serializeSourcesMeta(sources), Charsets.UTF_8)
+            }
+            if (domains != null) {
+                runCatching {
+                    val out = File(context.filesDir, SOURCES_CACHE_FILE_NAME)
+                    out.bufferedWriter(Charsets.UTF_8).use { bw ->
+                        domains.forEach { d ->
+                            if (ShellEscape.isSafeHostsDomain(d)) {
+                                bw.write(d)
+                                bw.newLine()
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
     suspend fun loadCustomRules(context: Context): List<HostsRuleEntry> = withContext(Dispatchers.IO) {
         val local = File(context.filesDir, RULES_FILE_NAME)

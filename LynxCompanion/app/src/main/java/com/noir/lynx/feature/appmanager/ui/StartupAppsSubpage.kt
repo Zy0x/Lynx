@@ -139,7 +139,8 @@ import java.util.Locale
 internal fun StartupSubpage(
     sessionCache: AppManagerSessionCache,
     en: Boolean,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenPermissions: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
@@ -695,7 +696,7 @@ internal fun StartupSubpage(
         val bootComps = entry.bootReceivers
         val updateComps = entry.updateReceivers
         val hasEnabledBoot = bootComps.any { it.isEnabled }
-        val hasAnyDisabledOrRestricted = entry.disabledReceiverCount > 0 || entry.isBackgroundRestricted
+        val hasAnyDisabledOrRestricted = entry.disabledReceiverCount > 0
 
         LynxFullScreenOverlay(
             title = entry.core.label,
@@ -722,7 +723,7 @@ internal fun StartupSubpage(
                                     try {
                                         val pkg = entry.core.packageName
                                         val toEnable = entry.receivers.filter { !it.isEnabled }
-                                        val total = toEnable.size + if (entry.isBackgroundRestricted) 1 else 0
+                                        val total = toEnable.size
                                         var done = 0
                                         var okCnt = 0
                                         var failCnt = 0
@@ -736,16 +737,8 @@ internal fun StartupSubpage(
                                             batchProgressFrac = if (total > 0) done.toFloat() / total else 1f
                                             batchProgressText = amL(en, "Mengaktifkan $done/$total…", "Enabling $done/$total…")
                                         }
-                                        var bgStillRestricted = entry.isBackgroundRestricted
-                                        if (entry.isBackgroundRestricted) {
-                                            val res = AppManagerRepository.setAppOpMode(context, pkg, AppOpKey.BG_RUN, AppOpMode.ALLOW)
-                                            if (res.ok) { okCnt++; bgStillRestricted = false } else failCnt++
-                                            done++
-                                            batchProgressFrac = 1f
-                                        }
                                         updateEntry(pkg) { cur ->
                                             cur.copy(
-                                                isBackgroundRestricted = bgStillRestricted,
                                                 receivers = cur.receivers.map { r ->
                                                     if (r.className in succeededCls) r.copy(isEnabled = true) else r
                                                 }
@@ -851,52 +844,40 @@ internal fun StartupSubpage(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 60.dp)
+                            .clickable(onClick = { selectedPkg = null; onOpenPermissions() })
+                            .defaultMinSize(minHeight = 58.dp)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = amL(en, "Batasi jalan di latar", "Restrict background run"),
+                                text = if (entry.isBackgroundRestricted) {
+                                    amL(en, "Izin latar sedang dibatasi", "Background permission is restricted")
+                                } else {
+                                    amL(en, "Izin latar diatur di Izin lanjutan", "Background run managed in Permissions")
+                                },
                                 color = cs.onSurface,
-                                fontSize = 13.8.sp,
+                                fontSize = 13.4.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
                                 text = amL(
                                     en,
-                                    "Menahan aktivitas otomatis di latar belakang. Bisa menunda notifikasi atau sinkronisasi.",
-                                    "Limits automatic background activity. May delay notifications or sync."
+                                    "Satu sumber pengaturan untuk RUN_ANY_IN_BACKGROUND agar tidak ganda.",
+                                    "Single control for RUN_ANY_IN_BACKGROUND to avoid duplicate switches."
                                 ),
                                 color = cs.onSurfaceVariant,
-                                fontSize = 11.4.sp,
-                                lineHeight = 15.5.sp
+                                fontSize = 11.2.sp,
+                                lineHeight = 15.sp
                             )
                         }
-                        Switch(
-                            checked = entry.isBackgroundRestricted,
-                            enabled = !locked && !isMutating,
-                            onCheckedChange = { checked ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                isMutating = true
-                                batchProgressText = amL(en, "Menyimpan aturan latar…", "Updating background rule…")
-                                scope.launch {
-                                    try {
-                                        val res = AppManagerRepository.setAppOpMode(
-                                            context,
-                                            entry.core.packageName,
-                                            AppOpKey.BG_RUN,
-                                            if (checked) AppOpMode.IGNORE else AppOpMode.ALLOW
-                                        )
-                                        Toast.makeText(context, if (en) res.messageEn else res.messageId, Toast.LENGTH_SHORT).show()
-                                        if (res.ok) updateEntry(entry.core.packageName) { it.copy(isBackgroundRestricted = checked) }
-                                    } finally {
-                                        isMutating = false
-                                        batchProgressText = ""
-                                    }
-                                }
-                            }
+                        Text(
+                            text = amL(en, "Izin lanjutan", "Permissions"),
+                            color = cs.primary,
+                            fontSize = 11.4.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
                         )
                     }
                 }

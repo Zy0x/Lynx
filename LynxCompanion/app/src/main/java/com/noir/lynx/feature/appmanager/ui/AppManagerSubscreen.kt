@@ -202,7 +202,8 @@ fun AppManagerSubscreen(
                     StartupSubpage(
                         sessionCache = sessionCache,
                         en = en,
-                        onBack = { route = AppManagerRoute.HUB }
+                        onBack = { route = AppManagerRoute.HUB },
+                        onOpenPermissions = { route = AppManagerRoute.PERMS }
                     )
                 }
 

@@ -481,7 +481,7 @@ fun FlasherSubscreen(
             ),
             FlasherRebootOption(
                 mode = "fastbootd",
-                title = "Fastbootd",
+                title = "Fastbootd (userspace)",
                 subtitle = if (slotAvb.hasDynamicPartitions) {
                     L("Partisi dinamis super", "Dynamic super parts")
                 } else {

@@ -163,6 +163,9 @@ fun HostsManagerSubscreen(
             try {
                 status = HostsRepository.inspectStatus()
                 rules = HostsRepository.loadCustomRules(context)
+                val (loadedSrc, loadedDom) = HostsRepository.loadSourcesState(context)
+                sources = loadedSrc
+                cachedSourceDomains = loadedDom
             } finally {
                 isLoading = false
                 isRefreshing = false
@@ -240,12 +243,6 @@ fun HostsManagerSubscreen(
                         backContentDescription = t("Kembali", "Back"),
                         categoryIcon = Icons.Rounded.Shield,
                         actions = {
-                            IconButton(onClick = { showBackupsOverlay = true; reloadBackups() }) {
-                                Icon(Icons.Rounded.Save, t("Cadangan hosts", "Hosts backups"))
-                            }
-                            IconButton(onClick = { showSourcesOverlay = true }) {
-                                Icon(Icons.Rounded.Language, t("Sumber daftar", "Blocklists"))
-                            }
                             IconButton(onClick = { reload(true) }) {
                                 Icon(Icons.Rounded.Refresh, t("Segarkan", "Refresh"))
                             }
@@ -685,11 +682,13 @@ fun HostsManagerSubscreen(
                                         )
                                         if (!updateCancelled && domains.isNotEmpty()) {
                                             val stamp = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())
-                                            sources = sources.map { s ->
+                                            val updatedSources = sources.map { s ->
                                                 val c = counts[s.id]
                                                 if (c != null) s.copy(domainCount = c, updatedLabel = stamp) else s
                                             }
+                                            sources = updatedSources
                                             cachedSourceDomains = domains
+                                            HostsRepository.saveSourcesState(context, updatedSources, domains)
                                             HostsRepository.backupCurrentHosts(context)
                                             applyRulesToSystem(rules, enabled = true, baseDomains = domains)
                                         } else if (updateCancelled) {
@@ -738,7 +737,9 @@ fun HostsManagerSubscreen(
                             if (idx > 0) SettingsInsetDivider(startPadding = 14.dp)
                             Row(
                                 modifier = Modifier.fillMaxWidth().clickable(enabled = !updatingSources) {
-                                    sources = sources.map { if (it.id == src.id) it.copy(enabled = !it.enabled) else it }
+                                    val next = sources.map { if (it.id == src.id) it.copy(enabled = !it.enabled) else it }
+                                    sources = next
+                                    scope.launch { HostsRepository.saveSourcesState(context, next, domains = null) }
                                 }.padding(horizontal = 14.dp, vertical = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

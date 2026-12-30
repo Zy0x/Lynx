@@ -164,5 +164,14 @@ class ToolsNewFeaturesPolicyTest {
         val parsedRules = HostsRepository.parseRulesJson(HostsRepository.serializeRules(rules))
         assertEquals(2, parsedRules.size)
         assertEquals(HostsRuleMode.ALLOW, parsedRules.first { it.domain == "ads.alpha.com" }.mode)
+
+        val metaJson = HostsRepository.serializeSourcesMeta(
+            HostsRepository.DEFAULT_SOURCES.mapIndexed { idx, s ->
+                if (idx == 0) s.copy(enabled = true, domainCount = 31420, updatedLabel = "30 Des 2026") else s
+            }
+        )
+        val merged = HostsRepository.applySourcesMetaJson(HostsRepository.DEFAULT_SOURCES, metaJson)
+        assertEquals(31420, merged.first().domainCount)
+        assertEquals("30 Des 2026", merged.first().updatedLabel)
     }
 }
