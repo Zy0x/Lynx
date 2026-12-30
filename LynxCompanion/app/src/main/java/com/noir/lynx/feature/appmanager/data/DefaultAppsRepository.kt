@@ -26,6 +26,8 @@ import com.noir.lynx.feature.appmanager.model.HandlerCandidate
 import com.noir.lynx.feature.appmanager.model.SystemRoleEntry
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -57,6 +59,9 @@ object DefaultAppsRepository {
     private const val ROLE_WALLET = "android.app.role.WALLET"
 
     private const val AUTOFILL_SERVICE_ACTION = "android.service.autofill.AutofillService"
+
+    // Serializes all role / App Links / preferred-activity shell mutations so rapid taps never race.
+    private val mutationMutex = Mutex()
 
     // Curated fallback MIME table for expert extensions that Android's MimeTypeMap often misses.
     private val EXTRA_MIME_MAP: Map<String, List<String>> = mapOf(
@@ -170,7 +175,7 @@ object DefaultAppsRepository {
             if (!seen.add(key)) continue
             val core = catalogByPkg[pkg]
             val appLabel = core?.label ?: runCatching { pm.getApplicationLabel(ai.applicationInfo).toString() }.getOrDefault(pkg)
-            val actLabel = runCatching { ri.loadLabel(pm)?.toString()?.trim().orEmpty() }.getOrDefault("")
+            val actLabel = runCatching { ri.loadLabel(pm).toString().trim() }.getOrDefault("")
             result.add(
                 HandlerCandidate(
                     packageName = pkg,
@@ -370,7 +375,7 @@ object DefaultAppsRepository {
                     (runCatching { rm?.isRoleAvailable(spec.roleName) }.getOrNull() == true)
 
                 val resolveInfos = queryActivities(pm, spec.probeIntent)
-                val roleHolder = if (roleAvailable) readRoleHolder(spec.roleName!!) else null
+                val roleHolder = if (roleAvailable) readRoleHolder(spec.roleName) else null
                 val current = roleHolder ?: resolveDefaultPackage(pm, spec.probeIntent)
                 val cands = buildCandidatesFromResolveInfos(pm, byPkg, resolveInfos, current)
 
@@ -426,6 +431,7 @@ object DefaultAppsRepository {
 
     suspend fun setSystemRole(role: SystemRoleEntry, candidate: HandlerCandidate): FreezeActionResult =
         withContext(Dispatchers.IO) {
+            mutationMutex.withLock {
             val pkg = candidate.packageName
             if (!ShellEscape.isSafePackageName(pkg)) {
                 return@withContext FreezeActionResult(false, "Nama paket tidak valid.", "Invalid package name.")
@@ -457,6 +463,7 @@ object DefaultAppsRepository {
                 "Kategori ini perlu diatur lewat halaman default sistem Android.",
                 "Adjust this category in Android default app settings."
             )
+            }
         }
 
     // ── 2. Comprehensive Daily + Expert File Extensions & URI Schemes ────────
@@ -800,7 +807,13 @@ object DefaultAppsRepository {
                         rawSt == "denied" || rawSt == "legacy_failure" || (rawSt.toIntOrNull() ?: 0) >= 1024 -> AppLinkDomainState.DENIED
                         else -> AppLinkDomainState.UNSET
                     }
-                    val conflicts = domainClaims[domain].orEmpty().filter { it != mp.pkg }
+                    val conflicts = domainClaims[domain].orEmpty()
+                        .filter { it != mp.pkg }
+                        .distinct()
+                        .sortedWith(
+                            compareBy<String> { (byPkg[it]?.label ?: it).lowercase(Locale.ROOT) }
+                                .thenBy { it }
+                        )
                     AppLinkDomainEntry(
                         domain = domain,
                         rawState = rawSt,
@@ -822,6 +835,7 @@ object DefaultAppsRepository {
                 compareByDescending<AppLinkPackageEntry> { it.hasAnyConflict }
                     .thenBy { it.isSystem }
                     .thenBy { it.label.lowercase(Locale.ROOT) }
+                    .thenBy { it.packageName }
             )
     }
 
@@ -865,8 +879,9 @@ object DefaultAppsRepository {
 
     suspend fun setAppLinksAllowed(pkg: String, allowed: Boolean): FreezeActionResult =
         withContext(Dispatchers.IO) {
+            mutationMutex.withLock {
             if (!ShellEscape.isSafePackageName(pkg)) {
-                return@withContext FreezeActionResult(false, "Nama paket tidak valid.", "Invalid package name.")
+                return@withLock FreezeActionResult(false, "Nama paket tidak valid.", "Invalid package name.")
             }
             val flag = if (allowed) "true" else "false"
             val (ok, _) = runRootOut("pm set-app-links-allowed --user 0 --package ${ShellEscape.quote(pkg)} $flag 2>/dev/null")
@@ -883,15 +898,17 @@ object DefaultAppsRepository {
                     "Adjust this inside Android app settings."
                 )
             }
+            }
         }
 
     suspend fun setDomainUserSelection(pkg: String, domain: String, selected: Boolean): FreezeActionResult =
         withContext(Dispatchers.IO) {
+            mutationMutex.withLock {
             if (!ShellEscape.isSafePackageName(pkg) || !ShellEscape.isSafeDomain(domain)) {
-                return@withContext FreezeActionResult(false, "Paket atau domain tidak valid.", "Invalid package or domain.")
+                return@withLock FreezeActionResult(false, "Paket atau domain tidak valid.", "Invalid package or domain.")
             }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                return@withContext FreezeActionResult(false, "Kontrol domain otomatis tersedia di Android 12+.", "Per-domain control requires Android 12+.")
+                return@withLock FreezeActionResult(false, "Kontrol domain otomatis tersedia di Android 12+.", "Per-domain control requires Android 12+.")
             }
             val flag = if (selected) "true" else "false"
             val (ok, _) = runRootOut(
@@ -906,15 +923,17 @@ object DefaultAppsRepository {
             } else {
                 FreezeActionResult(false, "Gagal memperbarui pilihan domain.", "Failed to update domain selection.")
             }
+            }
         }
 
     suspend fun reverifyAppLinks(pkg: String): FreezeActionResult =
         withContext(Dispatchers.IO) {
+            mutationMutex.withLock {
             if (!ShellEscape.isSafePackageName(pkg)) {
-                return@withContext FreezeActionResult(false, "Nama paket tidak valid.", "Invalid package name.")
+                return@withLock FreezeActionResult(false, "Nama paket tidak valid.", "Invalid package name.")
             }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                return@withContext FreezeActionResult(false, "Verifikasi ulang tersedia di Android 12+.", "Re-verification requires Android 12+.")
+                return@withLock FreezeActionResult(false, "Verifikasi ulang tersedia di Android 12+.", "Re-verification requires Android 12+.")
             }
             val (ok, _) = runRootOut("pm verify-app-links --re-verify ${ShellEscape.quote(pkg)} 2>/dev/null")
             if (ok) {
@@ -922,15 +941,17 @@ object DefaultAppsRepository {
             } else {
                 FreezeActionResult(false, "Gagal meminta verifikasi ulang.", "Failed to request re-verification.")
             }
+            }
         }
 
     suspend fun resetAppLinksForPackage(pkg: String): FreezeActionResult =
         withContext(Dispatchers.IO) {
+            mutationMutex.withLock {
             if (!ShellEscape.isSafePackageName(pkg)) {
-                return@withContext FreezeActionResult(false, "Nama paket tidak valid.", "Invalid package name.")
+                return@withLock FreezeActionResult(false, "Nama paket tidak valid.", "Invalid package name.")
             }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                return@withContext FreezeActionResult(false, "Reset tautan otomatis tersedia di Android 12+.", "Automatic link reset requires Android 12+.")
+                return@withLock FreezeActionResult(false, "Reset tautan otomatis tersedia di Android 12+.", "Automatic link reset requires Android 12+.")
             }
             val (ok, _) = runRootOut("pm set-app-links-user-selection --user 0 --package ${ShellEscape.quote(pkg)} false all 2>/dev/null")
             if (ok) {
@@ -938,18 +959,21 @@ object DefaultAppsRepository {
             } else {
                 FreezeActionResult(false, "Gagal mereset pilihan domain.", "Failed to clear domain selections.")
             }
+            }
         }
 
     suspend fun clearAppPreferredDefaults(pkg: String): FreezeActionResult =
         withContext(Dispatchers.IO) {
+            mutationMutex.withLock {
             if (!ShellEscape.isSafePackageName(pkg)) {
-                return@withContext FreezeActionResult(false, "Nama paket tidak valid.", "Invalid package name.")
+                return@withLock FreezeActionResult(false, "Nama paket tidak valid.", "Invalid package name.")
             }
             val (ok, _) = runRootOut("pm clear-package-preferred-activities --user 0 ${ShellEscape.quote(pkg)} 2>/dev/null")
             if (ok) {
                 FreezeActionResult(true, "Pilihan bawaan aplikasi dibersihkan.", "App default choices cleared.")
             } else {
                 FreezeActionResult(false, "Bersihkan lewat setelan aplikasi sistem Android.", "Clear defaults in Android app settings.")
+            }
             }
         }
 

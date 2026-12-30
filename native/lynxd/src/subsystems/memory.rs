@@ -180,6 +180,20 @@ impl MemoryController {
         }
     }
 
+    pub(crate) fn dalvik_heap_tier_for_ram(
+        total_ram_mb: u64,
+    ) -> (&'static str, &'static str, &'static str, &'static str, &'static str) {
+        if total_ram_mb <= 4500 {
+            ("192m", "512m", "8m", "4m", "16m")
+        } else if total_ram_mb <= 6500 {
+            ("256m", "640m", "16m", "8m", "32m")
+        } else if total_ram_mb <= 10500 {
+            ("384m", "768m", "24m", "16m", "48m")
+        } else {
+            ("512m", "1024m", "32m", "24m", "64m")
+        }
+    }
+
     pub(crate) fn early_boot_art_resetprops(
         total_ram_mb: u64,
         is_emmc: bool,
@@ -466,15 +480,8 @@ impl MemoryController {
 
         // Runtime dynamic Dalvik VM Heap & LMKD / ActivityManager enforcement batched in 1 shell call
         // (synchronizes both Android 10-11 ro.lmk.* and Android 12-15 persist.device_config.lmkd_native.* + lmkd.reinit).
-        let (growth_limit, heap_size, start_size, max_free) = if mem.total_ram_mb <= 4500 {
-            ("192m", "512m", "8m", "16m")
-        } else if mem.total_ram_mb <= 6500 {
-            ("256m", "640m", "16m", "24m")
-        } else if mem.total_ram_mb <= 10500 {
-            ("384m", "768m", "16m", "32m")
-        } else {
-            ("512m", "1024m", "24m", "48m")
-        };
+        let (growth_limit, heap_size, start_size, min_free, max_free) =
+            Self::dalvik_heap_tier_for_ram(mem.total_ram_mb);
 
         let batch_props = format!(
             concat!(
@@ -509,6 +516,7 @@ impl MemoryController {
                 "resetprop dalvik.vm.heapgrowthlimit {gl} 2>/dev/null; ",
                 "resetprop dalvik.vm.heapsize {hs} 2>/dev/null; ",
                 "resetprop dalvik.vm.heapstartsize {ss} 2>/dev/null; ",
+                "resetprop dalvik.vm.heapminfree {minf} 2>/dev/null; ",
                 "resetprop dalvik.vm.heapmaxfree {mf} 2>/dev/null; ",
                 "resetprop dalvik.vm.heaptargetutilization 0.75 2>/dev/null; ",
                 "fi; ",
@@ -531,6 +539,7 @@ impl MemoryController {
             gl = growth_limit,
             hs = heap_size,
             ss = start_size,
+            minf = min_free,
             mf = max_free,
             ph = phantom,
             emp = empty_ms,
@@ -1620,5 +1629,25 @@ mod tests {
         assert!(MemoryController::is_protected_from_game_evict("com.hoyoverse.hkrpgoversea", "com.hoyoverse.hkrpgoversea"));
         assert!(!MemoryController::is_protected_from_game_evict("com.instagram.android", "com.hoyoverse.hkrpgoversea"));
         assert!(!MemoryController::is_protected_from_game_evict("com.facebook.katana", "com.hoyoverse.hkrpgoversea"));
+    }
+
+    #[test]
+    fn dalvik_heap_tier_scales_universally_and_protects_low_ram() {
+        assert_eq!(
+            MemoryController::dalvik_heap_tier_for_ram(3663),
+            ("192m", "512m", "8m", "4m", "16m")
+        );
+        assert_eq!(
+            MemoryController::dalvik_heap_tier_for_ram(6000),
+            ("256m", "640m", "16m", "8m", "32m")
+        );
+        assert_eq!(
+            MemoryController::dalvik_heap_tier_for_ram(7812),
+            ("384m", "768m", "24m", "16m", "48m")
+        );
+        assert_eq!(
+            MemoryController::dalvik_heap_tier_for_ram(12288),
+            ("512m", "1024m", "32m", "24m", "64m")
+        );
     }
 }

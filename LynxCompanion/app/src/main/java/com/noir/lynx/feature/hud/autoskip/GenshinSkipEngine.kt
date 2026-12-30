@@ -452,6 +452,23 @@ object GenshinSkipEngine {
             hasSpeakerStrokeAnchor &&
             bottomAnchor.subtitleStrokeRows >= (32f * s).toInt()
 
+        val hasInlineCgDialogue = !bottomMetrics.hasOpenWorldHpBar &&
+            !headerOpacity.hasOpenWorldMinimap &&
+            bottomAnchor.inlineSpeakerGoldPixels >= (900f * scaleSq).toInt() &&
+            bottomAnchor.inlineSpeakerGoldRows in (18f * s).toInt()..(46f * s).toInt() &&
+            bottomAnchor.subtitleStrokeRows >= (14f * s).toInt() &&
+            (bottomMetrics.hasCenteredDiamond ||
+                headerMetrics.singleAnchoredConfirmed ||
+                headerOpacity.autoCreamPixels >= (400f * scaleSq).toInt())
+
+        if (hasInlineCgDialogue) {
+            return SceneClassification(
+                SceneType.STANDARD_DIALOGUE, 0.99f,
+                headerMetrics.peakDiscCreamMatches, bottomMetrics.diamondGoldPixels,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
+
         if (hasSingleAnchoredDiamondDialogue || hasDimmedTripleDiscDialogue || hasUltraDimmedDialogue) {
             return SceneClassification(
                 SceneType.STANDARD_DIALOGUE, 0.98f,
@@ -467,15 +484,35 @@ object GenshinSkipEngine {
                 headerMetrics.blackRatio, headerMetrics.whiteRatio
             )
         }
+
+        val hasGoldDividerDialogue = !bottomMetrics.hasOpenWorldHpBar &&
+            !headerOpacity.hasOpenWorldMinimap &&
+            !hasServiceOrExitPill &&
+            bottomAnchor.hasHorizontalGoldDivider &&
+            bottomAnchor.subtitleStrokeRows >= (8f * s).toInt() &&
+            (headerMetrics.discCount >= 2 ||
+                headerOpacity.dimmedDiscCount >= 3 ||
+                headerOpacity.rightCreamPixels >= (1000f * scaleSq).toInt())
+
+        if (hasGoldDividerDialogue) {
+            return SceneClassification(
+                SceneType.STANDARD_DIALOGUE, 0.99f,
+                headerMetrics.peakDiscCreamMatches, bottomMetrics.diamondGoldPixels,
+                headerMetrics.blackRatio, headerMetrics.whiteRatio
+            )
+        }
+
         if (headerOpacity.isAsymmetricNpcServiceMenu) {
             if (hasOnlySpeechChoicePills &&
                 !bottomAnchor.isBrightFullscreenMenu &&
-                (bottomAnchor.isDimmedDialogueConfirmed ||
+                (bottomAnchor.hasHorizontalGoldDivider ||
+                    bottomAnchor.isDimmedDialogueConfirmed ||
                     headerMetrics.alignedPairCount >= 1 ||
-                    headerMetrics.splitPairCount >= 1)
+                    headerMetrics.splitPairCount >= 1 ||
+                    headerOpacity.dimmedDiscCount >= 3)
             ) {
                 return SceneClassification(
-                    SceneType.STANDARD_DIALOGUE, 0.98f,
+                    SceneType.STANDARD_DIALOGUE, 0.99f,
                     headerMetrics.peakDiscCreamMatches, bottomMetrics.diamondGoldPixels,
                     headerMetrics.blackRatio, headerMetrics.whiteRatio
                 )

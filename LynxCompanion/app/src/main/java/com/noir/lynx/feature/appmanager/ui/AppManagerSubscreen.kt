@@ -447,7 +447,7 @@ private fun AppManagerHubContent(
                     SettingsGroupCard {
                         AppManagerHubRow(
                             title = amL(en, "Aplikasi default", "Default apps"),
-                            subtitle = amL(en, "Peran sistem, ekstensi & tautan web", "System roles, files & web links"),
+                            subtitle = amL(en, "Peran, ekstensi & tautan", "Roles, files & links"),
                             icon = Icons.Rounded.Link,
                             isTonal = isTonal,
                             tone = AmTone.PRIMARY,

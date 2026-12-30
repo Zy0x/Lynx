@@ -1,3 +1,20 @@
+# Lynx [Default Apps v2: Pinned Search, Extension FAB, Scroll-Top & Shared Links UX] 7.0.0-RC648 / Companion v3.4.258
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.258` (`versionCode: 20261704`)
+
+### Peningkatan UX & Stabilitas — Aplikasi Default (`DefaultAppsSubpage`, `DefaultAppsRepository`)
+- **Header, 3 Tab, Pencarian & Filter Tetap di Atas**:
+  - Menyatukan header (subjudul ringkas `Peran, ekstensi & tautan` tanpa terpotong), 3 tab, kotak pencarian, dan chip filter agar selalu diam di atas saat daftar digulir — termasuk pencarian & filter terpasang di overlay pemilih aplikasi dan detail domain.
+- **FAB Tambah Ekstensi (`+`) & Tombol Ke Atas (`↑`)**:
+  - Menghapus kartu input inline di tab **Ekstensi** dan menggantinya dengan FAB `+` Material 3 yang membuka bottom sheet pemeriksaan ekstensi/skema kustom dengan contoh cepat (`.gpx`, `.toml`, `.cbz`, `.iso`, `tg:`, `otpauth:`).
+  - Menambahkan tombol panah atas (`↑`) beranimasi halus yang muncul saat daftar digulir ke bawah (tersusun rapi di atas FAB `+` pada tab **Ekstensi**, serta di overlay daftar panjang).
+- **Istilah Ramah Pengguna (`Tautan ganda`) & Penanganan Tumpang Tindih Besar**:
+  - Mengganti istilah `Bentrok` menjadi **`Tautan ganda`** lengkap dengan kartu ringkas & tombol `?` penjelasan singkat (bukan kerusakan, disertai panduan memilih aplikasi).
+  - Preview baris langsung menampilkan alamat web yang dibagi (dibatasi rapi `domain · juga App (+N)` agar tidak meluap bila banyak aplikasi mengklaim domain sama), sementara overlay detail menampilkan daftar **`Alamat ini juga didukung oleh:`** yang dibatasi 2 aplikasi + tombol **`Lihat semua (N)` / `Ringkas`** dan pintasan **`Bandingkan`** 1-ketuk.
+- **Proteksi Race Condition & Determinisme**:
+  - Menambahkan pembatalan `Job` lama + token generasi monotonik per tab agar respons lambat tidak pernah menimpa data terbaru, serta `Mutex` serialisasi mutasi + kunci `activeMutationKey` agar ketukan ganda pada sakelar/peran tidak saling bertabrakan.
+  - Mengurutkan daftar konflik domain & aplikasi secara deterministik (`label` + `packageName`), disertai unit test baru untuk kasus banyak aplikasi berbagi domain yang sama.
+
 # Lynx [Default Apps Overhaul: Official Roles, 70+ Formats, Custom Lookup & App Links] 7.0.0-RC648 / Companion v3.4.257
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.257` (`versionCode: 20261703`)

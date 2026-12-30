@@ -591,6 +591,7 @@ class GenshinSkipRunner(
                 val headerLooksDialogue = !headerOpacity.hasOpenWorldMinimap && (
                     headerOpacity.dimmedDiscCount >= 4 ||
                         headerOpacity.isAsymmetricNpcServiceMenu ||
+                        bandMetrics.discCount >= 2 ||
                         (headerOpacity.autoCreamPixels >= (700f * scaleSq).toInt() &&
                             (bandMetrics.isConfirmedDialogue || bandMetrics.discCount >= 3))
                     )
@@ -935,7 +936,7 @@ class GenshinSkipRunner(
                                     }
                                     awaitStandbyWait(
                                         durationMs = standbyDelay,
-                                        wakeOnTouchLift = autoPickupEnabled && autoPickupTouchYield,
+                                        wakeOnTouchLift = true,
                                         sliceMs = 100L
                                     )
                                     continue

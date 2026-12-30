@@ -1,0 +1,31 @@
+{
+  "timestamp": 1797913356882,
+  "game_package": "com.miHoYo.GenshinImpact",
+  "screen_resolution": {
+    "width": 2460,
+    "height": 1012,
+    "safe_width_16_9": 1799,
+    "pillarbox_padding": 330
+  },
+  "scan_parameters": {
+    "y_row": 52,
+    "x_min": 372,
+    "x_max": 592,
+    "slice_bytes": 880
+  },
+  "pixel_analysis": {
+    "matching_pixels": 51,
+    "threshold_required": 16,
+    "dialogue_declared": true
+  },
+  "scene_classification": {
+    "scene_type": "STANDARD_DIALOGUE",
+    "gold_matches": 0,
+    "black_ratio": 0.0,
+    "white_ratio": 0.012658228,
+    "user_label": "DIALOG"
+  },
+  "hud_state": {
+    "mode": "AUTO"
+  }
+}

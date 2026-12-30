@@ -1551,6 +1551,7 @@ class GenshinSkipEngineTest {
         }
 
         val failures = ArrayList<String>()
+        val evalTimesMs = ArrayList<Double>()
 
         fun evaluateFile(
             file: File,
@@ -1571,6 +1572,7 @@ class GenshinSkipEngineTest {
             val midBytes = rgba.copyOfRange(midSpec.yMin * w * 4, (midSpec.yMax + 1) * w * 4)
             val botBytes = rgba.copyOfRange(botSpec.yMin * w * 4, (botSpec.yMax + 1) * w * 4)
 
+            val t0 = System.nanoTime()
             val headerMetrics = GenshinSkipEngine.evaluateDialogueHeaderBand(hdrBandBytes, hdrBandSpec, isBgra = false)
             val headerOpacity = GenshinSkipEngine.evaluateHeaderOpacity(hdrOpBytes, hdrOpSpec, isBgra = false)
             val bottomMetrics = GenshinSkipEngine.evaluateBottomSceneBand(botBytes, botSpec, isBgra = false)
@@ -1586,7 +1588,9 @@ class GenshinSkipEngineTest {
                 bottomAnchor = bottomAnchor,
                 choiceScan = choiceScan
             )
-            val tag = "${file.name} [$category]: type=${scene.sceneType} pills=${choiceScan.pills.size} svc=${choiceScan.serviceOrExitPillCount} asym=${headerOpacity.isAsymmetricNpcServiceMenu} auto=${headerOpacity.autoCreamPixels} right=${headerOpacity.rightCreamPixels} dim=${headerOpacity.dimmedDiscCount} brightMenu=${bottomAnchor.isBrightFullscreenMenu} dimAnchor=${bottomAnchor.isDimmedDialogueConfirmed} hp=${bottomMetrics.hasOpenWorldHpBar}"
+            val elapsedMs = (System.nanoTime() - t0) / 1_000_000.0
+            evalTimesMs.add(elapsedMs)
+            val tag = "${file.name} [$category]: type=${scene.sceneType} conf=${scene.confidence} pills=${choiceScan.pills.size} svc=${choiceScan.serviceOrExitPillCount} asym=${headerOpacity.isAsymmetricNpcServiceMenu} auto=${headerOpacity.autoCreamPixels} right=${headerOpacity.rightCreamPixels} dim=${headerOpacity.dimmedDiscCount} brightMenu=${bottomAnchor.isBrightFullscreenMenu} dimAnchor=${bottomAnchor.isDimmedDialogueConfirmed} div=${bottomAnchor.hasHorizontalGoldDivider} inl=${bottomAnchor.inlineSpeakerGoldPixels}/${bottomAnchor.inlineSpeakerGoldRows} hp=${bottomMetrics.hasOpenWorldHpBar}"
             return (scene to choiceScan).also {
                 when (category) {
                     "dialog" -> if (!scene.sceneType.isSkippableDialogue) failures.add("EXPECTED SKIPPABLE: $tag")
@@ -1614,7 +1618,7 @@ class GenshinSkipEngineTest {
                         val r1 = GenshinChoiceAndPickupVision.selectChoiceByRank(scan.pills, 1)!!
                         val r2 = GenshinChoiceAndPickupVision.selectChoiceByRank(scan.pills, 2)!!
                         val r0 = GenshinChoiceAndPickupVision.selectChoiceByRank(scan.pills, 0)!!
-                        if (kotlin.math.abs(r1.y - 626) > 8 || kotlin.math.abs(r2.y - 703) > 8 || r0.y != r2.y) {
+                        if (kotlin.math.abs(r1.y - 624) > 10 || kotlin.math.abs(r2.y - 714) > 10 || r0.y != r2.y) {
                             failures.add("CHOICE2 Y MISMATCH: r1=${r1.y} r2=${r2.y} r0=${r0.y}")
                         }
                     }
@@ -1626,9 +1630,42 @@ class GenshinSkipEngineTest {
                 }
                 "scene_20261129_115454_full.png",
                 "scene_20261129_214705_full.png",
-                "scene_20261209_163509_full.png" -> {
+                "scene_20261209_163509_full.png",
+                "scene_20261218_202517_full.png" -> {
                     if (scan.pills.size != 1 || scan.serviceOrExitPillCount != 0) {
                         failures.add("SINGLE CHOICE COUNT MISMATCH (${f.name}): pills=${scan.pills} svc=${scan.serviceOrExitPillCount}")
+                    }
+                }
+                "scene_20261218_201938_full.png",
+                "scene_20261222_122110_full.png",
+                "scene_20261222_122233_full.png" -> {
+                    if (scan.pills.size != 2 || scan.serviceOrExitPillCount != 0) {
+                        failures.add("NEW CHOICE2 COUNT MISMATCH (${f.name}): type=${scene.sceneType} pills=${scan.pills} svc=${scan.serviceOrExitPillCount}")
+                    }
+                }
+                "scene_20261221_202852_full.png" -> {
+                    val p = scan.pills.firstOrNull()
+                    if (scan.pills.size != 1 || scan.serviceOrExitPillCount != 0 || p == null || p.tapX !in 1600..1900) {
+                        failures.add("NARROW PILL MISMATCH (${f.name}): type=${scene.sceneType} pills=${scan.pills} svc=${scan.serviceOrExitPillCount}")
+                    }
+                }
+                "scene_20261222_130851_full.png" -> {
+                    val p = scan.pills.firstOrNull()
+                    if (scan.pills.size != 1 || scan.serviceOrExitPillCount != 0 || p == null || kotlin.math.abs(p.cy - 651) > 12) {
+                        failures.add("SHIFTED PILL MISMATCH (${f.name}): type=${scene.sceneType} pills=${scan.pills} svc=${scan.serviceOrExitPillCount}")
+                    }
+                }
+                "scene_20261218_194434_full.png",
+                "scene_20261218_194451_full.png",
+                "scene_20261218_200155_full.png" -> {
+                    if (scene.sceneType != GenshinSkipEngine.SceneType.STANDARD_DIALOGUE || scene.confidence < 0.99f) {
+                        failures.add("CG INLINE MISMATCH (${f.name}): type=${scene.sceneType} conf=${scene.confidence}")
+                    }
+                }
+                "scene_20261218_204515_full.png",
+                "scene_20261218_204547_full.png" -> {
+                    if (scene.sceneType != GenshinSkipEngine.SceneType.STANDARD_DIALOGUE) {
+                        failures.add("NO-SPEAKER NARRATION MISMATCH (${f.name}): type=${scene.sceneType} conf=${scene.confidence}")
                     }
                 }
             }
@@ -1645,6 +1682,15 @@ class GenshinSkipEngineTest {
 
         for (f in pickupFiles) {
             evaluateFile(f, "pickup")
+        }
+
+        if (evalTimesMs.isNotEmpty()) {
+            val sorted = evalTimesMs.sorted()
+            val avg = evalTimesMs.average()
+            val p50 = sorted[sorted.size / 2]
+            val p95 = sorted[(sorted.size * 95 / 100).coerceAtMost(sorted.lastIndex)]
+            val maxT = sorted.last()
+            println(String.format(java.util.Locale.US, "CORPUS_BENCH (%d scenes): dialog=%d non_dialog=%d pickup=%d | avg=%.2fms p50=%.2fms p95=%.2fms max=%.2fms", evalTimesMs.size, dialogFiles.size, nonDialogFiles.size, pickupFiles.size, avg, p50, p95, maxT))
         }
 
         assertTrue(

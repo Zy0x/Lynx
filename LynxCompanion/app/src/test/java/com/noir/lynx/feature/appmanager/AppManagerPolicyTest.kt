@@ -163,4 +163,31 @@ class AppManagerPolicyTest {
         assertEquals(1, parsed.webLinks.size)
         assertEquals(listOf("alpha.example.org"), parsed.webLinks.first().selectedDomains)
     }
+
+    @Test
+    fun appLinksParser_manySharedApps_sortsDeterministicallyAndDeduplicates() {
+        val sample = listOf(
+            "com.example.zeta:",
+            "  Domain verification state:",
+            "    shared.example.org: none",
+            "com.example.alpha:",
+            "  Domain verification state:",
+            "    shared.example.org: verified",
+            "    shared.example.org: verified",
+            "com.example.gamma:",
+            "  Domain verification state:",
+            "    shared.example.org: none",
+            "com.example.beta:",
+            "  Domain verification state:",
+            "    shared.example.org: legacy_failure"
+        )
+        val parsed = DefaultAppsRepository.parseGetAppLinksOutput(sample, emptyMap())
+        assertEquals(4, parsed.size)
+        assertEquals(
+            listOf("com.example.alpha", "com.example.beta", "com.example.gamma", "com.example.zeta"),
+            parsed.map { it.packageName }
+        )
+        val alphaShared = parsed.first().domains.first().conflictPackages
+        assertEquals(listOf("com.example.beta", "com.example.gamma", "com.example.zeta"), alphaShared)
+    }
 }

@@ -21,13 +21,14 @@ object GenshinBottomSceneVision {
     }
 
     /**
-     * Expanded bottom scan band (`68%..97.2%` height) capturing both the speaker gold name /
-     * subtitle band and the lower HP bar / prompt diamond region in a single stream read.
+     * Expanded bottom scan band (`65%..97.2%` height) capturing both 4-line dialogue speaker gold
+     * name / horizontal divider / subtitle band and the lower HP bar / prompt diamond region in a
+     * single stream read.
      */
     fun calculateExpandedBottomSceneBand(frameWidth: Int, frameHeight: Int): GenshinSkipEngine.BottomSceneBandSpec {
         val w = max(frameWidth, frameHeight).coerceAtLeast(1280)
         val h = min(frameWidth, frameHeight).coerceAtLeast(720)
-        val yMin = ((h * 680L) / 1000L).toInt().coerceIn(0, h - 40)
+        val yMin = ((h * 650L) / 1000L).toInt().coerceIn(0, h - 40)
         val yMax = ((h * 972L) / 1000L).toInt().coerceIn(yMin + 20, h - 1)
         val startByte = 16L + yMin.toLong() * w.toLong() * 4L
         val endByte = 16L + (yMax.toLong() + 1L) * w.toLong() * 4L

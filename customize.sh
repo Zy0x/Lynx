@@ -254,26 +254,26 @@ tune_dalvik_heap() {
         growth_limit="256m"
         heap_size="640m"
         start_size="16m"
-        min_free="6m"
-        max_free="24m"
+        min_free="8m"
+        max_free="32m"
     elif [ "$mem_total_mb" -le 10500 ]; then
         # ── Tier 3: 8GB - 10GB RAM (High Performance) ────────────────
-        # Ample headroom preventing system_server IPC fragmentation & bad_alloc OOM
+        # Ample headroom preventing system_server IPC fragmentation & heavy-app GC stalls
         tier_label="8GB-10GB (Performa Tinggi)"
         growth_limit="384m"
         heap_size="768m"
-        start_size="16m"
-        min_free="8m"
-        max_free="32m"
+        start_size="24m"
+        min_free="16m"
+        max_free="48m"
     else
         # ── Tier 4: 12GB+ RAM (Extreme Flagship) ─────────────────────
         # Unrestricted heap space for heavy multi-window & high-end emulation
         tier_label="12GB+ (Ekstrem / Unggulan)"
         growth_limit="512m"
         heap_size="1024m"
-        start_size="24m"
-        min_free="12m"
-        max_free="48m"
+        start_size="32m"
+        min_free="24m"
+        max_free="64m"
     fi
 
     ui_print "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
