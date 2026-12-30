@@ -1,3 +1,11 @@
+# Lynx [Startup Copy Polish & Technical Action Badges] 7.0.0-RC648 / Companion v3.4.263
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.263` (`versionCode: 20261709`)
+
+### Penyempurnaan Bahasa & Detail Teknis (`StartupAppsSubpage`, `AppManagerRepository`)
+- **Istilah Seragam & Ramah Awam**: Menyeragamkan istilah Indonesia (`pemicu`, `mati`, `latar`, `aplikasi`, `setelah diperbarui`, `Sembunyikan teknis`), menghapus pengulangan `· X mati` pada subteks baris agar tidak terpotong di daftar `Boot awal`, menambahkan penjelasan singkat otomatis saat chip `Boot awal` dipilih, serta memperluas penyederhanaan nama pemicu (`Pemicu unduhan`, `Pemicu akun`, `Layanan saat menyala`, `Notifikasi promo`, dll.).
+- **Detail Teknis Lebih Lengkap**: Saat `Detail teknis` aktif, setiap komponen kini menampilkan `className` lengkap di dalam kotak rapi beserta *action* intent asli (`LOCKED_BOOT_COMPLETED`, `BOOT_COMPLETED`, `QUICKBOOT_POWERON`, `MY_PACKAGE_REPLACED`) dan penanda `bawaan: nonaktif` bila komponen tersebut bawaan pabrik nonaktif.
+
 # Lynx [Startup Early Boot Filter & Active Trigger Sort] 7.0.0-RC648 / Companion v3.4.262
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.262` (`versionCode: 20261708`)

@@ -357,7 +357,12 @@ class AppManagerPolicyTest {
         )
         assertEquals("Saat menyala", AppManagerRepository.humanizeTriggerAction("BOOT_COMPLETED", en = false))
         assertEquals("On boot", AppManagerRepository.humanizeTriggerAction("BOOT_COMPLETED", en = true))
-        assertEquals("Setelah update", AppManagerRepository.humanizeTriggerAction("MY_PACKAGE_REPLACED", en = false))
+        assertEquals("Cadangan boot cepat", AppManagerRepository.humanizeTriggerAction("QUICKBOOT_POWERON", en = false))
+        assertEquals("Setelah diperbarui", AppManagerRepository.humanizeTriggerAction("MY_PACKAGE_REPLACED", en = false))
+        assertEquals("Pemicu unduhan", AppManagerRepository.humanizeReceiverLabel("idm.internet.download.manager.DownloadReceiver", en = false))
+        assertEquals("Pemicu akun", AppManagerRepository.humanizeReceiverLabel("com.google.android.apps.authenticator2.AccountReceiver", en = false))
+        assertEquals("Layanan saat menyala", AppManagerRepository.humanizeReceiverLabel("com.anydesk.anydeskandroid.BootService", en = false))
+        assertEquals("Notifikasi promo", AppManagerRepository.humanizeReceiverLabel("com.example.PromoBoot", en = false))
     }
 
     @Test

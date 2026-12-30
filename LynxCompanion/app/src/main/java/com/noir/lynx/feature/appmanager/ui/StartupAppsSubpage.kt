@@ -351,15 +351,27 @@ internal fun StartupSubpage(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 84.dp)
                 ) {
                     item(key = "st_banner") {
-                        AmBanner(
-                            text = amL(
-                                en,
-                                "Hanya membatasi pemicu otomatis & latar — data aplikasi tetap utuh. Menampilkan aplikasi dengan pemicu boot atau pasca-update.",
-                                "Only limits automatic triggers & background — app data stays intact. Lists apps with boot or post-update receivers."
-                            ),
-                            tone = AmTone.PRIMARY,
-                            icon = Icons.Rounded.Shield
-                        )
+                        if (filter == "early") {
+                            AmBanner(
+                                text = amL(
+                                    en,
+                                    "Boot awal berjalan sebelum kunci layar dibuka. Batasi hanya aplikasi yang tidak Anda butuhkan untuk alarm atau panggilan darurat.",
+                                    "Early boot runs before you unlock the phone. Only limit apps you do not need for alarms or calls."
+                                ),
+                                tone = AmTone.WARN,
+                                icon = Icons.Rounded.WarningAmber
+                            )
+                        } else {
+                            AmBanner(
+                                text = amL(
+                                    en,
+                                    "Membatasi pemicu otomatis & latar tidak menghapus data. Daftar ini memuat aplikasi yang bangun saat menyala atau setelah diperbarui.",
+                                    "Limiting automatic triggers & background keeps app data intact. Lists apps triggered on boot or after updates."
+                                ),
+                                tone = AmTone.PRIMARY,
+                                icon = Icons.Rounded.Shield
+                            )
+                        }
                         Spacer(Modifier.height(10.dp))
                     }
 
@@ -472,15 +484,11 @@ internal fun StartupSubpage(
                                 if (sortMode == "active" && bootTotal > 0) {
                                     append(amL(en, "${entry.enabledBootCount}/$bootTotal boot aktif", "${entry.enabledBootCount}/$bootTotal boot active"))
                                 } else {
-                                    append(amL(en, "${entry.receivers.size} komponen", "${entry.receivers.size} components"))
-                                    if (anyOff > 0) {
-                                        append(" · ")
-                                        append(amL(en, "$anyOff mati", "$anyOff off"))
-                                    }
+                                    append(amL(en, "${entry.receivers.size} pemicu", "${entry.receivers.size} triggers"))
                                 }
                                 if (entry.isBackgroundRestricted) {
                                     append(" · ")
-                                    append(amL(en, "Latar dibatasi", "Bg limited"))
+                                    append(amL(en, "Latar", "Bg"))
                                 }
                             }
                             AmGroupItemSurface(index = idx, lastIndex = filtered.lastIndex) {
@@ -566,7 +574,7 @@ internal fun StartupSubpage(
 
         LynxFullScreenOverlay(
             title = entry.core.label,
-            subtitle = amL(en, "Kontrol startup & latar", "Startup & background control"),
+            subtitle = amL(en, "Aturan startup & latar", "Startup & background rules"),
             showBackArrow = true,
             scrollableBody = true,
             onDismiss = { if (!isMutating) selectedPkg = null },
@@ -584,7 +592,7 @@ internal fun StartupSubpage(
                                 if (isMutating) return@FilledTonalButton
                                 isMutating = true
                                 batchProgressFrac = 0f
-                                batchProgressText = amL(en, "Mengaktifkan kembali…", "Re-enabling…")
+                                batchProgressText = amL(en, "Memulihkan aturan…", "Restoring rules…")
                                 scope.launch {
                                     try {
                                         val pkg = entry.core.packageName
@@ -634,13 +642,13 @@ internal fun StartupSubpage(
                             enabled = !isMutating && hasAnyDisabledOrRestricted,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) { Text(amL(en, "Aktifkan semua", "Enable all"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        ) { Text(amL(en, "Pulihkan semua", "Restore all"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         Button(
                             onClick = {
                                 if (isMutating || !hasEnabledBoot) return@Button
                                 isMutating = true
                                 batchProgressFrac = 0f
-                                batchProgressText = amL(en, "Membatasi pemicu boot…", "Limiting boot triggers…")
+                                batchProgressText = amL(en, "Mematikan pemicu boot…", "Disabling boot triggers…")
                                 scope.launch {
                                     try {
                                         val pkg = entry.core.packageName
@@ -679,7 +687,7 @@ internal fun StartupSubpage(
                             enabled = !isMutating && hasEnabledBoot,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) { Text(amL(en, "Batasi boot", "Limit boot"), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) }
+                        ) { Text(amL(en, "Matikan boot", "Disable boot"), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) }
                     }
                 }
             }
@@ -782,7 +790,7 @@ internal fun StartupSubpage(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = if (showTechClass) amL(en, "Sembunyikan class", "Hide class") else amL(en, "Detail teknis", "Tech info"),
+                            text = if (showTechClass) amL(en, "Sembunyikan teknis", "Hide technical") else amL(en, "Detail teknis", "Technical details"),
                             color = cs.primary,
                             fontSize = 11.2.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -824,10 +832,30 @@ internal fun StartupSubpage(
 
                 // Group 2: Post-update hooks (separated with clear amber warning!)
                 if (updateComps.isNotEmpty()) {
-                    SettingsGroupLabel(
-                        text = amL(en, "Setelah diperbarui (${updateComps.size})", "After app update (${updateComps.size})"),
-                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 0.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = amL(en, "Setelah diperbarui (${updateComps.size})", "After app update (${updateComps.size})"),
+                            color = cs.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (bootComps.isEmpty()) {
+                            Text(
+                                text = if (showTechClass) amL(en, "Sembunyikan teknis", "Hide technical") else amL(en, "Detail teknis", "Technical details"),
+                                color = cs.primary,
+                                fontSize = 11.2.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showTechClass = !showTechClass }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = sem.warn.copy(alpha = 0.13f),
@@ -995,7 +1023,10 @@ internal fun StartupSubpage(
                                             AppIconImage(e.core.packageName, Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)))
                                             Text(e.core.label, color = cs.onSurface, fontSize = 12.6.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(
-                                                "${e.disabledReceiverCount} off" + if (e.isBackgroundRestricted) " · bg" else "",
+                                                text = buildList {
+                                                    if (e.disabledReceiverCount > 0) add(amL(en, "${e.disabledReceiverCount} mati", "${e.disabledReceiverCount} off"))
+                                                    if (e.isBackgroundRestricted) add(amL(en, "latar", "bg"))
+                                                }.joinToString(" · "),
                                                 color = sem.warn,
                                                 fontSize = 10.6.sp,
                                                 fontFamily = FontFamily.Monospace
@@ -1058,7 +1089,7 @@ internal fun StartupSubpage(
                             val sz = if (file.sizeBytes >= 1024L) String.format(Locale.US, "%.1f KB", file.sizeBytes / 1024f) else "${file.sizeBytes} B"
                             val meta = buildList {
                                 if (file.androidRelease.isNotBlank()) add("Android ${file.androidRelease}")
-                                if (file.appCount != null) add(amL(en, "${file.appCount} app", "${file.appCount} apps"))
+                                if (file.appCount != null) add(amL(en, "${file.appCount} aplikasi", "${file.appCount} apps"))
                                 add(sz)
                             }.joinToString(" · ")
                             Row(
@@ -1250,6 +1281,8 @@ private fun ReceiverGroupCard(
     onToggle: (BootReceiverEntry, Boolean) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val sem = LocalLynxSemanticColors.current
+    val isDark = LocalLynxThemeDark.current
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = settingsSheetCardColor(),
@@ -1281,15 +1314,16 @@ private fun ReceiverGroupCard(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             r.actions.distinct().forEach { act ->
+                                val isEarly = act == "LOCKED_BOOT_COMPLETED"
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(settingsControlTrackColor())
+                                        .background(if (isEarly) sem.warn.copy(alpha = 0.14f) else settingsControlTrackColor())
                                         .padding(horizontal = 7.dp, vertical = 2.dp)
                                 ) {
                                     Text(
                                         text = AppManagerRepository.humanizeTriggerAction(act, en),
-                                        color = cs.onSurfaceVariant,
+                                        color = if (isEarly) sem.warn else cs.onSurfaceVariant,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
@@ -1298,14 +1332,62 @@ private fun ReceiverGroupCard(
                             }
                         }
                         androidx.compose.animation.AnimatedVisibility(visible = showTechClass) {
-                            Text(
-                                text = r.className,
-                                color = cs.onSurfaceVariant.copy(alpha = 0.8f),
-                                fontSize = 10.2.sp,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(settingsControlTrackColor())
+                                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = r.className,
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 10.sp,
+                                    lineHeight = 13.5.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    r.actions.distinct().forEach { act ->
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(5.dp))
+                                                .background(if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest)
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = act,
+                                                color = cs.onSurfaceVariant,
+                                                fontSize = 9.3.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                    if (!r.isDefaultEnabled) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(5.dp))
+                                                .background(sem.warn.copy(alpha = 0.14f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = amL(en, "bawaan: nonaktif", "default: off"),
+                                                color = sem.warn,
+                                                fontSize = 9.3.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     Switch(

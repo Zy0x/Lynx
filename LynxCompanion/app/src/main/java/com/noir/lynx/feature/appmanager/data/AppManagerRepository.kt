@@ -403,8 +403,8 @@ object AppManagerRepository {
     fun humanizeTriggerAction(action: String, en: Boolean): String = when (action) {
         "BOOT_COMPLETED" -> if (en) "On boot" else "Saat menyala"
         "LOCKED_BOOT_COMPLETED" -> if (en) "Early boot" else "Boot awal"
-        "QUICKBOOT_POWERON" -> if (en) "Quick boot" else "Boot cepat"
-        "MY_PACKAGE_REPLACED" -> if (en) "After update" else "Setelah update"
+        "QUICKBOOT_POWERON" -> if (en) "Quick-boot alias" else "Cadangan boot cepat"
+        "MY_PACKAGE_REPLACED" -> if (en) "After update" else "Setelah diperbarui"
         else -> action.replace('_', ' ').lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
     }
 
@@ -416,18 +416,30 @@ object AppManagerRepository {
                 if (en) "Background job scheduler" else "Penjadwal tugas latar"
             low.contains("alarm") ->
                 if (en) "Alarm initializer" else "Inisialisasi alarm"
+            low.contains("download") ->
+                if (en) "Download trigger" else "Pemicu unduhan"
+            low.contains("account") ->
+                if (en) "Account trigger" else "Pemicu akun"
+            low.contains("location") || low.contains("geofence") ->
+                if (en) "Location trigger" else "Pemicu lokasi"
+            low.contains("promo") ->
+                if (en) "Promo notification" else "Notifikasi promo"
             low.contains("job") && low.contains("receiver") ->
                 if (en) "Scheduled job receiver" else "Penerima tugas terjadwal"
             low.contains("widget") || low.contains("appwidget") ->
                 if (en) "Widget updater" else "Pembaruan widget"
-            low.contains("notification") || low.contains("notif") ->
+            low.contains("notification") || low.contains("notif") || low.contains("push") || low.contains("fbns") ->
                 if (en) "Notification receiver" else "Penerima notifikasi"
             low.contains("sync") ->
                 if (en) "Sync trigger" else "Pemicu sinkronisasi"
             low.contains("package") && low.contains("replace") ->
-                if (en) "Post-update trigger" else "Pemicu pasca-update"
-            low.contains("boot") && (low == "bootreceiver" || low == "bootcompletedreceiver" || low == "onbootreceiver") ->
-                if (en) "Boot receiver" else "Penerima saat menyala"
+                if (en) "Post-update trigger" else "Pemicu setelah diperbarui"
+            low.contains("update") && low.contains("receiver") ->
+                if (en) "Post-update scheduler" else "Penjadwal setelah diperbarui"
+            low == "bootservice" || low.contains("autobootservice") ->
+                if (en) "Boot service" else "Layanan saat menyala"
+            low.contains("boot") && (low == "bootreceiver" || low == "bootcompletedreceiver" || low == "onbootreceiver" || low == "autoboot") ->
+                if (en) "Boot trigger" else "Pemicu saat menyala"
             else -> simple
         }
     }
@@ -625,7 +637,7 @@ object AppManagerRepository {
                         if (item.bgRestricted) add("latar dibatasi")
                     }.joinToString(" · ")
                     val partsEn = buildList {
-                        if (item.disabledReceivers.isNotEmpty()) add("${item.disabledReceivers.size} receivers off")
+                        if (item.disabledReceivers.isNotEmpty()) add("${item.disabledReceivers.size} triggers off")
                         if (item.bgRestricted) add("bg restricted")
                     }.joinToString(" · ")
                     Triple(StartupDiffStatus.CHANGED, partsId.ifBlank { "Perbarui aturan" }, partsEn.ifBlank { "Update rules" })
