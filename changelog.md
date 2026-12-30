@@ -1,3 +1,23 @@
+# Lynx [Battery Lab Live 1 Hz Telemetry, Instant Start/Stop & Toybox dmesg Fix] 7.0.0-RC648 / Companion v3.4.259
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.259` (`versionCode: 20261705`)
+
+### Perbaikan Utama — Lab Baterai & Daya (`BatteryLabSubscreen`, `LynxBatteryLabService`, `BatteryLabSessionManager`, `LynxBatteryTelemetryRepository`)
+- **Telemetri & Grafik Arus Benar-Benar Live 1 Hz (Idle & Merekam)**:
+  - Menambahkan `readBatteryFastSnapshot()` ringan (~30 ms) yang membaca node inti `power_supply` tanpa memindai puluhan zona termal, dilengkapi fallback `BatteryManager` jika akses root sedang sibuk.
+  - Saat tab **Lab baterai & daya** terbuka & layar aktif (`RESUMED`), grafik sparkline serta 4 kartu (**Daya**, **Arus**, **Tegangan**, **Suhu**) kini diperbarui tiap **1 detik** — baik sebelum merekam maupun saat rekaman aktif berlangsung (sebelumnya membeku di nilai awal karena tab Alat menjeda polling global).
+  - Menjaga kontinuitas grafik arus saat berpindah dari pratinjau ke mode rekaman sehingga grafik tidak lagi hilang menjadi pesan tunggu.
+- **Mulai & Berhenti Rekam Instan dengan Status Progres**:
+  - Menambahkan status fase **`STARTING` / `RECORDING` / `STOPPING` / `IDLE`** yang langsung memberi umpan balik spinner (`Memulai...` / `Menyimpan...`) begitu tombol diketuk serta mencegah ketukan ganda.
+  - Memindahkan pembacaan snapshot awal lengkap (`sysfs_start.txt`, kesehatan kapasitas, dan `dmesg`) ke tugas latar setelah status `RECORDING` aktif sehingga tombol mulai tidak lagi tertahan ~6,5 detik.
+  - Memfinalisasi berhenti rekam langsung dari pembacaan 1 Hz terakhir (tanpa menunggu shell root berurutan) sementara `sysfs_end.txt` dan `dmesg` akhir dilengkapi di latar belakang ke folder sesi unik agar tombol berhenti kembali siap secara instan.
+  - Memperbarui keterangan arus masuk secara akurat (`Isi cepat` / `Masuk stabil` / `Arus ringan`) sesuai nilai arus live.
+  - Memindahkan strip status `Tetap aktif saat layar mati` & `N kejadian tercatat ›` ke bawah tombol aksi serta menyeragamkan tinggi kotak durasi agar tombol **Berhenti & simpan** tidak lagi melompat turun ke tepi bawah layar.
+  - Mengurangi penulisan ulang `meta.json` di disk dari tiap sampel menjadi tiap 15 detik / perubahan ≥ 5 mAh.
+- **Perbaikan Filter `dmesg` Kompatibel Android Toybox**:
+  - Menghapus escape `\b` pada regex `grep -iE` (yang sebelumnya gagal di Toybox `grep` dan menghasilkan 0 baris `dmesg_charging.log`), diganti batas kata POSIX ERE yang bekerja lintas kernel.
+  - Menambahkan unit test untuk regex `dmesg` dan transisi fase `STARTING → STOPPING → IDLE`.
+
 # Lynx [Default Apps v2: Pinned Search, Extension FAB, Scroll-Top & Shared Links UX] 7.0.0-RC648 / Companion v3.4.258
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.258` (`versionCode: 20261704`)

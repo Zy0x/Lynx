@@ -112,16 +112,28 @@ data class SavedBatteryLabSession(
     val summary: String
 )
 
+enum class BatteryLabPhase {
+    IDLE,
+    STARTING,
+    RECORDING,
+    STOPPING
+}
+
 data class BatteryLabSessionState(
     val isRunning: Boolean = false,
+    val phase: BatteryLabPhase = BatteryLabPhase.IDLE,
     val startTimestampMs: Long = 0L,
     val elapsedSeconds: Long = 0L,
     val startLevel: Int = 0,
     val currentLevel: Int = 0,
     val startVoltageMv: Int = 0,
     val currentVoltageMv: Int = 0,
+    val liveCurrentMa: Int = 0,
     val liveWatt: Float = 0f,
     val liveTempC: Float = 0f,
+    val liveIsCharging: Boolean = false,
+    val liveIsPlugged: Boolean = false,
+    val liveStatus: String = "",
     val peakCurrentMa: Int = 0,
     val peakWatt: Float = 0f,
     val peakTempC: Float = 0f,
@@ -167,11 +179,80 @@ object BatteryLabSessionManager {
     private const val MAX_BUCKETS_PER_SESSION = 360
     private const val MAX_DMESG_BYTES = 1_048_576L
     private const val MAX_EVENTS_FILE_BYTES = 1_572_864L
+    private const val MAX_LIVE_SAMPLES = 48
+    private const val META_PERSIST_INTERVAL_MS = 15_000L
 
     private val DMESG_TS_REGEX = Regex("""^\[\s*(\d+(?:\.\d+)?)]""")
 
     @Volatile
     private var lastLoaded = false
+    @Volatile
+    private var lastMetaPersistMs = 0L
+    @Volatile
+    private var lastMetaAbsorbedMah = 0
+    @Volatile
+    private var pendingSeedSamples: List<Float> = emptyList()
+
+    /** Toybox/POSIX ERE safe dmesg filter (NO \b word-boundary escapes, which fail on Android Toybox grep). */
+    fun buildChargingDmesgCommand(): String =
+        "dmesg 2>/dev/null | grep -iE '(^|[^a-zA-Z0-9_])(battery|charger|chg_|fuel_?gauge|pmic|vbus|ibus|jeita|thermal|typec|tcpc|usb_pd|usbpd|direct_chg|pca_dv2)([^a-zA-Z0-9_]|$)|pps_?chg|qcom_batt|bms' | tail -n 120"
+
+    fun markStarting(
+        seedSamples: List<Float> = emptyList(),
+        level: Int = 0,
+        voltageMv: Int = 0,
+        currentMa: Int = 0,
+        tempC: Float = 0f,
+        watt: Float = 0f,
+        isPlugged: Boolean = false,
+        isCharging: Boolean = false,
+        status: String = ""
+    ) {
+        val current = _sessionState.value
+        if (current.phase == BatteryLabPhase.RECORDING || current.phase == BatteryLabPhase.STOPPING) return
+        val seeds = seedSamples.takeLast(MAX_LIVE_SAMPLES)
+        pendingSeedSamples = seeds
+        _sessionState.update {
+            it.copy(
+                isRunning = false,
+                phase = BatteryLabPhase.STARTING,
+                currentLevel = if (level > 0) level else it.currentLevel,
+                currentVoltageMv = if (voltageMv > 0) voltageMv else it.currentVoltageMv,
+                liveCurrentMa = if (currentMa != 0 || it.liveCurrentMa == 0) currentMa else it.liveCurrentMa,
+                liveTempC = if (tempC > 0f) tempC else it.liveTempC,
+                liveWatt = if (watt > 0f) watt else it.liveWatt,
+                liveIsPlugged = isPlugged,
+                liveIsCharging = isCharging,
+                liveStatus = status.ifBlank { it.liveStatus },
+                liveCurrentSamples = if (seeds.isNotEmpty()) seeds else it.liveCurrentSamples,
+                lastCompletedSessionSummary = null
+            )
+        }
+    }
+
+    fun markStopping() {
+        _sessionState.update { cur ->
+            if (cur.phase == BatteryLabPhase.IDLE && !cur.isRunning) cur
+            else cur.copy(phase = BatteryLabPhase.STOPPING)
+        }
+    }
+
+    fun resetToIdle(summary: String? = null) {
+        pendingSeedSamples = emptyList()
+        _sessionState.update {
+            it.copy(
+                isRunning = false,
+                phase = BatteryLabPhase.IDLE,
+                lastCompletedSessionSummary = summary ?: it.lastCompletedSessionSummary
+            )
+        }
+    }
+
+    fun consumePendingSeedSamples(): List<Float> {
+        val out = pendingSeedSamples
+        pendingSeedSamples = emptyList()
+        return out
+    }
 
     fun activeDir(context: Context): File =
         File(context.filesDir, ACTIVE_DIR_NAME).apply { if (!exists()) mkdirs() }
@@ -503,7 +584,8 @@ object BatteryLabSessionManager {
         context: Context,
         details: BatteryDetails?,
         health: BatteryHealthStats,
-        sysfsStartSnapshot: String = ""
+        sysfsStartSnapshot: String = "",
+        seedSamples: List<Float> = emptyList()
     ) {
         val now = System.currentTimeMillis()
         val curLevel = details?.level ?: 0
@@ -525,6 +607,44 @@ object BatteryLabSessionManager {
             },
             severity = "ok",
             kind = "start"
+        )
+
+        val en = AppLocale.isEnglish(context)
+        lastKnownEnglish = en
+        lastMetaPersistMs = now
+        lastMetaAbsorbedMah = 0
+        val initialSamples = (seedSamples + curMa.toFloat()).takeLast(MAX_LIVE_SAMPLES)
+        pendingSeedSamples = emptyList()
+
+        // Flip state to RECORDING BEFORE disk I/O so the UI switches instantly.
+        _sessionState.value = BatteryLabSessionState(
+            isRunning = true,
+            phase = BatteryLabPhase.RECORDING,
+            startTimestampMs = now,
+            elapsedSeconds = 0L,
+            startLevel = curLevel,
+            currentLevel = curLevel,
+            startVoltageMv = curVolt,
+            currentVoltageMv = curVolt,
+            liveCurrentMa = curMa,
+            liveWatt = curWatt,
+            liveTempC = curTemp,
+            liveIsCharging = details?.isCharging == true || curMa > 50,
+            liveIsPlugged = details?.isPlugged == true,
+            liveStatus = details?.status.orEmpty(),
+            peakCurrentMa = abs(curMa),
+            peakWatt = curWatt,
+            peakTempC = curTemp,
+            initialChargeCounterMah = counterMah,
+            currentChargeCounterMah = counterMah,
+            absorbedMah = 0,
+            activeStageName = resolveStageName(curLevel, curMa, details?.isPlugged == true, en),
+            activeStageDetail = resolveStageDetail(curLevel, curMa, details?.isPlugged == true, en),
+            milestones = emptyList(),
+            liveCurrentSamples = initialSamples,
+            liveBuckets = emptyList(),
+            liveEvents = listOf(startEv),
+            lastCompletedSessionSummary = null
         )
 
         val dir = activeDir(context)
@@ -553,33 +673,97 @@ object BatteryLabSessionManager {
             }
             File(dir, "events.jsonl").writeText(eventToJson(startEv).toString() + "\n")
         }
+    }
 
-        val en = AppLocale.isEnglish(context)
-        lastKnownEnglish = en
-        _sessionState.value = BatteryLabSessionState(
-            isRunning = true,
-            startTimestampMs = now,
-            elapsedSeconds = 0L,
-            startLevel = curLevel,
-            currentLevel = curLevel,
-            startVoltageMv = curVolt,
-            currentVoltageMv = curVolt,
-            liveWatt = curWatt,
-            liveTempC = curTemp,
-            peakCurrentMa = abs(curMa),
-            peakWatt = curWatt,
-            peakTempC = curTemp,
-            initialChargeCounterMah = counterMah,
-            currentChargeCounterMah = counterMah,
-            absorbedMah = 0,
-            activeStageName = resolveStageName(curLevel, curMa, details?.isPlugged == true, en),
-            activeStageDetail = resolveStageDetail(curLevel, curMa, details?.isPlugged == true, en),
-            milestones = emptyList(),
-            liveCurrentSamples = listOf(curMa.toFloat()),
-            liveBuckets = emptyList(),
-            liveEvents = listOf(startEv),
-            lastCompletedSessionSummary = null
-        )
+    /** Writes start snapshot & enriches metadata asynchronously after RECORDING is already active. */
+    fun saveStartSnapshot(
+        context: Context,
+        details: BatteryDetails?,
+        sysfsStartSnapshot: String
+    ) {
+        val dir = activeDir(context)
+        runCatching {
+            if (sysfsStartSnapshot.isNotBlank()) {
+                File(dir, "sysfs_start.txt").writeText(sysfsStartSnapshot)
+            }
+            val metaFile = File(dir, "meta.json")
+            if (metaFile.exists() && details != null) {
+                val meta = JSONObject(metaFile.readText())
+                if (meta.optString("hardwarePlatform").isBlank()) {
+                    meta.put("hardwarePlatform", details.hardwarePlatform)
+                }
+                meta.put("isPropsSpoofed", details.isPropsSpoofed)
+                meta.put("spoofDetails", details.spoofDetails)
+                meta.put("portType", details.portType)
+                meta.put("isLaptopPort", details.isLaptopPort)
+                metaFile.writeText(meta.toString(2))
+            }
+        }
+    }
+
+    /** Fast 1 Hz in-memory update keeping sparkline & 2x2 tiles genuinely live without disk thrashing. */
+    fun updateFastSample(
+        context: Context? = null,
+        level: Int,
+        voltageMv: Int,
+        currentMa: Int,
+        tempC: Float,
+        chargeCounterMah: Int,
+        isPlugged: Boolean,
+        isCharging: Boolean,
+        status: String
+    ) {
+        val current = _sessionState.value
+        if (current.phase != BatteryLabPhase.RECORDING && !current.isRunning) return
+
+        val now = System.currentTimeMillis()
+        val elapsed = if (current.startTimestampMs > 0L) ((now - current.startTimestampMs) / 1000L).coerceAtLeast(0L) else current.elapsedSeconds + 1L
+        val watt = if (voltageMv > 0 && currentMa != 0) abs((currentMa.toFloat() * voltageMv.toFloat()) / 1_000_000f) else 0f
+        val peakMa = maxOf(current.peakCurrentMa, abs(currentMa))
+        val peakW = maxOf(current.peakWatt, watt)
+        val peakT = maxOf(current.peakTempC, tempC)
+        val absorbed = if (current.initialChargeCounterMah > 0 && chargeCounterMah >= current.initialChargeCounterMah) {
+            chargeCounterMah - current.initialChargeCounterMah
+        } else {
+            val avgMa = if (peakMa > 0) (peakMa + abs(currentMa)) / 2 else abs(currentMa)
+            if (currentMa > 0) ((avgMa.toDouble() * elapsed.toDouble()) / 3600.0).toInt() else current.absorbedMah
+        }
+        val en = context?.let { AppLocale.isEnglish(it) } ?: lastKnownEnglish
+        if (context != null) lastKnownEnglish = en
+        val stageName = resolveStageName(level, currentMa, isPlugged, en)
+        val stageDetail = resolveStageDetail(level, currentMa, isPlugged, en)
+
+        val standardMilestones = listOf(20, 30, 40, 50, 60, 70, 75, 80, 85, 90, 95, 100)
+        val existingLevels = current.milestones.map { it.level }.toSet()
+        val newMilestones = current.milestones.toMutableList()
+        for (m in standardMilestones) {
+            if (level >= m && m > current.startLevel && m !in existingLevels) {
+                newMilestones.add(ChargingMilestone(m, elapsed, watt, currentMa, voltageMv, tempC, stageName))
+            }
+        }
+
+        _sessionState.update {
+            it.copy(
+                elapsedSeconds = elapsed,
+                currentLevel = level,
+                currentVoltageMv = voltageMv,
+                liveCurrentMa = currentMa,
+                liveWatt = watt,
+                liveTempC = tempC,
+                liveIsCharging = isCharging,
+                liveIsPlugged = isPlugged,
+                liveStatus = status,
+                peakCurrentMa = peakMa,
+                peakWatt = peakW,
+                peakTempC = peakT,
+                currentChargeCounterMah = if (chargeCounterMah > 0) chargeCounterMah else it.currentChargeCounterMah,
+                absorbedMah = absorbed,
+                activeStageName = stageName,
+                activeStageDetail = stageDetail,
+                milestones = newMilestones,
+                liveCurrentSamples = (it.liveCurrentSamples + currentMa.toFloat()).takeLast(MAX_LIVE_SAMPLES)
+            )
+        }
     }
 
     fun appendEvent(context: Context, message: String, severity: String = "", kind: String = "change") {
@@ -662,8 +846,12 @@ object BatteryLabSessionManager {
                 elapsedSeconds = elapsed,
                 currentLevel = curLevel,
                 currentVoltageMv = curVolt,
+                liveCurrentMa = curMa,
                 liveWatt = curWatt,
                 liveTempC = curTemp,
+                liveIsCharging = details.isCharging || curMa > 50,
+                liveIsPlugged = details.isPlugged,
+                liveStatus = details.status,
                 peakCurrentMa = peakMa,
                 peakWatt = peakW,
                 peakTempC = peakT,
@@ -672,10 +860,12 @@ object BatteryLabSessionManager {
                 activeStageName = stageName,
                 activeStageDetail = stageDetail,
                 milestones = newMilestones,
-                liveCurrentSamples = (it.liveCurrentSamples + curMa.toFloat()).takeLast(24)
+                liveCurrentSamples = (it.liveCurrentSamples + curMa.toFloat()).takeLast(MAX_LIVE_SAMPLES)
             )
         }
-        if (context != null) {
+        if (context != null && (now - lastMetaPersistMs >= META_PERSIST_INTERVAL_MS || abs(absorbed - lastMetaAbsorbedMah) >= 5)) {
+            lastMetaPersistMs = now
+            lastMetaAbsorbedMah = absorbed
             runCatching {
                 val metaFile = File(activeDir(context), "meta.json")
                 if (metaFile.exists()) {
@@ -693,9 +883,9 @@ object BatteryLabSessionManager {
         health: BatteryHealthStats,
         stopReason: String = "Manual",
         sysfsEndSnapshot: String = ""
-    ) {
+    ): String? {
         val current = _sessionState.value
-        if (!current.isRunning) return
+        if (!current.isRunning) return null
 
         val now = System.currentTimeMillis()
         val totalSec = if (current.startTimestampMs > 0) ((now - current.startTimestampMs) / 1000L).coerceAtLeast(1L) else current.elapsedSeconds.coerceAtLeast(1L)
@@ -784,11 +974,34 @@ object BatteryLabSessionManager {
         _sessionState.update {
             it.copy(
                 isRunning = false,
+                phase = BatteryLabPhase.IDLE,
                 elapsedSeconds = totalSec,
                 liveEvents = finalEvents,
                 liveBuckets = finalBuckets,
                 lastCompletedSessionSummary = summary
             )
+        }
+        return id
+    }
+
+    /** Appends end snapshot & final dmesg lines directly into the finalized session folder without blocking Stop UI. */
+    fun saveEndArtifacts(
+        context: Context,
+        sessionId: String,
+        sysfsEndSnapshot: String,
+        dmesgLines: List<String> = emptyList()
+    ) {
+        runCatching {
+            val targetLogDir = sessionLogDir(context, sessionId).apply { mkdirs() }
+            if (sysfsEndSnapshot.isNotBlank()) {
+                File(targetLogDir, "sysfs_end.txt").writeText(sysfsEndSnapshot)
+            }
+            if (dmesgLines.isNotEmpty()) {
+                val dmesgFile = File(targetLogDir, "dmesg_charging.log")
+                if (!dmesgFile.exists() || dmesgFile.length() < MAX_DMESG_BYTES) {
+                    dmesgFile.appendText(dmesgLines.joinToString("\n") + "\n")
+                }
+            }
         }
     }
 

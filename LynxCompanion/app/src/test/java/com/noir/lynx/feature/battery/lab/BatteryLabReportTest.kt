@@ -113,4 +113,42 @@ class BatteryLabReportTest {
             assertTrue("Missing CSV column $col", header.contains(col))
         }
     }
+
+    @Test
+    fun dmesgCommandAvoidsWordBoundaryEscapeForToyboxGrep() {
+        val cmd = BatteryLabSessionManager.buildChargingDmesgCommand()
+        assertFalse("Must not contain \\b which fails on Android Toybox grep", cmd.contains("\\b"))
+        assertTrue("Must still target battery/charger/thermal logs", cmd.contains("battery") && cmd.contains("charger") && cmd.contains("thermal"))
+        assertTrue("Must cap output lines", cmd.contains("tail -n 120"))
+    }
+
+    @Test
+    fun phaseTransitionsRespondImmediatelyAndPreserveSeedSamples() {
+        BatteryLabSessionManager.resetSession()
+        val seeds = listOf(720f, 1450f, 2100f)
+        BatteryLabSessionManager.markStarting(
+            seedSamples = seeds,
+            level = 68,
+            voltageMv = 4100,
+            currentMa = 2100,
+            tempC = 39.5f,
+            watt = 8.6f,
+            isPlugged = true,
+            isCharging = true,
+            status = "Charging"
+        )
+        val stStarting = BatteryLabSessionManager.sessionState.value
+        assertEquals(BatteryLabPhase.STARTING, stStarting.phase)
+        assertFalse(stStarting.isRunning)
+        assertEquals(2100, stStarting.liveCurrentMa)
+        assertEquals(seeds, stStarting.liveCurrentSamples)
+        assertEquals(seeds, BatteryLabSessionManager.consumePendingSeedSamples())
+
+        BatteryLabSessionManager.markStopping()
+        assertEquals(BatteryLabPhase.STOPPING, BatteryLabSessionManager.sessionState.value.phase)
+
+        BatteryLabSessionManager.resetToIdle()
+        assertEquals(BatteryLabPhase.IDLE, BatteryLabSessionManager.sessionState.value.phase)
+        assertFalse(BatteryLabSessionManager.sessionState.value.isRunning)
+    }
 }

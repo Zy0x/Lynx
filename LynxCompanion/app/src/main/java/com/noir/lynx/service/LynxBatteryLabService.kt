@@ -30,7 +30,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 /**
@@ -42,12 +44,18 @@ class LynxBatteryLabService : Service() {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var recorderJob: Job? = null
+    private var startEnrichJob: Job? = null
+    private val finalizing = AtomicBoolean(false)
 
+    @Volatile
+    private var stopRequested = false
     @Volatile
     private var isScreenOn = true
     @Volatile
     private var dmesgCursorSec = -1.0
+    @Volatile
     private var lastDetails: BatteryDetails? = null
+    @Volatile
     private var lastHealth: BatteryHealthStats = BatteryHealthStats()
     private var lastSampledMinute = 0
     private var lastCurrentMa = 0
@@ -133,11 +141,13 @@ class LynxBatteryLabService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
-                if (recorderJob?.isActive != true) {
+                if (recorderJob?.isActive != true || stopRequested) {
+                    stopRequested = false
+                    finalizing.set(false)
                     BatteryLabSessionManager.loadSessions(this)
                     val initialLevel = intent.getIntExtra(EXTRA_LEVEL, 0)
                     startForegroundCompat(buildNotification(initialLevel, 0f))
-                    startRecordingLoop()
+                    startRecordingLoop(initialLevel)
                 }
                 return START_STICKY
             }
@@ -149,7 +159,9 @@ class LynxBatteryLabService : Service() {
     }
 
     override fun onDestroy() {
+        stopRequested = true
         recorderJob?.cancel()
+        startEnrichJob?.cancel()
         runCatching { unregisterReceiver(stateReceiver) }
         scope.cancel()
         super.onDestroy()
@@ -276,9 +288,7 @@ class LynxBatteryLabService : Service() {
 
     private fun captureIncrementalDmesg() {
         runCatching {
-            val raw = Shell.cmd(
-                "dmesg 2>/dev/null | grep -iE '\\b(battery|charger|chg_|fuel_?gauge|pmic|vbus|ibus|jeita|thermal|typec|tcpc|usb_pd|usbpd|direct_chg|pca_dv2)\\b|pps_?chg|qcom_batt|bms' | tail -n 120"
-            ).exec().out
+            val raw = Shell.cmd(BatteryLabSessionManager.buildChargingDmesgCommand()).exec().out
             val (fresh, newCursor) = BatteryLabSessionManager.filterNewChargingDmesgLines(raw, dmesgCursorSec)
             dmesgCursorSec = newCursor
             if (fresh.isNotEmpty()) {
@@ -287,52 +297,124 @@ class LynxBatteryLabService : Service() {
         }
     }
 
-    private fun startRecordingLoop() {
+    private fun startRecordingLoop(initialLevel: Int) {
+        recorderJob?.cancel()
+        startEnrichJob?.cancel()
         recorderJob = scope.launch {
-            val initialDetails = runCatching { LynxBatteryTelemetryRepository.readBatteryDetails(includeDeepAdcAndTz = true) }.getOrNull()
-            lastDetails = initialDetails
-            lastHealth = readHealthQuick(initialDetails)
-            val startSnap = captureSysfsSnapshot(initialDetails)
-            BatteryLabSessionManager.beginSession(this@LynxBatteryLabService, initialDetails, lastHealth, startSnap)
-            seedBaselines(initialDetails)
-            captureIncrementalDmesg()
-            updateNotification(initialDetails?.level ?: 0, BatteryLabSessionManager.computeWatt(initialDetails, initialDetails?.voltageMv ?: 0, initialDetails?.currentMa ?: 0))
+            // 1. Fast snapshot (~30 ms) so RECORDING flips immediately without stalling on 31 thermal zones / dmesg.
+            val fast = withTimeoutOrNull(1200L) {
+                runCatching { LynxBatteryTelemetryRepository.readBatteryFastSnapshot(this@LynxBatteryLabService) }.getOrNull()
+            }
+            if (stopRequested || !isActive) return@launch
 
+            val seedDetails = BatteryDetails(
+                level = fast?.level ?: initialLevel,
+                status = fast?.status ?: "Unknown",
+                tempC = fast?.tempC ?: 0f,
+                voltageMv = fast?.voltageMv ?: 0,
+                currentMa = fast?.currentMa ?: 0,
+                chargeCounterMah = fast?.chargeCounterMah ?: 0,
+                chargerWatt = fast?.watt ?: 0f,
+                isPlugged = fast?.isPlugged == true
+            )
+            lastDetails = seedDetails
+            val seedSamples = BatteryLabSessionManager.consumePendingSeedSamples()
+            BatteryLabSessionManager.beginSession(
+                context = this@LynxBatteryLabService,
+                details = seedDetails,
+                health = lastHealth,
+                sysfsStartSnapshot = "",
+                seedSamples = seedSamples
+            )
+            seedBaselines(seedDetails)
+            updateNotification(seedDetails.level, BatteryLabSessionManager.computeWatt(seedDetails, seedDetails.voltageMv, seedDetails.currentMa))
+
+            // 2. Non-blocking background enrichment for start sysfs snapshot, health, and initial dmesg cursor.
+            startEnrichJob = scope.launch {
+                val full = withTimeoutOrNull(3500L) {
+                    runCatching { LynxBatteryTelemetryRepository.readBatteryDetails(includeDeepAdcAndTz = true) }.getOrNull()
+                }
+                if (stopRequested || !isActive) return@launch
+                if (full != null) {
+                    lastDetails = full
+                    BatteryLabSessionManager.updateTelemetry(this@LynxBatteryLabService, full, lastHealth)
+                    seedBaselines(full)
+                }
+                val health = withTimeoutOrNull(2000L) { runCatching { readHealthQuick(full ?: lastDetails) }.getOrNull() }
+                if (health != null) lastHealth = health
+                if (stopRequested || !isActive) return@launch
+                val snap = withTimeoutOrNull(2500L) { captureSysfsSnapshot(full ?: lastDetails) }.orEmpty()
+                BatteryLabSessionManager.saveStartSnapshot(this@LynxBatteryLabService, full ?: lastDetails, snap)
+                if (!stopRequested && isActive) {
+                    withTimeoutOrNull(2000L) { captureIncrementalDmesg() }
+                }
+            }
+
+            // 3. Fast 1 Hz live sample loop; heavier protocol/limiter & dmesg checks run periodically.
             var tick = 0
-            while (isActive && BatteryLabSessionManager.sessionState.value.isRunning) {
+            while (isActive && !stopRequested && BatteryLabSessionManager.sessionState.value.isRunning) {
                 delay(SAMPLE_INTERVAL_MS)
+                if (stopRequested || !isActive || !BatteryLabSessionManager.sessionState.value.isRunning) break
                 tick++
-                val deep = tick % 75 == 0 || (lastDetails?.tempC ?: 0f) >= 42f
-                val d = runCatching { LynxBatteryTelemetryRepository.readBatteryDetails(includeDeepAdcAndTz = deep) }.getOrNull() ?: continue
-                lastDetails = d
-                if (d.isCharging) sawCharging = true
-                BatteryLabSessionManager.updateTelemetry(this@LynxBatteryLabService, d, lastHealth)
-                detectAndLogEvents(d)
 
-                val elapsed = BatteryLabSessionManager.sessionState.value.elapsedSeconds
-                val targetMinute = (elapsed / 60L).toInt()
-                if (elapsed >= 60L && targetMinute > lastSampledMinute) {
-                    lastSampledMinute = targetMinute
-                    val bucket = BatteryLabSessionManager.buildMinuteBucket(
-                        minute = targetMinute,
-                        timestampMs = System.currentTimeMillis(),
-                        elapsedSeconds = elapsed,
-                        screenOn = isScreenOn,
-                        details = d,
-                        fgSoc = BatteryLabSessionManager.extractFgSoc(d)
+                val f = withTimeoutOrNull(1200L) {
+                    runCatching { LynxBatteryTelemetryRepository.readBatteryFastSnapshot(this@LynxBatteryLabService) }.getOrNull()
+                }
+                if (stopRequested || !isActive) break
+                if (f != null) {
+                    if (f.isCharging) sawCharging = true
+                    BatteryLabSessionManager.updateFastSample(
+                        context = this@LynxBatteryLabService,
+                        level = f.level,
+                        voltageMv = f.voltageMv,
+                        currentMa = f.currentMa,
+                        tempC = f.tempC,
+                        chargeCounterMah = f.chargeCounterMah,
+                        isPlugged = f.isPlugged,
+                        isCharging = f.isCharging,
+                        status = f.status
                     )
-                    BatteryLabSessionManager.appendMinuteBucket(this@LynxBatteryLabService, bucket)
+                    if (tick % 2 == 0) {
+                        updateNotification(f.level, f.watt)
+                    }
+                    if (sawCharging && BatteryLabSessionManager.sessionState.value.elapsedSeconds >= 15L && f.level >= 100 && f.currentMa < 200) {
+                        stopAndFinalize(if (AppLocale.isEnglish(this@LynxBatteryLabService)) "Full 100%" else "Penuh 100%")
+                        break
+                    }
                 }
 
-                if (tick % 5 == 0) {
-                    captureIncrementalDmesg()
+                // Every 4s: richer read for VBUS/IBUS/protocol/limiters & minute buckets
+                if (tick % 4 == 0 && !stopRequested) {
+                    val deep = tick % 60 == 0 || (f?.tempC ?: lastDetails?.tempC ?: 0f) >= 42f
+                    val d = withTimeoutOrNull(3000L) {
+                        runCatching { LynxBatteryTelemetryRepository.readBatteryDetails(includeDeepAdcAndTz = deep) }.getOrNull()
+                    }
+                    if (stopRequested || !isActive) break
+                    if (d != null) {
+                        lastDetails = d
+                        if (d.isCharging) sawCharging = true
+                        BatteryLabSessionManager.updateTelemetry(this@LynxBatteryLabService, d, lastHealth)
+                        detectAndLogEvents(d)
+
+                        val elapsed = BatteryLabSessionManager.sessionState.value.elapsedSeconds
+                        val targetMinute = (elapsed / 60L).toInt()
+                        if (elapsed >= 60L && targetMinute > lastSampledMinute) {
+                            lastSampledMinute = targetMinute
+                            val bucket = BatteryLabSessionManager.buildMinuteBucket(
+                                minute = targetMinute,
+                                timestampMs = System.currentTimeMillis(),
+                                elapsedSeconds = elapsed,
+                                screenOn = isScreenOn,
+                                details = d,
+                                fgSoc = BatteryLabSessionManager.extractFgSoc(d)
+                            )
+                            BatteryLabSessionManager.appendMinuteBucket(this@LynxBatteryLabService, bucket)
+                        }
+                    }
                 }
-                if (tick % 2 == 0) {
-                    updateNotification(d.level, BatteryLabSessionManager.computeWatt(d, d.voltageMv, d.currentMa))
-                }
-                if (sawCharging && elapsed >= 15L && d.level >= 100 && d.currentMa < 200) {
-                    stopAndFinalize(if (AppLocale.isEnglish(this@LynxBatteryLabService)) "Full 100%" else "Penuh 100%")
-                    break
+
+                if (tick % 8 == 0 && !stopRequested) {
+                    withTimeoutOrNull(2000L) { captureIncrementalDmesg() }
                 }
             }
         }
@@ -471,21 +553,52 @@ class LynxBatteryLabService : Service() {
     }
 
     private fun stopAndFinalize(reason: String) {
+        stopRequested = true
+        BatteryLabSessionManager.markStopping()
+        if (!finalizing.compareAndSet(false, true)) return
+        recorderJob?.cancel()
+        startEnrichJob?.cancel()
         scope.launch {
-            recorderJob?.cancel()
-            val endDetails = runCatching { LynxBatteryTelemetryRepository.readBatteryDetails(includeDeepAdcAndTz = true) }.getOrNull() ?: lastDetails
-            captureIncrementalDmesg()
-            val endSnap = captureSysfsSnapshot(endDetails)
-            BatteryLabSessionManager.finishSession(
-                context = this@LynxBatteryLabService,
-                details = endDetails,
-                health = readHealthQuick(endDetails),
-                stopReason = reason,
-                sysfsEndSnapshot = endSnap
-            )
-            Log.i(TAG, "BatteryLab recording finalized: $reason")
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            var savedId: String? = null
+            val endDetails = lastDetails
+            val endHealth = lastHealth
+            try {
+                // Finalize immediately from the latest 1 Hz reading so Stop returns in < 200 ms.
+                if (BatteryLabSessionManager.sessionState.value.isRunning) {
+                    savedId = BatteryLabSessionManager.finishSession(
+                        context = this@LynxBatteryLabService,
+                        details = endDetails,
+                        health = endHealth,
+                        stopReason = reason,
+                        sysfsEndSnapshot = ""
+                    )
+                } else {
+                    BatteryLabSessionManager.resetToIdle()
+                }
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                // Capture end sysfs snapshot + tail dmesg asynchronously into the unique saved session folder.
+                if (savedId != null) {
+                    val freshDmesg = withTimeoutOrNull(1800L) {
+                        runCatching {
+                            val raw = Shell.cmd(BatteryLabSessionManager.buildChargingDmesgCommand()).exec().out
+                            val (fresh, newCursor) = BatteryLabSessionManager.filterNewChargingDmesgLines(raw, dmesgCursorSec)
+                            dmesgCursorSec = newCursor
+                            fresh
+                        }.getOrDefault(emptyList())
+                    }.orEmpty()
+                    val endSnap = withTimeoutOrNull(1800L) { captureSysfsSnapshot(endDetails) }.orEmpty()
+                    BatteryLabSessionManager.saveEndArtifacts(
+                        context = this@LynxBatteryLabService,
+                        sessionId = savedId,
+                        sysfsEndSnapshot = endSnap,
+                        dmesgLines = freshDmesg
+                    )
+                }
+                Log.i(TAG, "BatteryLab recording finalized: $reason (id=$savedId)")
+            } finally {
+                finalizing.set(false)
+                stopSelf()
+            }
         }
     }
 
@@ -493,7 +606,7 @@ class LynxBatteryLabService : Service() {
         private const val TAG = "LynxBatteryLabService"
         private const val CHANNEL_ID = "lynx_battery_lab"
         private const val NOTIFICATION_ID = 8842
-        private const val SAMPLE_INTERVAL_MS = 4000L
+        private const val SAMPLE_INTERVAL_MS = 1000L
 
         const val ACTION_START = "com.noir.lynx.BATTERY_LAB_START"
         const val ACTION_STOP = "com.noir.lynx.BATTERY_LAB_STOP"

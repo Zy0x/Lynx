@@ -1,6 +1,7 @@
 package com.noir.lynx.feature.battery.ui.lab
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -92,10 +93,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.BatteryDetails
+import com.noir.lynx.data.BatteryFastSample
 import com.noir.lynx.data.ChargingConfig
+import com.noir.lynx.data.LynxBatteryTelemetryRepository
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.data.WakelockItem
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
@@ -110,6 +116,7 @@ import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.feature.battery.lab.BatteryLabEvent
+import com.noir.lynx.feature.battery.lab.BatteryLabPhase
 import com.noir.lynx.feature.battery.lab.BatteryLabSessionManager
 import com.noir.lynx.feature.battery.lab.BatteryMinuteBucket
 import com.noir.lynx.feature.battery.lab.SavedBatteryLabSession
@@ -122,12 +129,14 @@ import com.noir.lynx.feature.settings.ui.settingsControlTrackColor
 import com.noir.lynx.feature.settings.ui.settingsSheetCardColor
 import com.noir.lynx.service.LynxBatteryLabService
 import com.noir.lynx.ui.LynxViewModel
+import com.noir.lynx.ui.refreshBatteryDetails
 import com.noir.lynx.ui.refreshBatteryHealth
 import com.noir.lynx.ui.refreshWakelocks
 import com.noir.lynx.ui.toggleAggressiveDoze
 import com.noir.lynx.ui.toggleWakelockBlocked
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -255,9 +264,14 @@ fun BatteryLabSubscreen(
     var isExportingZip by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
     var displayElapsedSec by remember { mutableStateOf(sessionState.elapsedSeconds) }
+    var previewFast by remember { mutableStateOf<BatteryFastSample?>(null) }
+    var previewSamples by remember {
+        mutableStateOf(details?.currentHistorySamples.orEmpty().takeLast(48))
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     fun refreshHealthTab() {
-        if (isRefreshing || sessionState.isRunning) return
+        if (isRefreshing || sessionState.isRunning || sessionState.phase != BatteryLabPhase.IDLE) return
         isRefreshing = true
         scope.launch {
             try {
@@ -281,6 +295,36 @@ fun BatteryLabSubscreen(
         }
     }
 
+    // Genuine 1 Hz live preview while idle & RESUMED (pauses automatically when screen off / backgrounded).
+    // When RECORDING, LynxBatteryLabService owns the 1 Hz stream so we don't duplicate root shell reads.
+    LaunchedEffect(lifecycleOwner, sessionState.phase) {
+        if (sessionState.phase != BatteryLabPhase.IDLE) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var tick = 0
+            while (isActive) {
+                if (tick == 0 || tick % 12 == 0) {
+                    viewModel.refreshBatteryDetails(forceDeepStats = false)
+                }
+                val snap = withTimeoutOrNull(1200L) {
+                    LynxBatteryTelemetryRepository.readBatteryFastSnapshot(context)
+                }
+                if (snap != null) {
+                    previewFast = snap
+                    previewSamples = (previewSamples + snap.currentMa.toFloat()).takeLast(48)
+                }
+                tick++
+                delay(1000L)
+            }
+        }
+    }
+
+    // Keep preview waveform continuous right after a recording finishes.
+    LaunchedEffect(sessionState.phase) {
+        if (sessionState.phase == BatteryLabPhase.IDLE && sessionState.liveCurrentSamples.isNotEmpty()) {
+            previewSamples = sessionState.liveCurrentSamples.takeLast(48)
+        }
+    }
+
     LaunchedEffect(activeTab) {
         if (activeTab == 1 && !uiState.wakelocksLoaded && !uiState.isLoadingWakelocks) {
             viewModel.refreshWakelocks()
@@ -298,15 +342,50 @@ fun BatteryLabSubscreen(
         }
     }
 
-    val isCharging = details?.isCharging == true || (details?.currentMa ?: 0) > 50
-    val curLevel = details?.level ?: 0
-    val curVolt = details?.voltageMv ?: 0
-    val curMa = details?.currentMa ?: 0
-    val curTemp = details?.tempC ?: 0f
-    val liveWatt = BatteryLabSessionManager.computeWatt(details, curVolt, curMa)
+    val isRecordingPhase = sessionState.phase == BatteryLabPhase.RECORDING || sessionState.isRunning
+    val isStartingPhase = sessionState.phase == BatteryLabPhase.STARTING
+    val isStoppingPhase = sessionState.phase == BatteryLabPhase.STOPPING
+    val useSessionLive = sessionState.phase != BatteryLabPhase.IDLE &&
+        (sessionState.currentVoltageMv > 0 || sessionState.currentLevel > 0 || sessionState.liveCurrentMa != 0)
+
+    val isPlugged = when {
+        useSessionLive -> sessionState.liveIsPlugged
+        previewFast != null -> previewFast!!.isPlugged
+        else -> details?.isPlugged == true
+    }
+    val curLevel = when {
+        useSessionLive && sessionState.currentLevel > 0 -> sessionState.currentLevel
+        previewFast != null -> previewFast!!.level
+        else -> details?.level ?: 0
+    }
+    val curVolt = when {
+        useSessionLive && sessionState.currentVoltageMv > 0 -> sessionState.currentVoltageMv
+        previewFast != null && previewFast!!.voltageMv > 0 -> previewFast!!.voltageMv
+        else -> details?.voltageMv ?: 0
+    }
+    val curMa = when {
+        useSessionLive -> sessionState.liveCurrentMa
+        previewFast != null -> previewFast!!.currentMa
+        else -> details?.currentMa ?: 0
+    }
+    val curTemp = when {
+        useSessionLive && sessionState.liveTempC > 0f -> sessionState.liveTempC
+        previewFast != null && previewFast!!.tempC > 0f -> previewFast!!.tempC
+        else -> details?.tempC ?: 0f
+    }
+    val isCharging = when {
+        useSessionLive -> sessionState.liveIsCharging || curMa > 50
+        previewFast != null -> previewFast!!.isCharging
+        else -> details?.isCharging == true || curMa > 50
+    }
+    val liveWatt = when {
+        useSessionLive -> if (sessionState.liveWatt > 0f) sessionState.liveWatt else BatteryLabSessionManager.computeWatt(null, curVolt, curMa)
+        previewFast != null -> previewFast!!.watt
+        else -> BatteryLabSessionManager.computeWatt(details, curVolt, curMa)
+    }
     val tempHigh = curTemp >= 43f
     val tempWarm = curTemp in 39f..42.99f
-    val isLoading = details == null
+    val isLoading = details == null && previewFast == null && !useSessionLive
 
     val statusLine = when {
         isLoading -> L("Membaca sensor baterai...", "Reading battery sensors...")
@@ -315,7 +394,7 @@ fun BatteryLabSubscreen(
         else -> L("Baterai sedang dipakai. Sambungkan pengisi daya untuk menguji kecepatan.", "On battery power. Connect a charger to test speed.")
     }
 
-    val activeStageTitle = BatteryLabSessionManager.resolveStageName(curLevel, curMa, details?.isPlugged == true, en)
+    val activeStageTitle = BatteryLabSessionManager.resolveStageName(curLevel, curMa, isPlugged, en)
     val limitSummary = run {
         val mode = when {
             chgCfg.bypassEnabled -> L("Mode bypass", "Bypass mode")
@@ -468,8 +547,11 @@ fun BatteryLabSubscreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        if (sessionState.isRunning) {
-                                            LynxLivePulseDot(color = sem.safe, size = 7.dp)
+                                        if (isRecordingPhase || isStartingPhase || isStoppingPhase) {
+                                            LynxLivePulseDot(
+                                                color = if (isStoppingPhase) sem.warn else sem.safe,
+                                                size = 7.dp
+                                            )
                                         } else {
                                             Box(
                                                 Modifier
@@ -480,7 +562,9 @@ fun BatteryLabSubscreen(
                                         }
                                         Text(
                                             text = when {
-                                                sessionState.isRunning -> L("Sedang merekam...", "Recording...")
+                                                isStartingPhase -> L("Memulai perekam...", "Starting recorder...")
+                                                isStoppingPhase -> L("Menyimpan rekaman...", "Saving recording...")
+                                                isRecordingPhase -> L("Sedang merekam...", "Recording...")
                                                 isLoading -> L("Menunggu data", "Waiting for data")
                                                 else -> L("Siap merekam", "Ready to record")
                                             },
@@ -562,8 +646,8 @@ fun BatteryLabSubscreen(
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     LynxIndeterminateStrip(
-                                        visible = sessionState.isRunning,
-                                        color = sem.safe,
+                                        visible = isRecordingPhase || isStartingPhase || isStoppingPhase,
+                                        color = if (isStoppingPhase) sem.warn else sem.safe,
                                         height = 2.5.dp
                                     )
                                     Column(
@@ -579,61 +663,37 @@ fun BatteryLabSubscreen(
                                         Spacer(Modifier.height(2.dp))
                                         Text(
                                             text = if (isLoading) "--:--" else BatteryLabSessionManager.formatDuration(displayElapsedSec),
-                                            color = if (sessionState.isRunning) sem.safe else cs.onSurface,
+                                            color = if (isRecordingPhase) sem.safe else cs.onSurface,
                                             fontSize = 31.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontFamily = FontFamily.Monospace,
                                             letterSpacing = 1.6.sp
                                         )
-                                        if (!isLoading && (sessionState.elapsedSeconds > 0 || sessionState.isRunning)) {
+                                        Spacer(Modifier.height(6.dp))
+                                        // Fixed single-line pill keeps timer box height steady so Start/Stop NEVER jumps.
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
+                                        ) {
                                             val delta = sessionState.currentLevel - sessionState.startLevel
-                                            Spacer(Modifier.height(6.dp))
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
-                                            ) {
-                                                Text(
-                                                    text = "${sessionState.startLevel}% → ${sessionState.currentLevel}% (${if (delta >= 0) "+$delta" else "$delta"}%)",
-                                                    color = cs.primary,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    fontFamily = FontFamily.Monospace,
-                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                                )
+                                            val timerSub = when {
+                                                isStartingPhase -> L("Menyiapkan perekam...", "Preparing recorder...")
+                                                isStoppingPhase -> L("Menyimpan sesi & log...", "Saving session & logs...")
+                                                isRecordingPhase || sessionState.elapsedSeconds > 0 ->
+                                                    "${sessionState.startLevel}% → ${sessionState.currentLevel}% (${if (delta >= 0) "+$delta" else "$delta"}%)"
+                                                isLoading -> L("Membaca sensor...", "Reading sensors...")
+                                                else -> L("Baterai $curLevel% · Siap", "Battery $curLevel% · Ready")
                                             }
-                                        }
-                                        if (sessionState.isRunning) {
-                                            Spacer(Modifier.height(8.dp))
-                                            Row(
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                StatusPill(
-                                                    text = L("Tetap aktif saat layar mati", "Active with screen off"),
-                                                    fg = sem.safe,
-                                                    bg = sem.safe.copy(alpha = 0.14f)
-                                                )
-                                                Surface(
-                                                    onClick = {
-                                                        activeSheet = BatSheet.Events(
-                                                            sessionState.liveEvents,
-                                                            L("Sesi sedang berjalan", "Active session")
-                                                        )
-                                                    },
-                                                    shape = CircleShape,
-                                                    color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest
-                                                ) {
-                                                    val evCnt = sessionState.liveEvents.size
-                                                    Text(
-                                                        text = if (en) "$evCnt ${if (evCnt == 1) "event" else "events"} logged ›"
-                                                        else "$evCnt kejadian tercatat ›",
-                                                        color = cs.primary,
-                                                        fontSize = 10.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                                    )
-                                                }
-                                            }
+                                            Text(
+                                                text = timerSub,
+                                                color = if (isStoppingPhase) sem.warn else cs.primary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontFamily = FontFamily.Monospace,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                            )
                                         }
                                     }
                                 }
@@ -681,23 +741,19 @@ fun BatteryLabSubscreen(
                                     }
 
                                     if (chartMode == "live") {
-                                        val samples = sessionState.liveCurrentSamples.ifEmpty { details?.currentHistorySamples.orEmpty() }
-                                        if (samples.size >= 2) {
-                                            ChargingSparklineWaveform(
-                                                samples = samples,
-                                                currentMa = curMa,
-                                                accentColor = if (tempHigh) cs.error else if (isCharging) sem.safe else cs.primary,
-                                                modifier = Modifier.fillMaxWidth()
-                                            )
-                                        } else {
-                                            Text(
-                                                text = L("Menunggu sampel arus real-time...", "Waiting for live current samples..."),
-                                                color = cs.onSurfaceVariant,
-                                                fontSize = 11.5.sp,
-                                                textAlign = TextAlign.Center,
-                                                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)
-                                            )
+                                        val samples = when {
+                                            sessionState.phase != BatteryLabPhase.IDLE && sessionState.liveCurrentSamples.isNotEmpty() ->
+                                                sessionState.liveCurrentSamples
+                                            previewSamples.isNotEmpty() -> previewSamples
+                                            else -> details?.currentHistorySamples.orEmpty()
                                         }
+                                        ChargingSparklineWaveform(
+                                            samples = samples,
+                                            currentMa = curMa,
+                                            accentColor = if (tempHigh) cs.error else if (isCharging) sem.safe else cs.primary,
+                                            displayCurrentText = if (isLoading) "—" else if (curMa > 0) "+$curMa mA" else "$curMa mA",
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
                                     } else {
                                         MinuteBarChart(
                                             buckets = sessionState.liveBuckets,
@@ -732,7 +788,13 @@ fun BatteryLabSubscreen(
                                 TappableMetricTile(
                                     title = if (isLoading) L("Arus", "Current") else if (isCharging) L("Arus masuk", "Current in") else L("Arus keluar", "Current out"),
                                     value = if (isLoading) "—" else "${if (curMa > 0) "+$curMa" else "$curMa"} mA",
-                                    sub = if (isLoading) "—" else if (isCharging) L("Masuk stabil", "Steady charge") else L("Pemakaian wajar", "Normal draw"),
+                                    sub = when {
+                                        isLoading -> "—"
+                                        isCharging && abs(curMa) >= 1800 -> L("Isi cepat", "Fast charge")
+                                        isCharging && curMa >= 700 -> L("Masuk stabil", "Steady charge")
+                                        isCharging -> L("Arus ringan", "Light charge")
+                                        else -> L("Pemakaian wajar", "Normal draw")
+                                    },
                                     valueColor = cs.onSurface,
                                     onClick = { activeSheet = BatSheet.Metric("current") },
                                     modifier = Modifier.weight(1f)
@@ -762,60 +824,159 @@ fun BatteryLabSubscreen(
                                 )
                             }
 
-                            // Primary action button(s)
+                            // Primary action button(s) — stable vertical position across all 4 phases.
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (!sessionState.isRunning) {
-                                    Button(
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            LynxBatteryLabService.start(context, curLevel)
-                                        },
-                                        enabled = !isLoading,
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = cs.primary, contentColor = cs.onPrimary),
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                    ) {
-                                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(19.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = if (isLoading) L("Menunggu sensor...", "Waiting for sensors...") else L("Mulai rekam", "Start recording"),
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
+                                when {
+                                    isStartingPhase -> {
+                                        Button(
+                                            onClick = {},
+                                            enabled = false,
+                                            shape = RoundedCornerShape(14.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                disabledContainerColor = cs.primary.copy(alpha = 0.72f),
+                                                disabledContentColor = cs.onPrimary
+                                            ),
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                        ) {
+                                            CircularProgressIndicator(
+                                                strokeWidth = 2.dp,
+                                                color = cs.onPrimary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(L("Memulai...", "Starting..."), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        }
                                     }
-                                    if (sessionState.elapsedSeconds > 0 && !isLoading) {
-                                        Surface(
+                                    isStoppingPhase -> {
+                                        Button(
+                                            onClick = {},
+                                            enabled = false,
+                                            shape = RoundedCornerShape(14.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                disabledContainerColor = cs.error.copy(alpha = 0.72f),
+                                                disabledContentColor = cs.onError
+                                            ),
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                        ) {
+                                            CircularProgressIndicator(
+                                                strokeWidth = 2.dp,
+                                                color = cs.onError,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(L("Menyimpan...", "Saving..."), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    isRecordingPhase -> {
+                                        Button(
                                             onClick = {
-                                                BatteryLabSessionManager.resetSession()
-                                                Toast.makeText(context, L("Hitungan waktu direset", "Timer reset"), Toast.LENGTH_SHORT).show()
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                BatteryLabSessionManager.markStopping()
+                                                LynxBatteryLabService.stop(context, L("Manual", "Manual"))
                                             },
                                             shape = RoundedCornerShape(14.dp),
-                                            color = settingsControlTrackColor(),
-                                            modifier = Modifier.heightIn(min = 48.dp)
+                                            colors = ButtonDefaults.buttonColors(containerColor = cs.error, contentColor = cs.onError),
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                         ) {
-                                            Row(
-                                                Modifier.padding(horizontal = 14.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            Icon(Icons.Rounded.Stop, null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(L("Berhenti & simpan", "Stop & save"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    else -> {
+                                        Button(
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                BatteryLabSessionManager.markStarting(
+                                                    seedSamples = previewSamples,
+                                                    level = curLevel,
+                                                    voltageMv = curVolt,
+                                                    currentMa = curMa,
+                                                    tempC = curTemp,
+                                                    watt = liveWatt,
+                                                    isPlugged = isPlugged,
+                                                    isCharging = isCharging,
+                                                    status = previewFast?.status ?: details?.status.orEmpty()
+                                                )
+                                                runCatching {
+                                                    LynxBatteryLabService.start(context, curLevel)
+                                                }.onFailure {
+                                                    BatteryLabSessionManager.resetToIdle()
+                                                    Toast.makeText(
+                                                        context,
+                                                        L("Gagal memulai perekam latar belakang", "Failed to start background recorder"),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            },
+                                            enabled = !isLoading,
+                                            shape = RoundedCornerShape(14.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = cs.primary, contentColor = cs.onPrimary),
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(19.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = if (isLoading) L("Menunggu sensor...", "Waiting for sensors...") else L("Mulai rekam", "Start recording"),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                        if (sessionState.elapsedSeconds > 0 && !isLoading) {
+                                            Surface(
+                                                onClick = {
+                                                    BatteryLabSessionManager.resetSession()
+                                                    Toast.makeText(context, L("Hitungan waktu direset", "Timer reset"), Toast.LENGTH_SHORT).show()
+                                                },
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = settingsControlTrackColor(),
+                                                modifier = Modifier.heightIn(min = 48.dp)
                                             ) {
-                                                Icon(Icons.Rounded.Refresh, null, tint = cs.onSurface, modifier = Modifier.size(17.dp))
-                                                Text(L("Reset", "Reset"), color = cs.onSurface, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                                Row(
+                                                    Modifier.padding(horizontal = 14.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                ) {
+                                                    Icon(Icons.Rounded.Refresh, null, tint = cs.onSurface, modifier = Modifier.size(17.dp))
+                                                    Text(L("Reset", "Reset"), color = cs.onSurface, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                                }
                                             }
                                         }
                                     }
-                                } else {
-                                    Button(
+                                }
+                            }
+
+                            // Placed BELOW the button so Start/Stop stays pinned at the exact same thumb position.
+                            androidx.compose.animation.AnimatedVisibility(visible = isRecordingPhase) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    StatusPill(
+                                        text = L("Tetap aktif saat layar mati", "Active with screen off"),
+                                        fg = sem.safe,
+                                        bg = sem.safe.copy(alpha = 0.14f)
+                                    )
+                                    Surface(
                                         onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            LynxBatteryLabService.stop(context, L("Manual", "Manual"))
+                                            activeSheet = BatSheet.Events(
+                                                sessionState.liveEvents,
+                                                L("Sesi sedang berjalan", "Active session")
+                                            )
                                         },
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = cs.error, contentColor = cs.onError),
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                        shape = CircleShape,
+                                        color = settingsControlTrackColor()
                                     ) {
-                                        Icon(Icons.Rounded.Stop, null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(L("Berhenti & simpan", "Stop & save"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        val evCnt = sessionState.liveEvents.size
+                                        Text(
+                                            text = if (en) "$evCnt ${if (evCnt == 1) "event" else "events"} logged ›"
+                                            else "$evCnt kejadian tercatat ›",
+                                            color = cs.primary,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                        )
                                     }
                                 }
                             }

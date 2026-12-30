@@ -24,7 +24,119 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
 
+internal data class BatteryFastSample(
+    val level: Int,
+    val status: String,
+    val tempC: Float,
+    val voltageMv: Int,
+    val currentMa: Int,
+    val chargeCounterMah: Int,
+    val isPlugged: Boolean,
+    val isCharging: Boolean,
+    val watt: Float
+)
+
 internal object LynxBatteryTelemetryRepository {
+    /**
+     * Ultra-fast zero-fork read-only battery snapshot (~30 ms on device).
+     * Reads only core power_supply nodes (no thermal-zone loop, no proc dumps) for smooth 1 Hz live UI.
+     */
+    suspend fun readBatteryFastSnapshot(context: Context? = null): BatteryFastSample? = withContext(Dispatchers.IO) {
+        if (Shell.isAppGrantedRoot() != false) {
+            val line = runCatching {
+                val script =
+                    "cap=\$(cat /sys/class/power_supply/battery/capacity 2>/dev/null || cat /sys/class/power_supply/bms/capacity 2>/dev/null || echo -1);" +
+                        "stat=\$(cat /sys/class/power_supply/battery/status 2>/dev/null || cat /sys/class/power_supply/bms/status 2>/dev/null || echo Unknown);" +
+                        "tmp=\$(cat /sys/class/power_supply/battery/temp 2>/dev/null || cat /sys/class/power_supply/bms/temp 2>/dev/null || echo 0);" +
+                        "volt=\$(cat /sys/class/power_supply/battery/voltage_now 2>/dev/null || cat /sys/class/power_supply/bms/voltage_now 2>/dev/null || echo 0);" +
+                        "cur=\$(cat /sys/class/power_supply/battery/current_now 2>/dev/null || cat /sys/class/power_supply/bms/current_now 2>/dev/null || cat /sys/class/power_supply/battery/current_avg 2>/dev/null || echo 0);" +
+                        "cnt=\$(cat /sys/class/power_supply/battery/charge_counter 2>/dev/null || echo 0);" +
+                        "onl=0; for p in /sys/class/power_supply/usb/online /sys/class/power_supply/ac/online /sys/class/power_supply/charger/online /sys/class/power_supply/wireless/online /sys/class/power_supply/main/online; do [ -r \"\$p\" ] && [ \"\$(cat \"\$p\" 2>/dev/null)\" = \"1\" ] && { onl=1; break; }; done;" +
+                        "echo \"\$cap|\$stat|\$tmp|\$volt|\$cur|\$cnt|\$onl\""
+                Shell.cmd(script).exec().out.firstOrNull { it.contains("|") }?.trim()
+            }.getOrNull()
+            if (!line.isNullOrBlank()) {
+                val parts = line.split("|")
+                val cap = parts.getOrNull(0)?.toIntOrNull() ?: -1
+                if (parts.size >= 7 && cap in 0..100) {
+                    val stat = parts[1].ifBlank { "Unknown" }
+                    val rawTemp = parts[2].toFloatOrNull() ?: 0f
+                    val tempC = when {
+                        abs(rawTemp) > 1000f -> rawTemp / 1000f
+                        abs(rawTemp) > 100f -> rawTemp / 10f
+                        else -> rawTemp
+                    }
+                    val rawVolt = parts[3].toIntOrNull() ?: 0
+                    val voltMv = if (abs(rawVolt) > 100_000) rawVolt / 1000 else rawVolt
+                    val rawCur = parts[4].toLongOrNull() ?: 0L
+                    val curMa = if (abs(rawCur) >= 10_000L || (abs(rawVolt) >= 100_000 && rawCur != 0L)) {
+                        (rawCur / 1000L).toInt()
+                    } else {
+                        rawCur.toInt()
+                    }
+                    val rawCnt = parts[5].toLongOrNull() ?: 0L
+                    val cntMah = if (rawCnt > 100_000L) (rawCnt / 1000L).toInt() else rawCnt.toInt()
+                    val onl = parts[6].trim() == "1"
+                    val isCharging = (onl && (curMa > 50 || stat.equals("Charging", ignoreCase = true))) ||
+                        stat.equals("Charging", ignoreCase = true)
+                    val isPlugged = onl || isCharging || stat.equals("Full", ignoreCase = true)
+                    val watt = if (voltMv > 0 && curMa != 0) {
+                        abs((curMa.toFloat() * voltMv.toFloat()) / 1_000_000f)
+                    } else 0f
+                    return@withContext BatteryFastSample(
+                        level = cap,
+                        status = if (!isPlugged && curMa <= 0) "Discharging" else stat,
+                        tempC = tempC,
+                        voltageMv = voltMv,
+                        currentMa = curMa,
+                        chargeCounterMah = cntMah,
+                        isPlugged = isPlugged,
+                        isCharging = isCharging,
+                        watt = watt
+                    )
+                }
+            }
+        }
+        // Fallback via Android BatteryManager when root is unavailable or busy
+        val ctx = context ?: LynxRepository.appContext ?: return@withContext null
+        runCatching {
+            val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
+            val intent = ctx.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val lvl = intent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = intent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val cap = if (lvl >= 0 && scale > 0) ((lvl * 100) / scale).coerceIn(0, 100) else return@withContext null
+            val plugged = (intent?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) > 0
+            val statusInt = intent?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+            val statusStr = when (statusInt) {
+                android.os.BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+                android.os.BatteryManager.BATTERY_STATUS_FULL -> "Full"
+                android.os.BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not charging"
+                else -> "Discharging"
+            }
+            val voltMv = intent?.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
+            val tempC = (intent?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f
+            val rawCur = bm?.getLongProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: Long.MIN_VALUE
+            val curMa = if (rawCur != Long.MIN_VALUE && rawCur != Int.MIN_VALUE.toLong()) {
+                if (abs(rawCur) >= 10_000L) (rawCur / 1000L).toInt() else rawCur.toInt()
+            } else 0
+            val rawCc = bm?.getLongProperty(android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) ?: 0L
+            val ccMah = if (rawCc > 100_000L) (rawCc / 1000L).toInt() else rawCc.toInt().coerceAtLeast(0)
+            val isCharging = statusInt == android.os.BatteryManager.BATTERY_STATUS_CHARGING || (plugged && curMa > 50)
+            val watt = if (voltMv > 0 && curMa != 0) abs((curMa.toFloat() * voltMv.toFloat()) / 1_000_000f) else 0f
+            BatteryFastSample(
+                level = cap,
+                status = statusStr,
+                tempC = tempC,
+                voltageMv = voltMv,
+                currentMa = curMa,
+                chargeCounterMah = ccMah,
+                isPlugged = plugged || isCharging,
+                isCharging = isCharging,
+                watt = watt
+            )
+        }.getOrNull()
+    }
+
     data class OemChargingHwFlags(
         val hasTran: Boolean = false,
         val hasXiaomi: Boolean = false,
