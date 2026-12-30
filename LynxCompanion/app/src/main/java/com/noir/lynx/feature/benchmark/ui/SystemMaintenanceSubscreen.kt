@@ -108,6 +108,7 @@ import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
 import com.noir.lynx.designsystem.controls.LynxLivePulseDot
 import com.noir.lynx.designsystem.controls.LynxProgressCard
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSkeletonList
 import com.noir.lynx.designsystem.controls.LynxSmoothProgressBar
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
@@ -136,8 +137,10 @@ import com.noir.lynx.ui.LynxViewModel
 import com.noir.lynx.ui.refreshKernelSummary
 import com.noir.lynx.ui.refreshState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -171,7 +174,8 @@ private data class SwapCapacityGb(val usedGb: Float = -1f, val totalGb: Float = 
 fun SystemMaintenanceSubscreen(
     viewModel: LynxViewModel,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialOverlay: String? = null
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
@@ -186,6 +190,9 @@ fun SystemMaintenanceSubscreen(
     var swapCap by remember { mutableStateOf(SwapCapacityGb()) }
     var isLoadingSummary by remember { mutableStateOf(true) }
     var isRefreshingAll by remember { mutableStateOf(false) }
+    var isPullRefreshingMain by remember { mutableStateOf(false) }
+    var isPullRefreshingTemp by remember { mutableStateOf(false) }
+    var isPullRefreshingArt by remember { mutableStateOf(false) }
 
     val busyMap = remember { mutableStateMapOf<String, Boolean>() }
     var activeActionKey by remember { mutableStateOf<String?>(null) }
@@ -239,41 +246,90 @@ fun SystemMaintenanceSubscreen(
         else -> L("Memproses…", "Working…")
     }
 
-    fun refreshSummary() {
-        scope.launch {
+    fun refreshSummary(): Job = scope.launch {
+        try {
             summary = LynxBenchmarkRepository.readResourceSummary()
             swapCap = readSwapCapacityGb()
+        } finally {
             isLoadingSummary = false
         }
     }
 
-    fun refreshTempScan() {
-        if (isScanningTemp) return
+    fun refreshTempScan(): Job? {
+        if (isScanningTemp) return null
         isScanningTemp = true
         tempScanProgress = TempScanProgress(L("Menyiapkan pemindaian…", "Preparing scan…"), 0.05f)
-        scope.launch {
-            tempScan = SystemMaintenanceToolsRepository.scanTempTargets(
-                context = context,
-                english = en,
-                onProgress = { p -> scope.launch { tempScanProgress = p } }
-            )
-            isScanningTemp = false
-            tempScanProgress = null
+        return scope.launch {
+            try {
+                tempScan = SystemMaintenanceToolsRepository.scanTempTargets(
+                    context = context,
+                    english = en,
+                    onProgress = { p -> scope.launch { tempScanProgress = p } }
+                )
+            } finally {
+                isScanningTemp = false
+                tempScanProgress = null
+            }
         }
     }
 
-    fun refreshArtScan() {
-        if (isScanningArt || isCompilingArt) return
+    fun refreshArtScan(): Job? {
+        if (isScanningArt || isCompilingArt) return null
         isScanningArt = true
         artScanProgress = ArtScanProgress(L("Menyiapkan pemindaian…", "Preparing scan…"), 0.05f)
+        return scope.launch {
+            try {
+                artScan = SystemMaintenanceToolsRepository.scanArtPackages(
+                    context = context,
+                    english = en,
+                    onProgress = { p -> scope.launch { artScanProgress = p } }
+                )
+            } finally {
+                isScanningArt = false
+                artScanProgress = null
+            }
+        }
+    }
+
+    fun pullRefreshMain() {
+        if (isPullRefreshingMain || isCleaningTemp || anyQuickActionBusy || isCompilingArt) return
+        isPullRefreshingMain = true
         scope.launch {
-            artScan = SystemMaintenanceToolsRepository.scanArtPackages(
-                context = context,
-                english = en,
-                onProgress = { p -> scope.launch { artScanProgress = p } }
-            )
-            isScanningArt = false
-            artScanProgress = null
+            try {
+                withTimeoutOrNull(4500L) {
+                    refreshSummary().join()
+                }
+            } finally {
+                isPullRefreshingMain = false
+            }
+        }
+    }
+
+    fun pullRefreshTemp() {
+        if (isPullRefreshingTemp || isCleaningTemp || anyQuickActionBusy || isCompilingArt || isScanningTemp) return
+        isPullRefreshingTemp = true
+        scope.launch {
+            try {
+                withTimeoutOrNull(4500L) {
+                    refreshTempScan()?.join()
+                }
+            } finally {
+                isPullRefreshingTemp = false
+            }
+        }
+    }
+
+    fun pullRefreshArt() {
+        if (isPullRefreshingArt || isCleaningTemp || anyQuickActionBusy || isCompilingArt || isScanningArt) return
+        isPullRefreshingArt = true
+        scope.launch {
+            try {
+                withTimeoutOrNull(4500L) {
+                    refreshArtScan()?.join()
+                }
+            } finally {
+                isPullRefreshingArt = false
+            }
         }
     }
 
@@ -347,6 +403,19 @@ fun SystemMaintenanceSubscreen(
         refreshSummary()
     }
 
+    LaunchedEffect(initialOverlay) {
+        when (initialOverlay) {
+            "temp_cleaner" -> {
+                activeOverlay = MaintOverlay.TempCleaner
+                if (tempScan == null && !isScanningTemp) refreshTempScan()
+            }
+            "art_manager" -> {
+                activeOverlay = MaintOverlay.ArtManager
+                if (artScan == null && !isScanningArt) refreshArtScan()
+            }
+        }
+    }
+
     val cleanableMb = remember(tempScan) {
         val scan = tempScan ?: return@remember 0f
         val appBytes = scan.appCaches.filter { !it.isRunning && !it.isWhitelisted }.sumOf { it.cleanableBytes }
@@ -406,15 +475,23 @@ fun SystemMaintenanceSubscreen(
             thickness = 0.6.dp
         )
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
+        LynxPullToRefreshBox(
+            isRefreshing = isPullRefreshingMain,
+            onRefresh = { pullRefreshMain() },
+            enabled = !isCleaningTemp && !anyQuickActionBusy && !isCompilingArt && confirmSpec == null && activeOverlay == MaintOverlay.None,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
         ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
             // ── Live progress card for active quick maintenance ──
             item(key = "live_action_progress") {
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = activeActionKey != null && !activeActionStatus.isNullOrBlank(),
                     enter = fadeIn(tween(180)) + expandVertically(tween(200)),
                     exit = fadeOut(tween(180)) + shrinkVertically(tween(200))
@@ -758,6 +835,7 @@ fun SystemMaintenanceSubscreen(
                 Spacer(modifier = Modifier.height(36.dp).navigationBarsPadding())
             }
         }
+        }
     }
 
     // ── Confirmation Modal Bottom Sheet ──
@@ -849,6 +927,9 @@ fun SystemMaintenanceSubscreen(
                 scanProgress = tempScanProgress,
                 isCleaning = isCleaningTemp,
                 cleanProgress = tempCleanProgress,
+                isPullRefreshing = isPullRefreshingTemp,
+                pullRefreshEnabled = !isCleaningTemp && !anyQuickActionBusy && !isCompilingArt && !isScanningTemp,
+                onPullRefresh = { pullRefreshTemp() },
                 selectedTab = tempTab,
                 onTabChange = { tempTab = it },
                 query = tempQuery,
@@ -1039,6 +1120,9 @@ fun SystemMaintenanceSubscreen(
                 isScanning = isScanningArt,
                 scanProgress = artScanProgress,
                 isCompiling = isCompilingArt,
+                isPullRefreshing = isPullRefreshingArt,
+                pullRefreshEnabled = !isCleaningTemp && !anyQuickActionBusy && !isCompilingArt && !isScanningArt,
+                onPullRefresh = { pullRefreshArt() },
                 progress = artProgress,
                 selectedProfile = artProfile,
                 onProfileChange = { artProfile = it },
@@ -1197,6 +1281,9 @@ private fun TempCleanerOverlay(
     scanProgress: TempScanProgress?,
     isCleaning: Boolean,
     cleanProgress: TempCleanProgress?,
+    isPullRefreshing: Boolean,
+    pullRefreshEnabled: Boolean,
+    onPullRefresh: () -> Unit,
     selectedTab: Int,
     onTabChange: (Int) -> Unit,
     query: String,
@@ -1470,12 +1557,18 @@ private fun TempCleanerOverlay(
                     }
 
                     else -> {
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = settingsSheetCardColor(),
-                            border = if (LocalLynxThemeDark.current) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+                        LynxPullToRefreshBox(
+                            isRefreshing = isPullRefreshing,
+                            onRefresh = onPullRefresh,
+                            enabled = pullRefreshEnabled,
                             modifier = Modifier.weight(1f).fillMaxWidth()
                         ) {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = settingsSheetCardColor(),
+                                border = if (LocalLynxThemeDark.current) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
                             if (isAppTab) {
                                 if (visibleApps.isEmpty()) {
                                     Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
@@ -1669,6 +1762,7 @@ private fun TempCleanerOverlay(
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }
@@ -2062,6 +2156,9 @@ private fun ArtCompilerOverlay(
     isScanning: Boolean,
     scanProgress: ArtScanProgress?,
     isCompiling: Boolean,
+    isPullRefreshing: Boolean,
+    pullRefreshEnabled: Boolean,
+    onPullRefresh: () -> Unit,
     progress: ArtCompileProgress?,
     selectedProfile: String,
     onProfileChange: (String) -> Unit,
@@ -2333,12 +2430,18 @@ private fun ArtCompilerOverlay(
                     }
 
                     else -> {
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = settingsSheetCardColor(),
-                            border = if (LocalLynxThemeDark.current) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+                        LynxPullToRefreshBox(
+                            isRefreshing = isPullRefreshing,
+                            onRefresh = onPullRefresh,
+                            enabled = pullRefreshEnabled,
                             modifier = Modifier.weight(1f).fillMaxWidth()
                         ) {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = settingsSheetCardColor(),
+                                border = if (LocalLynxThemeDark.current) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
                             if (filtered.isEmpty()) {
                                 Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
                                     Text(L("Tidak ada aplikasi yang cocok.", "No matching apps."), color = cs.onSurfaceVariant, fontSize = 12.5.sp)
@@ -2416,6 +2519,7 @@ private fun ArtCompilerOverlay(
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }

@@ -119,6 +119,8 @@ fun MainDashboard(
     val subscreenFling = rememberFluidFlingBehavior()
 
     var selectedToolsCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var deviceInfoInitialTab by remember { mutableStateOf<com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab?>(null) }
+    var deviceInfoInitialTabRequestKey by remember { mutableIntStateOf(0) }
     val toolsHubFling = rememberFluidFlingBehavior()
     val toolsSubscreenFling = rememberFluidFlingBehavior()
 
@@ -334,7 +336,10 @@ fun MainDashboard(
             }
 
             // ── TAB 2: DEVICE INFO HUB (FULL-DEPTH READ-ONLY INSPECTOR) ─
-            2 -> DeviceInfoHubScreen()
+            2 -> DeviceInfoHubScreen(
+                initialTab = deviceInfoInitialTab,
+                initialTabRequestKey = deviceInfoInitialTabRequestKey
+            )
 
             // ── TAB 3: TOOLS (CATEGORIZED TOOLS & LAB HUB) ─
             3 -> {
@@ -361,6 +366,11 @@ fun MainDashboard(
                     onNavigateToTuning = { targetCategory ->
                         viewModel.setSelectedTuningCategory(targetCategory)
                         viewModel.switchTab(1)
+                    },
+                    onNavigateToAppInspector = {
+                        deviceInfoInitialTab = com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab.APPS
+                        deviceInfoInitialTabRequestKey += 1
+                        viewModel.switchTab(2)
                     }
                 )
             }

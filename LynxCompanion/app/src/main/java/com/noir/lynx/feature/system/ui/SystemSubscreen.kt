@@ -40,7 +40,10 @@ import com.noir.lynx.data.AppProfileRule
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.card.LynxCard
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSearchField
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
 import com.noir.lynx.designsystem.controls.LynxSwitch
 import com.noir.lynx.designsystem.controls.LynxTabItem
@@ -2137,6 +2140,8 @@ fun SystemSwipeableSubscreen(
     val page1State = rememberLazyListState()
     val page2State = rememberLazyListState()
     val page3State = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.selectSystemTab(uiState.selectedSystemTab)
@@ -2161,6 +2166,23 @@ fun SystemSwipeableSubscreen(
             2 -> page2State
             else -> page3State
         }
+        LynxPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (isRefreshing) return@LynxPullToRefreshBox
+                isRefreshing = true
+                scope.launch {
+                    try {
+                        viewModel.refreshSystemFrameworkSummary(force = true)
+                        viewModel.refreshDevOptsStatus()
+                        delay(450L)
+                    } finally {
+                        isRefreshing = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             state = listState,
             flingBehavior = subscreenFling,
@@ -2176,6 +2198,7 @@ fun SystemSwipeableSubscreen(
                 )
             }
             item(key = "system_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
+        }
         }
     }
 }

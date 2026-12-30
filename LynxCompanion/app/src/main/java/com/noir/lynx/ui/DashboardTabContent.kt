@@ -84,6 +84,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.noir.lynx.feature.cpu.ui.*
 import com.noir.lynx.feature.gpu.ui.*
 import com.noir.lynx.feature.thermal.ui.*
@@ -137,6 +139,30 @@ fun DashboardTabContent(
     val isDashboardScrollingProvider = remember(dashboardLazyState) {
         { dashboardLazyState.isScrollInProgress }
     }
+    val scope = rememberCoroutineScope()
+    var isRefreshingDashboard by remember { mutableStateOf(false) }
+
+    LynxPullToRefreshBox(
+        isRefreshing = isRefreshingDashboard,
+        onRefresh = {
+            if (isRefreshingDashboard) return@LynxPullToRefreshBox
+            isRefreshingDashboard = true
+            scope.launch {
+                try {
+                    viewModel.refreshState()
+                    viewModel.refreshBatteryDetails(forceDeepStats = false)
+                    viewModel.refreshClusters()
+                    viewModel.refreshThermalZones()
+                    viewModel.refreshGpuInfo()
+                    delay(480L)
+                } finally {
+                    isRefreshingDashboard = false
+                }
+            }
+        },
+        enabled = !uiState.isCustomCurrentDialogOpen && !uiState.isCleaningRam && !uiState.isFlushingZram,
+        modifier = Modifier.fillMaxSize()
+    ) {
     LazyColumn(
                     state = dashboardLazyState,
                     flingBehavior = dashboardFling,
@@ -238,6 +264,7 @@ fun DashboardTabContent(
                         Spacer(modifier = Modifier.height(130.dp).navigationBarsPadding())
                     }
                 }
+    }
 
                 if (uiState.isCustomCurrentDialogOpen) {
                     CustomCurrentLimitDialog(

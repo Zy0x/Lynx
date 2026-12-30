@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -54,7 +55,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,9 +75,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
+import com.noir.lynx.feature.appmanager.ui.AppManagerSubscreen
 import com.noir.lynx.feature.battery.lab.BatteryLabSessionManager
 import com.noir.lynx.feature.battery.ui.lab.BatteryLabSubscreen
 import com.noir.lynx.feature.benchmark.BenchmarkSessionManager
@@ -85,6 +91,8 @@ import com.noir.lynx.feature.settings.ui.SettingsGroupCard
 import com.noir.lynx.feature.settings.ui.SettingsGroupLabel
 import com.noir.lynx.feature.settings.ui.SettingsInsetDivider
 import com.noir.lynx.service.LynxFloatingHudService
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -101,13 +109,17 @@ fun ToolsTabContent(
     toolsHubLazyState: androidx.compose.foundation.lazy.LazyListState,
     toolsHubFling: FlingBehavior,
     toolsSubscreenFling: FlingBehavior,
-    onNavigateToTuning: (String) -> Unit = {}
+    onNavigateToTuning: (String) -> Unit = {},
+    onNavigateToAppInspector: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val isDark = LocalLynxThemeDark.current
     val sem = LocalLynxSemanticColors.current
     val isTonalIcons = uiState.iconStyle == "tonal"
+    val scope = rememberCoroutineScope()
+    var isRefreshingHub by remember { mutableStateOf(false) }
+    var pendingMaintOverlay by remember { mutableStateOf<String?>(null) }
     val batSessionState by BatteryLabSessionManager.sessionState.collectAsState()
     val benchLiveState by BenchmarkSessionManager.liveState.collectAsState()
     val benchSavedSessions by BenchmarkSessionManager.savedSessions.collectAsState()
@@ -171,6 +183,26 @@ fun ToolsTabContent(
                     thickness = 0.6.dp
                 )
 
+                LynxPullToRefreshBox(
+                    isRefreshing = isRefreshingHub,
+                    onRefresh = {
+                        if (isRefreshingHub) return@LynxPullToRefreshBox
+                        isRefreshingHub = true
+                        scope.launch {
+                            try {
+                                BatteryLabSessionManager.loadSessions(context)
+                                BenchmarkSessionManager.loadSessions(context)
+                                viewModel.refreshBatteryDetails(forceDeepStats = false)
+                                viewModel.refreshBackups()
+                                delay(450L)
+                            } finally {
+                                isRefreshingHub = false
+                            }
+                        }
+                    },
+                    enabled = !batSessionState.isRunning && !(benchLiveState.isRunning || uiState.isLabRecording) && !uiState.isMaintenanceExecuting,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                ) {
                 LazyColumn(
                     state = toolsHubLazyState,
                     flingBehavior = toolsHubFling,
@@ -364,7 +396,21 @@ fun ToolsTabContent(
                                 trailingColor = cs.onSurfaceVariant,
                                 isTonal = isTonalIcons,
                                 tone = ToolsIconTone.NORMAL,
-                                onClick = { onSelectedCategoryChange(ToolsCategory.MAINTENANCE.id) }
+                                onClick = {
+                                    pendingMaintOverlay = null
+                                    onSelectedCategoryChange(ToolsCategory.MAINTENANCE.id)
+                                }
+                            )
+                            SettingsInsetDivider(startPadding = dividerPad)
+                            ToolsHubRow(
+                                title = stringResource(R.string.tools_hub_app_mgr_title),
+                                subtitle = stringResource(R.string.tools_hub_app_mgr_sub),
+                                icon = Icons.Rounded.Apps,
+                                trailingText = stringResource(R.string.tools_hub_val_ready),
+                                trailingColor = cs.onSurfaceVariant,
+                                isTonal = isTonalIcons,
+                                tone = ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.APP_MANAGER.id) }
                             )
                         }
                     }
@@ -390,6 +436,7 @@ fun ToolsTabContent(
                         Spacer(modifier = Modifier.height(126.dp).navigationBarsPadding())
                     }
                 }
+                }
             }
         } else if (currentCategory == ToolsCategory.BATTERY_LAB.id) {
             // Redesigned human-first Battery Lab with integrated pinned header & Quick Guide button
@@ -409,7 +456,25 @@ fun ToolsTabContent(
         } else if (currentCategory == ToolsCategory.MAINTENANCE.id) {
             SystemMaintenanceSubscreen(
                 viewModel = viewModel,
-                onBack = { onSelectedCategoryChange(null) }
+                initialOverlay = pendingMaintOverlay,
+                onBack = {
+                    pendingMaintOverlay = null
+                    onSelectedCategoryChange(null)
+                }
+            )
+        } else if (currentCategory == ToolsCategory.APP_MANAGER.id) {
+            AppManagerSubscreen(
+                iconStyle = uiState.iconStyle,
+                onBack = { onSelectedCategoryChange(null) },
+                onOpenTempCleaner = {
+                    pendingMaintOverlay = "temp_cleaner"
+                    onSelectedCategoryChange(ToolsCategory.MAINTENANCE.id)
+                },
+                onOpenArtManager = {
+                    pendingMaintOverlay = "art_manager"
+                    onSelectedCategoryChange(ToolsCategory.MAINTENANCE.id)
+                },
+                onOpenAppInspector = onNavigateToAppInspector
             )
         } else if (currentCategory == ToolsCategory.LOG_CENTER.id) {
             com.noir.lynx.feature.system.ui.LogDiagnosticsSubscreen(

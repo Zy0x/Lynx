@@ -91,6 +91,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.AppInfo
 import com.noir.lynx.data.LynxRepository
@@ -99,6 +100,7 @@ import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxLivePulseDot
 import com.noir.lynx.designsystem.controls.LynxProgressCard
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSkeletonList
 import com.noir.lynx.designsystem.controls.LynxSmoothProgressBar
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
@@ -120,8 +122,10 @@ import com.noir.lynx.service.LynxFloatingHudService
 import com.noir.lynx.ui.LynxViewModel
 import com.noir.lynx.ui.refreshSavedLabSessions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -225,6 +229,8 @@ fun BenchmarkLabSubscreen(
     var activeSheet by remember { mutableStateOf<BenchSheet?>(null) }
     var isExportingZip by remember { mutableStateOf(false) }
     var isStopping by remember { mutableStateOf(false) }
+    var isRefreshingHistory by remember { mutableStateOf(false) }
+    var isRefreshingApps by remember { mutableStateOf(false) }
 
     var installedApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     var isLoadingApps by remember { mutableStateOf(false) }
@@ -233,6 +239,53 @@ fun BenchmarkLabSubscreen(
     var appsRetryKey by remember { mutableIntStateOf(0) }
     var appQuery by remember { mutableStateOf("") }
     var appFilter by remember { mutableStateOf("all") } // all | game
+
+    fun refreshHistory() {
+        if (isRefreshingHistory || liveState.isRunning || isStopping || isExportingZip) return
+        isRefreshingHistory = true
+        scope.launch {
+            try {
+                withTimeoutOrNull(4500L) {
+                    withContext(Dispatchers.IO) {
+                        BenchmarkSessionManager.loadSessions(context)
+                    }
+                    viewModel.refreshSavedLabSessions(context)
+                    delay(450L)
+                }
+            } finally {
+                isRefreshingHistory = false
+            }
+        }
+    }
+
+    fun refreshAppPicker() {
+        if (isRefreshingApps || isLoadingApps || liveState.isRunning || isStopping || isExportingZip) return
+        isRefreshingApps = true
+        scope.launch {
+            try {
+                withTimeoutOrNull(4500L) {
+                    val loaded = runCatching {
+                        LynxAppCatalog.getApps(context, forceRefresh = true)
+                            .filter { it.packageName != context.packageName }
+                            .map { AppInfo(packageName = it.packageName, label = it.label, isGame = it.isGame) }
+                            .sortedWith(
+                                compareByDescending<AppInfo> { it.isGame }
+                                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
+                            )
+                    }
+                    loaded.onSuccess {
+                        installedApps = it
+                        appsLoaded = true
+                        appsLoadFailed = false
+                    }.onFailure {
+                        appsLoadFailed = true
+                    }
+                }
+            } finally {
+                isRefreshingApps = false
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -302,12 +355,20 @@ fun BenchmarkLabSubscreen(
             thickness = 0.6.dp
         )
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
+        LynxPullToRefreshBox(
+            isRefreshing = isRefreshingHistory,
+            onRefresh = { refreshHistory() },
+            enabled = selectedTab == 1 && !liveState.isRunning && !isStopping && !isExportingZip && activeSheet == null,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
         ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
             // Segmented 2-tab switch
             item(key = "seg_tabs") {
                 Surface(
@@ -1038,6 +1099,7 @@ fun BenchmarkLabSubscreen(
                 Spacer(modifier = Modifier.height(36.dp).navigationBarsPadding())
             }
         }
+        }
     }
 
     // Full-screen overlays for dense / scrolling views (matches HTML preview & avoids pager swipe conflict)
@@ -1083,11 +1145,17 @@ fun BenchmarkLabSubscreen(
                             BenchMiniSeg(L("Game", "Games"), appFilter == "game", true, { appFilter = "game" }, Modifier.weight(1f))
                         }
                     }
-                    LazyColumn(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = PaddingValues(bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    LynxPullToRefreshBox(
+                        isRefreshing = isRefreshingApps,
+                        onRefresh = { refreshAppPicker() },
+                        enabled = !liveState.isRunning && !isStopping && !isExportingZip && !isLoadingApps,
+                        modifier = Modifier.weight(1f).fillMaxWidth()
                     ) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                         item(key = "auto_detect") {
                             AppPickerRow(
                                 title = L("Deteksi otomatis", "Auto-detect"),
@@ -1185,6 +1253,7 @@ fun BenchmarkLabSubscreen(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }

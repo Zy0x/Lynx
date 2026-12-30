@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.noir.lynx.designsystem.theme.LocalLynxSnackbar
 import com.noir.lynx.designsystem.controls.LocalLynxPagerSwipeGuard
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
 import com.noir.lynx.designsystem.controls.rememberLynxPagerSwipeGuard
 import com.noir.lynx.designsystem.theme.rememberFluidFlingBehavior
@@ -60,7 +61,9 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DeviceInfoHubScreen(
-    deviceInfoViewModel: DeviceInfoViewModel = viewModel()
+    deviceInfoViewModel: DeviceInfoViewModel = viewModel(),
+    initialTab: DeviceInfoTab? = null,
+    initialTabRequestKey: Int = 0
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -99,6 +102,15 @@ fun DeviceInfoHubScreen(
     LaunchedEffect(Unit) {
         deviceInfoViewModel.ensureTabLoaded(context, state.selectedTab, force = false)
         deviceInfoViewModel.startBackgroundPrefetch(context)
+    }
+
+    // Handle deep-link navigation (e.g. App Manager -> App Inspector)
+    LaunchedEffect(initialTabRequestKey, initialTab) {
+        if (initialTab != null && initialTabRequestKey > 0) {
+            if (state.searchQuery.isNotBlank()) deviceInfoViewModel.setSearchQuery("", context)
+            deviceInfoViewModel.selectTab(context, initialTab)
+            pagerState.animateScrollToPage(initialTab.ordinal)
+        }
     }
 
     // Only react to settled page to avoid redundant intermediate loads during fast swipes
@@ -503,6 +515,19 @@ fun DeviceInfoHubScreen(
                         if (isPageRefreshing) {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         }
+                        LynxPullToRefreshBox(
+                            isRefreshing = isPageRefreshing,
+                            onRefresh = {
+                                deviceInfoViewModel.ensureTabLoaded(context, tab, force = true)
+                            },
+                            enabled = activeHardwareTest == null &&
+                                !showExportSheet &&
+                                !showSensitiveConfirm &&
+                                state.activeSheet == null &&
+                                !state.isAppDetailLoading &&
+                                state.activeAppDetail == null,
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        ) {
                         LazyColumn(
                             state = pageListState,
                             flingBehavior = fling,
@@ -560,6 +585,7 @@ fun DeviceInfoHubScreen(
                                     isLoadingApps = DeviceInfoTab.APPS in state.loadingTabs
                                 )
                             }
+                        }
                         }
                     }
                 }

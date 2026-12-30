@@ -72,6 +72,13 @@ object ShellEscape {
     fun isSafePackageName(pkg: String): Boolean =
         pkg.matches(Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$"))
 
+    /** Strict component class check for `pm enable/disable <pkg>/<cls>` receiver toggles. */
+    fun isSafeComponentClass(cls: String): Boolean {
+        val trimmed = cls.trim()
+        if (trimmed.isEmpty() || trimmed.length > 256 || trimmed.contains("..")) return false
+        return trimmed.matches(Regex("^\\.?[a-zA-Z][a-zA-Z0-9_$]*(\\.[a-zA-Z0-9_$]+)*$"))
+    }
+
     fun sanitizeSingleLineValue(value: String): String =
         value.replace("\r", "").replace("\n", "").replace("\u0000", "").trim()
 }

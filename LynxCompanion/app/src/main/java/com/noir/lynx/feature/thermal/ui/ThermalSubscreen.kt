@@ -32,7 +32,10 @@ import com.noir.lynx.data.*
 import com.noir.lynx.designsystem.card.LynxCard
 import com.noir.lynx.designsystem.card.LynxSectionHeader
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSwitch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.noir.lynx.designsystem.controls.LynxTabPager
 import com.noir.lynx.designsystem.controls.SafeSlider
 import com.noir.lynx.designsystem.theme.*
@@ -62,6 +65,8 @@ fun ThermalSwipeableSubscreen(
 ) {
     val page0State = rememberLazyListState()
     val page1State = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
     var activeRawEditorContent by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -91,6 +96,24 @@ fun ThermalSwipeableSubscreen(
         modifier = modifier
     ) { page ->
         val listState = if (page == 0) page0State else page1State
+        LynxPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (isRefreshing) return@LynxPullToRefreshBox
+                isRefreshing = true
+                scope.launch {
+                    try {
+                        viewModel.refreshThermalCapabilities()
+                        viewModel.refreshThermalZones()
+                        delay(450L)
+                    } finally {
+                        isRefreshing = false
+                    }
+                }
+            },
+            enabled = activeRawEditorContent == null,
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             state = listState,
             flingBehavior = subscreenFling,
@@ -179,6 +202,7 @@ fun ThermalSwipeableSubscreen(
             item(key = "thermal_p${page}_bottom") {
                 Spacer(modifier = Modifier.navigationBarsPadding().height(24.dp))
             }
+        }
         }
     }
 

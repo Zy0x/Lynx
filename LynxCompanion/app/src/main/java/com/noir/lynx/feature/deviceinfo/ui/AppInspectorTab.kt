@@ -1,11 +1,8 @@
 package com.noir.lynx.feature.deviceinfo.ui
 
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.net.Uri
 import android.provider.Settings
-import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,8 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -49,36 +44,20 @@ import com.noir.lynx.feature.deviceinfo.model.AppDetailPayload
 import com.noir.lynx.feature.deviceinfo.model.AppEntrySummary
 import com.noir.lynx.feature.deviceinfo.model.DetailSheetItem
 import com.noir.lynx.feature.deviceinfo.model.DetailSheetPayload
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.noir.lynx.ui.AppIconLoader
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private object AppIconCache {
-    val cache = LruCache<String, ImageBitmap>(120)
-}
-
 @Composable
 private fun RememberedAppIcon(packageName: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var bitmap by remember(packageName) { mutableStateOf(AppIconCache.cache.get(packageName)) }
+    var bitmap by remember(packageName) { mutableStateOf(AppIconLoader.getCached(packageName)) }
 
     LaunchedEffect(packageName) {
         if (bitmap == null) {
-            val loaded = withContext(Dispatchers.IO) {
-                runCatching {
-                    val d = context.packageManager.getApplicationIcon(packageName)
-                    val sz = 144
-                    val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
-                    val canvas = Canvas(bmp)
-                    d.setBounds(0, 0, sz, sz)
-                    d.draw(canvas)
-                    bmp.asImageBitmap()
-                }.getOrNull()
-            }
+            val loaded = AppIconLoader.loadIcon(context, packageName, targetSize = 144)
             if (loaded != null) {
-                AppIconCache.cache.put(packageName, loaded)
                 bitmap = loaded
             }
         }

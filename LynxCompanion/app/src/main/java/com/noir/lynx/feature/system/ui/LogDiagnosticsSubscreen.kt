@@ -95,6 +95,7 @@ import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
 import com.noir.lynx.designsystem.controls.LynxLivePulseDot
 import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.controls.LynxProgressCard
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
 import com.noir.lynx.designsystem.controls.LynxSkeletonList
@@ -129,6 +130,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 private fun bi(isEn: Boolean, id: String, en: String): String = if (isEn) en else id
@@ -336,6 +338,7 @@ fun LogDiagnosticsSubscreen(
     var isSavingLogcat by remember { mutableStateOf(false) }
     var saveFallbackNotice by remember { mutableStateOf<String?>(null) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    var isPullRefreshing by remember { mutableStateOf(false) }
 
     fun toast(msg: String) {
         scope.launch { snackbar?.showSnackbar(msg) }
@@ -385,20 +388,22 @@ fun LogDiagnosticsSubscreen(
         prevRecSaving = liveRec.isSaving
     }
 
-    fun refreshSummary() {
-        scope.launch {
-            summaryLoading = true
+    fun refreshSummary(): Job = scope.launch {
+        summaryLoading = true
+        try {
             summarySnapshot = LogDiagnosticsRepository.collectSummarySnapshot(context)
             summaryLoadedOnce = true
+        } finally {
             summaryLoading = false
         }
     }
 
-    fun refreshCrashes() {
-        scope.launch {
-            crashLoading = true
+    fun refreshCrashes(): Job = scope.launch {
+        crashLoading = true
+        try {
             crashIncidents = LogDiagnosticsRepository.readAndroidCrashes(english = isEn)
             crashLoadedOnce = true
+        } finally {
             crashLoading = false
         }
     }
@@ -409,15 +414,18 @@ fun LogDiagnosticsSubscreen(
         val reqBuf = logcatBufferKey
         val reqLvl = logcatLevelLetter
         logcatFetchJob = scope.launch {
-            val loaded = LogDiagnosticsRepository.readLogcatSnapshot(
-                bufferKey = reqBuf,
-                minLevelLetter = reqLvl,
-                limit = 450
-            )
-            if (!isActive) return@launch
-            logcatEntries = loaded
-            logcatLoadedOnce = true
-            logcatLoading = false
+            try {
+                val loaded = LogDiagnosticsRepository.readLogcatSnapshot(
+                    bufferKey = reqBuf,
+                    minLevelLetter = reqLvl,
+                    limit = 450
+                )
+                if (!isActive) return@launch
+                logcatEntries = loaded
+                logcatLoadedOnce = true
+            } finally {
+                if (isActive) logcatLoading = false
+            }
         }
     }
 
@@ -431,16 +439,19 @@ fun LogDiagnosticsSubscreen(
         dmesgFetchJob?.cancel()
         dmesgLoading = true
         dmesgFetchJob = scope.launch {
-            val loaded = LogDiagnosticsRepository.readDmesgEntries(
-                filter = query,
-                isRegex = isRegex,
-                limit = 350,
-                wallClock = wall
-            )
-            if (!isActive) return@launch
-            dmesgEntries = loaded
-            dmesgLoadedOnce = true
-            dmesgLoading = false
+            try {
+                val loaded = LogDiagnosticsRepository.readDmesgEntries(
+                    filter = query,
+                    isRegex = isRegex,
+                    limit = 350,
+                    wallClock = wall
+                )
+                if (!isActive) return@launch
+                dmesgEntries = loaded
+                dmesgLoadedOnce = true
+            } finally {
+                if (isActive) dmesgLoading = false
+            }
         }
     }
 
@@ -464,11 +475,12 @@ fun LogDiagnosticsSubscreen(
         }
     }
 
-    fun refreshKernelHealth() {
-        scope.launch {
-            healthLoading = true
+    fun refreshKernelHealth(): Job = scope.launch {
+        healthLoading = true
+        try {
             kernelHealth = LogDiagnosticsRepository.collectKernelHealthBundle(english = isEn)
             healthLoadedOnce = true
+        } finally {
             healthLoading = false
         }
     }
@@ -477,25 +489,71 @@ fun LogDiagnosticsSubscreen(
         lynxFetchJob?.cancel()
         lynxLoading = true
         lynxFetchJob = scope.launch {
-            val sources = if (lynxSources.isEmpty()) LogDiagnosticsRepository.listLynxLogSources() else lynxSources
-            if (!isActive) return@launch
-            lynxSources = sources
-            val resolvedPath = targetPath.ifBlank {
-                sources.firstOrNull { it.exists }?.path ?: sources.firstOrNull()?.path.orEmpty()
+            try {
+                val sources = if (lynxSources.isEmpty()) LogDiagnosticsRepository.listLynxLogSources() else lynxSources
+                if (!isActive) return@launch
+                lynxSources = sources
+                val resolvedPath = targetPath.ifBlank {
+                    sources.firstOrNull { it.exists }?.path ?: sources.firstOrNull()?.path.orEmpty()
+                }
+                selectedLynxPath = resolvedPath
+                val lines = if (resolvedPath.isNotBlank()) {
+                    LogDiagnosticsRepository.readLynxLogFile(
+                        resolvedPath,
+                        filter = filter,
+                        tailLines = 400,
+                        english = isEn
+                    )
+                } else emptyList()
+                if (!isActive) return@launch
+                lynxLines = lines
+                lynxLoadedOnce = true
+            } finally {
+                if (isActive) lynxLoading = false
             }
-            selectedLynxPath = resolvedPath
-            val lines = if (resolvedPath.isNotBlank()) {
-                LogDiagnosticsRepository.readLynxLogFile(
-                    resolvedPath,
-                    filter = filter,
-                    tailLines = 400,
-                    english = isEn
-                )
-            } else emptyList()
-            if (!isActive) return@launch
-            lynxLines = lines
-            lynxLoadedOnce = true
-            lynxLoading = false
+        }
+    }
+
+    val isLiveStreamActive = logcatLive || dmesgLive || liveRec.isActive
+    val isSavingAny = isSavingLogcat || liveRec.isSaving
+    val hasActiveOverlay = showGuideSheet ||
+        showLiveRecSheet ||
+        showExportOverlay ||
+        showSaveLogcatOverlay ||
+        selectedIncident != null ||
+        selectedLogcatEntry != null
+    val pullRefreshEnabled = !isLiveStreamActive && !exportInProgress && !isSavingAny && !hasActiveOverlay
+
+    fun triggerPullRefreshForActiveTab() {
+        if (isPullRefreshing || !pullRefreshEnabled) return
+        val currentTab = tabs.getOrElse(activeTabIndex) { ForensicHubTab.SUMMARY }
+        isPullRefreshing = true
+        scope.launch {
+            try {
+                withTimeoutOrNull(4500L) {
+                    when (currentTab) {
+                        ForensicHubTab.SUMMARY -> refreshSummary().join()
+                        ForensicHubTab.CRASH -> refreshCrashes().join()
+                        ForensicHubTab.LOGCAT -> {
+                            refreshLogcat()
+                            logcatFetchJob?.join()
+                        }
+                        ForensicHubTab.KERNEL -> when (kernelSubTabKey) {
+                            KernelSubTab.DMESG.key -> {
+                                refreshDmesgImmediate()
+                                dmesgFetchJob?.join()
+                            }
+                            KernelSubTab.SELINUX_LMK.key, KernelSubTab.HARDWARE.key -> refreshKernelHealth().join()
+                            KernelSubTab.LYNX_ENGINE.key -> {
+                                refreshLynxLogs(selectedLynxPath, lynxFilter)
+                                lynxFetchJob?.join()
+                            }
+                        }
+                    }
+                }
+            } finally {
+                isPullRefreshing = false
+            }
         }
     }
 
@@ -906,11 +964,14 @@ fun LogDiagnosticsSubscreen(
                             summary = summarySnapshot,
                             hasLoaded = summaryLoadedOnce && summarySnapshot != null,
                             isLoading = summaryLoading,
+                            isPullRefreshing = isPullRefreshing && activeTabIndex == ForensicHubTab.SUMMARY.index,
+                            pullRefreshEnabled = pullRefreshEnabled,
                             showProbeList = showProbeList,
                             showRawPanic = showRawPanic,
                             onToggleProbeList = { showProbeList = !showProbeList },
                             onToggleRawPanic = { showRawPanic = !showRawPanic },
                             onRefresh = { refreshSummary() },
+                            onPullRefresh = { triggerPullRefreshForActiveTab() },
                             onJumpCrash = { filter ->
                                 crashFilterKey = filter.key
                                 activeTabIndex = ForensicHubTab.CRASH.index
@@ -944,9 +1005,12 @@ fun LogDiagnosticsSubscreen(
                             incidents = crashIncidents,
                             hasLoaded = crashLoadedOnce,
                             isLoading = crashLoading,
+                            isPullRefreshing = isPullRefreshing && activeTabIndex == ForensicHubTab.CRASH.index,
+                            pullRefreshEnabled = pullRefreshEnabled,
                             filterKey = crashFilterKey,
                             onFilterChange = { crashFilterKey = it },
                             onRefresh = { refreshCrashes() },
+                            onPullRefresh = { triggerPullRefreshForActiveTab() },
                             onSelectIncident = { inc ->
                                 selectedIncident = inc
                                 selectedTimeline = emptyList()
@@ -965,6 +1029,8 @@ fun LogDiagnosticsSubscreen(
                             hasLoaded = logcatLoadedOnce,
                             isLoading = logcatLoading,
                             isLive = logcatLive,
+                            isPullRefreshing = isPullRefreshing && activeTabIndex == ForensicHubTab.LOGCAT.index,
+                            pullRefreshEnabled = pullRefreshEnabled,
                             query = logcatQuery,
                             exclude = logcatExclude,
                             bufferKey = logcatBufferKey,
@@ -997,6 +1063,7 @@ fun LogDiagnosticsSubscreen(
                                 refreshLogcat()
                             },
                             onRefresh = { refreshLogcat() },
+                            onPullRefresh = { triggerPullRefreshForActiveTab() },
                             onCopyFiltered = {
                                 val text = filteredLogcat.joinToString("\n") { it.rawLine }
                                 copyText(
@@ -1012,6 +1079,9 @@ fun LogDiagnosticsSubscreen(
                             isEn = isEn,
                             subTabKey = kernelSubTabKey,
                             onSubTabChange = { kernelSubTabKey = it },
+                            isPullRefreshing = isPullRefreshing && activeTabIndex == ForensicHubTab.KERNEL.index,
+                            pullRefreshEnabled = pullRefreshEnabled,
+                            onPullRefresh = { triggerPullRefreshForActiveTab() },
                             dmesgEntries = dmesgEntries,
                             dmesgHasLoaded = dmesgLoadedOnce,
                             dmesgLoading = dmesgLoading,
@@ -2184,11 +2254,14 @@ private fun SummaryTabContent(
     summary: ForensicSummarySnapshot?,
     hasLoaded: Boolean,
     isLoading: Boolean,
+    isPullRefreshing: Boolean,
+    pullRefreshEnabled: Boolean,
     showProbeList: Boolean,
     showRawPanic: Boolean,
     onToggleProbeList: () -> Unit,
     onToggleRawPanic: () -> Unit,
     onRefresh: () -> Unit,
+    onPullRefresh: () -> Unit,
     onJumpCrash: (CrashFilterCategory) -> Unit,
     onJumpSelinux: () -> Unit,
     onJumpLogcatErrors: () -> Unit,
@@ -2208,10 +2281,16 @@ private fun SummaryTabContent(
     val avcCount = summary?.avcCount ?: 0
     val lcErrCount = summary?.logcatErrorCount ?: 0
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    LynxPullToRefreshBox(
+        isRefreshing = isPullRefreshing,
+        onRefresh = onPullRefresh,
+        enabled = pullRefreshEnabled,
+        modifier = Modifier.fillMaxSize()
     ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
         item(key = "sum_hero") {
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -2553,6 +2632,7 @@ private fun SummaryTabContent(
 
         item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
     }
+    }
 }
 
 @Composable
@@ -2638,9 +2718,12 @@ private fun CrashAndAnrTabContent(
     incidents: List<AndroidCrashIncident>,
     hasLoaded: Boolean,
     isLoading: Boolean,
+    isPullRefreshing: Boolean,
+    pullRefreshEnabled: Boolean,
     filterKey: String,
     onFilterChange: (String) -> Unit,
     onRefresh: () -> Unit,
+    onPullRefresh: () -> Unit,
     onSelectIncident: (AndroidCrashIncident) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
@@ -2659,10 +2742,16 @@ private fun CrashAndAnrTabContent(
     val initialLoading = !hasLoaded || (isLoading && incidents.isEmpty())
     val isClean = hasLoaded && !isLoading && incidents.isEmpty()
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    LynxPullToRefreshBox(
+        isRefreshing = isPullRefreshing,
+        onRefresh = onPullRefresh,
+        enabled = pullRefreshEnabled,
+        modifier = Modifier.fillMaxSize()
     ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
         item(key = "cr_hdr") {
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -2860,6 +2949,7 @@ private fun CrashAndAnrTabContent(
 
         item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
     }
+    }
 }
 
 // ── TAB 3: LOGCAT ────────────────────────────────────────────────────────────
@@ -2872,6 +2962,8 @@ private fun LogcatTabContent(
     hasLoaded: Boolean,
     isLoading: Boolean,
     isLive: Boolean,
+    isPullRefreshing: Boolean,
+    pullRefreshEnabled: Boolean,
     query: String,
     exclude: String,
     bufferKey: String,
@@ -2892,6 +2984,7 @@ private fun LogcatTabContent(
     onBufferChange: (String) -> Unit,
     onLevelChange: (String) -> Unit,
     onRefresh: () -> Unit,
+    onPullRefresh: () -> Unit,
     onCopyFiltered: () -> Unit,
     onOpenSave: () -> Unit,
     onSelectEntry: (LogcatEntry) -> Unit
@@ -3142,54 +3235,39 @@ private fun LogcatTabContent(
 
                 LynxIndeterminateStrip(visible = (isLoading || isLive) && hasLoaded)
 
-                when {
-                    !hasLoaded || (isLoading && entries.isEmpty()) -> Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        LynxProgressCard(
-                            title = bi(isEn, "Membaca log aplikasi…", "Reading app logs…"),
-                            subtitle = bi(
-                                isEn,
-                                "Mengambil cuplikan buffer sesuai filter aktif.",
-                                "Loading buffered entries for the active filter."
+                LynxPullToRefreshBox(
+                    isRefreshing = isPullRefreshing,
+                    onRefresh = onPullRefresh,
+                    enabled = pullRefreshEnabled,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                ) {
+                    when {
+                        !hasLoaded || (isLoading && entries.isEmpty()) -> Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            LynxProgressCard(
+                                title = bi(isEn, "Membaca log aplikasi…", "Reading app logs…"),
+                                subtitle = bi(
+                                    isEn,
+                                    "Mengambil cuplikan buffer sesuai filter aktif.",
+                                    "Loading buffered entries for the active filter."
+                                )
                             )
-                        )
-                        LynxSkeletonList(rowCount = 5, showIcon = false)
-                    }
-                    entries.isEmpty() -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            bi(isEn, "Tidak ada baris yang cocok dengan filter.", "No matching lines."),
-                            color = cs.onSurfaceVariant,
-                            fontSize = 12.sp
-                        )
-                    }
-                    wrapLines -> LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    ) {
-                        itemsIndexed(entries, key = { _, it -> it.id }) { _, entry ->
-                            LogcatRowItem(
-                                entry = entry,
-                                isPinned = "${entry.timestampUsec}|${entry.tag}|${entry.pid}" in pinKeys,
-                                isDark = isDark,
-                                wrap = true,
-                                onClick = { onSelectEntry(entry) }
+                            LynxSkeletonList(rowCount = 5, showIcon = false)
+                        }
+                        entries.isEmpty() -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                bi(isEn, "Tidak ada baris yang cocok dengan filter.", "No matching lines."),
+                                color = cs.onSurfaceVariant,
+                                fontSize = 12.sp
                             )
                         }
-                    }
-                    else -> Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .guardParentPagerSwipe()
-                            .horizontalScroll(rememberScrollState())
-                    ) {
-                        LazyColumn(
+                        wrapLines -> LazyColumn(
                             modifier = Modifier
-                                .width(1040.dp)
+                                .fillMaxSize()
                                 .padding(horizontal = 8.dp, vertical = 6.dp)
                         ) {
                             itemsIndexed(entries, key = { _, it -> it.id }) { _, entry ->
@@ -3197,9 +3275,31 @@ private fun LogcatTabContent(
                                     entry = entry,
                                     isPinned = "${entry.timestampUsec}|${entry.tag}|${entry.pid}" in pinKeys,
                                     isDark = isDark,
-                                    wrap = false,
+                                    wrap = true,
                                     onClick = { onSelectEntry(entry) }
                                 )
+                            }
+                        }
+                        else -> Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .guardParentPagerSwipe()
+                                .horizontalScroll(rememberScrollState())
+                        ) {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .width(1040.dp)
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                itemsIndexed(entries, key = { _, it -> it.id }) { _, entry ->
+                                    LogcatRowItem(
+                                        entry = entry,
+                                        isPinned = "${entry.timestampUsec}|${entry.tag}|${entry.pid}" in pinKeys,
+                                        isDark = isDark,
+                                        wrap = false,
+                                        onClick = { onSelectEntry(entry) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -3257,6 +3357,9 @@ private fun KernelAndLynxTabContent(
     isEn: Boolean,
     subTabKey: String,
     onSubTabChange: (String) -> Unit,
+    isPullRefreshing: Boolean,
+    pullRefreshEnabled: Boolean,
+    onPullRefresh: () -> Unit,
     dmesgEntries: List<DmesgEntry>,
     dmesgHasLoaded: Boolean,
     dmesgLoading: Boolean,
@@ -3434,59 +3537,66 @@ private fun KernelAndLynxTabContent(
                             }
                         }
                         LynxIndeterminateStrip(visible = (dmesgLoading || dmesgLive) && dmesgHasLoaded)
-                        when {
-                            !dmesgHasLoaded || (dmesgLoading && dmesgEntries.isEmpty()) -> Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                LynxProgressCard(
-                                    title = bi(isEn, "Memuat log kernel…", "Loading kernel log…"),
-                                    subtitle = bi(
-                                        isEn,
-                                        "Membaca catatan terbaru dari sistem.",
-                                        "Reading latest kernel entries."
-                                    )
-                                )
-                                LynxSkeletonList(rowCount = 5, showIcon = false)
-                            }
-                            dmesgEntries.isEmpty() -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    bi(isEn, "Tidak ada log yang cocok dengan filter ini.", "No logs match this filter."),
-                                    color = cs.onSurfaceVariant,
-                                    fontSize = 12.sp
-                                )
-                            }
-                            else -> Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .guardParentPagerSwipe()
-                                    .horizontalScroll(rememberScrollState())
-                            ) {
-                                LazyColumn(
+                        LynxPullToRefreshBox(
+                            isRefreshing = isPullRefreshing,
+                            onRefresh = onPullRefresh,
+                            enabled = pullRefreshEnabled,
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        ) {
+                            when {
+                                !dmesgHasLoaded || (dmesgLoading && dmesgEntries.isEmpty()) -> Column(
                                     modifier = Modifier
-                                        .width(1040.dp)
-                                        .padding(10.dp)
+                                        .fillMaxSize()
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    itemsIndexed(dmesgEntries, key = { i, _ -> "dm_$i" }) { _, item ->
-                                        val c = when (item.severity) {
-                                            "err" -> cs.error
-                                            "warn" -> sem.warn
-                                            "ok" -> sem.safe
-                                            "pri" -> cs.primary
-                                            else -> cs.onSurface
-                                        }
-                                        val ts = if (dmesgWallClock) item.wallTime else item.bootTime
-                                        Text(
-                                            text = "[$ts] ${item.body}",
-                                            color = c,
-                                            fontSize = 10.8.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            lineHeight = 15.sp,
-                                            softWrap = false,
-                                            maxLines = 1
+                                    LynxProgressCard(
+                                        title = bi(isEn, "Memuat log kernel…", "Loading kernel log…"),
+                                        subtitle = bi(
+                                            isEn,
+                                            "Membaca catatan terbaru dari sistem.",
+                                            "Reading latest kernel entries."
                                         )
+                                    )
+                                    LynxSkeletonList(rowCount = 5, showIcon = false)
+                                }
+                                dmesgEntries.isEmpty() -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        bi(isEn, "Tidak ada log yang cocok dengan filter ini.", "No logs match this filter."),
+                                        color = cs.onSurfaceVariant,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                else -> Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .guardParentPagerSwipe()
+                                        .horizontalScroll(rememberScrollState())
+                                ) {
+                                    LazyColumn(
+                                        modifier = Modifier
+                                            .width(1040.dp)
+                                            .padding(10.dp)
+                                    ) {
+                                        itemsIndexed(dmesgEntries, key = { i, _ -> "dm_$i" }) { _, item ->
+                                            val c = when (item.severity) {
+                                                "err" -> cs.error
+                                                "warn" -> sem.warn
+                                                "ok" -> sem.safe
+                                                "pri" -> cs.primary
+                                                else -> cs.onSurface
+                                            }
+                                            val ts = if (dmesgWallClock) item.wallTime else item.bootTime
+                                            Text(
+                                                text = "[$ts] ${item.body}",
+                                                color = c,
+                                                fontSize = 10.8.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                lineHeight = 15.sp,
+                                                softWrap = false,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -3498,10 +3608,16 @@ private fun KernelAndLynxTabContent(
 
             KernelSubTab.SELINUX_LMK.key -> {
                 val healthReady = healthHasLoaded && health != null
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                LynxPullToRefreshBox(
+                    isRefreshing = isPullRefreshing,
+                    onRefresh = onPullRefresh,
+                    enabled = pullRefreshEnabled,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                     item(key = "psi_card") {
                         Surface(
                             shape = RoundedCornerShape(18.dp),
@@ -3697,13 +3813,20 @@ private fun KernelAndLynxTabContent(
 
                     item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
                 }
+                }
             }
 
             KernelSubTab.HARDWARE.key -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                LynxPullToRefreshBox(
+                    isRefreshing = isPullRefreshing,
+                    onRefresh = onPullRefresh,
+                    enabled = pullRefreshEnabled,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                     item(key = "hw_hdr") {
                         Surface(
                             shape = RoundedCornerShape(18.dp),
@@ -3808,6 +3931,7 @@ private fun KernelAndLynxTabContent(
                         }
                     }
                     item { Spacer(Modifier.height(24.dp).navigationBarsPadding()) }
+                }
                 }
             }
 
@@ -3963,53 +4087,60 @@ private fun KernelAndLynxTabContent(
                             )
                         }
                         LynxIndeterminateStrip(visible = lynxLoading && lynxHasLoaded)
-                        when {
-                            !lynxHasLoaded || (lynxLoading && lynxLines.isEmpty()) -> Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                LynxProgressCard(
-                                    title = bi(isEn, "Memuat log layanan Lynx…", "Loading Lynx service log…")
-                                )
-                                LynxSkeletonList(rowCount = 5, showIcon = false)
-                            }
-                            lynxLines.isEmpty() -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    bi(isEn, "Tidak ada baris untuk filter ini.", "No lines for this filter."),
-                                    color = cs.onSurfaceVariant,
-                                    fontSize = 12.sp
-                                )
-                            }
-                            else -> Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .guardParentPagerSwipe()
-                                    .horizontalScroll(rememberScrollState())
-                            ) {
-                                LazyColumn(
+                        LynxPullToRefreshBox(
+                            isRefreshing = isPullRefreshing,
+                            onRefresh = onPullRefresh,
+                            enabled = pullRefreshEnabled,
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        ) {
+                            when {
+                                !lynxHasLoaded || (lynxLoading && lynxLines.isEmpty()) -> Column(
                                     modifier = Modifier
-                                        .width(960.dp)
-                                        .padding(10.dp)
+                                        .fillMaxSize()
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    itemsIndexed(lynxLines, key = { i, _ -> "lx_$i" }) { _, line ->
-                                        val c = when {
-                                            line.contains("error", true) || line.contains("fail", true) -> cs.error
-                                            line.contains("warn", true) -> sem.warn
-                                            line.contains("profile", true) || line.contains("commit", true) -> cs.primary
-                                            line.contains("telemetr", true) || line.contains("charg", true) -> sem.safe
-                                            else -> cs.onSurface
+                                    LynxProgressCard(
+                                        title = bi(isEn, "Memuat log layanan Lynx…", "Loading Lynx service log…")
+                                    )
+                                    LynxSkeletonList(rowCount = 5, showIcon = false)
+                                }
+                                lynxLines.isEmpty() -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        bi(isEn, "Tidak ada baris untuk filter ini.", "No lines for this filter."),
+                                        color = cs.onSurfaceVariant,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                else -> Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .guardParentPagerSwipe()
+                                        .horizontalScroll(rememberScrollState())
+                                ) {
+                                    LazyColumn(
+                                        modifier = Modifier
+                                            .width(960.dp)
+                                            .padding(10.dp)
+                                    ) {
+                                        itemsIndexed(lynxLines, key = { i, _ -> "lx_$i" }) { _, line ->
+                                            val c = when {
+                                                line.contains("error", true) || line.contains("fail", true) -> cs.error
+                                                line.contains("warn", true) -> sem.warn
+                                                line.contains("profile", true) || line.contains("commit", true) -> cs.primary
+                                                line.contains("telemetr", true) || line.contains("charg", true) -> sem.safe
+                                                else -> cs.onSurface
+                                            }
+                                            Text(
+                                                text = line,
+                                                color = c,
+                                                fontSize = 10.8.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                lineHeight = 15.sp,
+                                                softWrap = false,
+                                                maxLines = 1
+                                            )
                                         }
-                                        Text(
-                                            text = line,
-                                            color = c,
-                                            fontSize = 10.8.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            lineHeight = 15.sp,
-                                            softWrap = false,
-                                            maxLines = 1
-                                        )
                                     }
                                 }
                             }

@@ -1,10 +1,10 @@
 package com.noir.lynx.service
 
 import android.util.Log
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * Intelligent Memory & Storage I/O Protection Shield (RAM Guard).
@@ -201,22 +201,8 @@ object LynxMemoryShield {
     }
 
     private fun readMemInfoKb(): Pair<Long, Long> {
-        return try {
-            val file = File("/proc/meminfo")
-            if (!file.exists()) return -1L to -1L
-            var total = -1L
-            var avail = -1L
-            for (line in file.readLines()) {
-                if (line.startsWith("MemTotal:")) {
-                    total = line.split("\\s+".toRegex()).getOrNull(1)?.toLongOrNull() ?: -1L
-                } else if (line.startsWith("MemAvailable:")) {
-                    avail = line.split("\\s+".toRegex()).getOrNull(1)?.toLongOrNull() ?: -1L
-                }
-                if (total > 0 && avail > 0) break
-            }
-            total to avail
-        } catch (_: Exception) {
-            -1L to -1L
-        }
+        val mem = SystemProbeCache.readMemInfo()
+        if (mem.totalKb <= 0L) return -1L to -1L
+        return mem.totalKb to mem.availableKb
     }
 }

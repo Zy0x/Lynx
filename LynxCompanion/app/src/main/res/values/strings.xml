@@ -8349,6 +8349,8 @@
     <string name="tools_hub_val_hw">Decoder</string>
     <string name="tools_hub_maint_title">Pemeliharaan sistem</string>
     <string name="tools_hub_maint_sub">Penyimpanan, RAM, audio &amp; reset</string>
+    <string name="tools_hub_app_mgr_title">Manajer aplikasi</string>
+    <string name="tools_hub_app_mgr_sub">Default, startup, izin &amp; paket</string>
     <string name="tools_hub_val_ready">Siap</string>
     <string name="tools_hub_val_busy">Berjalan</string>
     <string name="bat_lab_notif_channel">Perekaman lab baterai</string>

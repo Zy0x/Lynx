@@ -1,8 +1,5 @@
 package com.noir.lynx.feature.cpu.ui
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas as AndroidCanvas
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -23,8 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -33,16 +28,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.*
 import com.noir.lynx.designsystem.theme.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.noir.lynx.ui.AppIconLoader
 import java.util.Locale
 
-private val appIconCache = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
 private val appLabelCache = java.util.concurrent.ConcurrentHashMap<String, String>()
-private val failedPkgs = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
 @Composable
 fun ProcessIcon(
@@ -61,30 +54,13 @@ fun ProcessIcon(
     }
 
     var cachedBitmap by remember(cleanPkg) {
-        mutableStateOf(appIconCache[cleanPkg])
+        mutableStateOf(AppIconLoader.getCached(cleanPkg))
     }
 
     LaunchedEffect(cleanPkg) {
-        if (cachedBitmap == null && cleanPkg.contains(".") && !failedPkgs.contains(cleanPkg)) {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val pm = context.packageManager
-                    val appInfo = pm.getApplicationInfo(cleanPkg, 0)
-                    val drawable = pm.getApplicationIcon(appInfo)
-                    val w = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth.coerceIn(48, 128) else 96
-                    val h = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight.coerceIn(48, 128) else 96
-                    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                    val canvas = AndroidCanvas(bmp)
-                    drawable.setBounds(0, 0, canvas.width, canvas.height)
-                    drawable.draw(canvas)
-                    val imageBitmap = bmp.asImageBitmap()
-                    appIconCache[cleanPkg] = imageBitmap
-                    imageBitmap
-                }.getOrNull()?.let {
-                    cachedBitmap = it
-                } ?: run {
-                    failedPkgs.add(cleanPkg)
-                }
+        if (cachedBitmap == null && cleanPkg.contains(".")) {
+            AppIconLoader.loadIcon(context, cleanPkg, targetSize = 96)?.let {
+                cachedBitmap = it
             }
         }
     }
@@ -151,7 +127,6 @@ fun TopProcessListCard(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val pm = context.packageManager
     var selectedProcess by remember { mutableStateOf<Pair<CpuProcessInfo, String>?>(null) }
     var isExpanded by remember { mutableStateOf(false) }
 
@@ -226,18 +201,17 @@ fun TopProcessListCard(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     displayedProcs.forEach { p ->
                         val cleanPkg = if (p.packageName.contains(":")) p.packageName.substringBefore(":") else p.packageName
-                        val displayName = remember(p.packageName, p.name) {
-                            if (cleanPkg.contains(".") && !failedPkgs.contains(cleanPkg)) {
-                                appLabelCache[cleanPkg] ?: runCatching {
-                                    val appInfo = pm.getApplicationInfo(cleanPkg, 0)
-                                    val label = pm.getApplicationLabel(appInfo).toString()
-                                    appLabelCache[cleanPkg] = label
-                                    label
-                                }.getOrElse {
-                                    failedPkgs.add(cleanPkg)
-                                    appLabelCache[cleanPkg] = p.name
-                                    p.name
-                                }
+                        val catalogApp = LynxAppCatalog.getApp(cleanPkg)
+                        val displayName = remember(p.packageName, p.name, catalogApp?.label) {
+                            if (cleanPkg.contains(".")) {
+                                catalogApp?.label?.takeIf { it.isNotBlank() }
+                                    ?: appLabelCache[cleanPkg]
+                                    ?: run {
+                                        val label = LynxAppCatalog.getLabel(context, cleanPkg)
+                                        val resolved = if (label == cleanPkg && catalogApp == null) p.name else label
+                                        appLabelCache[cleanPkg] = resolved
+                                        resolved
+                                    }
                             } else {
                                 p.name
                             }

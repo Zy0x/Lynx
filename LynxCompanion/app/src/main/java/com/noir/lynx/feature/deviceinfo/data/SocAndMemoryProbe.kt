@@ -2,15 +2,14 @@ package com.noir.lynx.feature.deviceinfo.data
 
 import android.app.ActivityManager
 import android.content.Context
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
-import android.os.StatFs
 import android.system.Os
 import android.system.OsConstants
+import com.noir.lynx.core.apps.LynxAppCatalog
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.noir.lynx.feature.deviceinfo.model.*
+import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -382,13 +381,9 @@ object SocAndMemoryProbe {
 
         // Fast package count only (full APK inspection lives in AppInspectorProbe / Apps tab)
         val appsSummary = try {
-            val pkgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0L))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.getInstalledPackages(0)
-            }
-            val userCount = pkgs.count { ((it.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) == 0 }
+            val pkgs = LynxAppCatalog.getCached().takeIf { it.isNotEmpty() }
+                ?: runBlocking { LynxAppCatalog.getApps(context) }
+            val userCount = pkgs.count { !it.isSystem }
             val sysCount = pkgs.size - userCount
             "${pkgs.size} aplikasi ($userCount User · $sysCount System)"
         } catch (_: Throwable) {
@@ -731,9 +726,8 @@ object SocAndMemoryProbe {
         val swappiness = mb["swappiness"]?.firstOrNull()?.trim().orEmpty().ifBlank { "—" }
 
         // Internal Storage
-        val statFs = StatFs(Environment.getDataDirectory().path)
-        val totalSt = statFs.totalBytes
-        val freeSt = statFs.availableBytes
+        val totalSt = SystemProbeCache.readDataStorageTotalBytes().coerceAtLeast(0L)
+        val freeSt = SystemProbeCache.readDataStorageFreeBytes().coerceAtLeast(0L)
         val usedSt = (totalSt - freeSt).coerceAtLeast(0L)
 
         // Flash UFS / NVMe / VirtIO / eMMC Hardware (reject USB/xHCI-backed sda!)

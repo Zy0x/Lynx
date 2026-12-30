@@ -91,6 +91,7 @@ import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
 import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.controls.LynxProgressCard
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
 import com.noir.lynx.designsystem.controls.LynxSkeletonList
@@ -116,6 +117,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Suppress("DEPRECATION")
 private fun readHdrSupportSummary(context: Context): String {
@@ -195,6 +197,7 @@ fun MediaCodecSubscreen(
     var isRestoringStockMedia by remember { mutableStateOf(false) }
     var restoreStageIndex by remember { mutableStateOf(0) }
     var restoreStageLabel by remember { mutableStateOf("") }
+    var isPullRefreshing by remember { mutableStateOf(false) }
 
     val state by mediaViewModel.state.collectAsState()
     val hdrSummary = remember(context) { readHdrSupportSummary(context) }
@@ -344,6 +347,30 @@ fun MediaCodecSubscreen(
     val hasCatalog = state.status.registeredDecoders.isNotEmpty()
     val isInitialLoading = state.isLoading && !hasCatalog
     val anyBusy = state.busy || isHealing || isRestoringStockMedia
+    val hasActiveModal = showGuideSheet ||
+        showSelfHealConfirm ||
+        showApplyCodecConfirm ||
+        showMediaRestoreConfirm ||
+        showCodecExplorer
+    val pullRefreshEnabled = (!anyBusy || isPullRefreshing) && !hasActiveModal
+
+    fun triggerPullRefresh() {
+        if (isPullRefreshing || anyBusy) return
+        isPullRefreshing = true
+        scope.launch {
+            try {
+                withTimeoutOrNull(4500L) {
+                    refreshAll(forceViewModel = true)
+                    delay(120L)
+                    while (mediaViewModel.state.value.busy) {
+                        delay(80L)
+                    }
+                }
+            } finally {
+                isPullRefreshing = false
+            }
+        }
+    }
     val statusBadge = when {
         isInitialLoading -> L("Memeriksa…", "Checking…") to cs.primary
         state.status.pendingRestart -> L("Menunggu restart", "Pending restart") to sem.warn
@@ -402,12 +429,20 @@ fun MediaCodecSubscreen(
             thickness = 0.6.dp
         )
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
+        LynxPullToRefreshBox(
+            isRefreshing = isPullRefreshing,
+            onRefresh = { triggerPullRefresh() },
+            enabled = pullRefreshEnabled,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
         ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
             // 1. Device Video Engine & Dynamic Format Matrix
             item(key = "engine_card") {
                 SettingsGroupCard {
@@ -928,6 +963,7 @@ fun MediaCodecSubscreen(
                 Spacer(modifier = Modifier.height(28.dp).navigationBarsPadding())
             }
         }
+        }
     }
 
     if (showGuideSheet) {
@@ -1024,6 +1060,7 @@ fun MediaCodecSubscreen(
         CodecCatalogOverlay(
             initialCatalog = state.status.registeredDecoders,
             initialQuery = explorerInitialQuery,
+            isParentBusy = state.isApplying || isHealing || isRestoringStockMedia,
             en = en,
             onDismiss = { showCodecExplorer = false }
         )
@@ -1171,15 +1208,18 @@ private fun CodecFormatSkeletonGrid() {
 private fun CodecCatalogOverlay(
     initialCatalog: List<RegisteredDecoder>,
     initialQuery: String,
+    isParentBusy: Boolean,
     en: Boolean,
     onDismiss: () -> Unit
 ) {
     fun L(id: String, eng: String) = if (en) eng else id
     val cs = MaterialTheme.colorScheme
     val sem = LocalLynxSemanticColors.current
+    val scope = rememberCoroutineScope()
 
     var catalog by remember(initialCatalog) { mutableStateOf(initialCatalog) }
     var isLoadingFull by remember { mutableStateOf(true) }
+    var isPullRefreshing by remember { mutableStateOf(false) }
     var searchQuery by remember(initialQuery) { mutableStateOf(initialQuery) }
     var roleIdx by rememberSaveable { mutableStateOf(0) } // 0 = Decoder, 1 = Encoder
     var hwFilter by rememberSaveable { mutableStateOf("ALL") }
@@ -1188,9 +1228,29 @@ private fun CodecCatalogOverlay(
     // Enrich lazily with encoders & max resolution/fps when user opens explorer
     LaunchedEffect(Unit) {
         isLoadingFull = true
-        val full = MediaDecoderRepository.readFullCodecCatalog()
-        if (full.isNotEmpty()) catalog = full
-        isLoadingFull = false
+        try {
+            val full = MediaDecoderRepository.readFullCodecCatalog()
+            if (full.isNotEmpty()) catalog = full
+        } finally {
+            isLoadingFull = false
+        }
+    }
+
+    fun triggerCatalogRefresh() {
+        if (isPullRefreshing || isLoadingFull || isParentBusy) return
+        isPullRefreshing = true
+        isLoadingFull = true
+        scope.launch {
+            try {
+                withTimeoutOrNull(4500L) {
+                    val full = MediaDecoderRepository.readFullCodecCatalog()
+                    if (full.isNotEmpty()) catalog = full
+                }
+            } finally {
+                isLoadingFull = false
+                isPullRefreshing = false
+            }
+        }
     }
 
     val byRole = remember(catalog, roleIdx) {
@@ -1282,62 +1342,71 @@ private fun CodecCatalogOverlay(
             Box(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                 LynxSkeletonList(rowCount = 6, showIcon = false)
             }
-        } else if (filtered.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(L("Tidak ada codec yang cocok.", "No matching codecs."), color = cs.onSurfaceVariant, fontSize = 13.sp)
-            }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+            LynxPullToRefreshBox(
+                isRefreshing = isPullRefreshing,
+                onRefresh = { triggerCatalogRefresh() },
+                enabled = (!isLoadingFull || isPullRefreshing) && !isParentBusy,
+                modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
-                items(filtered, key = { "${it.name}\u0000${it.mime}\u0000${it.isEncoder}" }) { dec ->
-                    val badgeLabel = "${dec.api} · ${if (dec.isHardware) "HW" else "SW"}"
-                    val badgeColor = when {
-                        !dec.isHardware -> cs.onSurfaceVariant
-                        dec.api == "OMX" -> sem.warn
-                        else -> cs.primary
+                if (filtered.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Text(L("Tidak ada codec yang cocok.", "No matching codecs."), color = cs.onSurfaceVariant, fontSize = 13.sp)
                     }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = settingsSheetCardColor(),
-                        modifier = Modifier.fillMaxWidth()
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = dec.name,
-                                    color = cs.onSurface,
-                                    fontSize = 11.8.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (dec.maxSummary.isNotBlank()) "${dec.mime} · ${dec.maxSummary}" else dec.mime,
-                                    color = cs.onSurfaceVariant,
-                                    fontSize = 10.8.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                        items(filtered, key = { "${it.name}\u0000${it.mime}\u0000${it.isEncoder}" }) { dec ->
+                            val badgeLabel = "${dec.api} · ${if (dec.isHardware) "HW" else "SW"}"
+                            val badgeColor = when {
+                                !dec.isHardware -> cs.onSurfaceVariant
+                                dec.api == "OMX" -> sem.warn
+                                else -> cs.primary
                             }
                             Surface(
-                                shape = CircleShape,
-                                color = if (dec.isHardware) badgeColor.copy(alpha = 0.14f) else settingsControlTrackColor()
+                                shape = RoundedCornerShape(12.dp),
+                                color = settingsSheetCardColor(),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = badgeLabel,
-                                    color = badgeColor,
-                                    fontSize = 10.2.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = dec.name,
+                                            color = cs.onSurface,
+                                            fontSize = 11.8.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (dec.maxSummary.isNotBlank()) "${dec.mime} · ${dec.maxSummary}" else dec.mime,
+                                            color = cs.onSurfaceVariant,
+                                            fontSize = 10.8.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (dec.isHardware) badgeColor.copy(alpha = 0.14f) else settingsControlTrackColor()
+                                    ) {
+                                        Text(
+                                            text = badgeLabel,
+                                            color = badgeColor,
+                                            fontSize = 10.2.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

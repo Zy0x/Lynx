@@ -1,9 +1,8 @@
 package com.noir.lynx.data
 
 import android.os.Build
-import android.os.Environment
-import android.os.StatFs
 import com.noir.lynx.LynxApp
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.feature.benchmark.BenchmarkDropEvent
 import com.noir.lynx.feature.benchmark.BenchmarkProcessSample
@@ -13,7 +12,6 @@ import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -142,62 +140,30 @@ object LynxBenchmarkRepository {
     }
 
     private fun readMemInfoQuick(): Triple<Long, Long, Long> {
-        var availKb = -1L
-        var swapFreeKb = -1L
-        var swapTotalKb = -1L
-        runCatching {
-            File("/proc/meminfo").useLines { seq ->
-                for (line in seq) {
-                    when {
-                        line.startsWith("MemAvailable:") -> availKb = parseMeminfoKb(line)
-                        line.startsWith("SwapFree:") -> swapFreeKb = parseMeminfoKb(line)
-                        line.startsWith("SwapTotal:") -> swapTotalKb = parseMeminfoKb(line)
-                    }
-                }
-            }
-        }
+        val mem = SystemProbeCache.readMemInfo()
+        val hasMem = mem.totalKb > 0L
         return Triple(
-            if (availKb >= 0L) availKb / 1024L else -1L,
-            if (swapFreeKb >= 0L) swapFreeKb / 1024L else -1L,
-            if (swapTotalKb >= 0L) swapTotalKb / 1024L else -1L
+            if (hasMem) mem.availableKb / 1024L else -1L,
+            if (hasMem) mem.swapFreeKb / 1024L else -1L,
+            if (hasMem) mem.swapTotalKb / 1024L else -1L
         )
     }
 
-    private fun parseMeminfoKb(line: String): Long =
-        Regex("""(\d+)""").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: -1L
-
     suspend fun readResourceSummary(): BenchmarkResourceSummary = withContext(Dispatchers.IO) {
-        var availKb = -1L
-        var totalKb = -1L
-        var swapFreeKb = -1L
-        var swapTotalKb = -1L
-        runCatching {
-            File("/proc/meminfo").useLines { seq ->
-                for (line in seq) {
-                    when {
-                        line.startsWith("MemAvailable:") -> availKb = parseMeminfoKb(line)
-                        line.startsWith("MemTotal:") -> totalKb = parseMeminfoKb(line)
-                        line.startsWith("SwapFree:") -> swapFreeKb = parseMeminfoKb(line)
-                        line.startsWith("SwapTotal:") -> swapTotalKb = parseMeminfoKb(line)
-                    }
-                }
-            }
-        }
-        val swapPct = if (swapTotalKb > 0L && swapFreeKb >= 0L) {
-            (((swapTotalKb - swapFreeKb).coerceAtLeast(0L) * 100L) / swapTotalKb).toInt().coerceIn(0, 100)
+        val mem = SystemProbeCache.readMemInfo()
+        val hasMem = mem.totalKb > 0L
+        val swapPct = if (hasMem && mem.swapTotalKb > 0L) {
+            (((mem.swapTotalKb - mem.swapFreeKb).coerceAtLeast(0L) * 100L) / mem.swapTotalKb).toInt().coerceIn(0, 100)
         } else -1
 
-        var dataFreeGb = -1f
-        var dataTotalGb = -1f
-        runCatching {
-            val stat = StatFs(Environment.getDataDirectory().path)
-            val div = 1024.0 * 1024.0 * 1024.0
-            dataFreeGb = ((stat.availableBytes / div) * 10.0).roundToInt() / 10f
-            dataTotalGb = ((stat.totalBytes / div) * 10.0).roundToInt() / 10f
-        }
+        val freeBytes = SystemProbeCache.readDataStorageFreeBytes()
+        val totalBytes = SystemProbeCache.readDataStorageTotalBytes()
+        val div = 1024.0 * 1024.0 * 1024.0
+        val dataFreeGb = if (freeBytes >= 0L) ((freeBytes / div) * 10.0).roundToInt() / 10f else -1f
+        val dataTotalGb = if (totalBytes >= 0L) ((totalBytes / div) * 10.0).roundToInt() / 10f else -1f
         BenchmarkResourceSummary(
-            memAvailableMb = if (availKb >= 0L) availKb / 1024L else -1L,
-            memTotalMb = if (totalKb >= 0L) totalKb / 1024L else -1L,
+            memAvailableMb = if (hasMem) mem.availableKb / 1024L else -1L,
+            memTotalMb = if (hasMem) mem.totalKb / 1024L else -1L,
             swapUsedPct = swapPct,
             dataFreeGb = dataFreeGb,
             dataTotalGb = dataTotalGb

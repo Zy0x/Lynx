@@ -382,6 +382,16 @@ internal object LynxAppProfileRulesRepository {
         if (cachedAppInfos.isNotEmpty()) return@withContext cachedAppInfos
         try {
             val context = LynxApp.instance
+            val coreCatalog = com.noir.lynx.core.apps.LynxAppCatalog.getApps(context, forceRefresh = false)
+            if (coreCatalog.isNotEmpty()) {
+                val sorted = coreCatalog
+                    .filter { !it.isSystem }
+                    .map { AppInfo(packageName = it.packageName, label = it.label, isGame = it.isGame) }
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+                cachedAppInfos = sorted
+                cachedAppPackages = sorted.map { it.packageName }
+                return@withContext sorted
+            }
             val pm = context.packageManager
 
             // 1. Load persistent disk cache

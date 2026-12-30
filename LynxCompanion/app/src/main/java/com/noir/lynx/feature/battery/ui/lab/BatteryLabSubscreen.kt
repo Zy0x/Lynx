@@ -102,6 +102,7 @@ import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
 import com.noir.lynx.designsystem.controls.LynxLivePulseDot
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSkeletonList
 import com.noir.lynx.designsystem.controls.LynxSmoothProgressBar
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
@@ -121,12 +122,15 @@ import com.noir.lynx.feature.settings.ui.settingsControlTrackColor
 import com.noir.lynx.feature.settings.ui.settingsSheetCardColor
 import com.noir.lynx.service.LynxBatteryLabService
 import com.noir.lynx.ui.LynxViewModel
+import com.noir.lynx.ui.refreshBatteryHealth
 import com.noir.lynx.ui.refreshWakelocks
 import com.noir.lynx.ui.toggleAggressiveDoze
 import com.noir.lynx.ui.toggleWakelockBlocked
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -249,7 +253,27 @@ fun BatteryLabSubscreen(
     var sessionToDelete by remember { mutableStateOf<SavedBatteryLabSession?>(null) }
     var showClearAll by remember { mutableStateOf(false) }
     var isExportingZip by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var displayElapsedSec by remember { mutableStateOf(sessionState.elapsedSeconds) }
+
+    fun refreshHealthTab() {
+        if (isRefreshing || sessionState.isRunning) return
+        isRefreshing = true
+        scope.launch {
+            try {
+                withTimeoutOrNull(4500L) {
+                    viewModel.refreshWakelocks(silent = true)
+                    viewModel.refreshBatteryHealth()
+                    withContext(Dispatchers.IO) {
+                        BatteryLabSessionManager.loadSessions(context)
+                    }
+                    delay(450L)
+                }
+            } finally {
+                isRefreshing = false
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -329,11 +353,19 @@ fun BatteryLabSubscreen(
             }
         )
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        LynxPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { refreshHealthTab() },
+            enabled = activeTab == 1 && !sessionState.isRunning && activeSheet == null && sessionToDelete == null && !showClearAll,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
             // Segmented 2-Tab Bar
             item(key = "seg_tabs") {
                 Surface(
@@ -1348,6 +1380,7 @@ fun BatteryLabSubscreen(
             item(key = "bottom_pad") {
                 Spacer(Modifier.height(28.dp).navigationBarsPadding())
             }
+        }
         }
     }
 

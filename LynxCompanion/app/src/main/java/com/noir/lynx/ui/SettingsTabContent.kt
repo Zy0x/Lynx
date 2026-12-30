@@ -79,6 +79,7 @@ import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.data.ModeFeedbackCatalog
 import com.noir.lynx.data.NativeEngineStatus
 import com.noir.lynx.designsystem.controls.CustomSeedColorDialog
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.theme.LocalLynxPalette
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.designsystem.theme.LynxDisplayScale
@@ -348,6 +349,7 @@ fun SettingsTabContent(
     )
 
     val listState = rememberLazyListState()
+    var isPullRefreshingSettings by remember { mutableStateOf(false) }
     val isHeaderScrolled by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 4 }
     }
@@ -387,6 +389,27 @@ fun SettingsTabContent(
             thickness = 0.6.dp
         )
 
+        LynxPullToRefreshBox(
+            isRefreshing = isPullRefreshingSettings,
+            onRefresh = {
+                if (isPullRefreshingSettings) return@LynxPullToRefreshBox
+                isPullRefreshingSettings = true
+                coroutineScope.launch {
+                    try {
+                        refreshSettingsTelemetry()
+                    } finally {
+                        isPullRefreshingSettings = false
+                    }
+                }
+            },
+            enabled = activeSheet == null &&
+                pendingConfirm == null &&
+                !showCustomSeedDialog &&
+                !isRestartingDaemon &&
+                !isConfigBusy &&
+                !isExportingArchive,
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -615,6 +638,7 @@ fun SettingsTabContent(
                 )
                 Spacer(modifier = Modifier.height(126.dp).navigationBarsPadding())
             }
+        }
         }
     }
 

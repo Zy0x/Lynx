@@ -315,6 +315,8 @@ fun ErrorScreen(uiState: LynxUiState, onRetry: () -> Unit = {}) {
 
 object AppIconLoader {
     val cache = android.util.LruCache<String, ImageBitmap>(500)
+    private const val FAIL_TTL_MS = 60_000L
+    private val failedPkgs = java.util.concurrent.ConcurrentHashMap<String, Long>()
     // High-priority dispatcher for visible on-screen icons (3 threads)
     private val foregroundDispatcher = Dispatchers.IO.limitedParallelism(3)
     // Low-priority single-thread dispatcher for background preloading (never starves foreground)
@@ -326,24 +328,40 @@ object AppIconLoader {
         return cache.get(packageName)
     }
 
-    suspend fun loadIcon(context: android.content.Context, packageName: String): ImageBitmap? {
+    fun invalidate(packageName: String) {
+        if (packageName.isBlank()) return
+        cache.remove(packageName)
+        failedPkgs.remove(packageName)
+    }
+
+    fun clear() {
+        cache.evictAll()
+        failedPkgs.clear()
+    }
+
+    suspend fun loadIcon(context: android.content.Context, packageName: String, targetSize: Int = 96): ImageBitmap? {
         if (packageName.isBlank()) return null
         val cached = cache.get(packageName)
         if (cached != null) return cached
+        val now = System.currentTimeMillis()
+        val failAt = failedPkgs[packageName]
+        if (failAt != null && now - failAt < FAIL_TTL_MS) return null
 
         return withContext(foregroundDispatcher) {
             try {
                 val pm = context.packageManager
                 val drawable = pm.getApplicationIcon(packageName)
-                val targetSize = 96
-                val bmp = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
+                val size = targetSize.coerceIn(64, 144)
+                val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(bmp)
-                drawable.setBounds(0, 0, targetSize, targetSize)
+                drawable.setBounds(0, 0, size, size)
                 drawable.draw(canvas)
                 val imageBitmap = bmp.asImageBitmap()
                 cache.put(packageName, imageBitmap)
+                failedPkgs.remove(packageName)
                 imageBitmap
             } catch (_: Exception) {
+                failedPkgs[packageName] = System.currentTimeMillis()
                 null
             }
         }
@@ -357,6 +375,8 @@ object AppIconLoader {
             var count = 0
             for (pkg in packageNames) {
                 if (pkg.isBlank() || cache.get(pkg) != null) continue
+                val failAt = failedPkgs[pkg]
+                if (failAt != null && System.currentTimeMillis() - failAt < FAIL_TTL_MS) continue
                 try {
                     val drawable = pm.getApplicationIcon(pkg)
                     val bmp = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
@@ -364,7 +384,10 @@ object AppIconLoader {
                     drawable.setBounds(0, 0, targetSize, targetSize)
                     drawable.draw(canvas)
                     cache.put(pkg, bmp.asImageBitmap())
-                } catch (_: Exception) {}
+                    failedPkgs.remove(pkg)
+                } catch (_: Exception) {
+                    failedPkgs[pkg] = System.currentTimeMillis()
+                }
                 count++
                 if (count % 3 == 0) {
                     kotlinx.coroutines.yield()

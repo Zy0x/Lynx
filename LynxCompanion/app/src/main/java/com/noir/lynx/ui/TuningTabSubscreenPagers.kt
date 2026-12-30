@@ -16,9 +16,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.noir.lynx.data.AppProfileRule
 import com.noir.lynx.data.LynxUiState
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxTabPager
 import com.noir.lynx.feature.audio.ui.AudioSubscreen
 import com.noir.lynx.feature.audio.ui.AudioTabRow
@@ -49,8 +51,8 @@ fun MemoryStorageSwipeableSubscreen(
     val page0State = rememberLazyListState()
     val page1State = rememberLazyListState()
     val page2State = rememberLazyListState()
-
-    // Only refresh if startup pre-hydration has not completed yet (prevents double-trigger flicker on entry)
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!uiState.isMemoryHydrated || !uiState.isStorageHydrated) {
             viewModel.loadMemorySubsystemData(forceRefresh = false)
@@ -75,6 +77,25 @@ fun MemoryStorageSwipeableSubscreen(
             1 -> page1State
             else -> page2State
         }
+        LynxPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (isRefreshing) return@LynxPullToRefreshBox
+                isRefreshing = true
+                scope.launch {
+                    try {
+                        viewModel.loadMemorySubsystemData(forceRefresh = true)
+                        viewModel.refreshKsmStats()
+                        viewModel.refreshIoDevices(forceRefresh = true)
+                        delay(450L)
+                    } finally {
+                        isRefreshing = false
+                    }
+                }
+            },
+            enabled = !uiState.isCleaningRam && !uiState.isFlushingZram,
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             state = listState,
             flingBehavior = subscreenFling,
@@ -90,6 +111,7 @@ fun MemoryStorageSwipeableSubscreen(
                 )
             }
             item(key = "memory_bottom_spacer_$page") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
+        }
         }
     }
 }
@@ -115,6 +137,8 @@ fun CpuSwipeableSubscreen(
     val page0State = rememberLazyListState()
     val page1State = rememberLazyListState()
     val page2State = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
 
     LynxTabPager(
         pageCount = 3,
@@ -134,6 +158,26 @@ fun CpuSwipeableSubscreen(
             1 -> page1State
             else -> page2State
         }
+        LynxPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (isRefreshing) return@LynxPullToRefreshBox
+                isRefreshing = true
+                scope.launch {
+                    try {
+                        viewModel.refreshClusters()
+                        viewModel.refreshCpuCores()
+                        viewModel.refreshSchedulerInfo()
+                        viewModel.loadCpuSetsInfo()
+                        viewModel.loadCpuIdleInfo()
+                        delay(480L)
+                    } finally {
+                        isRefreshing = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             state = listState,
             flingBehavior = subscreenFling,
@@ -143,6 +187,7 @@ fun CpuSwipeableSubscreen(
             item(key = "cpu_p${page}_top") { Spacer(Modifier.height(8.dp)) }
             tuningCpuCategoryItems(uiState, viewModel, context, targetTab = page)
             item(key = "cpu_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
+        }
         }
     }
 }
@@ -159,6 +204,8 @@ fun GpuSwipeableSubscreen(
     val page0State = rememberLazyListState()
     val page1State = rememberLazyListState()
     val page2State = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (!uiState.isGpuHydrated) {
@@ -197,6 +244,28 @@ fun GpuSwipeableSubscreen(
             1 -> page1State
             else -> page2State
         }
+        LynxPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (isRefreshing) return@LynxPullToRefreshBox
+                isRefreshing = true
+                scope.launch {
+                    try {
+                        viewModel.refreshGpuInfo()
+                        viewModel.refreshGpuSilicon()
+                        viewModel.refreshGraphicsHwui()
+                        viewModel.refreshDisplayRefreshRate()
+                        viewModel.refreshDisplayCalibration()
+                        viewModel.refreshGraphicsCapabilities()
+                        viewModel.refreshDisplayPipeline()
+                        delay(480L)
+                    } finally {
+                        isRefreshing = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             state = listState,
             flingBehavior = subscreenFling,
@@ -213,6 +282,7 @@ fun GpuSwipeableSubscreen(
             )
             item(key = "gpu_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
         }
+        }
     }
 }
 
@@ -225,6 +295,8 @@ fun BatterySwipeableSubscreen(
 ) {
     val page0State = rememberLazyListState()
     val page1State = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
 
     ChargingScreenLifecycle(uiState, viewModel)
     LynxTabPager(
@@ -241,6 +313,24 @@ fun BatterySwipeableSubscreen(
         modifier = modifier
     ) { page ->
         val listState = if (page == 0) page0State else page1State
+        LynxPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (isRefreshing) return@LynxPullToRefreshBox
+                isRefreshing = true
+                scope.launch {
+                    try {
+                        viewModel.refreshBatteryDetails(forceDeepStats = page == 1)
+                        viewModel.refreshChargingCapabilities(forceRefresh = true)
+                        if (page == 1) viewModel.refreshBatteryHealth()
+                        delay(450L)
+                    } finally {
+                        isRefreshing = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             state = listState,
             flingBehavior = subscreenFling,
@@ -281,6 +371,7 @@ fun BatterySwipeableSubscreen(
             }
             item(key = "charging_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
         }
+        }
     }
 }
 
@@ -296,6 +387,8 @@ fun ProfilesSwipeableSubscreen(
     modifier: Modifier = Modifier
 ) {
     val page0State = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
 
     LynxTabPager(
         pageCount = 2,
@@ -311,6 +404,23 @@ fun ProfilesSwipeableSubscreen(
         modifier = modifier
     ) { page ->
         if (page == 0) {
+            LynxPullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = {
+                    if (isRefreshing) return@LynxPullToRefreshBox
+                    isRefreshing = true
+                    scope.launch {
+                        try {
+                            viewModel.refreshState()
+                            viewModel.refreshApplistPerf()
+                            delay(420L)
+                        } finally {
+                            isRefreshing = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            ) {
             LazyColumn(
                 state = page0State,
                 flingBehavior = subscreenFling,
@@ -330,6 +440,7 @@ fun ProfilesSwipeableSubscreen(
                     onExtremeConfirmRequired = onExtremeConfirmRequired
                 )
                 item(key = "profiles_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
+            }
             }
         } else {
             ProfilesAutomationScreen(
@@ -366,6 +477,8 @@ fun NetworkSwipeableSubscreen(
     val page0State = rememberLazyListState()
     val page1State = rememberLazyListState()
     val page2State = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
 
     LynxTabPager(
         pageCount = 3,
@@ -385,6 +498,24 @@ fun NetworkSwipeableSubscreen(
             1 -> page1State
             else -> page2State
         }
+        LynxPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (isRefreshing) return@LynxPullToRefreshBox
+                isRefreshing = true
+                scope.launch {
+                    try {
+                        viewModel.refreshNetworkEngineAll(runPing = false)
+                        viewModel.refreshWifiTelemetry()
+                        viewModel.refreshAdbConfig()
+                        delay(450L)
+                    } finally {
+                        isRefreshing = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             state = listState,
             flingBehavior = subscreenFling,
@@ -400,6 +531,7 @@ fun NetworkSwipeableSubscreen(
                 )
             }
             item(key = "net_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
+        }
         }
     }
 }
@@ -422,6 +554,8 @@ fun AudioSwipeableSubscreen(
     val page1State = rememberLazyListState()
     val page2State = rememberLazyListState()
     val page3State = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
 
     LynxTabPager(
         pageCount = 4,
@@ -442,6 +576,22 @@ fun AudioSwipeableSubscreen(
             2 -> page2State
             else -> page3State
         }
+        LynxPullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (isRefreshing) return@LynxPullToRefreshBox
+                isRefreshing = true
+                scope.launch {
+                    try {
+                        viewModel.refreshAudioSubsystem()
+                        delay(420L)
+                    } finally {
+                        isRefreshing = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             state = listState,
             flingBehavior = subscreenFling,
@@ -457,6 +607,7 @@ fun AudioSwipeableSubscreen(
                 )
             }
             item(key = "audio_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
+        }
         }
     }
 }

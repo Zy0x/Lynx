@@ -1,5 +1,6 @@
 package com.noir.lynx.data
 
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
@@ -20,12 +21,18 @@ object LynxKernelDiagnosticsRepository {
 
     private fun tr(english: Boolean, id: String, en: String): String = if (english) en else id
 
-    private fun readMemInfoSnapshot(): MemInfoSnapshot {
-        val raw = runCatching { File("/proc/meminfo").readText() }
-            .getOrElse {
-                runCatching { Shell.cmd("cat /proc/meminfo 2>/dev/null").exec().out.joinToString("\n") }
-                    .getOrDefault("")
-            }
+    private fun readMemInfoSnapshot(force: Boolean = true): MemInfoSnapshot {
+        val snap = SystemProbeCache.readMemInfo(force = force)
+        if (snap.totalKb > 0L) {
+            return MemInfoSnapshot(
+                memAvailableKb = snap.availableKb,
+                memTotalKb = snap.totalKb,
+                swapFreeKb = snap.swapFreeKb,
+                swapTotalKb = snap.swapTotalKb
+            )
+        }
+        val raw = runCatching { Shell.cmd("cat /proc/meminfo 2>/dev/null").exec().out.joinToString("\n") }
+            .getOrDefault("")
         var avail = -1L
         var total = -1L
         var swapFree = -1L

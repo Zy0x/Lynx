@@ -3,8 +3,6 @@ package com.noir.lynx.feature.flasher.ui
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
-import android.os.StatFs
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -125,6 +123,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.controls.LocalLynxPagerSwipeGuard
@@ -133,6 +132,7 @@ import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
 import com.noir.lynx.designsystem.controls.LynxLivePulseDot
 import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.controls.LynxProgressCard
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
 import com.noir.lynx.designsystem.controls.LynxSkeletonList
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
@@ -165,6 +165,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class HashCompareState { EMPTY, SHORT, MATCH, MISMATCH, UNAVAILABLE }
 private enum class InstallStatusKind { READY, REVIEW, BLOCKED }
@@ -209,11 +210,9 @@ fun FlasherSubscreen(
     var activeSlot by remember { mutableStateOf("") }
     var slotAvb by remember { mutableStateOf(SlotAndAvbStatus()) }
     val initialDataStats = remember {
-        runCatching {
-            val s = StatFs(Environment.getDataDirectory().path)
-            val bytes = s.availableBytes
-            bytes to (bytes / (1024.0 * 1024.0 * 1024.0)).toFloat()
-        }.getOrDefault(-1L to -1f)
+        val bytes = SystemProbeCache.readDataStorageFreeBytes()
+        val gb = if (bytes >= 0L) (bytes / (1024.0 * 1024.0 * 1024.0)).toFloat() else -1f
+        bytes to gb
     }
     var envStatus by remember {
         mutableStateOf(
@@ -228,6 +227,7 @@ fun FlasherSubscreen(
     var discoveredFiles by remember { mutableStateOf<List<DiscoveredFlashFile>>(emptyList()) }
     var savedBackups by remember { mutableStateOf<List<SavedBootBackup>>(emptyList()) }
     var isLoadingData by remember { mutableStateOf(true) }
+    var isPullRefreshing by remember { mutableStateOf(false) }
     var partitionsExpanded by remember { mutableStateOf(false) }
 
     var selectedFile by remember { mutableStateOf<DiscoveredFlashFile?>(null) }
@@ -270,32 +270,56 @@ fun FlasherSubscreen(
 
     suspend fun refreshDataInternal(forceRefresh: Boolean = false) {
         isLoadingData = true
-        withContext(Dispatchers.IO) {
-            val env = FlasherManager.checkEnvironmentStatus(context, english = en)
-            withContext(Dispatchers.Main) { envStatus = env }
+        try {
+            withContext(Dispatchers.IO) {
+                val rawEnv = FlasherManager.checkEnvironmentStatus(context, english = en)
+                val cachedFreeBytes = SystemProbeCache.readDataStorageFreeBytes(force = forceRefresh)
+                val env = if (cachedFreeBytes >= 0L) {
+                    rawEnv.copy(
+                        dataFreeBytes = cachedFreeBytes,
+                        dataFreeGb = (cachedFreeBytes / (1024.0 * 1024.0 * 1024.0)).toFloat()
+                    )
+                } else rawEnv
+                withContext(Dispatchers.Main) { envStatus = env }
 
-            val avb = FlasherManager.probeSlotAndAvbStatus(forceRefresh)
-            withContext(Dispatchers.Main) {
-                slotAvb = avb
-                activeSlot = avb.activeSlot
+                val avb = FlasherManager.probeSlotAndAvbStatus(forceRefresh)
+                withContext(Dispatchers.Main) {
+                    slotAvb = avb
+                    activeSlot = avb.activeSlot
+                }
+
+                val parts = FlasherManager.inspectPartitions(forceRefresh)
+                withContext(Dispatchers.Main) { partitions = parts }
+
+                val files = FlasherManager.scanDiscoveredFiles()
+                withContext(Dispatchers.Main) { discoveredFiles = files }
+
+                val backups = FlasherManager.listBackups(english = en)
+                withContext(Dispatchers.Main) {
+                    savedBackups = backups
+                }
             }
-
-            val parts = FlasherManager.inspectPartitions(forceRefresh)
-            withContext(Dispatchers.Main) { partitions = parts }
-
-            val files = FlasherManager.scanDiscoveredFiles()
-            withContext(Dispatchers.Main) { discoveredFiles = files }
-
-            val backups = FlasherManager.listBackups(english = en)
-            withContext(Dispatchers.Main) {
-                savedBackups = backups
-                isLoadingData = false
-            }
+        } finally {
+            isLoadingData = false
         }
     }
 
     fun reloadAllData(forceRefresh: Boolean = false) {
         scope.launch { refreshDataInternal(forceRefresh) }
+    }
+
+    fun triggerPullRefresh() {
+        if (isPullRefreshing || isFlashing || isBackingUpAll || isValidating) return
+        isPullRefreshing = true
+        scope.launch {
+            try {
+                withTimeoutOrNull(4500L) {
+                    refreshDataInternal(forceRefresh = true)
+                }
+            } finally {
+                isPullRefreshing = false
+            }
+        }
     }
 
     LaunchedEffect(Unit) { reloadAllData(forceRefresh = false) }
@@ -476,6 +500,21 @@ fun FlasherSubscreen(
     }
 
     val anyTopBusy = isLoadingData || isValidating || isFlashing || isBackingUpAll
+    val hasActiveModal = showGuideSheet ||
+        showTargetSheet ||
+        showConfirmFlashDialog ||
+        showPostFlashDialog ||
+        showBackupSheet ||
+        showBackupAllDialog ||
+        backupToRestore != null ||
+        backupToDelete != null ||
+        pendingReboot != null ||
+        showResetStockConfirm
+    val pullRefreshEnabled = !isFlashing &&
+        !isBackingUpAll &&
+        !isValidating &&
+        !hasActiveModal &&
+        verifyingPaths.values.none { it }
 
     val installContent: @Composable () -> Unit = {
         InstallTabContent(
@@ -646,16 +685,23 @@ fun FlasherSubscreen(
                     )
                 }
             ) { page ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .navigationBarsPadding(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                LynxPullToRefreshBox(
+                    isRefreshing = isPullRefreshing && selectedTab == page,
+                    onRefresh = { triggerPullRefresh() },
+                    enabled = pullRefreshEnabled,
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    if (page == 0) installContent() else backupContent()
-                    Spacer(Modifier.height(20.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                            .navigationBarsPadding(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (page == 0) installContent() else backupContent()
+                        Spacer(Modifier.height(20.dp))
+                    }
                 }
             }
         }
@@ -679,15 +725,22 @@ fun FlasherSubscreen(
                             )
                         }
                     ) { page ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        LynxPullToRefreshBox(
+                            isRefreshing = isPullRefreshing && selectedTab == page,
+                            onRefresh = { triggerPullRefresh() },
+                            enabled = pullRefreshEnabled,
+                            modifier = Modifier.fillMaxSize()
                         ) {
-                            if (page == 0) installContent() else backupContent()
-                            Spacer(Modifier.height(16.dp))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                if (page == 0) installContent() else backupContent()
+                                Spacer(Modifier.height(16.dp))
+                            }
                         }
                     }
                 }

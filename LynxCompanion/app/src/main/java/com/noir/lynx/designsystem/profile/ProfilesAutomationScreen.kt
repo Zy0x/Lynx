@@ -25,7 +25,10 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.AppProfileRule
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
+import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.theme.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * ProfilesAutomationScreen — Zen Minimalist Screen for App Automation.
@@ -89,11 +92,32 @@ fun ProfilesAutomationScreen(
     }
 
     val lazyListState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var isPullRefreshing by remember { mutableStateOf(false) }
 
+    LynxPullToRefreshBox(
+        isRefreshing = isPullRefreshing,
+        onRefresh = {
+            if (isPullRefreshing) return@LynxPullToRefreshBox
+            isPullRefreshing = true
+            scope.launch {
+                try {
+                    com.noir.lynx.core.apps.LynxAppCatalog.getApps(context, forceRefresh = true)
+                    viewModel.refreshInstalledApps()
+                    viewModel.refreshApplistPerf()
+                    delay(300L)
+                } finally {
+                    isPullRefreshing = false
+                }
+            }
+        },
+        enabled = !showClearAllDialog && !showOverflowMenu && !uiState.isAppRulesLoading,
+        modifier = modifier.fillMaxSize()
+    ) {
     LazyColumn(
         state = lazyListState,
         flingBehavior = rememberFluidFlingBehavior(),
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -216,6 +240,7 @@ fun ProfilesAutomationScreen(
         item(key = "auto_bottom_nav_spacer") {
             Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
         }
+    }
     }
 }
 

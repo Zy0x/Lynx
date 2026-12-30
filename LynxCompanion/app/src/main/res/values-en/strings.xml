@@ -8325,6 +8325,8 @@
     <string name="tools_hub_val_hw">Decoder</string>
     <string name="tools_hub_maint_title">System maintenance</string>
     <string name="tools_hub_maint_sub">Storage, RAM, audio &amp; reset</string>
+    <string name="tools_hub_app_mgr_title">App manager</string>
+    <string name="tools_hub_app_mgr_sub">Defaults, startup, permissions &amp; packages</string>
     <string name="tools_hub_val_ready">Ready</string>
     <string name="tools_hub_val_busy">Running</string>
     <string name="bat_lab_notif_channel">Battery lab recording</string>

@@ -54,6 +54,13 @@ enum class ToolsCategory(
         icon = Icons.Default.Build,
         accentColor = StaticAccentCyan
     ),
+    APP_MANAGER(
+        id = "app_manager",
+        title = "Manajer aplikasi",
+        subtitle = "Default, startup, izin & paket",
+        icon = Icons.Default.Apps,
+        accentColor = StaticAccentPurple
+    ),
     MEDIA_CODEC(
         id = "media_codec",
         title = "Video & codec",

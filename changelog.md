@@ -1,3 +1,21 @@
+# Lynx [App Manager Hub, Unified App Catalog & Pull-to-Refresh] 7.0.0-RC648 / Companion v3.4.256
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.256` (`versionCode: 20261702`)
+
+### Fitur Baru & Optimasi
+- **Manajer Aplikasi (`ToolsCategory.APP_MANAGER`, `AppManagerSubscreen`, `AppManagerSubpages`, `AppManagerRepository`)**:
+  - Menambahkan hub bergrup **Manajer aplikasi** di tab **Alat** (4 grup, ikon Netral/Tonal, panduan cepat, dan pemindaian *lazy* per sub-halaman sehingga membuka hub tidak memperlambat aplikasi).
+  - 6 sub-halaman terintegrasi: **Aplikasi default** (`Peran sistem` & `Ekstensi & tautan` + pintasan *Open by default* Android 12+), **Aplikasi startup** (kontrol `RUN_ANY_IN_BACKGROUND` & pemicu boot per komponen tanpa menonaktifkan aplikasi penuh), **Izin lanjutan** (kontrol App Ops per aplikasi), **Aktivitas latar** (bucket siaga & pengecualian Doze), **Bekukan & debloat** (`disable-user`, `suspend`, pulihkan, serta ekspor/impor JSON `lynx_freeze_list_v1`), dan **Cadangan APK** (multi-pilih, ekspor APK tunggal & split `.apks` dengan bar progres halus).
+  - Menambahkan kunci perlindungan paket inti (`CorePackageGuard`: System UI, Telepon, SMS, Launcher, Keyboard, layanan sistem inti, serta Lynx), validasi nama komponen ketat (`ShellEscape.isSafeComponentClass`), serta unit test baru (`AppManagerPolicyTest`).
+  - Menambahkan pintasan terkait ke overlay **Cache aplikasi** & **Kompilasi aplikasi (ART)** di **Pemeliharaan sistem** (`initialOverlay`) serta **App Inspector** di **Info Perangkat** (`initialTab`).
+- **Katalog Aplikasi Terpadu, Cache Ikon & Probe Sistem (`LynxAppCatalog`, `AppIconLoader`, `SystemProbeCache`)**:
+  - Menyatukan daftar paket terpasang ke 1 katalog 2-lapis berbasis RAM dengan `BroadcastReceiver` (`ADDED/REMOVED/REPLACED/CHANGED/SUSPENDED/UNSUSPENDED`) dan pemeriksaan delta `lastUpdateTime`, serta memigrasikan pemanggil lama (`SystemMaintenanceToolsRepository`, `AppInspectorProbe`, `SocAndMemoryProbe`, `LynxAppProfileRulesRepository`).
+  - Menyatukan cache ikon duplikat dari `AppInspectorTab` dan `CpuProcessMonitoring` ke `AppIconLoader` (dengan TTL kegagalan & invalidasi otomatis saat aplikasi diperbarui/dihapus).
+  - Menambahkan `SystemProbeCache` (TTL ringan untuk `getprop`, `/proc/meminfo`, dan `StatFs` `/data`) dan mengarahkannya pada `LynxBenchmarkRepository`, `LynxKernelDiagnosticsRepository`, `LynxMemoryShield`, `SystemMaintenanceToolsRepository`, `SocAndMemoryProbe`, dan `FlasherSubscreen`.
+- **Pull-to-Refresh Terpadu (`LynxPullToRefreshBox`)**:
+  - Menambahkan wrapper Material 3 `LynxPullToRefreshBox` dengan haptic ringan, aman terhadap `HorizontalPager`/chip horizontal, serta nonaktif otomatis saat perekaman, live stream, kompilasi, pembersihan, flashing, dialog, atau sheet aktif.
+  - Diterapkan pada **Dashboard**, **Pengaturan**, **Hub Alat**, **Manajer aplikasi** (hub + 6 sub-halaman), **Lab baterai**, **Lab benchmark**, **Flasher**, **Pusat log**, **Pemeliharaan sistem** (utama + overlay Cache & ART), **Video & codec** (utama + overlay daftar codec), **Info Perangkat** (tab aktif tanpa memicu Play Integrity otomatis), **Otomasi per-app**, dan sub-halaman Tuning (**CPU**, **GPU & Layar**, **Termal**, **Baterai**, **Memori**, **Wi-Fi & Jaringan** status saja, **Audio**, **Sistem & Kernel**).
+
 # Lynx [Tools Anti-Slop Copy Polish, Localization & M3 Progress Animations] 7.0.0-RC648 / Companion v3.4.255
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.255` (`versionCode: 20261701`)

@@ -5,9 +5,11 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.feature.deviceinfo.model.AppDetailPayload
 import com.noir.lynx.feature.deviceinfo.model.AppEntrySummary
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.security.MessageDigest
@@ -27,86 +29,61 @@ object AppInspectorProbe {
 
     fun loadAllApps(context: Context): List<AppEntrySummary> {
         val pm = context.packageManager
-        val pkgs = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0L))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.getInstalledPackages(0)
-            }
+        val coreApps = try {
+            runBlocking { LynxAppCatalog.getApps(context) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             return emptyList()
         }
-        return pkgs.mapNotNull { pkg ->
-            val ai = pkg.applicationInfo ?: return@mapNotNull null
-            val isSys = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-            val isDbg = (ai.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-            val label = runCatching { ai.loadLabel(pm).toString() }.getOrDefault(pkg.packageName)
-            val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                pkg.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                pkg.versionCode.toLong()
-            }
-            val minSdk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) ai.minSdkVersion else 0
-
-            val apkBytes = runCatching {
-                val base = ai.sourceDir?.let { File(it).length() } ?: 0L
-                val splits = ai.splitSourceDirs?.sumOf { File(it).length() } ?: 0L
-                base + splits
-            }.getOrDefault(0L)
-            val splitCount = ai.splitSourceDirs?.size ?: 0
-
-            val abi = runCatching {
-                val f = ApplicationInfo::class.java.getDeclaredField("primaryCpuAbi")
-                f.isAccessible = true
-                (f.get(ai) as? String).orEmpty()
-            }.getOrDefault("").ifBlank {
-                val libDirName = ai.nativeLibraryDir?.let { File(it).name.lowercase(Locale.US) }.orEmpty()
-                when (libDirName) {
-                    "arm64", "arm64-v8a" -> "arm64-v8a"
-                    "arm", "armeabi-v7a" -> "armeabi-v7a"
-                    "x86_64" -> "x86_64"
-                    "x86" -> "x86"
-                    "riscv64" -> "riscv64"
-                    else -> "No Native Lib"
-                }
-            }
-
-            val baseInstaller = try {
-                val src = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    pm.getInstallSourceInfo(pkg.packageName).installingPackageName
+        return coreApps.map { core ->
+            val ai = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getApplicationInfo(core.packageName, PackageManager.ApplicationInfoFlags.of(0L))
                 } else {
                     @Suppress("DEPRECATION")
-                    pm.getInstallerPackageName(pkg.packageName)
+                    pm.getApplicationInfo(core.packageName, 0)
                 }
-                mapInstallerLabel(src, isSys)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                if (isSys) "Pre-installed" else "Sideload"
+                null
+            }
+            val isDbg = ai != null && (ai.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            val minSdk = if (ai != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) ai.minSdkVersion else 0
+
+            val baseInstaller = try {
+                val src = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    pm.getInstallSourceInfo(core.packageName).installingPackageName
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getInstallerPackageName(core.packageName)
+                }
+                mapInstallerLabel(src, core.isSystem)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (core.isSystem) "Pre-installed" else "Sideload"
             }
             val installer = if (isDbg) "$baseInstaller · DEBUGGABLE" else baseInstaller
 
             AppEntrySummary(
-                packageName = pkg.packageName,
-                appName = label,
-                versionName = pkg.versionName.orEmpty().ifBlank { "—" },
-                versionCode = vCode,
-                targetSdk = ai.targetSdkVersion,
+                packageName = core.packageName,
+                appName = core.label,
+                versionName = core.versionName.takeIf { it.isNotBlank() && it != "-" } ?: "—",
+                versionCode = core.versionCode,
+                targetSdk = core.targetSdk,
                 minSdk = minSdk,
-                isSystem = isSys,
-                isEnabled = ai.enabled,
+                isSystem = core.isSystem,
+                isEnabled = core.isEnabled,
                 isDebuggable = isDbg,
-                apkSizeBytes = apkBytes,
-                apkSizeReadable = if (apkBytes > 0L) DeviceInfoShell.formatBytes(apkBytes) else "—",
-                splitCount = splitCount,
-                primaryAbi = abi,
+                apkSizeBytes = core.apkSizeBytes,
+                apkSizeReadable = if (core.apkSizeBytes > 0L) DeviceInfoShell.formatBytes(core.apkSizeBytes) else "—",
+                splitCount = core.splitSourceDirs.size,
+                primaryAbi = core.abi,
                 installerSource = installer,
-                firstInstallTime = pkg.firstInstallTime,
-                lastUpdateTime = pkg.lastUpdateTime
+                firstInstallTime = core.firstInstallTime,
+                lastUpdateTime = core.lastUpdateTime
             )
         }.sortedBy { it.appName.lowercase(Locale.US) }
     }
