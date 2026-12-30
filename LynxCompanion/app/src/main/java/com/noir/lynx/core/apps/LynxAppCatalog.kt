@@ -263,7 +263,7 @@ object LynxAppCatalog {
                 @Suppress("DEPRECATION")
                 pm.getApplicationInfo(packageName, 0)
             }
-            pm.getApplicationLabel(ai)?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: packageName
+            pm.getApplicationLabel(ai).toString().trim().takeIf { it.isNotEmpty() } ?: packageName
         }.getOrDefault(packageName)
     }
 
@@ -342,7 +342,7 @@ object LynxAppCatalog {
                     var changed = false
 
                     pkgList.forEachIndexed { idx, pkgInfo ->
-                        val pkgName = pkgInfo.packageName ?: return@forEachIndexed
+                        val pkgName = pkgInfo.packageName
                         val appInfo = pkgInfo.applicationInfo ?: return@forEachIndexed
                         seen.add(pkgName)
 
@@ -427,7 +427,7 @@ object LynxAppCatalog {
     ): CoreAppInfo {
         val pkgName = pkgInfo.packageName
         val label = runCatching {
-            pm.getApplicationLabel(appInfo)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            pm.getApplicationLabel(appInfo).toString().trim().takeIf { it.isNotEmpty() }
         }.getOrNull() ?: pkgName
         val versionName = pkgInfo.versionName?.takeIf { it.isNotBlank() } ?: "-"
         val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

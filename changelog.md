@@ -1,3 +1,13 @@
+# Lynx [Settings Light-Mode Contrast, Startup Subtitle & Warning Cleanup] 7.0.0-RC648 / Companion v3.4.275
+Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.275` (`versionCode: 20261721`)
+
+### Kontras Mode Terang, Keterbacaan & Pembersihan Warning
+- **`Setelan` (`SettingsTabContent`, `SettingsSheets`)**: Mengganti 6 warna teks/ikon hijau neon hardcoded (`#39C68D`) dengan token semantik responsif mode terang/gelap (`sem.safe` / `sem.onSafeContainer`).
+- **`Alat` (`ToolsTabContent`)**: Mengganti `Icons.Rounded.ShowChart` (deprecated) ke `Icons.AutoMirrored.Rounded.ShowChart` serta `#B3261E` hardcoded ke `cs.error`.
+- **`Aplikasi startup` (`StartupAppsSubpage`)**: Mempersingkat subtitle menjadi `"X pengguna · sistem tersembunyi"` agar tidak terpotong di sebelah dua ikon aksi header.
+- **Pembersihan Warning Compiler**: Merapikan safe-call/elvis/non-null assertion tak perlu pada `LynxAppCatalog`, `LynxViewModelBattery`, dan `HudNetworkSampleTest`.
+
 # Lynx [Shared Raw Getprop & MediaCodec HAL Cache] 7.0.0-RC648 / Companion v3.4.274
 Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.274` (`versionCode: 20261720`)

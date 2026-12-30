@@ -322,7 +322,7 @@ internal fun StartupSubpage(
                             if (showSystem) {
                                 amL(en, "$userTotalCount pengguna · $sysTotalCount sistem", "$userTotalCount user · $sysTotalCount system")
                             } else {
-                                amL(en, "$userTotalCount aplikasi pengguna · sistem disembunyikan", "$userTotalCount user apps · system hidden")
+                                amL(en, "$userTotalCount pengguna · sistem tersembunyi", "$userTotalCount user · system hidden")
                             }
                         } ?: amL(en, "Memindai pemicu saat menyala…", "Scanning boot triggers…"),
                         onBack = onBack,

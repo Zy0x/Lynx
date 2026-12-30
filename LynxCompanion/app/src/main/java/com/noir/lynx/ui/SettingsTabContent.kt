@@ -81,6 +81,7 @@ import com.noir.lynx.data.NativeEngineStatus
 import com.noir.lynx.designsystem.controls.CustomSeedColorDialog
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.theme.LocalLynxPalette
+import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.designsystem.theme.LynxDisplayScale
 import com.noir.lynx.designsystem.theme.normalizePaletteKey
@@ -137,6 +138,8 @@ fun SettingsTabContent(
     val coroutineScope = rememberCoroutineScope()
     val cs = MaterialTheme.colorScheme
     val isDark = LocalLynxThemeDark.current
+    val sem = LocalLynxSemanticColors.current
+    val safeColor = if (isDark) sem.safe else sem.onSafeContainer
     val activePalette = LocalLynxPalette.current
 
     var rootEnv by remember { mutableStateOf<RootEnvironmentInfo?>(null) }
@@ -566,7 +569,7 @@ fun SettingsTabContent(
                             if (hasConfigBackup) R.string.settings_v2_backup_available
                             else R.string.settings_v2_backup_empty
                         ),
-                        trailingColor = if (hasConfigBackup) Color(0xFF39C68D) else cs.onSurfaceVariant,
+                        trailingColor = if (hasConfigBackup) safeColor else cs.onSurfaceVariant,
                         onClick = { activeSheet = ActiveSettingsSheet.BACKUP }
                     )
                 }
@@ -595,7 +598,7 @@ fun SettingsTabContent(
                         trailingText = stringResource(
                             if (daemonRunning) R.string.settings_v2_state_on else R.string.settings_v2_state_off
                         ),
-                        trailingColor = if (daemonRunning) Color(0xFF39C68D) else cs.error,
+                        trailingColor = if (daemonRunning) safeColor else cs.error,
                         trailingMono = true,
                         onClick = { activeSheet = ActiveSettingsSheet.ABOUT }
                     )

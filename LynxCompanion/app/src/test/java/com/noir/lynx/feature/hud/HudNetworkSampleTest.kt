@@ -77,7 +77,8 @@ class HudNetworkSampleTest {
         assertEquals(120, touch120.rateHz)
         assertEquals(2, touch120.activeFingers)
         assertEquals(2, touch120.maxFingers)
-        assertTrue(touch120.intervalMs != null && touch120.intervalMs!! in 8.2..8.4)
+        val interval = touch120.intervalMs
+        assertTrue(interval != null && interval in 8.2..8.4)
 
         // ~240 Hz gaming touch sampling (~4.16ms delta)
         val touch240 = computeTouchSampleMetrics(

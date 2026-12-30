@@ -42,9 +42,9 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -321,7 +321,7 @@ fun ToolsTabContent(
                             ToolsHubRow(
                                 title = stringResource(R.string.tools_hub_bench_title),
                                 subtitle = stringResource(R.string.tools_hub_bench_sub),
-                                icon = Icons.Rounded.ShowChart,
+                                icon = Icons.AutoMirrored.Rounded.ShowChart,
                                 trailingText = if (isFrameRec) {
                                     stringResource(R.string.tools_hub_val_recording)
                                 } else {
@@ -578,7 +578,7 @@ private fun ToolsHubRow(
     val fg = when (tone) {
         ToolsIconTone.OK -> sem.safe
         ToolsIconTone.WARN -> sem.warn
-        ToolsIconTone.ERR -> if (isDark) cs.error else Color(0xFFB3261E)
+        ToolsIconTone.ERR -> cs.error
         ToolsIconTone.NORMAL -> if (isTonal) cs.primary else cs.onSurfaceVariant
     }
     val boxBg = when (tone) {

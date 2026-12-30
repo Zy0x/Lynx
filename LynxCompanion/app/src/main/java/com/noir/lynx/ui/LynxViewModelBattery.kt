@@ -69,10 +69,12 @@ fun LynxViewModel.setAutoCutEnabled(enabled: Boolean) {
                 charging = current.state.charging.copy(autoCutEnabled = enabled)
             ),
             batteryDetails = if (!enabled) {
-                current.batteryDetails?.copy(
-                    isSmartLimitLatched = false,
-                    isBypassActive = current.batteryDetails?.isBypassActive == true && current.state.charging.bypassEnabled
-                )
+                current.batteryDetails?.let { bd ->
+                    bd.copy(
+                        isSmartLimitLatched = false,
+                        isBypassActive = bd.isBypassActive && current.state.charging.bypassEnabled
+                    )
+                }
             } else current.batteryDetails
         )
     }

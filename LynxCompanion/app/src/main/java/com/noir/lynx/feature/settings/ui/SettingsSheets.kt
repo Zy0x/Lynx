@@ -90,6 +90,7 @@ import com.noir.lynx.BuildConfig
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.ModeFeedbackCatalog
+import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.designsystem.theme.LynxDisplayScale
 import com.noir.lynx.designsystem.theme.LynxMd3Palettes
@@ -516,6 +517,9 @@ internal fun ExportProgressSheetContent(
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
+    val isDark = LocalLynxThemeDark.current
+    val sem = LocalLynxSemanticColors.current
+    val safeColor = if (isDark) sem.safe else sem.onSafeContainer
     val pct = (progressFraction.coerceIn(0f, 1f) * 100f).roundToInt()
 
     Surface(
@@ -593,7 +597,7 @@ internal fun ExportProgressSheetContent(
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = null,
-                            tint = Color(0xFF39C68D),
+                            tint = safeColor,
                             modifier = Modifier.size(22.dp)
                         )
                         Column(Modifier.weight(1f)) {
@@ -814,8 +818,11 @@ internal fun AboutEngineSheetContent(
     onRestartDaemon: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val isDark = LocalLynxThemeDark.current
+    val sem = LocalLynxSemanticColors.current
+    val safeColor = if (isDark) sem.safe else sem.onSafeContainer
     val cardColor = settingsSheetCardColor()
-    val statusColor = if (daemonRunning) Color(0xFF39C68D) else cs.error
+    val statusColor = if (daemonRunning) safeColor else cs.error
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -902,7 +909,7 @@ internal fun AboutEngineSheetContent(
             SheetKvRow(
                 label = stringResource(R.string.settings_v2_kv_root),
                 value = rootManagerLabel,
-                valueColor = if (isRootGranted) Color(0xFF39C68D) else cs.error
+                valueColor = if (isRootGranted) safeColor else cs.error
             )
             HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.35f), thickness = 0.6.dp)
             SheetKvRow(
@@ -914,7 +921,7 @@ internal fun AboutEngineSheetContent(
             SheetKvRow(
                 label = stringResource(R.string.settings_v2_kv_selinux),
                 value = selinuxMode,
-                valueColor = if (selinuxMode.equals("Enforcing", true)) Color(0xFF39C68D) else cs.tertiary
+                valueColor = if (selinuxMode.equals("Enforcing", true)) safeColor else cs.tertiary
             )
         }
     }
