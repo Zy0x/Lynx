@@ -1,3 +1,16 @@
+# Lynx [Default Apps Overhaul: Official Roles, 70+ Formats, Custom Lookup & App Links] 7.0.0-RC648 / Companion v3.4.257
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.257` (`versionCode: 20261703`)
+
+### Peningkatan Utama — Aplikasi Default (`DefaultAppsRepository`, `DefaultAppsSubpage`)
+- **3 Tab Terpisah Tanpa Duplikasi**:
+  - **Peran sistem**: peran resmi Android (`Browser`, `Telepon`, `SMS & pesan`, `Beranda`, `Asisten digital`, `Penyaring panggilan`, `Pengisi otomatis`, `Aplikasi catatan`, `Dompet & NFC`, `Kamera`) dideteksi dinamis sesuai dukungan versi Android (`API 26–35+`), dengan penanda jelas **Langsung** vs **Setelan sistem** serta label konsisten **Selalu tanyakan**.
+  - **Ekstensi**: 70+ format harian & ekspert terkelompok rapi (`Dokumen`, `Teks & kode`, `Arsip & disk` terpisah akurat antara `.zip`/`.rar`/`.7z`/`.tar`/`.gz`/`.iso`/`.img`, `Video & teks` termasuk `.srt`/`.ass`/`.vtt`/`.m3u8`, `Audio`, `Gambar`, `Utilitas & URI` termasuk `mailto:` dengan `ACTION_SENDTO`, `magnet:`, `geo:`, `tel:`, `smsto:`, `ftp/sftp:`), lengkap dengan **Cek ekstensi/skema kustom**, tombol **Tes buka**, dan **Reset default** berkonfirmasi.
+  - **Tautan web**: pembacaan domain App Links nyata per aplikasi (Android 12+) dengan **deteksi bentrok domain lintas aplikasi**, pencarian domain/paket, sakelar izin tautan & pilihan per domain, **Verifikasi ulang**, **Reset pilihan**, serta fallback rapi ke pengaturan tautan sistem untuk Android 8–11.
+- **Pemilih Aplikasi Cerdas & Cadangan Portabel**:
+  - Pencarian & filter `Semua | Pengguna | Sistem` dengan urutan cerdas (*Aktif → Pengguna → Sistem*), otomatis memakai layar penuh (`LynxFullScreenOverlay`) bila kandidat ≥ 6 opsi dan menampilkan label aktivitas bila satu aplikasi memiliki beberapa pintu.
+  - Menambahkan **Cadangan & pulihkan** JSON (`lynx_defaults_backup_v1`) ke `Download/Lynx/` dengan validasi ketat nama paket, nama peran, dan domain (`ShellEscape.isSafeDomain` / `isSafeRoleName` / `isSafeScheme`).
+
 # Lynx [App Manager Hub, Unified App Catalog & Pull-to-Refresh] 7.0.0-RC648 / Companion v3.4.256
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.256` (`versionCode: 20261702`)

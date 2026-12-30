@@ -79,6 +79,25 @@ object ShellEscape {
         return trimmed.matches(Regex("^\\.?[a-zA-Z][a-zA-Z0-9_$]*(\\.[a-zA-Z0-9_$]+)*$"))
     }
 
+    /** Strict Android App Link domain check (supports optional `*.` wildcard, rejects shell meta). */
+    fun isSafeDomain(domain: String): Boolean {
+        val d = domain.trim().lowercase()
+        if (d.isEmpty() || d.length > 253 || d.contains("..")) return false
+        val core = if (d.startsWith("*.")) d.removePrefix("*.") else d
+        if (!core.contains('.')) return false
+        return core.matches(Regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"))
+    }
+
+    /** Strict Android RoleManager role identifier check. */
+    fun isSafeRoleName(role: String): Boolean =
+        role.trim().matches(Regex("^android\\.app\\.role\\.[A-Z0-9_]+$"))
+
+    /** Strict URI scheme check (RFC 3986) for custom scheme queries. */
+    fun isSafeScheme(scheme: String): Boolean {
+        val s = scheme.trim().removeSuffix(":").lowercase()
+        return s.length in 2..32 && s.matches(Regex("^[a-z][a-z0-9+.-]*$"))
+    }
+
     fun sanitizeSingleLineValue(value: String): String =
         value.replace("\r", "").replace("\n", "").replace("\u0000", "").trim()
 }

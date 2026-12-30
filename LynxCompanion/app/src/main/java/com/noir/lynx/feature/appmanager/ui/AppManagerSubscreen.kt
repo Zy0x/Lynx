@@ -76,6 +76,7 @@ import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
+import com.noir.lynx.feature.appmanager.model.AppLinkPackageEntry
 import com.noir.lynx.feature.appmanager.model.AppManagerRoute
 import com.noir.lynx.feature.appmanager.model.AppOpsEntry
 import com.noir.lynx.feature.appmanager.model.BackgroundAppEntry
@@ -96,6 +97,8 @@ import kotlinx.coroutines.launch
 internal class AppManagerSessionCache {
     var roles by mutableStateOf<List<SystemRoleEntry>?>(null)
     var extensions by mutableStateOf<List<ExtensionHandlerEntry>?>(null)
+    var customExtensions by mutableStateOf<List<ExtensionHandlerEntry>>(emptyList())
+    var webLinks by mutableStateOf<List<AppLinkPackageEntry>?>(null)
     var startupApps by mutableStateOf<List<StartupAppEntry>?>(null)
     var appOpsEntries by mutableStateOf<List<AppOpsEntry>?>(null)
     var backgroundEntries by mutableStateOf<List<BackgroundAppEntry>?>(null)
@@ -342,8 +345,9 @@ private fun AppManagerHubContent(
     }
 
     // Pure cached/static counts — zero heavy scanning on hub open
-    val rolesCount = sessionCache.roles?.size ?: 8
-    val extsCount = sessionCache.extensions?.size ?: 8
+    val rolesCount = sessionCache.roles?.size
+    val extsCount = sessionCache.extensions?.size?.plus(sessionCache.customExtensions.size)
+    val defaultsVal = if (rolesCount != null && extsCount != null) "$rolesCount · $extsCount" else amL(en, "Siap", "Ready")
 
     val startupCached = sessionCache.startupApps
     val startupLimited = startupCached?.count { it.isPartiallyRestricted }
@@ -443,11 +447,11 @@ private fun AppManagerHubContent(
                     SettingsGroupCard {
                         AppManagerHubRow(
                             title = amL(en, "Aplikasi default", "Default apps"),
-                            subtitle = amL(en, "Peran sistem, tautan & ekstensi berkas", "System roles, links & file extensions"),
+                            subtitle = amL(en, "Peran sistem, ekstensi & tautan web", "System roles, files & web links"),
                             icon = Icons.Rounded.Link,
                             isTonal = isTonal,
                             tone = AmTone.PRIMARY,
-                            trailingText = "$rolesCount · $extsCount",
+                            trailingText = defaultsVal,
                             trailingColor = cs.onSurfaceVariant,
                             onClick = { onNavigate(AppManagerRoute.DEFAULTS) }
                         )

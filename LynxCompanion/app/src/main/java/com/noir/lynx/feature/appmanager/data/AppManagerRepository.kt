@@ -723,7 +723,7 @@ object AppManagerRepository {
         ApkExportResult(exported, failed, "Download/Lynx/APK/")
     }
 
-    private fun writeDownloadBytes(
+    internal fun writeDownloadBytes(
         context: Context,
         subFolder: String,
         fileName: String,

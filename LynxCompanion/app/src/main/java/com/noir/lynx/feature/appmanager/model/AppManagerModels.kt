@@ -17,32 +17,134 @@ enum class AppManagerRoute {
 }
 
 /**
- * System role entry (Browser, Dialer, SMS, Launcher, PDF, Music, Video, Gallery).
+ * Candidate activity/service that can handle a system role, extension, or URI scheme.
+ */
+data class HandlerCandidate(
+    val packageName: String,
+    val activityName: String = "",
+    val activityLabel: String = "",
+    val appLabel: String = "",
+    val isSystem: Boolean = false,
+    val versionName: String = "",
+    val isCurrent: Boolean = false
+)
+
+/**
+ * System role entry (official Android roles + Autofill + Camera).
  */
 data class SystemRoleEntry(
     val id: String,
     val roleName: String?, // e.g. android.app.role.BROWSER
     val labelId: String,
     val labelEn: String,
+    val descriptionId: String = "",
+    val descriptionEn: String = "",
     val currentPackage: String?,
     val candidatePackages: List<String>,
-    val isSupported: Boolean = true
+    val candidates: List<HandlerCandidate> = emptyList(),
+    val isSupported: Boolean = true,
+    val supportsDirectSet: Boolean = false,
+    val isAutofillRole: Boolean = false,
+    val minApiNoteId: String? = null,
+    val minApiNoteEn: String? = null
 )
 
 /**
- * File extension / URI / App Links handler entry.
+ * Categories for file extensions & URI schemes.
+ */
+enum class ExtensionCategory(val labelId: String, val labelEn: String) {
+    DOCS("Dokumen", "Documents"),
+    TEXT_DEV("Teks & kode", "Text & code"),
+    ARCHIVE("Arsip & disk", "Archives & disk"),
+    VIDEO("Video & teks", "Video & subs"),
+    AUDIO("Audio", "Audio"),
+    IMAGE("Gambar", "Images"),
+    UTILITY("Utilitas & URI", "Utilities & URI"),
+    CUSTOM("Kustom", "Custom")
+}
+
+/**
+ * File extension / URI scheme handler entry.
  */
 data class ExtensionHandlerEntry(
     val id: String,
     val displayExt: String,
+    val labelId: String = "",
+    val labelEn: String = "",
     val mimeOrScheme: String,
     val intentAction: String,
     val sampleScheme: String?,
     val sampleMime: String?,
+    val sampleUriString: String = "",
+    val mimeAliases: List<String> = emptyList(),
+    val category: ExtensionCategory = ExtensionCategory.UTILITY,
     val currentPackage: String?,
     val candidatePackages: List<String>,
-    val isWebAppLink: Boolean = false
+    val candidates: List<HandlerCandidate> = emptyList(),
+    val isWebAppLink: Boolean = false,
+    val isCustom: Boolean = false
+) {
+    val totalOptions: Int get() = candidates.size.coerceAtLeast(candidatePackages.size)
+}
+
+/**
+ * Verification / user-selection state for a single web domain declared by an app.
+ */
+enum class AppLinkDomainState {
+    VERIFIED,
+    APPROVED,
+    UNSET,
+    DENIED
+}
+
+data class AppLinkDomainEntry(
+    val domain: String,
+    val rawState: String,
+    val state: AppLinkDomainState,
+    val isUserSelected: Boolean = false,
+    val conflictPackages: List<String> = emptyList()
+) {
+    val hasConflict: Boolean get() = conflictPackages.isNotEmpty()
+}
+
+data class AppLinkPackageEntry(
+    val packageName: String,
+    val label: String,
+    val isSystem: Boolean,
+    val isAllowed: Boolean,
+    val domains: List<AppLinkDomainEntry>,
+    val isLegacyMode: Boolean = false
+) {
+    val verifiedCount: Int get() = domains.count { it.state == AppLinkDomainState.VERIFIED }
+    val approvedCount: Int get() = domains.count { it.state == AppLinkDomainState.APPROVED || it.isUserSelected }
+    val conflictCount: Int get() = domains.count { it.hasConflict }
+    val unsetCount: Int get() = domains.count { it.state == AppLinkDomainState.UNSET && !it.isUserSelected }
+    val hasAnyConflict: Boolean get() = conflictCount > 0
+}
+
+/**
+ * Portable JSON backup format for Default Apps & Web Link selections.
+ */
+data class DefaultsRoleBackupItem(
+    val roleName: String,
+    val pkg: String
 )
+
+data class DefaultsWebLinkBackupItem(
+    val pkg: String,
+    val allowed: Boolean,
+    val selectedDomains: List<String>
+)
+
+data class DefaultsBackupPayload(
+    val format: String = FORMAT_V1,
+    val roles: List<DefaultsRoleBackupItem>,
+    val webLinks: List<DefaultsWebLinkBackupItem>
+) {
+    companion object {
+        const val FORMAT_V1 = "lynx_defaults_backup_v1"
+    }
+}
 
 /**
  * Boot / startup broadcast receiver metadata for one app.
