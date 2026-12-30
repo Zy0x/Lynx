@@ -479,5 +479,33 @@ class AppManagerPolicyTest {
             listOf("com.example.alpha", "com.example.maps", "com.example.upd", "com.example.zello"),
             byName.map { it.core.packageName }
         )
+
+        val sysEntry = StartupAppEntry(
+            core = testCoreApp("com.android.sys", "SysApp", isSystem = true),
+            isBackgroundRestricted = true,
+            receivers = listOf(BootReceiverEntry(".SB1", "BOOT_COMPLETED", isEnabled = false))
+        )
+        val coreEntry = StartupAppEntry(
+            core = testCoreApp("com.android.settings", "Setelan", isSystem = true).copy(isCoreProtected = true),
+            isBackgroundRestricted = false,
+            receivers = listOf(BootReceiverEntry(".CB1", "BOOT_COMPLETED", isEnabled = true))
+        )
+        val extended = all + sysEntry + coreEntry
+
+        val defaultSafe = AppManagerRepository.filterAndSortStartupApps(
+            extended, "", "all", "name", includeSystem = false, includeCore = false, includePostUpdateOnly = true
+        )
+        assertFalse(defaultSafe.any { it.core.isSystem || it.core.isCoreProtected })
+
+        val bootOnly = AppManagerRepository.filterAndSortStartupApps(
+            extended, "", "all", "name", includeSystem = false, includeCore = false, includePostUpdateOnly = false
+        )
+        assertFalse(bootOnly.any { it.core.packageName == "com.example.upd" })
+
+        val earlyFirst = AppManagerRepository.filterAndSortStartupApps(extended, "", "all", "early")
+        assertEquals("com.example.zello", earlyFirst.first().core.packageName)
+
+        val mostLimited = AppManagerRepository.filterAndSortStartupApps(extended, "", "all", "limited")
+        assertEquals("com.android.sys", mostLimited.first().core.packageName)
     }
 }

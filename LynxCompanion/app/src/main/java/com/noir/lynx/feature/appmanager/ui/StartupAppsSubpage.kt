@@ -57,6 +57,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -91,6 +92,7 @@ import com.noir.lynx.core.storage.LynxStoragePaths
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
+import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.controls.LynxProgressCard
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSkeletonList
@@ -156,6 +158,10 @@ internal fun StartupSubpage(
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("all") }
     var sortMode by remember { mutableStateOf("name") }
+    var showSystem by remember { mutableStateOf(false) }
+    var showCore by remember { mutableStateOf(false) }
+    var showPostUpdateOnly by remember { mutableStateOf(true) }
+    var showSortSheet by remember { mutableStateOf(false) }
     var selectedPkg by remember { mutableStateOf<String?>(null) }
     var showTechClass by remember { mutableStateOf(false) }
 
@@ -219,16 +225,25 @@ internal fun StartupSubpage(
         if (entries == null) loadStartup(force = false)
     }
 
-    BackHandler(enabled = selectedPkg == null && !showBackupOverlay && pendingImport == null) {
+    BackHandler(enabled = selectedPkg == null && !showBackupOverlay && pendingImport == null && !showSortSheet) {
         onBack()
     }
 
-    val restrictedCount = remember(entries) {
-        entries?.count { it.isPartiallyRestricted } ?: 0
+    val userTotalCount = remember(entries) {
+        entries?.count { !it.core.isSystem } ?: 0
     }
-
-    val earlyCount = remember(entries) {
-        entries?.count { it.hasEarlyBoot } ?: 0
+    val sysTotalCount = remember(entries) {
+        entries?.count { it.core.isSystem } ?: 0
+    }
+    val scopeEntries = remember(entries, showSystem, showCore, showPostUpdateOnly) {
+        entries.orEmpty().filter { e ->
+            (showSystem || !e.core.isSystem) &&
+                (showCore || !e.core.isCoreProtected) &&
+                (showPostUpdateOnly || e.bootReceivers.isNotEmpty())
+        }
+    }
+    val earlyCount = remember(scopeEntries) {
+        scopeEntries.count { it.hasEarlyBoot }
     }
 
     // Disambiguate apps sharing identical visible labels (e.g. 2x "Authenticator").
@@ -240,13 +255,30 @@ internal fun StartupSubpage(
             .keys
     }
 
-    val filtered = remember(entries, query, filter, sortMode) {
+    val filtered = remember(entries, query, filter, sortMode, showSystem, showCore, showPostUpdateOnly) {
         AppManagerRepository.filterAndSortStartupApps(
             entries = entries.orEmpty(),
             query = query,
             filter = filter,
-            sortMode = sortMode
+            sortMode = sortMode,
+            includeSystem = showSystem,
+            includeCore = showCore,
+            includePostUpdateOnly = showPostUpdateOnly
         )
+    }
+    val isCustomView = sortMode != "name" || showSystem || showCore || !showPostUpdateOnly
+    val sortLabel = remember(sortMode, showSystem, showPostUpdateOnly, en) {
+        val base = when (sortMode) {
+            "active" -> amL(en, "Boot aktif", "Most active")
+            "early" -> amL(en, "Boot awal dulu", "Early boot first")
+            "limited" -> amL(en, "Paling dibatasi", "Most limited")
+            else -> amL(en, "Urutkan", "Sort")
+        }
+        val extras = buildList {
+            if (showSystem) add(amL(en, "+ Sistem", "+ System"))
+            if (!showPostUpdateOnly) add(amL(en, "Boot saja", "Boot only"))
+        }
+        if (extras.isNotEmpty()) "$base · ${extras.joinToString(" · ")}" else base
     }
 
     PreloadAppIcons(filtered.take(40).map { it.core.packageName })
@@ -277,7 +309,11 @@ internal fun StartupSubpage(
                     LynxSubscreenTopBar(
                         title = amL(en, "Aplikasi startup", "Startup apps"),
                         subtitle = entries?.let {
-                            amL(en, "${it.size} aplikasi · $restrictedCount dibatasi", "${it.size} apps · $restrictedCount limited")
+                            if (showSystem) {
+                                amL(en, "$userTotalCount pengguna · $sysTotalCount sistem", "$userTotalCount user · $sysTotalCount system")
+                            } else {
+                                amL(en, "$userTotalCount aplikasi pengguna · sistem disembunyikan", "$userTotalCount user apps · system hidden")
+                            }
                         } ?: amL(en, "Memindai pemicu saat menyala…", "Scanning boot triggers…"),
                         onBack = onBack,
                         backContentDescription = amL(en, "Kembali", "Back"),
@@ -325,8 +361,6 @@ internal fun StartupSubpage(
                                 } else {
                                     amL(en, "Boot awal", "Early boot")
                                 },
-                                "user" to amL(en, "Pengguna", "User"),
-                                "sys" to amL(en, "Sistem", "System"),
                                 "lim" to amL(en, "Dibatasi", "Limited"),
                                 "act" to amL(en, "Aktif", "Active")
                             ),
@@ -342,7 +376,7 @@ internal fun StartupSubpage(
             LynxPullToRefreshBox(
                 isRefreshing = isLoading && entries != null,
                 onRefresh = { loadStartup(force = true) },
-                enabled = selectedEntry == null && !showBackupOverlay && pendingImport == null && !isMutating,
+                enabled = selectedEntry == null && !showBackupOverlay && pendingImport == null && !showSortSheet && !isMutating,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
                 LazyColumn(
@@ -363,11 +397,19 @@ internal fun StartupSubpage(
                             )
                         } else {
                             AmBanner(
-                                text = amL(
-                                    en,
-                                    "Membatasi pemicu otomatis & latar tidak menghapus data. Daftar ini memuat aplikasi yang bangun saat menyala atau setelah diperbarui.",
-                                    "Limiting automatic triggers & background keeps app data intact. Lists apps triggered on boot or after updates."
-                                ),
+                                text = if (showSystem) {
+                                    amL(
+                                        en,
+                                        "Menampilkan aplikasi pengguna & sistem. Aplikasi inti tetap dikunci agar perangkat stabil.",
+                                        "Showing user & system apps. Core apps remain locked for stability."
+                                    )
+                                } else {
+                                    amL(
+                                        en,
+                                        "Fokus pada aplikasi pengguna agar aman. Buka Urutkan & tampilkan untuk melihat aplikasi sistem.",
+                                        "Focusing on user apps for safety. Open Sort & show to include system apps."
+                                    )
+                                },
                                 tone = AmTone.PRIMARY,
                                 icon = Icons.Rounded.Shield
                             )
@@ -375,55 +417,62 @@ internal fun StartupSubpage(
                         Spacer(Modifier.height(10.dp))
                     }
 
-                    if (entries != null && filtered.isNotEmpty()) {
+                    if (entries != null) {
                         item(key = "st_sort_row") {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
                                     text = amL(en, "${filtered.size} ditampilkan", "${filtered.size} shown"),
                                     color = cs.onSurfaceVariant,
                                     fontSize = 11.5.sp,
+                                    maxLines = 1,
                                     modifier = Modifier.padding(start = 4.dp)
                                 )
+                                Spacer(Modifier.weight(1f))
                                 Surface(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        sortMode = if (sortMode == "name") "active" else "name"
+                                        showSortSheet = true
                                     },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (sortMode == "active") cs.primary.copy(alpha = 0.14f) else settingsControlTrackColor(),
+                                    color = if (isCustomView) cs.primary.copy(alpha = 0.14f) else settingsControlTrackColor(),
                                     border = BorderStroke(
                                         0.7.dp,
-                                        if (sortMode == "active") cs.primary.copy(alpha = 0.45f) else cs.outlineVariant.copy(alpha = 0.35f)
+                                        if (isCustomView) cs.primary.copy(alpha = 0.46f) else cs.outlineVariant.copy(alpha = 0.35f)
                                     ),
                                     modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
+                                        if (isCustomView) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(cs.primary)
+                                            )
+                                        }
                                         Icon(
                                             imageVector = Icons.Rounded.SwapVert,
                                             contentDescription = null,
-                                            tint = if (sortMode == "active") cs.primary else cs.onSurfaceVariant,
+                                            tint = if (isCustomView) cs.primary else cs.onSurfaceVariant,
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
-                                            text = if (sortMode == "active") {
-                                                amL(en, "Paling banyak aktif", "Most active")
-                                            } else {
-                                                amL(en, "Urut: Nama", "Sort: Name")
-                                            },
-                                            color = if (sortMode == "active") cs.primary else cs.onSurfaceVariant,
-                                            fontSize = 11.4.sp,
+                                            text = sortLabel,
+                                            color = if (isCustomView) cs.primary else cs.onSurfaceVariant,
+                                            fontSize = 11.3.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -448,96 +497,62 @@ internal fun StartupSubpage(
                         item(key = "st_empty") {
                             AmEmptyBox(amL(en, "Tidak ada aplikasi yang cocok.", "No matching apps."))
                         }
+                    } else if (sortMode == "name" && showSystem) {
+                        val userItems = filtered.filter { !it.core.isSystem }
+                        val sysItems = filtered.filter { it.core.isSystem }
+                        if (userItems.isNotEmpty()) {
+                            item(key = "hdr_user") {
+                                StartupSectionHeader(
+                                    title = amL(en, "Aplikasi pengguna", "User apps"),
+                                    count = userItems.size
+                                )
+                            }
+                            itemsIndexed(items = userItems, key = { _, it -> "u_${it.core.packageName}" }) { idx, entry ->
+                                StartupAppRow(
+                                    entry = entry,
+                                    index = idx,
+                                    lastIndex = userItems.lastIndex,
+                                    isDuplicate = entry.core.label.trim().lowercase(Locale.ROOT) in duplicateLabels,
+                                    sortMode = sortMode,
+                                    en = en,
+                                    onClick = { selectedPkg = entry.core.packageName }
+                                )
+                            }
+                        }
+                        if (sysItems.isNotEmpty()) {
+                            item(key = "hdr_sys") {
+                                Spacer(Modifier.height(if (userItems.isNotEmpty()) 12.dp else 0.dp))
+                                StartupSectionHeader(
+                                    title = amL(en, "Aplikasi sistem", "System apps"),
+                                    count = sysItems.size
+                                )
+                            }
+                            itemsIndexed(items = sysItems, key = { _, it -> "s_${it.core.packageName}" }) { idx, entry ->
+                                StartupAppRow(
+                                    entry = entry,
+                                    index = idx,
+                                    lastIndex = sysItems.lastIndex,
+                                    isDuplicate = entry.core.label.trim().lowercase(Locale.ROOT) in duplicateLabels,
+                                    sortMode = sortMode,
+                                    en = en,
+                                    onClick = { selectedPkg = entry.core.packageName }
+                                )
+                            }
+                        }
                     } else {
                         itemsIndexed(
                             items = filtered,
                             key = { _, it -> it.core.packageName }
                         ) { idx, entry ->
-                            val isDup = entry.core.label.trim().lowercase(Locale.ROOT) in duplicateLabels
-                            val bootTotal = entry.bootReceivers.size
-                            val bootOff = entry.disabledBootCount
-                            val anyOff = entry.disabledReceiverCount
-                            val (badgeTone, badgeText) = when {
-                                entry.core.isCoreProtected -> AmTone.PRIMARY to amL(en, "Inti", "Core")
-                                (bootOff > 0 || anyOff > 0) && entry.isBackgroundRestricted -> AmTone.WARN to amL(en, "Boot & latar", "Boot & bg")
-                                bootTotal > 0 && bootOff == bootTotal -> AmTone.WARN to amL(en, "Boot mati", "Boot off")
-                                bootOff > 0 -> AmTone.WARN to "$bootOff/$bootTotal ${amL(en, "mati", "off")}"
-                                anyOff > 0 -> AmTone.WARN to amL(en, "$anyOff mati", "$anyOff off")
-                                entry.isBackgroundRestricted -> AmTone.WARN to amL(en, "Latar dibatasi", "Bg limited")
-                                else -> AmTone.OK to amL(en, "Aktif", "Active")
-                            }
-                            val sub = buildAnnotatedString {
-                                append(if (entry.core.isSystem) amL(en, "Sistem", "System") else amL(en, "Pengguna", "User"))
-                                if (entry.hasEarlyBoot) {
-                                    append(" · ")
-                                    val earlyColor = if (entry.hasEnabledEarlyBoot && !entry.core.isCoreProtected) sem.warn else cs.onSurfaceVariant
-                                    withStyle(
-                                        SpanStyle(
-                                            color = earlyColor,
-                                            fontWeight = if (entry.hasEnabledEarlyBoot && !entry.core.isCoreProtected) FontWeight.SemiBold else FontWeight.Normal
-                                        )
-                                    ) {
-                                        append(amL(en, "Boot awal", "Early boot"))
-                                    }
-                                }
-                                append(" · ")
-                                if (sortMode == "active" && bootTotal > 0) {
-                                    append(amL(en, "${entry.enabledBootCount}/$bootTotal boot aktif", "${entry.enabledBootCount}/$bootTotal boot active"))
-                                } else {
-                                    append(amL(en, "${entry.receivers.size} pemicu", "${entry.receivers.size} triggers"))
-                                }
-                                if (entry.isBackgroundRestricted) {
-                                    append(" · ")
-                                    append(amL(en, "Latar", "Bg"))
-                                }
-                            }
-                            AmGroupItemSurface(index = idx, lastIndex = filtered.lastIndex) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 58.dp)
-                                        .clickable(role = Role.Button) { selectedPkg = entry.core.packageName }
-                                        .padding(horizontal = 15.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    AmAppAvatar(packageName = entry.core.packageName, size = 34.dp)
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = entry.core.label,
-                                            color = cs.onSurface,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = sub,
-                                            color = cs.onSurfaceVariant,
-                                            fontSize = 11.4.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (isDup) {
-                                            Text(
-                                                text = entry.core.packageName,
-                                                color = cs.onSurfaceVariant.copy(alpha = 0.76f),
-                                                fontSize = 10.2.sp,
-                                                fontFamily = FontFamily.Monospace,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                    AmPill(text = badgeText, tone = badgeTone)
-                                    Icon(
-                                        imageVector = Icons.Rounded.ChevronRight,
-                                        contentDescription = null,
-                                        tint = cs.onSurfaceVariant.copy(alpha = 0.72f),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
+                            StartupAppRow(
+                                entry = entry,
+                                index = idx,
+                                lastIndex = filtered.lastIndex,
+                                isDuplicate = entry.core.label.trim().lowercase(Locale.ROOT) in duplicateLabels,
+                                sortMode = sortMode,
+                                en = en,
+                                onClick = { selectedPkg = entry.core.packageName }
+                            )
                         }
                     }
                 }
@@ -560,6 +575,116 @@ internal fun StartupSubpage(
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Icon(Icons.Rounded.ArrowUpward, contentDescription = amL(en, "Ke atas", "Scroll to top"), modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+
+    // ── Sort & Show Bottom Sheet (`Urutkan & tampilkan`) ────────────────────
+    if (showSortSheet) {
+        val sortOptions = listOf(
+            Triple("name", amL(en, "Nama (A–Z)", "Name (A–Z)"), amL(en, "Urutan abjad standar", "Standard alphabetical order")),
+            Triple("active", amL(en, "Pemicu boot paling aktif", "Most active boot triggers"), amL(en, "Menampilkan aplikasi terberat di atas", "Brings heaviest boot apps to top")),
+            Triple("early", amL(en, "Boot awal dulu", "Early boot first"), amL(en, "Yang bangun sebelum layar dibuka di atas", "Apps before unlock come first")),
+            Triple("limited", amL(en, "Paling banyak dibatasi", "Most limited"), amL(en, "Tinjau aturan yang sedang dimatikan", "Review currently disabled rules"))
+        )
+        LynxModalBottomSheet(
+            title = amL(en, "Urutkan & tampilkan", "Sort & show"),
+            onDismiss = { showSortSheet = false }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = amL(en, "Urutkan berdasarkan", "Sort by"),
+                    color = cs.primary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = settingsSheetCardColor(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        sortOptions.forEachIndexed { idx, (key, title, sub) ->
+                            if (idx > 0) SettingsInsetDivider(fullWidth = true)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 54.dp)
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        sortMode = key
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(title, color = cs.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(sub, color = cs.onSurfaceVariant, fontSize = 11.sp, lineHeight = 14.5.sp)
+                                }
+                                RadioButton(selected = sortMode == key, onClick = { sortMode = key })
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = amL(en, "Tampilkan di daftar", "Show in list"),
+                    color = cs.primary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = settingsSheetCardColor(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        StartupSheetSwitchRow(
+                            title = amL(en, "Aplikasi sistem", "System apps"),
+                            subtitle = amL(en, "Layanan bawaan Android & vendor", "Built-in Android & vendor services"),
+                            checked = showSystem,
+                            onCheckedChange = { showSystem = it }
+                        )
+                        SettingsInsetDivider(fullWidth = true)
+                        StartupSheetSwitchRow(
+                            title = amL(en, "Aplikasi inti (dilindungi)", "Core apps (protected)"),
+                            subtitle = amL(en, "Setelan, telepon, dan Lynx", "Settings, phone, and Lynx"),
+                            checked = showCore,
+                            onCheckedChange = { showCore = it }
+                        )
+                        SettingsInsetDivider(fullWidth = true)
+                        StartupSheetSwitchRow(
+                            title = amL(en, "Sertakan khusus setelah diperbarui", "Include post-update only"),
+                            subtitle = amL(en, "Matikan agar hanya menampilkan pemicu boot", "Turn off to show boot triggers only"),
+                            checked = showPostUpdateOnly,
+                            onCheckedChange = { showPostUpdateOnly = it }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = {
+                            sortMode = "name"
+                            showSystem = false
+                            showCore = false
+                            showPostUpdateOnly = true
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text(amL(en, "Reset", "Reset")) }
+                    Button(
+                        onClick = { showSortSheet = false },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1.3f).heightIn(min = 48.dp)
+                    ) { Text(amL(en, "Terapkan", "Apply"), fontWeight = FontWeight.SemiBold) }
+                }
             }
         }
     }
@@ -1266,6 +1391,159 @@ internal fun StartupSubpage(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun StartupSectionHeader(title: String, count: Int) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            color = cs.primary,
+            fontSize = 11.8.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = count.toString(),
+            color = cs.onSurfaceVariant,
+            fontSize = 10.8.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun StartupSheetSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 58.dp)
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = cs.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = cs.onSurfaceVariant, fontSize = 11.sp, lineHeight = 14.5.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun StartupAppRow(
+    entry: StartupAppEntry,
+    index: Int,
+    lastIndex: Int,
+    isDuplicate: Boolean,
+    sortMode: String,
+    en: Boolean,
+    onClick: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val sem = LocalLynxSemanticColors.current
+    val bootTotal = entry.bootReceivers.size
+    val bootOff = entry.disabledBootCount
+    val anyOff = entry.disabledReceiverCount
+    val disabledRules = anyOff + if (entry.isBackgroundRestricted) 1 else 0
+    val (badgeTone, badgeText) = when {
+        entry.core.isCoreProtected -> AmTone.PRIMARY to amL(en, "Inti", "Core")
+        (bootOff > 0 || anyOff > 0) && entry.isBackgroundRestricted -> AmTone.WARN to amL(en, "Boot & latar", "Boot & bg")
+        bootTotal > 0 && bootOff == bootTotal -> AmTone.WARN to amL(en, "Boot mati", "Boot off")
+        bootOff > 0 -> AmTone.WARN to "$bootOff/$bootTotal ${amL(en, "mati", "off")}"
+        anyOff > 0 -> AmTone.WARN to amL(en, "$anyOff mati", "$anyOff off")
+        entry.isBackgroundRestricted -> AmTone.WARN to amL(en, "Latar dibatasi", "Bg limited")
+        else -> AmTone.OK to amL(en, "Aktif", "Active")
+    }
+    val sub = buildAnnotatedString {
+        append(if (entry.core.isSystem) amL(en, "Sistem", "System") else amL(en, "Pengguna", "User"))
+        if (entry.hasEarlyBoot) {
+            append(" · ")
+            val earlyColor = if (entry.hasEnabledEarlyBoot && !entry.core.isCoreProtected) sem.warn else cs.onSurfaceVariant
+            withStyle(
+                SpanStyle(
+                    color = earlyColor,
+                    fontWeight = if (entry.hasEnabledEarlyBoot && !entry.core.isCoreProtected) FontWeight.SemiBold else FontWeight.Normal
+                )
+            ) {
+                append(amL(en, "Boot awal", "Early boot"))
+            }
+        }
+        append(" · ")
+        when {
+            sortMode == "active" && bootTotal > 0 ->
+                append(amL(en, "${entry.enabledBootCount}/$bootTotal boot aktif", "${entry.enabledBootCount}/$bootTotal boot active"))
+            sortMode == "limited" ->
+                append(amL(en, "$disabledRules aturan mati", "$disabledRules rules off"))
+            else ->
+                append(amL(en, "${entry.receivers.size} pemicu", "${entry.receivers.size} triggers"))
+        }
+        if (entry.isBackgroundRestricted && sortMode != "limited") {
+            append(" · ")
+            append(amL(en, "Latar", "Bg"))
+        }
+    }
+    AmGroupItemSurface(index = index, lastIndex = lastIndex) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 58.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 15.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AmAppAvatar(packageName = entry.core.packageName, size = 34.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = entry.core.label,
+                    color = cs.onSurface,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = sub,
+                    color = cs.onSurfaceVariant,
+                    fontSize = 11.4.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (isDuplicate) {
+                    Text(
+                        text = entry.core.packageName,
+                        color = cs.onSurfaceVariant.copy(alpha = 0.76f),
+                        fontSize = 10.2.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            AmPill(text = badgeText, tone = badgeTone)
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = cs.onSurfaceVariant.copy(alpha = 0.72f),
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

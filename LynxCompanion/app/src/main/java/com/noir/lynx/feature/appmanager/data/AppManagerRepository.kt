@@ -361,16 +361,26 @@ object AppManagerRepository {
     /**
      * Pure filter & sort helper for Startup apps.
      * - `filter`: "all", "early" (LOCKED_BOOT_COMPLETED), "user", "sys", "lim", "act"
-     * - `sortMode`: "name" (default: user apps first, then alphabetical) or "active" (most active boot triggers first)
+     * - `sortMode`: "name" (default), "active" (most active boot triggers), "early" (LOCKED_BOOT_COMPLETED first),
+     *   or "limited" (most disabled rules first)
+     * - `includeSystem`: when false, hides system apps (unless `filter == "sys"`).
+     * - `includeCore`: when false, hides core-protected apps.
+     * - `includePostUpdateOnly`: when false, hides apps that only declare `MY_PACKAGE_REPLACED`.
      */
     fun filterAndSortStartupApps(
         entries: List<StartupAppEntry>,
         query: String,
         filter: String,
-        sortMode: String
+        sortMode: String,
+        includeSystem: Boolean = true,
+        includeCore: Boolean = true,
+        includePostUpdateOnly: Boolean = true
     ): List<StartupAppEntry> {
         val q = query.trim().lowercase(Locale.ROOT)
         val filtered = entries.filter { entry ->
+            if (!includeSystem && filter != "sys" && entry.core.isSystem) return@filter false
+            if (!includeCore && entry.core.isCoreProtected) return@filter false
+            if (!includePostUpdateOnly && entry.bootReceivers.isEmpty()) return@filter false
             val matchQ = q.isEmpty() ||
                 entry.core.label.lowercase(Locale.ROOT).contains(q) ||
                 entry.core.packageName.lowercase(Locale.ROOT).contains(q)
@@ -384,16 +394,27 @@ object AppManagerRepository {
             }
             matchQ && matchF
         }
-        return if (sortMode == "active") {
-            filtered.sortedWith(
+        return when (sortMode) {
+            "active" -> filtered.sortedWith(
                 compareByDescending<StartupAppEntry> { it.enabledBootCount }
                     .thenByDescending { it.hasEnabledEarlyBoot }
                     .thenByDescending { it.enabledReceiverCount }
                     .thenBy { it.core.isSystem }
                     .thenBy { it.core.label.lowercase(Locale.ROOT) }
             )
-        } else {
-            filtered.sortedWith(
+            "early" -> filtered.sortedWith(
+                compareByDescending<StartupAppEntry> { it.hasEnabledEarlyBoot }
+                    .thenByDescending { it.hasEarlyBoot }
+                    .thenByDescending { it.enabledBootCount }
+                    .thenBy { it.core.isSystem }
+                    .thenBy { it.core.label.lowercase(Locale.ROOT) }
+            )
+            "limited" -> filtered.sortedWith(
+                compareByDescending<StartupAppEntry> { it.disabledReceiverCount + if (it.isBackgroundRestricted) 1 else 0 }
+                    .thenBy { it.core.isSystem }
+                    .thenBy { it.core.label.lowercase(Locale.ROOT) }
+            )
+            else -> filtered.sortedWith(
                 compareBy<StartupAppEntry> { it.core.isSystem }
                     .thenBy { it.core.label.lowercase(Locale.ROOT) }
             )

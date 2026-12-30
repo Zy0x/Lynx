@@ -1,3 +1,12 @@
+# Lynx [Startup Sort & Visibility Sheet with User/System Grouping] 7.0.0-RC648 / Companion v3.4.264
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.264` (`versionCode: 20261710`)
+
+### Lembar `Urutkan & tampilkan` & Pemisah Grup (`StartupAppsSubpage`, `AppManagerRepository`)
+- **Lembar `Urutkan & tampilkan`**: Menggantikan tombol siklus dua arah dengan *bottom sheet* ringkas berisi 4 urutan (`Nama (A–Z)`, `Pemicu boot paling aktif`, `Boot awal dulu`, `Paling banyak dibatasi`) dan 3 sakelar cakupan (`Aplikasi sistem`, `Aplikasi inti (dilindungi)`, `Sertakan khusus setelah diperbarui`).
+- **Default Aman & Chip Ringkas**: Default awal fokus pada aplikasi pengguna (`Aplikasi sistem` dan `Aplikasi inti` nonaktif, mudah dinyalakan kapan saja), dengan strip chip ringkas (`Semua`, `Boot awal`, `Dibatasi`, `Aktif`) serta badge titik aktif di tombol `Urutkan`.
+- **Pemisah Grup Jelas**: Saat aplikasi pengguna & sistem sama-sama tampil dalam urutan nama, daftar otomatis dipisah dengan header `Aplikasi pengguna (<n>)` dan `Aplikasi sistem (<n>)`.
+
 # Lynx [Startup Copy Polish & Technical Action Badges] 7.0.0-RC648 / Companion v3.4.263
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.263` (`versionCode: 20261709`)
