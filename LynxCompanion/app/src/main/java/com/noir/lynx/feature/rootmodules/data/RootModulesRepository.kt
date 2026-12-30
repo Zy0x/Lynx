@@ -1,7 +1,10 @@
 package com.noir.lynx.feature.rootmodules.data
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.LruCache
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.core.storage.LynxStoragePaths
 import com.noir.lynx.feature.rootmodules.model.ModuleActionResult
@@ -35,6 +38,20 @@ object RootModulesRepository {
     private const val MAX_PREVIEW_BYTES = 64 * 1024
     private const val MAX_ZIP_STAGE_BYTES = 250L * 1024L * 1024L
     private const val MAX_OVERLAY_FILES_PER_MOD = 60
+    private const val MAX_BANNER_BYTES = 2 * 1024 * 1024L
+    private val BANNER_EXTS = listOf("png", "jpg", "jpeg", "webp")
+
+    private val bannerCache = LruCache<String, Bitmap>(16)
+
+    /** Resolves a safe local relative banner path from `module.prop` (ignores remote URLs / traversal). */
+    fun sanitizeLocalBannerPath(raw: String): String {
+        val clean = raw.trim().trimStart('/')
+        if (clean.isEmpty()) return ""
+        if (clean.startsWith("http://", ignoreCase = true) || clean.startsWith("https://", ignoreCase = true)) return ""
+        if (!ShellEscape.isSafeRelativeModulePath(clean)) return ""
+        val ext = clean.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        return if (ext in BANNER_EXTS) clean else ""
+    }
 
     /** Pure parser for `module.prop` key=value lines. */
     fun parseModuleProp(lines: List<String>): Map<String, String> {
@@ -127,7 +144,7 @@ object RootModulesRepository {
             fi
             echo "SE=$(getenforce 2>/dev/null || echo unknown)"
             if [ -d /data/adb/modules/zygisksu ] && [ ! -f /data/adb/modules/zygisksu/disable ]; then
-              echo "ZYGISK=Zygisk Next"
+              echo "ZYGISK=Next"
             elif [ -d /data/adb/modules/rezygisk ] && [ ! -f /data/adb/modules/rezygisk/disable ]; then
               echo "ZYGISK=ReZygisk"
             elif magisk --denylist status >/dev/null 2>&1; then
@@ -175,7 +192,10 @@ object RootModulesRepository {
               for h in post-fs-data.sh service.sh action.sh sepolicy.rule system.prop uninstall.sh; do
                 [ -f "${'$'}d/${'$'}h" ] && echo "HOOK=${'$'}h"
               done
-              [ -f "${'$'}d/module.prop" ] && sed 's/^/PROP=/' "${'$'}d/module.prop" 2>/dev/null
+              for bp in banner.png banner.jpg banner.jpeg banner.webp; do
+                if [ -f "${'$'}d/${'$'}bp" ]; then echo "BANNER_FILE=${'$'}bp"; break; fi
+              done
+              [ -f "${'$'}d/module.prop" ] && { sed 's/^/PROP=/' "${'$'}d/module.prop" 2>/dev/null; echo ""; }
               if [ -d "${'$'}d/system" ]; then
                 find "${'$'}d/system" -maxdepth 6 \( -type f -o -type l \) 2>/dev/null | head -n $MAX_OVERLAY_FILES_PER_MOD | while IFS= read -r f; do
                   rel="${'$'}{f#${'$'}d}"
@@ -197,6 +217,8 @@ object RootModulesRepository {
             if (!ShellEscape.isSafeModuleId(id)) return
             val props = parseModuleProp(propLines)
             val name = props["name"].orEmpty().ifBlank { id }
+            val propBanner = sanitizeLocalBannerPath(props["banner"].orEmpty())
+            val fallbackBanner = sanitizeLocalBannerPath(flags["BANNER_FILE"].orEmpty())
             out.add(
                 RootModuleEntry(
                     id = id,
@@ -215,7 +237,8 @@ object RootModulesRepository {
                     hasWebUi = flags["FLG_WEB"] == "1",
                     hasAction = flags["FLG_ACT"] == "1",
                     hooks = hooks.toList(),
-                    overlayPaths = overlays.distinct()
+                    overlayPaths = overlays.distinct(),
+                    bannerRelPath = propBanner.ifBlank { fallbackBanner }
                 )
             )
         }
@@ -254,6 +277,41 @@ object RootModulesRepository {
                 "rm -f $flagPath && [ ! -e $flagPath ]"
             }
             Shell.cmd(cmd).exec().isSuccess
+        }
+
+    suspend fun loadModuleBanner(context: Context, module: RootModuleEntry): Bitmap? =
+        withContext(Dispatchers.IO) {
+            val rel = sanitizeLocalBannerPath(module.bannerRelPath)
+            if (rel.isEmpty() || !ShellEscape.isSafeModuleId(module.id)) return@withContext null
+            val cacheKey = "${module.id}:${module.version}:$rel"
+            bannerCache.get(cacheKey)?.let { return@withContext it }
+            if (Shell.isAppGrantedRoot() == false) return@withContext null
+
+            val srcPath = "$MODULES_DIR/${module.id}/$rel"
+            val qSrc = ShellEscape.quote(srcPath)
+            val sz = Shell.cmd("stat -c '%s' $qSrc 2>/dev/null || echo -1").exec().out
+                .firstOrNull()?.trim()?.toLongOrNull() ?: -1L
+            if (sz !in 1L..MAX_BANNER_BYTES) return@withContext null
+
+            val dir = File(context.cacheDir, "mod_banners").apply { mkdirs() }
+            val ext = rel.substringAfterLast('.', "png")
+            val stage = File(dir, "${module.id}.$ext")
+            val qDst = ShellEscape.quote(stage.absolutePath)
+            val uid = context.applicationInfo.uid
+            val ok = Shell.cmd("cp -f $qSrc $qDst && chown $uid:$uid $qDst && chmod 600 $qDst").exec().isSuccess
+            if (!ok || !stage.isFile) return@withContext null
+
+            val bmp = runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(stage.absolutePath, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > 960) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                BitmapFactory.decodeFile(stage.absolutePath, opts)
+            }.getOrNull()
+            runCatching { stage.delete() }
+            if (bmp != null) bannerCache.put(cacheKey, bmp)
+            bmp
         }
 
     suspend fun setModuleEnabled(moduleId: String, enabled: Boolean): ModuleActionResult {

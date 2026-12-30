@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -44,6 +45,8 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
@@ -78,8 +81,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -155,6 +161,7 @@ fun RootModulesSubscreen(
     var batchSelected by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     var activeModuleId by remember { mutableStateOf<String?>(null) }
+    var webUiModule by remember { mutableStateOf<RootModuleEntry?>(null) }
     var showConflicts by remember { mutableStateOf(false) }
     var showBootOrder by remember { mutableStateOf(false) }
 
@@ -274,11 +281,12 @@ fun RootModulesSubscreen(
     LaunchedEffect(Unit) { reload(false) }
 
     BackHandler(
-        enabled = showConsole || previewTitle != null || filesModuleId != null ||
+        enabled = webUiModule != null || showConsole || previewTitle != null || filesModuleId != null ||
             zipInspection != null || showConflicts || showBootOrder || showBackups ||
             activeModuleId != null || showSortSheet || showRebootSheet || batchMode
     ) {
         when {
+            webUiModule != null -> webUiModule = null
             showConsole && !consoleRunning -> showConsole = false
             previewTitle != null -> previewTitle = null
             filesModuleId != null -> filesModuleId = null
@@ -462,8 +470,8 @@ fun RootModulesSubscreen(
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                                     ModCapTile(t("Aktif", "Active"), "$activeCount/${modules.size}", sem.safe, Modifier.weight(1f))
-                                    ModCapTile("Zygisk", if (host.hasZygisk) host.zygiskLabel.take(8) else t("Mati", "Off"), cs.onSurface, Modifier.weight(1f))
-                                    ModCapTile("SELinux", host.selinuxMode.take(8), cs.onSurface, Modifier.weight(1f))
+                                    ModCapTile("Zygisk", if (host.hasZygisk) host.zygiskLabel else t("Mati", "Off"), cs.onSurface, Modifier.weight(1f))
+                                    ModCapTile("SELinux", host.selinuxMode, cs.onSurface, Modifier.weight(1f))
                                     ModCapTile(t("Bentrok", "Conflict"), "${conflicts.size}", if (conflicts.isNotEmpty()) sem.warn else cs.onSurface, Modifier.weight(1f))
                                 }
                             }
@@ -564,6 +572,16 @@ fun RootModulesSubscreen(
                             val hasConflict = mod.isMountEffective && mod.overlayPaths.any { it in conflictPaths }
                             val upd = updates[mod.id]
                             val isSel = mod.id in batchSelected
+                            val bannerBmp by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
+                                initialValue = null,
+                                key1 = mod.id,
+                                key2 = mod.bannerRelPath
+                            ) {
+                                value = if (mod.bannerRelPath.isNotBlank()) {
+                                    RootModulesRepository.loadModuleBanner(context, mod)
+                                } else null
+                            }
+
                             Surface(
                                 onClick = {
                                     if (batchMode) {
@@ -572,93 +590,167 @@ fun RootModulesSubscreen(
                                         activeModuleId = mod.id
                                     }
                                 },
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(18.dp),
                                 color = cs.surfaceContainer,
-                                border = BorderStroke(0.6.dp, cs.outlineVariant.copy(alpha = 0.42f))
+                                border = BorderStroke(
+                                    width = if (isSel) 1.2.dp else 0.7.dp,
+                                    color = if (isSel) cs.primary else cs.outlineVariant.copy(alpha = 0.44f)
+                                )
                             ) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        if (batchMode) {
-                                            Checkbox(checked = isSel, onCheckedChange = {
-                                                batchSelected = if (it) batchSelected + mod.id else batchSelected - mod.id
-                                            })
-                                        } else {
-                                            Box(
-                                                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
-                                                    .background(if (mod.isSelf) cs.primaryContainer else settingsControlTrackColor()),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = mod.name.take(2).uppercase(Locale.ROOT),
-                                                    color = (if (mod.isSelf) cs.onPrimaryContainer else cs.onSurface).copy(alpha = if (mod.isEnabled) 1f else 0.5f),
-                                                    fontFamily = FontFamily.Monospace,
-                                                    fontSize = 11.4.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        }
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            Text(mod.name, color = cs.onSurface, fontSize = 13.4.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(
-                                                text = "${mod.version} · ${String.format(Locale.US, "%.1f", mod.sizeMb)} MB · ${mod.author}",
-                                                color = cs.onSurfaceVariant,
-                                                fontSize = 10.9.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    // Optional in-card artwork banner (no monogram icon clutter!)
+                                    if (bannerBmp != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(112.dp)
+                                        ) {
+                                            Image(
+                                                bitmap = bannerBmp!!.asImageBitmap(),
+                                                contentDescription = mod.name,
+                                                contentScale = ContentScale.Crop,
+                                                alpha = if (mod.isEnabled) 1f else 0.48f,
+                                                modifier = Modifier.fillMaxSize()
                                             )
-                                            if (mod.description.isNotBlank()) {
-                                                Text(mod.description, color = cs.onSurfaceVariant.copy(alpha = 0.86f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            }
-                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                when {
-                                                    mod.isPendingRemove -> ModPill(t("Hapus saat restart", "Remove on reboot"), sem.danger)
-                                                    mod.isEnabled -> ModPill(t("Aktif", "Active"), sem.safe)
-                                                    else -> ModPill(t("Nonaktif", "Disabled"), cs.onSurfaceVariant)
-                                                }
-                                                if (mod.isSkipMount) ModPill("skip_mount", cs.onSurfaceVariant)
-                                                if (hasConflict) ModPill(t("Bentrok", "Conflict"), sem.warn)
-                                                if (mod.isSelf) ModPill(t("Modul ini", "This module"), cs.primary)
-                                                if (upd?.hasUpdate == true) ModPill("${upd.remoteVersion}", cs.tertiary)
-                                            }
-                                        }
-                                        if (!batchMode) {
-                                            Switch(
-                                                checked = mod.isEnabled,
-                                                onCheckedChange = { want ->
-                                                    if (mod.isSelf && !want) {
-                                                        confirmDisableSelf = mod
-                                                    } else {
-                                                        scope.launch {
-                                                            val res = RootModulesRepository.setModuleEnabled(mod.id, want)
-                                                            toast(if (en) res.messageEn else res.messageId)
-                                                            reload(true)
-                                                        }
-                                                    }
-                                                }
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            0.0f to Color.Transparent,
+                                                            0.48f to Color.Transparent,
+                                                            1.0f to cs.surfaceContainer
+                                                        )
+                                                    )
                                             )
                                         }
                                     }
-                                    if (!batchMode && (mod.hasAction || mod.hasWebUi)) {
-                                        HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.35f), thickness = 0.6.dp)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            if (mod.hasAction) {
-                                                FilledTonalButton(
-                                                    onClick = { runActionScript(mod) },
-                                                    contentPadding = PaddingValues(horizontal = 12.dp),
-                                                    modifier = Modifier.defaultMinSize(minHeight = 36.dp)
-                                                ) { Text(t("Jalankan aksi", "Run action"), fontSize = 11.2.sp) }
+
+                                    // Full-width content block (zero wasted icon gutter)
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                start = 15.dp,
+                                                end = 13.dp,
+                                                top = if (bannerBmp != null) 4.dp else 13.dp,
+                                                bottom = if (!batchMode && (mod.hasAction || mod.hasWebUi)) 11.dp else 13.dp
+                                            ),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            if (batchMode) {
+                                                Checkbox(
+                                                    checked = isSel,
+                                                    onCheckedChange = {
+                                                        batchSelected = if (it) batchSelected + mod.id else batchSelected - mod.id
+                                                    }
+                                                )
                                             }
-                                            if (mod.hasWebUi) {
-                                                Surface(
-                                                    onClick = {
-                                                        toast(t("Buka WebUI ${mod.name} melalui manajer ${host.kind.displayName}.", "Open ${mod.name} WebUI from ${host.kind.displayName} manager."))
-                                                    },
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    color = cs.primaryContainer,
-                                                    modifier = Modifier.defaultMinSize(minHeight = 36.dp)
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
-                                                        Text("WebUI", color = cs.onPrimaryContainer, fontSize = 11.2.sp, fontWeight = FontWeight.SemiBold)
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                Text(
+                                                    text = mod.name,
+                                                    color = cs.onSurface.copy(alpha = if (mod.isEnabled) 1f else 0.68f),
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    letterSpacing = (-0.2).sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "${mod.version} · ${String.format(Locale.US, "%.1f", mod.sizeMb)} MB · ${mod.author}",
+                                                    color = cs.onSurfaceVariant,
+                                                    fontSize = 11.1.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            if (!batchMode) {
+                                                Switch(
+                                                    checked = mod.isEnabled,
+                                                    onCheckedChange = { want ->
+                                                        if (mod.isSelf && !want) {
+                                                            confirmDisableSelf = mod
+                                                        } else {
+                                                            scope.launch {
+                                                                val res = RootModulesRepository.setModuleEnabled(mod.id, want)
+                                                                toast(if (en) res.messageEn else res.messageId)
+                                                                reload(true)
+                                                            }
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                        }
+
+                                        if (mod.description.isNotBlank()) {
+                                            Text(
+                                                text = mod.description,
+                                                color = cs.onSurfaceVariant.copy(alpha = if (mod.isEnabled) 0.90f else 0.62f),
+                                                fontSize = 11.8.sp,
+                                                lineHeight = 16.5.sp,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            when {
+                                                mod.isPendingRemove -> ModPill(t("Hapus saat restart", "Remove on reboot"), sem.danger)
+                                                mod.isEnabled -> ModPill(t("Aktif", "Active"), sem.safe)
+                                                else -> ModPill(t("Nonaktif", "Disabled"), cs.onSurfaceVariant)
+                                            }
+                                            if (mod.isSkipMount) ModPill("skip_mount", cs.onSurfaceVariant)
+                                            if (hasConflict) ModPill(t("Bentrok", "Conflict"), sem.warn)
+                                            if (mod.isSelf) ModPill(t("Modul ini", "This module"), cs.primary)
+                                            if (upd?.hasUpdate == true) ModPill(upd.remoteVersion, cs.tertiary)
+                                        }
+
+                                        if (!batchMode && (mod.hasAction || mod.hasWebUi)) {
+                                            HorizontalDivider(
+                                                color = cs.outlineVariant.copy(alpha = 0.34f),
+                                                thickness = 0.6.dp,
+                                                modifier = Modifier.padding(top = 3.dp)
+                                            )
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                if (mod.hasAction) {
+                                                    FilledTonalButton(
+                                                        onClick = { runActionScript(mod) },
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        contentPadding = PaddingValues(horizontal = 12.dp),
+                                                        modifier = Modifier.defaultMinSize(minHeight = 38.dp)
+                                                    ) {
+                                                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(16.dp))
+                                                        Spacer(Modifier.size(4.dp))
+                                                        Text(t("Aksi", "Action"), fontSize = 11.6.sp, fontWeight = FontWeight.SemiBold)
+                                                    }
+                                                }
+                                                if (mod.hasWebUi) {
+                                                    Surface(
+                                                        onClick = { webUiModule = mod },
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        color = cs.primaryContainer,
+                                                        modifier = Modifier.defaultMinSize(minHeight = 38.dp)
+                                                    ) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                            modifier = Modifier.padding(horizontal = 13.dp)
+                                                        ) {
+                                                            Icon(Icons.Rounded.Language, null, tint = cs.onPrimaryContainer, modifier = Modifier.size(15.dp))
+                                                            Text("WebUI", color = cs.onPrimaryContainer, fontSize = 11.6.sp, fontWeight = FontWeight.SemiBold)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -781,6 +873,25 @@ fun RootModulesSubscreen(
             }
         ) {
             Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val detailBanner by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
+                    initialValue = null,
+                    key1 = activeMod.id,
+                    key2 = activeMod.bannerRelPath
+                ) {
+                    value = if (activeMod.bannerRelPath.isNotBlank()) {
+                        RootModulesRepository.loadModuleBanner(context, activeMod)
+                    } else null
+                }
+                if (detailBanner != null) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
+                        Image(
+                            bitmap = detailBanner!!.asImageBitmap(),
+                            contentDescription = activeMod.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(132.dp)
+                        )
+                    }
+                }
                 Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
                     Column {
                         ModKvRow(t("Deskripsi", "Description"), activeMod.description.ifBlank { "—" })
@@ -797,7 +908,7 @@ fun RootModulesSubscreen(
                         Text(t("Jalankan action.sh", "Run action.sh"), fontSize = 11.6.sp, maxLines = 1)
                     }
                     Button(
-                        onClick = { toast(t("Buka WebUI melalui manajer ${host.kind.displayName}.", "Open WebUI from ${host.kind.displayName} manager.")) },
+                        onClick = { webUiModule = activeMod },
                         enabled = activeMod.hasWebUi,
                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp)
                     ) { Text("WebUI", fontSize = 11.6.sp) }
@@ -1314,6 +1425,14 @@ fun RootModulesSubscreen(
             onDismiss = { confirmDeleteBackup = null }
         )
     }
+
+    webUiModule?.let { mod ->
+        ModuleWebUiOverlay(
+            module = mod,
+            en = en,
+            onDismiss = { webUiModule = null }
+        )
+    }
 }
 
 @Composable
@@ -1322,7 +1441,7 @@ private fun ModCapTile(label: String, value: String, valueColor: Color, modifier
     Surface(shape = RoundedCornerShape(10.dp), color = settingsControlTrackColor(), modifier = modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
             Text(label, color = cs.onSurfaceVariant, fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(value, color = valueColor, fontSize = 11.4.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = valueColor, fontSize = 10.6.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

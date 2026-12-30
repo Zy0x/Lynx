@@ -34,7 +34,8 @@ data class RootModuleEntry(
     val hasWebUi: Boolean,
     val hasAction: Boolean,
     val hooks: List<String>,
-    val overlayPaths: List<String>
+    val overlayPaths: List<String>,
+    val bannerRelPath: String = ""
 ) {
     val sizeMb: Double get() = sizeKb.toDouble() / 1024.0
     val isMountEffective: Boolean get() = isEnabled && !isSkipMount && !isPendingRemove

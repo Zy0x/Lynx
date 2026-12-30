@@ -1,3 +1,19 @@
+# Lynx [Fix Root Module Separator Bug, Banners & Tile Truncation] 7.0.0-RC648 / Companion v3.4.269
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.269` (`versionCode: 20261715`)
+
+### Perbaikan Pemindai Modul Root (`RootModulesRepository`, `RootModulesSubscreen`)
+- **Perbaikan `module.prop` Tanpa Newline Akhir**: Menambahkan pemisah baris (`echo ""`) setelah pembacaan `sed 's/^/PROP=/'` agar penanda `@@MOD@@` modul berikutnya tidak menempel di akhir baris modul sebelumnya (yang sebelumnya menggabungkan modul seperti `huskydg_bootloopsaver` dan `susfs4ksu`, menyembunyikan banner, serta mengarahkan WebUI ke folder ID yang salah).
+- **Perbaikan Pemotongan Status Host**: Menghapus `.take(8)` pada kartu kapabilitas (`SELinux` kini tampil utuh `Enforcing`, `Zygisk` ringkas `Next`/`ReZygisk`/`Bawaan`).
+
+# Lynx [Embedded Root Module WebUI & Banner Card Redesign] 7.0.0-RC648 / Companion v3.4.268
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.268` (`versionCode: 20261714`)
+
+### WebUI Tersemat & Perombakan Kartu Modul Root (`ModuleWebUiOverlay`, `RootModulesSubscreen`, `RootModulesRepository`)
+- **WebUI Tersemat Penuh**: Mengganti toast pengalihan sebelumnya dengan viewer `WebView` bawaan di dalam aplikasi untuk membuka `webroot/index.html` langsung dari `/data/adb/modules/<id>/webroot/` lewat origin virtual `https://mui.kernelsu.org/` dan bridge `window.ksu` (`exec`, `toast`, `fullScreen`, `moduleInfo`).
+- **Kartu Modul Tanpa Ikon Monogram + Banner Dalam Kartu**: Menghapus kotak ikon inisial di sisi kiri sehingga judul/deskripsi/meta memakai lebar penuh, serta menampilkan banner lokal dari `banner=` di `module.prop` atau `banner.{png,jpg,jpeg,webp}` di dalam kartu dengan gradien halus (`LruCache` + downsample aman anti-OOM). Tombol aksi (`Aksi` & `WebUI`) dirapikan sejajar di kanan bawah kartu.
+
 # Lynx [System Properties, Root Module Manager & Hosts Manager] 7.0.0-RC648 / Companion v3.4.267
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.267` (`versionCode: 20261713`)

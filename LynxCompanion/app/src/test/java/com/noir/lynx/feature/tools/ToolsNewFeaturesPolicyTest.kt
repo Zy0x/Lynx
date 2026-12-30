@@ -127,6 +127,12 @@ class ToolsNewFeaturesPolicyTest {
         assertEquals(listOf("perf_other"), onlyUpd.map { it.id })
         val onlyWeb = RootModulesRepository.filterAndSortModules(listOf(m1, m2, m3), "", "webui", "name", emptySet(), updates)
         assertEquals(listOf("Lynx"), onlyWeb.map { it.id })
+
+        assertEquals("banner.png", RootModulesRepository.sanitizeLocalBannerPath("banner.png"))
+        assertEquals("webroot/banner.webp", RootModulesRepository.sanitizeLocalBannerPath("/webroot/banner.webp"))
+        assertEquals("", RootModulesRepository.sanitizeLocalBannerPath("https://evil.example/b.png"))
+        assertEquals("", RootModulesRepository.sanitizeLocalBannerPath("../banner.png"))
+        assertEquals("", RootModulesRepository.sanitizeLocalBannerPath("banner.sh"))
     }
 
     @Test
