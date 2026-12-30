@@ -9,14 +9,17 @@ import com.noir.lynx.feature.appmanager.data.DefaultAppsRepository
 import com.noir.lynx.feature.appmanager.model.AppLinkDomainEntry
 import com.noir.lynx.feature.appmanager.model.AppLinkDomainState
 import com.noir.lynx.feature.appmanager.model.AppLinkPackageEntry
+import com.noir.lynx.feature.appmanager.model.BackgroundAppEntry
 import com.noir.lynx.feature.appmanager.model.BootReceiverEntry
 import com.noir.lynx.feature.appmanager.model.BootTriggerGroup
 import com.noir.lynx.feature.appmanager.model.DefaultsBackupPayload
 import com.noir.lynx.feature.appmanager.model.DefaultsDiffStatus
 import com.noir.lynx.feature.appmanager.model.DefaultsRoleBackupItem
 import com.noir.lynx.feature.appmanager.model.DefaultsWebLinkBackupItem
+import com.noir.lynx.feature.appmanager.model.DozeWhitelistKind
 import com.noir.lynx.feature.appmanager.model.FreezeListItem
 import com.noir.lynx.feature.appmanager.model.FreezeListPayload
+import com.noir.lynx.feature.appmanager.model.StandbyBucket
 import com.noir.lynx.feature.appmanager.model.StartupAppEntry
 import com.noir.lynx.feature.appmanager.model.StartupBackupItem
 import com.noir.lynx.feature.appmanager.model.StartupBackupPayload
@@ -507,5 +510,68 @@ class AppManagerPolicyTest {
 
         val mostLimited = AppManagerRepository.filterAndSortStartupApps(extended, "", "all", "limited")
         assertEquals("com.android.sys", mostLimited.first().core.packageName)
+    }
+
+    @Test
+    fun standbyBucket_parsesAllSevenCodesAndWhitelistPriority() {
+        assertEquals(StandbyBucket.EXEMPTED, StandbyBucket.fromRaw("5"))
+        assertEquals(StandbyBucket.ACTIVE, StandbyBucket.fromRaw("10"))
+        assertEquals(StandbyBucket.WORKING, StandbyBucket.fromRaw("20"))
+        assertEquals(StandbyBucket.FREQUENT, StandbyBucket.fromRaw("30"))
+        assertEquals(StandbyBucket.RARE, StandbyBucket.fromRaw("40"))
+        assertEquals(StandbyBucket.RESTRICTED, StandbyBucket.fromRaw("45"))
+        assertEquals(StandbyBucket.NEVER, StandbyBucket.fromRaw("50"))
+
+        val parsed = AppManagerRepository.parseStandbyBucketOutput(
+            listOf(
+                "com.google.android.apps.maps: 45",
+                "idm.internet.download.manager.plus: 5",
+                "io.github.auag0.hidemocklocation: 50",
+                "com.google.android.youtube: 40",
+                "garbage line without bucket"
+            )
+        )
+        assertEquals(4, parsed.size)
+        assertEquals(StandbyBucket.RESTRICTED, parsed["com.google.android.apps.maps"])
+        assertEquals(StandbyBucket.EXEMPTED, parsed["idm.internet.download.manager.plus"])
+        assertEquals(StandbyBucket.NEVER, parsed["io.github.auag0.hidemocklocation"])
+        assertEquals(StandbyBucket.RARE, parsed["com.google.android.youtube"])
+
+        val wl = AppManagerRepository.parseDeviceIdleWhitelist(
+            listOf(
+                "system-excidle,com.android.providers.downloads,10385",
+                "system,com.android.providers.downloads,10385",
+                "system-excidle,com.google.android.flipendo,10524",
+                "user,idm.internet.download.manager.plus,10589"
+            )
+        )
+        assertEquals(DozeWhitelistKind.SYSTEM, wl["com.android.providers.downloads"])
+        assertEquals(DozeWhitelistKind.SYSTEM_EXCIDLE, wl["com.google.android.flipendo"])
+        assertEquals(DozeWhitelistKind.USER, wl["idm.internet.download.manager.plus"])
+    }
+
+    @Test
+    fun backgroundFilterAndSort_handlesSafeDefaultAndSavingOrder() {
+        val list = listOf(
+            BackgroundAppEntry(testCoreApp("com.example.exempt", "Exempt"), StandbyBucket.EXEMPTED, DozeWhitelistKind.USER),
+            BackgroundAppEntry(testCoreApp("com.example.maps", "Maps"), StandbyBucket.RESTRICTED, DozeWhitelistKind.NONE),
+            BackgroundAppEntry(testCoreApp("com.example.unused", "Unused"), StandbyBucket.NEVER, DozeWhitelistKind.NONE),
+            BackgroundAppEntry(testCoreApp("com.example.rare", "Rare"), StandbyBucket.RARE, DozeWhitelistKind.NONE),
+            BackgroundAppEntry(testCoreApp("com.android.flip", "Flipendo", isSystem = true), StandbyBucket.ACTIVE, DozeWhitelistKind.SYSTEM_EXCIDLE),
+            BackgroundAppEntry(testCoreApp("com.android.gms", "GMS", isSystem = true).copy(isCoreProtected = true), StandbyBucket.EXEMPTED, DozeWhitelistKind.SYSTEM)
+        )
+
+        val safeDefault = AppManagerRepository.filterAndSortBackgroundApps(list, "", "all", "name", includeSystem = false, includeCore = false)
+        assertEquals(4, safeDefault.size)
+        assertFalse(safeDefault.any { it.core.isSystem || it.core.isCoreProtected })
+
+        val savingFirst = AppManagerRepository.filterAndSortBackgroundApps(list, "", "all", "saving", includeSystem = false, includeCore = false)
+        assertEquals(listOf("com.example.unused", "com.example.maps", "com.example.rare", "com.example.exempt"), savingFirst.map { it.core.packageName })
+
+        val exemptChip = AppManagerRepository.filterAndSortBackgroundApps(list, "", "exempt", "name", includeSystem = true, includeCore = false)
+        assertEquals(listOf("com.example.exempt", "com.android.flip"), exemptChip.map { it.core.packageName })
+
+        val neverChip = AppManagerRepository.filterAndSortBackgroundApps(list, "", "never", "name", includeSystem = false, includeCore = false)
+        assertEquals(listOf("com.example.unused"), neverChip.map { it.core.packageName })
     }
 }

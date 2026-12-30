@@ -1,3 +1,12 @@
+# Lynx [Background Activity Android 15 Fix, Anti-Redundancy & Safe Sort Sheet] 7.0.0-RC648 / Companion v3.4.265
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.265` (`versionCode: 20261711`)
+
+### Perombakan Aktivitas Latar (`BackgroundActivitySubpage`, `AppManagerRepository`, `AppManagerModels`)
+- **Perbaikan Pembaca Android 15**: Beralih ke `am get-standby-bucket --user 0` (dengan fallback `dumpsys usagestats`) sehingga status siaga tidak lagi tampil palsu `Aktif`, mengenali penuh 7 status termasuk `Kebal (5)` dan `Belum dipakai (50)`, serta memisahkan `deviceidle whitelist` (`user`, `system`, dan `system-excidle`).
+- **Bebas Redundansi**: Fokus penuh pada prioritas siaga & hemat daya saat layar mati; tidak menduplikasi pemicu boot (`Aplikasi startup`) maupun switch `RUN_ANY_IN_BACKGROUND` (`Izin lanjutan` — hanya menampilkan pemberitahuan informatif bila sedang ditahan).
+- **UI & Bahasa Ramah Awam**: Header/pencarian/chip tetap di atas + tombol `↑`, default aman (`Aplikasi sistem` & `Aplikasi inti` nonaktif), lembar `Urutkan & tampilkan` + pemisah grup `Aplikasi pengguna` / `Aplikasi sistem`, penjelasan dampak nyata pada tiap opsi prioritas, peringatan konsumsi baterai pada pengecualian hemat daya, dan kotak `Detail teknis` opsional.
+
 # Lynx [Startup Sort & Visibility Sheet with User/System Grouping] 7.0.0-RC648 / Companion v3.4.264
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.264` (`versionCode: 20261710`)

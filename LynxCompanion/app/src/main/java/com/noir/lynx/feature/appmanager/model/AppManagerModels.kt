@@ -324,14 +324,24 @@ data class AppOpsEntry(
 }
 
 /**
- * Android App Standby Buckets.
+ * Android App Standby Buckets — covers all 7 real Android 9–15 values including
+ * EXEMPTED (5) and NEVER/UNUSED (50) so exempt & unused apps are never mislabeled.
  */
-enum class StandbyBucket(val cmdValue: String, val numericCode: Int, val labelId: String, val labelEn: String) {
-    ACTIVE("active", 10, "Aktif", "Active"),
-    WORKING("working_set", 20, "Harian", "Working"),
-    FREQUENT("frequent", 30, "Sering", "Frequent"),
-    RARE("rare", 40, "Jarang", "Rare"),
-    RESTRICTED("restricted", 45, "Dibatasi", "Restricted");
+enum class StandbyBucket(
+    val cmdValue: String,
+    val numericCode: Int,
+    val labelId: String,
+    val labelEn: String,
+    val sortRank: Int,
+    val selectable: Boolean
+) {
+    EXEMPTED("exempted", 5, "Kebal", "Exempt", 0, false),
+    ACTIVE("active", 10, "Aktif", "Active", 1, true),
+    WORKING("working_set", 20, "Harian", "Working", 2, true),
+    FREQUENT("frequent", 30, "Sering", "Frequent", 3, true),
+    RARE("rare", 40, "Jarang", "Rare", 4, true),
+    RESTRICTED("restricted", 45, "Dibatasi", "Restricted", 5, true),
+    NEVER("never", 50, "Belum dipakai", "Unused", 6, false);
 
     companion object {
         fun fromRaw(raw: String): StandbyBucket {
@@ -339,29 +349,48 @@ enum class StandbyBucket(val cmdValue: String, val numericCode: Int, val labelId
             val num = s.toIntOrNull()
             if (num != null) {
                 return when {
+                    num <= 5 -> EXEMPTED
                     num <= 10 -> ACTIVE
                     num <= 20 -> WORKING
                     num <= 30 -> FREQUENT
                     num <= 40 -> RARE
-                    else -> RESTRICTED
+                    num <= 45 -> RESTRICTED
+                    else -> NEVER
                 }
             }
             return when {
+                "exempt" in s -> EXEMPTED
                 "working" in s -> WORKING
                 "frequent" in s -> FREQUENT
                 "rare" in s -> RARE
                 "restricted" in s -> RESTRICTED
+                "never" in s || "unused" in s -> NEVER
                 else -> ACTIVE
             }
         }
     }
 }
 
+/**
+ * Exact `dumpsys deviceidle whitelist` entry class so `system-excidle` is never
+ * misrepresented as a full user-controllable Doze exemption.
+ */
+enum class DozeWhitelistKind(val rawName: String) {
+    NONE("none"),
+    SYSTEM_EXCIDLE("system-excidle"),
+    USER("user"),
+    SYSTEM("system")
+}
+
 data class BackgroundAppEntry(
     val core: CoreAppInfo,
     val bucket: StandbyBucket,
+    val whitelistKind: DozeWhitelistKind = DozeWhitelistKind.NONE,
+    val isBgOpRestricted: Boolean = false
+) {
     val isDozeExempt: Boolean
-)
+        get() = whitelistKind == DozeWhitelistKind.USER || whitelistKind == DozeWhitelistKind.SYSTEM
+}
 
 /**
  * JSON payload for `lynx_freeze_list_v1` backup/restore.

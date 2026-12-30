@@ -26,6 +26,7 @@ import com.noir.lynx.feature.appmanager.model.AppOpsEntry
 import com.noir.lynx.feature.appmanager.model.BackgroundAppEntry
 import com.noir.lynx.feature.appmanager.model.BootReceiverEntry
 import com.noir.lynx.feature.appmanager.model.BootTriggerGroup
+import com.noir.lynx.feature.appmanager.model.DozeWhitelistKind
 import com.noir.lynx.feature.appmanager.model.ExtensionHandlerEntry
 import com.noir.lynx.feature.appmanager.model.FreezeActionResult
 import com.noir.lynx.feature.appmanager.model.FreezeListItem
@@ -838,6 +839,105 @@ object AppManagerRepository {
 
     // ── 4. Background Activity (Standby Buckets & Doze) ──────────────────────
 
+    /**
+     * Pure parser for `am get-standby-bucket --user 0` (Android 12–15 format: `<pkg>: <int>`)
+     * and fallback `dumpsys usagestats standby-buckets` lines.
+     */
+    fun parseStandbyBucketOutput(lines: List<String>): Map<String, StandbyBucket> {
+        val out = HashMap<String, StandbyBucket>()
+        val re = Regex("^\\s*([a-zA-Z][a-zA-Z0-9_]*(?:\\.[a-zA-Z0-9_]+)+)\\s*[:=]\\s*(\\d+|exempted|active|working_set|frequent|rare|restricted|never)\\s*$", RegexOption.IGNORE_CASE)
+        lines.forEach { line ->
+            val m = re.find(line) ?: return@forEach
+            val pkg = m.groupValues[1]
+            if (ShellEscape.isSafePackageName(pkg)) {
+                out[pkg] = StandbyBucket.fromRaw(m.groupValues[2])
+            }
+        }
+        return out
+    }
+
+    /**
+     * Pure parser for `dumpsys deviceidle whitelist` distinguishing `system`, `user`,
+     * and `system-excidle`. Priority: SYSTEM > USER > SYSTEM_EXCIDLE > NONE.
+     */
+    fun parseDeviceIdleWhitelist(lines: List<String>): Map<String, DozeWhitelistKind> {
+        val out = HashMap<String, DozeWhitelistKind>()
+        fun rank(k: DozeWhitelistKind): Int = when (k) {
+            DozeWhitelistKind.SYSTEM -> 3
+            DozeWhitelistKind.USER -> 2
+            DozeWhitelistKind.SYSTEM_EXCIDLE -> 1
+            DozeWhitelistKind.NONE -> 0
+        }
+        lines.forEach { line ->
+            val parts = line.trim().split(',')
+            if (parts.size < 2) return@forEach
+            val kind = when (parts[0].trim().lowercase(Locale.ROOT)) {
+                "system" -> DozeWhitelistKind.SYSTEM
+                "user" -> DozeWhitelistKind.USER
+                "system-excidle" -> DozeWhitelistKind.SYSTEM_EXCIDLE
+                else -> return@forEach
+            }
+            val pkg = parts[1].trim()
+            if (!ShellEscape.isSafePackageName(pkg)) return@forEach
+            val prev = out[pkg] ?: DozeWhitelistKind.NONE
+            if (rank(kind) > rank(prev)) out[pkg] = kind
+        }
+        return out
+    }
+
+    /**
+     * Pure filter & sort helper for Background activity apps.
+     * - `filter`: "all", "exempt", "restricted", "rare", "never"
+     * - `sortMode`: "name", "saving" (Restricted/Rare first), "free" (Exempt/Active first), "exempt"
+     */
+    fun filterAndSortBackgroundApps(
+        entries: List<BackgroundAppEntry>,
+        query: String,
+        filter: String,
+        sortMode: String,
+        includeSystem: Boolean = false,
+        includeCore: Boolean = false
+    ): List<BackgroundAppEntry> {
+        val q = query.trim().lowercase(Locale.ROOT)
+        val filtered = entries.filter { entry ->
+            if (!includeSystem && entry.core.isSystem) return@filter false
+            if (!includeCore && entry.core.isCoreProtected) return@filter false
+            val matchQ = q.isEmpty() ||
+                entry.core.label.lowercase(Locale.ROOT).contains(q) ||
+                entry.core.packageName.lowercase(Locale.ROOT).contains(q)
+            val matchF = when (filter) {
+                "exempt" -> entry.isDozeExempt || entry.whitelistKind == DozeWhitelistKind.SYSTEM_EXCIDLE
+                "restricted" -> entry.bucket == StandbyBucket.RESTRICTED
+                "rare" -> entry.bucket == StandbyBucket.RARE
+                "never" -> entry.bucket == StandbyBucket.NEVER
+                else -> true
+            }
+            matchQ && matchF
+        }
+        return when (sortMode) {
+            "saving" -> filtered.sortedWith(
+                compareByDescending<BackgroundAppEntry> { it.bucket.sortRank }
+                    .thenBy { it.core.isSystem }
+                    .thenBy { it.core.label.lowercase(Locale.ROOT) }
+            )
+            "free" -> filtered.sortedWith(
+                compareBy<BackgroundAppEntry> { it.bucket.sortRank }
+                    .thenBy { it.core.isSystem }
+                    .thenBy { it.core.label.lowercase(Locale.ROOT) }
+            )
+            "exempt" -> filtered.sortedWith(
+                compareByDescending<BackgroundAppEntry> { it.isDozeExempt }
+                    .thenByDescending { it.whitelistKind == DozeWhitelistKind.SYSTEM_EXCIDLE }
+                    .thenBy { it.core.isSystem }
+                    .thenBy { it.core.label.lowercase(Locale.ROOT) }
+            )
+            else -> filtered.sortedWith(
+                compareBy<BackgroundAppEntry> { it.core.isSystem }
+                    .thenBy { it.core.label.lowercase(Locale.ROOT) }
+            )
+        }
+    }
+
     suspend fun loadBackgroundEntries(
         context: Context,
         forceRefresh: Boolean = false,
@@ -847,32 +947,27 @@ object AppManagerRepository {
         val catalog = LynxAppCatalog.getApps(appCtx, forceRefresh = forceRefresh, onProgress = onProgress)
 
         return withContext(Dispatchers.IO) {
-            // Read Doze whitelist once
             val (_, wlLines) = runRootOut("dumpsys deviceidle whitelist 2>/dev/null")
-            val dozeExemptSet = wlLines.mapNotNull { line ->
-                // Formats: "system,com.pkg,1000" or "user,com.pkg,10123"
-                val parts = line.trim().split(',')
-                if (parts.size >= 2 && ShellEscape.isSafePackageName(parts[1].trim())) parts[1].trim() else null
-            }.toSet()
+            val wlMap = parseDeviceIdleWhitelist(wlLines)
 
-            // Read standby buckets in a single dumpsys usagestats scan for speed (no N forks!)
-            val bucketMap = HashMap<String, StandbyBucket>()
-            val (_, bLines) = runRootOut("dumpsys usagestats standby-buckets 2>/dev/null")
-            val pkgBucketRegex = Regex("([a-zA-Z][a-zA-Z0-9_]*(?:\\.[a-zA-Z0-9_]+)+)\\s*[=:]?\\s*(\\d+|active|working_set|frequent|rare|restricted)")
-            bLines.forEach { line ->
-                val m = pkgBucketRegex.find(line)
-                if (m != null) {
-                    val pkg = m.groupValues[1]
-                    val raw = m.groupValues[2]
-                    bucketMap[pkg] = StandbyBucket.fromRaw(raw)
-                }
+            // Prefer `am get-standby-bucket --user 0` (Android 12–15 returns all `<pkg>: <code>` in 1 fast call).
+            val (_, amLines) = runRootOut("am get-standby-bucket --user 0 2>/dev/null")
+            val bucketMap = parseStandbyBucketOutput(amLines).ifEmpty {
+                // Fallback for older Android builds where `am get-standby-bucket` without package prints usage.
+                val (_, bLines) = runRootOut("dumpsys usagestats standby-buckets 2>/dev/null")
+                parseStandbyBucketOutput(bLines)
             }
 
+            // Read-only indicator for RUN_ANY_IN_BACKGROUND=ignore/deny (no duplicate switch here).
+            val bgRestrictedSet = queryOpsWithMode("RUN_ANY_IN_BACKGROUND", setOf("ignore", "deny"))
+
             catalog.map { core ->
+                val wl = wlMap[core.packageName] ?: DozeWhitelistKind.NONE
                 BackgroundAppEntry(
                     core = core,
                     bucket = bucketMap[core.packageName] ?: StandbyBucket.ACTIVE,
-                    isDozeExempt = core.packageName in dozeExemptSet
+                    whitelistKind = wl,
+                    isBgOpRestricted = core.packageName in bgRestrictedSet
                 )
             }
         }
