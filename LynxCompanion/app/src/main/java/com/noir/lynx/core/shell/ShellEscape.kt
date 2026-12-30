@@ -98,6 +98,42 @@ object ShellEscape {
         return s.length in 2..32 && s.matches(Regex("^[a-z][a-z0-9+.-]*$"))
     }
 
+    /** Strict Android system property key check (e.g. `debug.hwui.renderer`, `ro.sf.lcd_density`). */
+    fun isSafePropKey(key: String): Boolean {
+        val k = key.trim()
+        return k.length in 3..128 &&
+            !k.contains("..") &&
+            k.matches(Regex("^[a-zA-Z][a-zA-Z0-9._-]*$"))
+    }
+
+    /** Rejects control characters, newlines, and shell metacharacters in `resetprop` values. */
+    fun isSafePropValue(value: String): Boolean {
+        if (value.length > 256) return false
+        return value.none { it == '\u0000' || it == '\n' || it == '\r' || it in ";`$|&" }
+    }
+
+    /** Strict Magisk/KernelSU/APatch module ID check (prevents path traversal under `/data/adb/modules/`). */
+    fun isSafeModuleId(id: String): Boolean {
+        val s = id.trim()
+        if (s.isEmpty() || s.length > 64 || s == "." || s == ".." || s.contains("..")) return false
+        return s.matches(Regex("^[a-zA-Z0-9][a-zA-Z0-9._-]*$"))
+    }
+
+    /** Strict `/etc/hosts` domain check (no protocol, no wildcards, no spaces/slashes). */
+    fun isSafeHostsDomain(raw: String): Boolean {
+        val d = raw.trim().lowercase()
+        if (d.length !in 4..253 || d.contains("..") || !d.contains('.')) return false
+        return d.matches(Regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"))
+    }
+
+    /** Strict single-line relative path check inside a module directory (blocks traversal). */
+    fun isSafeRelativeModulePath(rel: String): Boolean {
+        val r = rel.trim().trimStart('/')
+        if (r.isEmpty() || r.length > 260 || r.contains('\u0000') || r.contains('\n') || r.contains('\r')) return false
+        if (r.startsWith("..") || r.contains("/../") || r.endsWith("/..") || r.contains('\\')) return false
+        return true
+    }
+
     fun sanitizeSingleLineValue(value: String): String =
         value.replace("\r", "").replace("\n", "").replace("\u0000", "").trim()
 }

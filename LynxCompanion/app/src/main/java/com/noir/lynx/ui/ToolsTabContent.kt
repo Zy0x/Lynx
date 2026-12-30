@@ -41,9 +41,12 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -74,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
+import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
@@ -86,10 +90,13 @@ import com.noir.lynx.feature.benchmark.BenchmarkSessionManager
 import com.noir.lynx.feature.benchmark.ui.BenchmarkLabSubscreen
 import com.noir.lynx.feature.benchmark.ui.SystemMaintenanceSubscreen
 import com.noir.lynx.feature.flasher.ui.FlasherSubscreen
+import com.noir.lynx.feature.hosts.ui.HostsManagerSubscreen
 import com.noir.lynx.feature.navigation.model.ToolsCategory
+import com.noir.lynx.feature.rootmodules.ui.RootModulesSubscreen
 import com.noir.lynx.feature.settings.ui.SettingsGroupCard
 import com.noir.lynx.feature.settings.ui.SettingsGroupLabel
 import com.noir.lynx.feature.settings.ui.SettingsInsetDivider
+import com.noir.lynx.feature.sysprops.ui.SystemPropsSubscreen
 import com.noir.lynx.service.LynxFloatingHudService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -412,6 +419,40 @@ fun ToolsTabContent(
                                 tone = ToolsIconTone.NORMAL,
                                 onClick = { onSelectedCategoryChange(ToolsCategory.APP_MANAGER.id) }
                             )
+                            val isEn = AppLocale.isEnglish(context)
+                            SettingsInsetDivider(startPadding = dividerPad)
+                            ToolsHubRow(
+                                title = if (isEn) "System properties" else "Properti sistem",
+                                subtitle = if (isEn) "Inspect & resetprop backups" else "Inspeksi & cadangan resetprop",
+                                icon = Icons.Rounded.Tune,
+                                trailingText = if (isEn) "Read-only" else "Hanya baca",
+                                trailingColor = cs.onSurfaceVariant,
+                                isTonal = isTonalIcons,
+                                tone = ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.SYSTEM_PROPS.id) }
+                            )
+                            SettingsInsetDivider(startPadding = dividerPad)
+                            ToolsHubRow(
+                                title = if (isEn) "Root modules" else "Modul root",
+                                subtitle = if (isEn) "Install, conflicts, boot order" else "Pasang, bentrok & urutan boot",
+                                icon = Icons.Rounded.Layers,
+                                trailingText = if (isEn) "Manage" else "Kelola",
+                                trailingColor = cs.onSurfaceVariant,
+                                isTonal = isTonalIcons,
+                                tone = ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.ROOT_MODULES.id) }
+                            )
+                            SettingsInsetDivider(startPadding = dividerPad)
+                            ToolsHubRow(
+                                title = if (isEn) "Domain blocker" else "Pemblokir domain",
+                                subtitle = if (isEn) "Local hosts & blocklists" else "Berkas hosts & sumber daftar",
+                                icon = Icons.Rounded.Shield,
+                                trailingText = if (isEn) "Ready" else "Siap",
+                                trailingColor = cs.onSurfaceVariant,
+                                isTonal = isTonalIcons,
+                                tone = ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.HOSTS_MANAGER.id) }
+                            )
                         }
                     }
 
@@ -475,6 +516,20 @@ fun ToolsTabContent(
                     onSelectedCategoryChange(ToolsCategory.MAINTENANCE.id)
                 },
                 onOpenAppInspector = onNavigateToAppInspector
+            )
+        } else if (currentCategory == ToolsCategory.SYSTEM_PROPS.id) {
+            SystemPropsSubscreen(
+                onBack = { onSelectedCategoryChange(null) }
+            )
+        } else if (currentCategory == ToolsCategory.ROOT_MODULES.id) {
+            RootModulesSubscreen(
+                onBack = { onSelectedCategoryChange(null) },
+                onOpenLogCenter = { onSelectedCategoryChange(ToolsCategory.LOG_CENTER.id) }
+            )
+        } else if (currentCategory == ToolsCategory.HOSTS_MANAGER.id) {
+            HostsManagerSubscreen(
+                onBack = { onSelectedCategoryChange(null) },
+                onOpenRootModules = { onSelectedCategoryChange(ToolsCategory.ROOT_MODULES.id) }
             )
         } else if (currentCategory == ToolsCategory.LOG_CENTER.id) {
             com.noir.lynx.feature.system.ui.LogDiagnosticsSubscreen(

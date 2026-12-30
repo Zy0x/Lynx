@@ -31,6 +31,9 @@ object LynxStoragePaths {
     const val SUB_APPS_APK = "apps/apk"
     const val SUB_REPORTS = "reports"
     const val SUB_LOGS = "logs"
+    const val SUB_PROPS = "props"
+    const val SUB_MODULES = "modules"
+    const val SUB_HOSTS = "hosts"
 
     const val MAX_IMPORT_BYTES = 512_000
 
@@ -39,7 +42,10 @@ object LynxStoragePaths {
         SUB_DEFAULTS,
         SUB_APPS,
         SUB_REPORTS,
-        SUB_LOGS
+        SUB_LOGS,
+        SUB_PROPS,
+        SUB_MODULES,
+        SUB_HOSTS
     )
 
     data class SavedFileResult(

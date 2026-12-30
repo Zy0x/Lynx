@@ -1,3 +1,13 @@
+# Lynx [System Properties, Root Module Manager & Hosts Manager] 7.0.0-RC648 / Companion v3.4.267
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.267` (`versionCode: 20261713`)
+
+### 3 Fitur Baru di Halaman Alat (`feature/sysprops`, `feature/rootmodules`, `feature/hosts`)
+- **Properti sistem (`resetprop`)**: Pembaca `getprop` nyata dengan default **Mode hanya-baca**, konfirmasi sebelum mengaktifkan mode ubah, klasifikasi dampak (`Langsung`, `Perlu restart`, `Saat boot (ro)`), perlindungan kunci identitas inti, validasi nilai, lembar `Urutkan & tampilkan`, serta cadangan & tinjau selisih di `/sdcard/Lynx/props/`.
+- **Modul root (Manajer Lengkap)**: Deteksi host (`KernelSU`, `Magisk`, `APatch`) dan status `Zygisk`/`SELinux`, pasang arsip `.zip` lokal dengan pra-inspeksi `module.prop`/SHA-256/cek bentrok overlay dan konsol flash langsung, sakelar aktif/nonaktif & `skip_mount` & penanda hapus, pilih massal (`batch`), konsol `action.sh`, penjelajah struktur berkas baca-saja, inspektor urutan muat 6 tahap boot, matriks bentrok overlay, cek `updateJson` manual, ekspor catatan modul di `/sdcard/Lynx/modules/`, serta lembar `Opsi mulai ulang` terpisah (`Normal`, `Recovery`, `Bootloader`, `Fastboot`).
+- **Pemblokir domain (`hosts`)**: Inspeksi `/system/etc/hosts` nyata dan deteksi konflik modul pemblokir lain, tambah/ubah aturan blokir/izin dengan validasi domain & uji resolusi DNS, sumber daftar manual dengan progres unduh real-time + tombol Batal, serta cadangan dan pemulihan `hosts` bawaan di `/sdcard/Lynx/hosts/`.
+- **Keamanan & Penyimpanan**: Menambahkan `props`, `modules`, dan `hosts` ke `PROTECTED_CLEANER_SUBFOLDERS` agar tidak terhapus oleh pembersih, serta validator ketat baru di `ShellEscape`.
+
 # Lynx [Permissions, Freeze Apps & APK Backup Overhaul] 7.0.0-RC648 / Companion v3.4.266
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.266` (`versionCode: 20261712`)

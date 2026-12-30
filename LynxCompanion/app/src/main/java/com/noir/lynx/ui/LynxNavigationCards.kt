@@ -285,8 +285,8 @@ fun ToolCategoryCard(
     val activeSecondary = MaterialTheme.colorScheme.secondary
     val activeTertiary = MaterialTheme.colorScheme.tertiary
     val roleAccent = when (category) {
-        ToolsCategory.BATTERY_LAB, ToolsCategory.FLASHER -> activePrimary
-        ToolsCategory.LOG_CENTER, ToolsCategory.MAINTENANCE, ToolsCategory.APP_MANAGER -> activeSecondary
+        ToolsCategory.BATTERY_LAB, ToolsCategory.FLASHER, ToolsCategory.HOSTS_MANAGER -> activePrimary
+        ToolsCategory.LOG_CENTER, ToolsCategory.MAINTENANCE, ToolsCategory.APP_MANAGER, ToolsCategory.SYSTEM_PROPS, ToolsCategory.ROOT_MODULES -> activeSecondary
         ToolsCategory.BENCHMARK, ToolsCategory.MEDIA_CODEC -> activeTertiary
     }
     HubCategoryCard(

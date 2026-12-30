@@ -61,6 +61,27 @@ enum class ToolsCategory(
         icon = Icons.Default.Apps,
         accentColor = StaticAccentPurple
     ),
+    SYSTEM_PROPS(
+        id = "system_props",
+        title = "Properti sistem",
+        subtitle = "Inspeksi & resetprop",
+        icon = Icons.Default.Tune,
+        accentColor = StaticAccentBlue
+    ),
+    ROOT_MODULES(
+        id = "root_modules",
+        title = "Modul root",
+        subtitle = "Pasang, bentrok & boot",
+        icon = Icons.Default.Layers,
+        accentColor = StaticAccentOrange
+    ),
+    HOSTS_MANAGER(
+        id = "hosts_manager",
+        title = "Pemblokir domain",
+        subtitle = "Berkas hosts lokal",
+        icon = Icons.Default.Shield,
+        accentColor = StaticAccentGreen
+    ),
     MEDIA_CODEC(
         id = "media_codec",
         title = "Video & codec",
