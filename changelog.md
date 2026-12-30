@@ -1,3 +1,11 @@
+# Lynx [Startup Early Boot Filter & Active Trigger Sort] 7.0.0-RC648 / Companion v3.4.262
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.262` (`versionCode: 20261708`)
+
+### Filter `Boot awal` & Urutan Pemicu Aktif (`StartupAppsSubpage`, `AppManagerRepository`)
+- **Chip Filter `Boot awal` (`LOCKED_BOOT_COMPLETED`)**: Menampilkan jumlah & daftar aplikasi yang ikut bangun sebelum layar kunci pertama dibuka (*Direct Boot*), lengkap dengan penanda `Boot awal` pada subteks baris (berwarna kuning bila masih aktif dan bukan sistem inti).
+- **Urutkan `Paling banyak aktif`**: Tombol pengurutan satu ketukan (`Urut: Nama` ↔ `Paling banyak aktif`) di bawah banner untuk menempatkan aplikasi dengan pemicu boot aktif terbanyak di paling atas beserta rasio `X/Y boot aktif`.
+
 # Lynx [Startup Apps Overhaul & /sdcard/Lynx/apps/ Backup] 7.0.0-RC648 / Companion v3.4.261
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.261` (`versionCode: 20261707`)

@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -77,9 +78,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.apps.LynxAppCatalog
@@ -151,6 +155,7 @@ internal fun StartupSubpage(
     var batchProgressFrac by remember { mutableStateOf<Float?>(null) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("all") }
+    var sortMode by remember { mutableStateOf("name") }
     var selectedPkg by remember { mutableStateOf<String?>(null) }
     var showTechClass by remember { mutableStateOf(false) }
 
@@ -222,6 +227,10 @@ internal fun StartupSubpage(
         entries?.count { it.isPartiallyRestricted } ?: 0
     }
 
+    val earlyCount = remember(entries) {
+        entries?.count { it.hasEarlyBoot } ?: 0
+    }
+
     // Disambiguate apps sharing identical visible labels (e.g. 2x "Authenticator").
     val duplicateLabels = remember(entries) {
         entries.orEmpty()
@@ -231,22 +240,13 @@ internal fun StartupSubpage(
             .keys
     }
 
-    val filtered = remember(entries, query, filter) {
-        val list = entries.orEmpty()
-        val q = query.trim().lowercase(Locale.ROOT)
-        list.filter { entry ->
-            val matchQ = q.isEmpty() ||
-                entry.core.label.lowercase(Locale.ROOT).contains(q) ||
-                entry.core.packageName.lowercase(Locale.ROOT).contains(q)
-            val matchF = when (filter) {
-                "user" -> !entry.core.isSystem
-                "sys" -> entry.core.isSystem
-                "lim" -> entry.isPartiallyRestricted
-                "act" -> !entry.isPartiallyRestricted && !entry.core.isCoreProtected
-                else -> true
-            }
-            matchQ && matchF
-        }
+    val filtered = remember(entries, query, filter, sortMode) {
+        AppManagerRepository.filterAndSortStartupApps(
+            entries = entries.orEmpty(),
+            query = query,
+            filter = filter,
+            sortMode = sortMode
+        )
     }
 
     PreloadAppIcons(filtered.take(40).map { it.core.packageName })
@@ -320,6 +320,11 @@ internal fun StartupSubpage(
                         AmChipStrip(
                             items = listOf(
                                 "all" to amL(en, "Semua", "All"),
+                                "early" to if (entries != null && earlyCount > 0) {
+                                    amL(en, "Boot awal ($earlyCount)", "Early boot ($earlyCount)")
+                                } else {
+                                    amL(en, "Boot awal", "Early boot")
+                                },
                                 "user" to amL(en, "Pengguna", "User"),
                                 "sys" to amL(en, "Sistem", "System"),
                                 "lim" to amL(en, "Dibatasi", "Limited"),
@@ -358,6 +363,62 @@ internal fun StartupSubpage(
                         Spacer(Modifier.height(10.dp))
                     }
 
+                    if (entries != null && filtered.isNotEmpty()) {
+                        item(key = "st_sort_row") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = amL(en, "${filtered.size} ditampilkan", "${filtered.size} shown"),
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 11.5.sp,
+                                    modifier = Modifier.padding(start = 4.dp)
+                                )
+                                Surface(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        sortMode = if (sortMode == "name") "active" else "name"
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (sortMode == "active") cs.primary.copy(alpha = 0.14f) else settingsControlTrackColor(),
+                                    border = BorderStroke(
+                                        0.7.dp,
+                                        if (sortMode == "active") cs.primary.copy(alpha = 0.45f) else cs.outlineVariant.copy(alpha = 0.35f)
+                                    ),
+                                    modifier = Modifier.heightIn(min = 44.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SwapVert,
+                                            contentDescription = null,
+                                            tint = if (sortMode == "active") cs.primary else cs.onSurfaceVariant,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = if (sortMode == "active") {
+                                                amL(en, "Paling banyak aktif", "Most active")
+                                            } else {
+                                                amL(en, "Urut: Nama", "Sort: Name")
+                                            },
+                                            color = if (sortMode == "active") cs.primary else cs.onSurfaceVariant,
+                                            fontSize = 11.4.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if (entries == null) {
                         if (showColdSkeleton) {
                             item(key = "st_skel") {
@@ -393,13 +454,29 @@ internal fun StartupSubpage(
                                 entry.isBackgroundRestricted -> AmTone.WARN to amL(en, "Latar dibatasi", "Bg limited")
                                 else -> AmTone.OK to amL(en, "Aktif", "Active")
                             }
-                            val sub = buildString {
+                            val sub = buildAnnotatedString {
                                 append(if (entry.core.isSystem) amL(en, "Sistem", "System") else amL(en, "Pengguna", "User"))
-                                append(" · ")
-                                append(amL(en, "${entry.receivers.size} komponen", "${entry.receivers.size} components"))
-                                if (anyOff > 0) {
+                                if (entry.hasEarlyBoot) {
                                     append(" · ")
-                                    append(amL(en, "$anyOff mati", "$anyOff off"))
+                                    val earlyColor = if (entry.hasEnabledEarlyBoot && !entry.core.isCoreProtected) sem.warn else cs.onSurfaceVariant
+                                    withStyle(
+                                        SpanStyle(
+                                            color = earlyColor,
+                                            fontWeight = if (entry.hasEnabledEarlyBoot && !entry.core.isCoreProtected) FontWeight.SemiBold else FontWeight.Normal
+                                        )
+                                    ) {
+                                        append(amL(en, "Boot awal", "Early boot"))
+                                    }
+                                }
+                                append(" · ")
+                                if (sortMode == "active" && bootTotal > 0) {
+                                    append(amL(en, "${entry.enabledBootCount}/$bootTotal boot aktif", "${entry.enabledBootCount}/$bootTotal boot active"))
+                                } else {
+                                    append(amL(en, "${entry.receivers.size} komponen", "${entry.receivers.size} components"))
+                                    if (anyOff > 0) {
+                                        append(" · ")
+                                        append(amL(en, "$anyOff mati", "$anyOff off"))
+                                    }
                                 }
                                 if (entry.isBackgroundRestricted) {
                                     append(" · ")

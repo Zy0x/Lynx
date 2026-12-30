@@ -358,6 +358,48 @@ object AppManagerRepository {
         }.sortedWith(compareBy<BootReceiverEntry> { it.group != BootTriggerGroup.BOOT }.thenBy { it.className.lowercase(Locale.ROOT) })
     }
 
+    /**
+     * Pure filter & sort helper for Startup apps.
+     * - `filter`: "all", "early" (LOCKED_BOOT_COMPLETED), "user", "sys", "lim", "act"
+     * - `sortMode`: "name" (default: user apps first, then alphabetical) or "active" (most active boot triggers first)
+     */
+    fun filterAndSortStartupApps(
+        entries: List<StartupAppEntry>,
+        query: String,
+        filter: String,
+        sortMode: String
+    ): List<StartupAppEntry> {
+        val q = query.trim().lowercase(Locale.ROOT)
+        val filtered = entries.filter { entry ->
+            val matchQ = q.isEmpty() ||
+                entry.core.label.lowercase(Locale.ROOT).contains(q) ||
+                entry.core.packageName.lowercase(Locale.ROOT).contains(q)
+            val matchF = when (filter) {
+                "early" -> entry.hasEarlyBoot
+                "user" -> !entry.core.isSystem
+                "sys" -> entry.core.isSystem
+                "lim" -> entry.isPartiallyRestricted
+                "act" -> !entry.isPartiallyRestricted && !entry.core.isCoreProtected
+                else -> true
+            }
+            matchQ && matchF
+        }
+        return if (sortMode == "active") {
+            filtered.sortedWith(
+                compareByDescending<StartupAppEntry> { it.enabledBootCount }
+                    .thenByDescending { it.hasEnabledEarlyBoot }
+                    .thenByDescending { it.enabledReceiverCount }
+                    .thenBy { it.core.isSystem }
+                    .thenBy { it.core.label.lowercase(Locale.ROOT) }
+            )
+        } else {
+            filtered.sortedWith(
+                compareBy<StartupAppEntry> { it.core.isSystem }
+                    .thenBy { it.core.label.lowercase(Locale.ROOT) }
+            )
+        }
+    }
+
     fun humanizeTriggerAction(action: String, en: Boolean): String = when (action) {
         "BOOT_COMPLETED" -> if (en) "On boot" else "Saat menyala"
         "LOCKED_BOOT_COMPLETED" -> if (en) "Early boot" else "Boot awal"

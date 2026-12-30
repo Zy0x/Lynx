@@ -425,4 +425,54 @@ class AppManagerPolicyTest {
         assertEquals(StartupDiffStatus.SAME, diff.first { it.pkg == "com.example.same" }.status)
         assertEquals(StartupDiffStatus.SKIP_NOT_INSTALLED, diff.first { it.pkg == "com.example.missing" }.status)
     }
+
+    @Test
+    fun startupFilterAndSort_handlesEarlyBootAndMostActiveOrder() {
+        val alpha = StartupAppEntry(
+            core = testCoreApp("com.example.alpha", "Alpha"),
+            isBackgroundRestricted = false,
+            receivers = listOf(
+                BootReceiverEntry(".Boot1", "BOOT_COMPLETED", isEnabled = true, actions = listOf("BOOT_COMPLETED"))
+            )
+        )
+        val zelloEarly = StartupAppEntry(
+            core = testCoreApp("com.example.zello", "Zello"),
+            isBackgroundRestricted = false,
+            receivers = listOf(
+                BootReceiverEntry(".Early", "LOCKED_BOOT_COMPLETED", isEnabled = true, actions = listOf("LOCKED_BOOT_COMPLETED"))
+            )
+        )
+        val heavy = StartupAppEntry(
+            core = testCoreApp("com.example.maps", "Maps"),
+            isBackgroundRestricted = false,
+            receivers = listOf(
+                BootReceiverEntry(".B1", "BOOT_COMPLETED", isEnabled = true),
+                BootReceiverEntry(".B2", "BOOT_COMPLETED", isEnabled = true),
+                BootReceiverEntry(".B3", "BOOT_COMPLETED", isEnabled = true)
+            )
+        )
+        val updOnly = StartupAppEntry(
+            core = testCoreApp("com.example.upd", "Updater"),
+            isBackgroundRestricted = false,
+            receivers = listOf(
+                BootReceiverEntry(".U1", "MY_PACKAGE_REPLACED", isEnabled = true)
+            )
+        )
+        val all = listOf(zelloEarly, updOnly, alpha, heavy)
+
+        val earlyOnly = AppManagerRepository.filterAndSortStartupApps(all, "", "early", "name")
+        assertEquals(listOf("com.example.zello"), earlyOnly.map { it.core.packageName })
+
+        val byActive = AppManagerRepository.filterAndSortStartupApps(all, "", "all", "active")
+        assertEquals(
+            listOf("com.example.maps", "com.example.zello", "com.example.alpha", "com.example.upd"),
+            byActive.map { it.core.packageName }
+        )
+
+        val byName = AppManagerRepository.filterAndSortStartupApps(all, "", "all", "name")
+        assertEquals(
+            listOf("com.example.alpha", "com.example.maps", "com.example.upd", "com.example.zello"),
+            byName.map { it.core.packageName }
+        )
+    }
 }

@@ -210,6 +210,8 @@ data class BootReceiverEntry(
     val isWorkManager: Boolean
         get() = className.contains("RescheduleReceiver", ignoreCase = true) ||
             className.contains("androidx.work", ignoreCase = true)
+    val hasEarlyBoot: Boolean
+        get() = actions.any { it == "LOCKED_BOOT_COMPLETED" }
 }
 
 /**
@@ -222,6 +224,10 @@ data class StartupAppEntry(
 ) {
     val bootReceivers: List<BootReceiverEntry> get() = receivers.filter { it.group == BootTriggerGroup.BOOT }
     val updateReceivers: List<BootReceiverEntry> get() = receivers.filter { it.group == BootTriggerGroup.POST_UPDATE }
+    val hasEarlyBoot: Boolean get() = receivers.any { it.hasEarlyBoot }
+    val hasEnabledEarlyBoot: Boolean get() = receivers.any { it.hasEarlyBoot && it.isEnabled }
+    val enabledBootCount: Int get() = bootReceivers.count { it.isEnabled }
+    val enabledReceiverCount: Int get() = receivers.count { it.isEnabled }
     val disabledBootCount: Int get() = bootReceivers.count { !it.isEnabled }
     val disabledReceiverCount: Int get() = receivers.count { !it.isEnabled }
     val isFullyRestricted: Boolean get() = bootReceivers.isNotEmpty() && disabledBootCount == bootReceivers.size
