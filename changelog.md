@@ -1,3 +1,13 @@
+# Lynx [Header Spacing, Unified Search Bar & Inset Polish] 7.0.0-RC648 / Companion v3.4.271
+Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.271` (`versionCode: 20261717`)
+
+### Perapian Header, Kolom Pencarian, Inset Navigasi & Aksesibilitas
+- **Header & Jarak Pencarian (`LynxSubscreenTopBar`, `LynxCompactSearchBar`)**: Menambahkan parameter `containerColor` dan `showDivider` pada `LynxSubscreenTopBar` untuk menghapus garis pemisah ganda serta menyamakan warna header di mode terang. Menambah jarak `10.dp` di atas kolom pencarian pada seluruh subhalaman (`Modul root`, `Pemblokir domain`, `Properti sistem`, `Aplikasi startup`, `Aktivitas latar`, `Izin lanjutan`, `Bekukan aplikasi`, `Cadangan APK`, dan `Aplikasi default`).
+- **Unifikasi Kotak Pencarian**: Menambahkan `LynxCompactSearchBar` bersama (tinggi minimal `46.dp`, tombol hapus `44.dp`, aksi keyboard `Search` untuk menutup fokus, `TextOverflow.Ellipsis`, dan label aksesibilitas) yang menggantikan kolom pencarian duplikat di `Modul root`, `Pemblokir domain`, `Properti sistem`, `Manajer aplikasi`, `Aplikasi default`, dan `Pemeliharaan sistem`.
+- **Inset & Pencegahan Overlap FAB**: Menambahkan `navigationBarsPadding()` dan ruang bawah dinamis pada `ApkBackup`, `AppManager`, `RootModules`, `Hosts`, dan `SysProps`; menambahkan `imePadding()` pada layar pencarian/input (termasuk `Pusat log` dan verifikasi SHA-256 `Flasher`); menghapus `navigationBarsPadding()` ganda di tab `Pusat log`.
+- **Area Sentuh, Kontras & Teks**: Memperbesar target sentuh tautan `Detail teknis`, tombol hapus pencarian, chip/toggle mini, dan tombol aksi; memperbaiki kontras warna peringatan di mode terang (`AppOpMode.IGNORE` & badge `sem.warn`), warna hex hardcoded di `Modul root`, flash putih WebView di `ModuleWebUiOverlay`, serta animasi putar tombol `Segarkan` di `Modul root`, `Pemblokir domain`, `Properti sistem`, dan WebView modul. Merapikan istilah campur ID/EN serta mengganti sebutan konstanta mentah di layar pengguna.
+
 # Lynx [Cross-Page Deduplication & Hosts Cache Persistence] 7.0.0-RC648 / Companion v3.4.270
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.270` (`versionCode: 20261716`)

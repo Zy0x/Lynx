@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,17 +40,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Videocam
@@ -87,13 +85,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -104,6 +100,7 @@ import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.BenchmarkResourceSummary
 import com.noir.lynx.data.LynxBenchmarkRepository
 import com.noir.lynx.data.LynxKernelDiagnosticsRepository
+import com.noir.lynx.designsystem.controls.LynxCompactSearchBar
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
 import com.noir.lynx.designsystem.controls.LynxLivePulseDot
@@ -450,6 +447,8 @@ fun SystemMaintenanceSubscreen(
             backContentDescription = L("Kembali ke Alat", "Back to Tools"),
             categoryIcon = Icons.Rounded.Build,
             categoryAccent = cs.primary,
+            containerColor = if (isDark) cs.background else cs.surfaceContainerHigh,
+            showDivider = isScrolled,
             actions = {
                 IconButton(
                     onClick = { refreshAllWithToast() },
@@ -469,10 +468,6 @@ fun SystemMaintenanceSubscreen(
         )
         LynxIndeterminateStrip(
             visible = isLoadingSummary || isRefreshingAll || anyQuickActionBusy || isScanningTemp || isCleaningTemp || isScanningArt || isCompilingArt
-        )
-        HorizontalDivider(
-            color = if (isScrolled) cs.outlineVariant.copy(alpha = 0.42f) else Color.Transparent,
-            thickness = 0.6.dp
         )
 
         LynxPullToRefreshBox(
@@ -821,8 +816,8 @@ fun SystemMaintenanceSubscreen(
                 }
                 Text(
                     text = L(
-                        "Riwayat gangguan dan paket diagnostik tersedia di Alat → Pusat log & forensik.",
-                        "Crash history and diagnostic archives are available under Tools → Logs & forensics."
+                        "Riwayat gangguan dan paket diagnostik tersedia di Alat → Pusat log & diagnostik.",
+                        "Crash history and diagnostic archives are available under Tools → Log center."
                     ),
                     color = cs.onSurfaceVariant,
                     fontSize = 11.4.sp,
@@ -1347,7 +1342,12 @@ private fun TempCleanerOverlay(
                 enabled = !isScanning && !isCleaning,
                 modifier = Modifier.size(44.dp)
             ) {
-                Icon(Icons.Rounded.Refresh, L("Pindai ulang", "Rescan"), tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                MaintRefreshIcon(
+                    isSpinning = isScanning,
+                    contentDescription = L("Pindai ulang", "Rescan"),
+                    tint = if (isScanning) cs.primary else cs.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         },
         bottomBar = {
@@ -1464,6 +1464,7 @@ private fun TempCleanerOverlay(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
+                                .heightIn(min = 44.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(enabled = selectableApps.isNotEmpty() && !isCleaning && !isScanning) {
                                     onSelectAllVisible(selectableApps.map { it.id }.toSet(), true, !allVisibleChecked)
@@ -1475,7 +1476,7 @@ private fun TempCleanerOverlay(
                                 onCheckedChange = if (selectableApps.isNotEmpty() && !isCleaning && !isScanning) {
                                     { onSelectAllVisible(selectableApps.map { it.id }.toSet(), true, it) }
                                 } else null,
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(40.dp)
                             )
                             Text(L("Pilih semua", "Select all"), color = cs.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
                         }
@@ -1510,6 +1511,7 @@ private fun TempCleanerOverlay(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
+                                .heightIn(min = 44.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(enabled = visibleFiles.isNotEmpty() && !isCleaning && !isScanning) {
                                     onSelectAllVisible(visibleFiles.map { it.id }.toSet(), false, !allVisibleChecked)
@@ -1521,7 +1523,7 @@ private fun TempCleanerOverlay(
                                 onCheckedChange = if (visibleFiles.isNotEmpty() && !isCleaning && !isScanning) {
                                     { onSelectAllVisible(visibleFiles.map { it.id }.toSet(), false, it) }
                                 } else null,
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier.size(40.dp)
                             )
                             Text(L("Pilih semua", "Select all"), color = cs.onSurfaceVariant, fontSize = 11.5.sp, maxLines = 1)
                         }
@@ -2220,7 +2222,12 @@ private fun ArtCompilerOverlay(
                 enabled = !isScanning && !isCompiling,
                 modifier = Modifier.size(44.dp)
             ) {
-                Icon(Icons.Rounded.Refresh, L("Pindai ulang", "Rescan"), tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                MaintRefreshIcon(
+                    isSpinning = isScanning,
+                    contentDescription = L("Pindai ulang", "Rescan"),
+                    tint = if (isScanning) cs.primary else cs.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         },
         bottomBar = {
@@ -2275,7 +2282,7 @@ private fun ArtCompilerOverlay(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 // 6 human-labeled profile chips with pager swipe guard
@@ -2283,7 +2290,8 @@ private fun ArtCompilerOverlay(
                     modifier = Modifier
                         .fillMaxWidth()
                         .guardParentPagerSwipe()
-                        .horizontalScroll(rememberScrollState()),
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     SystemMaintenanceToolsRepository.ALLOWED_ART_PROFILES.forEach { pk ->
@@ -2318,14 +2326,16 @@ private fun ArtCompilerOverlay(
                     color = cs.onSurfaceVariant,
                     fontSize = 11.2.sp,
                     lineHeight = 15.sp,
-                    modifier = Modifier.padding(horizontal = 2.dp)
+                    modifier = Modifier.padding(horizontal = 18.dp)
                 )
 
                 if (lowBattery || lowStorage) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = sem.warnContainer,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -2353,18 +2363,22 @@ private fun ArtCompilerOverlay(
                             "Berhasil: ${progress.succeeded} · Gagal: ${progress.failed}",
                             "Succeeded: ${progress.succeeded} · Failed: ${progress.failed}"
                         ),
-                        progress = determinateProgress
+                        progress = determinateProgress,
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
                 MaintSearchBox(
                     value = query,
                     onValueChange = onQueryChange,
-                    placeholder = L("Cari aplikasi atau paket…", "Search app or package…")
+                    placeholder = L("Cari aplikasi atau paket…", "Search app or package…"),
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -2384,6 +2398,7 @@ private fun ArtCompilerOverlay(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
+                            .heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable(enabled = filtered.isNotEmpty() && !isCompiling && !isScanning) {
                                 onSelectAllVisible(filtered.map { it.packageName }.toSet(), !allVisibleChecked)
@@ -2395,7 +2410,7 @@ private fun ArtCompilerOverlay(
                             onCheckedChange = if (filtered.isNotEmpty() && !isCompiling && !isScanning) {
                                 { onSelectAllVisible(filtered.map { it.packageName }.toSet(), it) }
                             } else null,
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(40.dp)
                         )
                         Text(L("Pilih semua", "Select all"), color = cs.onSurfaceVariant, fontSize = 11.2.sp, maxLines = 1)
                     }
@@ -2404,7 +2419,10 @@ private fun ArtCompilerOverlay(
                 when {
                     isScanning -> {
                         Column(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             LynxProgressCard(
@@ -2418,7 +2436,10 @@ private fun ArtCompilerOverlay(
 
                     scan?.error != null -> {
                         Box(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             MaintErrorRetryCard(
@@ -2434,7 +2455,10 @@ private fun ArtCompilerOverlay(
                             isRefreshing = isPullRefreshing,
                             onRefresh = onPullRefresh,
                             enabled = pullRefreshEnabled,
-                            modifier = Modifier.weight(1f).fillMaxWidth()
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
@@ -2886,12 +2910,12 @@ private fun MaintPillToggle(
         shape = RoundedCornerShape(10.dp),
         color = if (active) cs.primaryContainer else settingsControlTrackColor(),
         modifier = Modifier
-            .defaultMinSize(minHeight = 30.dp)
+            .defaultMinSize(minHeight = 40.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -2929,43 +2953,50 @@ private fun MaintBadgePill(
 }
 
 @Composable
+private fun MaintRefreshIcon(
+    isSpinning: Boolean,
+    contentDescription: String,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    val angle = if (isSpinning) {
+        val inf = rememberInfiniteTransition(label = "maint_overlay_refresh_spin")
+        inf.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 850, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "maint_overlay_refresh_angle"
+        ).value
+    } else 0f
+    Icon(
+        imageVector = Icons.Rounded.Refresh,
+        contentDescription = contentDescription,
+        tint = tint,
+        modifier = modifier.rotate(angle)
+    )
+}
+
+@Composable
 private fun MaintSearchBox(
     value: String,
     onValueChange: (String) -> Unit,
-    placeholder: String
+    placeholder: String,
+    modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = settingsControlTrackColor(),
-        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(Icons.Rounded.Search, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) {
-                    Text(placeholder, color = cs.onSurfaceVariant.copy(alpha = 0.72f), fontSize = 12.8.sp, maxLines = 1)
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    textStyle = TextStyle(color = cs.onSurface, fontSize = 13.sp),
-                    cursorBrush = SolidColor(cs.primary),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            if (value.isNotEmpty()) {
-                IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.Close, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                }
-            }
-        }
-    }
+    val en = AppLocale.isEnglish(LocalContext.current)
+    LynxCompactSearchBar(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = placeholder,
+        modifier = modifier,
+        clearContentDescription = if (en) "Clear" else "Bersihkan",
+        containerColor = settingsControlTrackColor(),
+        accentColor = cs.primary
+    )
 }
 
 @Composable

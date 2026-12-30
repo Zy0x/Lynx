@@ -2,6 +2,11 @@ package com.noir.lynx.feature.hosts.ui
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,10 +17,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,19 +34,15 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -67,7 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -78,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.core.storage.LynxStoragePaths
+import com.noir.lynx.designsystem.controls.LynxCompactSearchBar
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
@@ -223,72 +229,64 @@ fun HostsManagerSubscreen(
         }
     }
 
+    val headerBg = if (isDark) cs.background else cs.surfaceContainerHigh
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val isBusyRefresh = isLoading || isRefreshing
+    val refreshRotation = if (isBusyRefresh) {
+        val transition = rememberInfiniteTransition(label = "hostsRefreshSpin")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing)),
+            label = "hostsRefreshAngle"
+        ).value
+    } else 0f
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(if (isDark) Color.Transparent else cs.surfaceContainerHigh)
             .statusBarsPadding()
     ) {
-        Column(Modifier.fillMaxSize()) {
-            Surface(color = if (isDark) cs.background else cs.surfaceContainerHigh) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            Surface(color = headerBg) {
                 Column {
                     LynxSubscreenTopBar(
                         title = t("Pemblokir domain", "Domain blocker"),
                         subtitle = if (status.isEnabled) {
-                            "${t("Aktif", "Active")} · ${numFmt.format(status.blockedCount)} ${t("domain", "domains")}"
+                            "${numFmt.format(status.blockedCount)} ${t("domain", "domains")}"
                         } else {
-                            t("Nonaktif · hosts bawaan", "Inactive · default hosts")
+                            t("Nonaktif", "Inactive")
                         },
                         onBack = onBack,
                         backContentDescription = t("Kembali", "Back"),
                         categoryIcon = Icons.Rounded.Shield,
+                        containerColor = headerBg,
+                        showDivider = false,
                         actions = {
-                            IconButton(onClick = { reload(true) }) {
-                                Icon(Icons.Rounded.Refresh, t("Segarkan", "Refresh"))
+                            IconButton(
+                                onClick = { reload(true) },
+                                enabled = !isLoading && !isRefreshing,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Refresh,
+                                    t("Segarkan", "Refresh"),
+                                    modifier = Modifier.graphicsLayer { rotationZ = refreshRotation }
+                                )
                             }
                         }
                     )
 
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = cs.surfaceContainer,
-                        border = BorderStroke(0.8.dp, cs.outlineVariant),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Rounded.Search, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                            Box(Modifier.weight(1f)) {
-                                if (query.isEmpty()) {
-                                    Text(
-                                        t("Cari domain atau catatan…", "Search domain or note…"),
-                                        color = cs.onSurfaceVariant.copy(alpha = 0.72f),
-                                        fontSize = 13.sp,
-                                        maxLines = 1
-                                    )
-                                }
-                                BasicTextField(
-                                    value = query,
-                                    onValueChange = { query = it },
-                                    singleLine = true,
-                                    textStyle = TextStyle(color = cs.onSurface, fontSize = 13.sp),
-                                    cursorBrush = SolidColor(cs.primary),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            if (query.isNotEmpty()) {
-                                Box(
-                                    modifier = Modifier.size(26.dp).clip(CircleShape).background(settingsControlTrackColor()).clickable { query = "" },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.Close, t("Hapus", "Clear"), tint = cs.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                                }
-                            }
-                        }
-                    }
+                    Spacer(Modifier.height(10.dp))
+
+                    LynxCompactSearchBar(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = t("Cari domain atau catatan…", "Search domain or note…"),
+                        clearContentDescription = t("Hapus", "Clear"),
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
 
                     Spacer(Modifier.height(8.dp))
 
@@ -309,7 +307,7 @@ fun HostsManagerSubscreen(
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (selected) cs.primaryContainer else Color.Transparent,
                                 border = BorderStroke(0.9.dp, if (selected) cs.primary else cs.outlineVariant),
-                                modifier = Modifier.defaultMinSize(minHeight = 35.dp)
+                                modifier = Modifier.defaultMinSize(minHeight = 38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
                                     Text(label, color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
@@ -330,7 +328,7 @@ fun HostsManagerSubscreen(
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
                 LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 116.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 132.dp + navBottom),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item(key = "status_card") {
@@ -418,11 +416,21 @@ fun HostsManagerSubscreen(
                                         ),
                                         color = sem.warn, fontSize = 11.3.sp, lineHeight = 15.5.sp, modifier = Modifier.weight(1f)
                                     )
-                                    Text(
-                                        text = t("Modul", "Modules"),
-                                        color = sem.warn, fontWeight = FontWeight.Bold, fontSize = 11.3.sp,
-                                        modifier = Modifier.clickable { onOpenRootModules() }.padding(horizontal = 4.dp, vertical = 4.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { onOpenRootModules() }
+                                            .padding(horizontal = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = t("Modul", "Modules"),
+                                            color = sem.warn,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.3.sp
+                                        )
+                                    }
                                 }
                             }
                         } else {
@@ -806,7 +814,7 @@ fun HostsManagerSubscreen(
                                         Text(b.name, fontFamily = FontFamily.Monospace, fontSize = 11.2.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("${fmt.format(Date(b.lastModifiedMs))} · ${fmtSize(b.sizeBytes)}", fontSize = 10.6.sp, color = cs.onSurfaceVariant)
                                     }
-                                    FilledTonalButton(onClick = { confirmRestoreBackup = b }, contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.defaultMinSize(minHeight = 36.dp)) {
+                                    FilledTonalButton(onClick = { confirmRestoreBackup = b }, contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.defaultMinSize(minHeight = 40.dp)) {
                                         Text(t("Pulihkan", "Restore"), fontSize = 11.sp)
                                     }
                                     IconButton(onClick = { HostsRepository.shareBackup(context, b, en) }) { Icon(Icons.Rounded.Share, t("Bagikan", "Share"), modifier = Modifier.size(18.dp)) }

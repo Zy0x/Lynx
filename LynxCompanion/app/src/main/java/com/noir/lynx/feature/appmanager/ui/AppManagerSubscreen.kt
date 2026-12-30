@@ -15,11 +15,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -336,9 +339,14 @@ private fun AppManagerHubContent(
     onOpenAppInspector: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val isDark = LocalLynxThemeDark.current
     val sem = LocalLynxSemanticColors.current
     val isTonal = iconStyle.equals("tonal", ignoreCase = true)
     val dividerPad = if (isTonal) 66.dp else 54.dp
+    val screenBg = if (isDark) cs.background else cs.surfaceContainerHigh
+    val warnText = if (isDark) sem.warn else sem.onWarnContainer
+    val safeText = if (isDark) sem.safe else sem.onSafeContainer
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val listState = rememberLazyListState()
     val isScrolled by remember {
@@ -359,8 +367,8 @@ private fun AppManagerHubContent(
     }
     val startupValColor = when {
         startupLimited == null -> cs.onSurfaceVariant
-        startupLimited > 0 -> sem.warn
-        else -> sem.safe
+        startupLimited > 0 -> warnText
+        else -> safeText
     }
     val startupTone = if ((startupLimited ?: 0) > 0) AmTone.WARN else AmTone.PRIMARY
 
@@ -371,7 +379,7 @@ private fun AppManagerHubContent(
         opsLimited > 0 -> amL(en, "$opsLimited dibatasi", "$opsLimited limited")
         else -> amL(en, "Standar", "Default")
     }
-    val opsValColor = if ((opsLimited ?: 0) > 0) sem.warn else cs.onSurfaceVariant
+    val opsValColor = if ((opsLimited ?: 0) > 0) warnText else cs.onSurfaceVariant
 
     val bgCached = sessionCache.backgroundEntries
     val bgStrict = bgCached?.count {
@@ -383,7 +391,7 @@ private fun AppManagerHubContent(
         bgStrict > 0 -> amL(en, "$bgStrict ketat", "$bgStrict strict")
         else -> amL(en, "Standar", "Default")
     }
-    val bgValColor = if ((bgStrict ?: 0) > 0) sem.safe else cs.onSurfaceVariant
+    val bgValColor = if ((bgStrict ?: 0) > 0) safeText else cs.onSurfaceVariant
 
     val hasCatalog = catalogApps.isNotEmpty()
     val frozenCount = if (hasCatalog) {
@@ -393,11 +401,11 @@ private fun AppManagerHubContent(
         !hasCatalog -> amL(en, "Siap", "Ready")
         else -> amL(en, "$frozenCount beku", "$frozenCount frozen")
     }
-    val freezeValColor = if (frozenCount > 0) sem.warn else cs.onSurfaceVariant
+    val freezeValColor = if (frozenCount > 0) warnText else cs.onSurfaceVariant
     val freezeTone = if (frozenCount > 0) AmTone.WARN else AmTone.PRIMARY
 
     val userAppsCount = if (hasCatalog) catalogApps.count { !it.isSystem } else null
-    val apkVal = if (userAppsCount != null) "$userAppsCount app" else amL(en, "Siap", "Ready")
+    val apkVal = if (userAppsCount != null) amL(en, "$userAppsCount aplikasi", "$userAppsCount apps") else amL(en, "Siap", "Ready")
 
     Column(modifier = Modifier.fillMaxSize()) {
         LynxSubscreenTopBar(
@@ -407,6 +415,8 @@ private fun AppManagerHubContent(
             backContentDescription = amL(en, "Kembali", "Back"),
             categoryIcon = Icons.Rounded.Apps,
             categoryAccent = cs.primary,
+            containerColor = screenBg,
+            showDivider = isScrolled,
             actions = {
                 IconButton(
                     onClick = onOpenGuide,
@@ -422,10 +432,6 @@ private fun AppManagerHubContent(
             }
         )
         LynxIndeterminateStrip(visible = isRefreshing)
-        HorizontalDivider(
-            color = if (isScrolled) cs.outlineVariant.copy(alpha = 0.42f) else Color.Transparent,
-            thickness = 0.6.dp
-        )
 
         LynxPullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -437,7 +443,7 @@ private fun AppManagerHubContent(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp + navBottom)
             ) {
                 // Group 1: Sistem & saat menyala
                 item(key = "grp_system") {
@@ -585,11 +591,12 @@ private fun AppManagerHubRow(
     trailingIcon: ImageVector = Icons.Rounded.ChevronRight
 ) {
     val cs = MaterialTheme.colorScheme
+    val isDark = LocalLynxThemeDark.current
     val sem = LocalLynxSemanticColors.current
 
     val iconFg = when (tone) {
-        AmTone.OK -> sem.safe
-        AmTone.WARN -> sem.warn
+        AmTone.OK -> if (isDark) sem.safe else sem.onSafeContainer
+        AmTone.WARN -> if (isDark) sem.warn else sem.onWarnContainer
         AmTone.ERR -> cs.error
         AmTone.PRIMARY -> if (isTonal) cs.primary else cs.onSurfaceVariant
         AmTone.NEUTRAL -> cs.onSurfaceVariant

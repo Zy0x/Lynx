@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -53,16 +54,22 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -74,8 +81,6 @@ import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.core.locale.localizedUiText
 import com.noir.lynx.designsystem.theme.AccentRed
 import com.noir.lynx.designsystem.theme.BgCard
-import com.noir.lynx.designsystem.theme.BgElevated
-import com.noir.lynx.designsystem.theme.BgHeaderSticky
 import com.noir.lynx.designsystem.theme.BgModalSheet
 import com.noir.lynx.designsystem.theme.BorderGlass
 import com.noir.lynx.designsystem.theme.BorderSubtle
@@ -103,6 +108,8 @@ fun LynxSubscreenTopBar(
     categoryAccent: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier,
     includeStatusBarPadding: Boolean = false,
+    containerColor: Color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
+    showDivider: Boolean = true,
     subtitleContent: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
@@ -113,7 +120,7 @@ fun LynxSubscreenTopBar(
     }
 
     Surface(
-        color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
+        color = containerColor,
         modifier = barModifier
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -196,7 +203,9 @@ fun LynxSubscreenTopBar(
                     content = actions
                 )
             }
-            HorizontalDivider(color = BorderGlass, thickness = 0.8.dp)
+            if (showDivider) {
+                HorizontalDivider(color = BorderGlass, thickness = 0.8.dp)
+            }
         }
     }
 }
@@ -392,6 +401,7 @@ fun LynxSearchField(
             .heightIn(min = 52.dp),
         singleLine = true,
         shape = RoundedCornerShape(14.dp),
+        textStyle = TextStyle(fontSize = 13.sp, color = TextPrimary),
         placeholder = {
             Text(
                 text = placeholder,
@@ -436,6 +446,101 @@ fun LynxSearchField(
             cursorColor = accentColor
         )
     )
+}
+
+/**
+ * Compact standardized search bar for pinned filter headers across Tools & App Manager subscreens.
+ * Guarantees >= 46dp height, >= 44dp clear button, IME Search dismiss action, and semantics.
+ */
+@Composable
+fun LynxCompactSearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    clearContentDescription: String = "Bersihkan",
+    showSearchIcon: Boolean = true,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    accentColor: Color = MaterialTheme.colorScheme.primary
+) {
+    val cs = MaterialTheme.colorScheme
+    val focusManager = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    val borderColor = if (focused) accentColor else cs.outlineVariant.copy(alpha = 0.65f)
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor,
+        border = BorderStroke(if (focused) 1.dp else 0.8.dp, borderColor),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 46.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (showSearchIcon) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = if (focused) accentColor else cs.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(9.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        color = cs.onSurfaceVariant.copy(alpha = 0.8f),
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = cs.onSurface,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Normal
+                    ),
+                    cursorBrush = SolidColor(accentColor),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focused = it.isFocused }
+                        .semantics { contentDescription = placeholder }
+                )
+            }
+            if (value.isNotEmpty()) {
+                IconButton(
+                    onClick = { onValueChange("") },
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = localizedUiText(clearContentDescription),
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            } else {
+                Spacer(Modifier.width(8.dp))
+            }
+        }
+    }
 }
 
 /**

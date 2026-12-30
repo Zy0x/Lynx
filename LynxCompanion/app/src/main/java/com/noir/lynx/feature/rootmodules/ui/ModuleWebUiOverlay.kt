@@ -10,6 +10,7 @@ import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.MimeTypeMap
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -17,11 +18,17 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +45,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,9 +92,21 @@ internal fun ModuleWebUiOverlay(
 
     var stagedRoot by remember(module.id) { mutableStateOf<File?>(null) }
     var stageError by remember(module.id) { mutableStateOf<String?>(null) }
+    var isPageLoading by remember(module.id) { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     val bridgeExecutor = remember { Executors.newCachedThreadPool() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val webBgColor = cs.background.toArgb()
+    val isBusyRefresh = (stagedRoot == null && stageError == null) || isPageLoading
+    val refreshRotation = if (isBusyRefresh) {
+        val transition = rememberInfiniteTransition(label = "webUiRefreshSpin")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing)),
+            label = "webUiRefreshAngle"
+        ).value
+    } else 0f
 
     LaunchedEffect(module.id) {
         if (!ShellEscape.isSafeModuleId(module.id)) {
@@ -144,10 +165,20 @@ internal fun ModuleWebUiOverlay(
         onDismiss = onDismiss,
         actions = {
             IconButton(
-                onClick = { webViewRef?.reload() },
-                enabled = stagedRoot != null
+                onClick = {
+                    webViewRef?.let { wv ->
+                        isPageLoading = true
+                        wv.reload()
+                    }
+                },
+                enabled = stagedRoot != null && !isPageLoading,
+                modifier = Modifier.size(48.dp)
             ) {
-                Icon(Icons.Rounded.Refresh, t("Muat ulang", "Reload"))
+                Icon(
+                    Icons.Rounded.Refresh,
+                    t("Muat ulang", "Reload"),
+                    modifier = Modifier.graphicsLayer { rotationZ = refreshRotation }
+                )
             }
         }
     ) {
@@ -177,8 +208,10 @@ internal fun ModuleWebUiOverlay(
                 val canonicalRoot = remember(rootDir) { rootDir.canonicalFile }
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
+                    update = { it.setBackgroundColor(webBgColor) },
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            setBackgroundColor(webBgColor)
                             layoutParams = ViewGroup.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
                                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -195,6 +228,10 @@ internal fun ModuleWebUiOverlay(
                             }
                             webChromeClient = object : WebChromeClient() {
                                 override fun onConsoleMessage(cm: ConsoleMessage?): Boolean = true
+
+                                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                    if (newProgress >= 100) isPageLoading = false
+                                }
                             }
                             val wv = this
                             val bridge = object {
@@ -236,8 +273,19 @@ internal fun ModuleWebUiOverlay(
 
                             webViewClient = object : WebViewClient() {
                                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                                    isPageLoading = true
                                     if (url != null && Uri.parse(url).host == WEBUI_VIRTUAL_HOST) {
                                         view?.evaluateJavascript(KSU_SHIM_JS, null)
+                                    }
+                                }
+
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    isPageLoading = false
+                                }
+
+                                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                                    if (request?.isForMainFrame == true) {
+                                        isPageLoading = false
                                     }
                                 }
 

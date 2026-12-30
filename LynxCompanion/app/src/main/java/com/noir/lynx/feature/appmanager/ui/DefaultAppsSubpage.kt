@@ -31,11 +31,15 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,7 +50,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -54,7 +57,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -99,15 +101,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -117,6 +116,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.core.storage.LynxStoragePaths
+import com.noir.lynx.designsystem.controls.LynxCompactSearchBar
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
@@ -365,8 +365,10 @@ internal fun DefaultsSubpage(
     }
 
     val headerBg = if (isDark) cs.background else cs.surfaceContainerHigh
+    val warnFg = if (isDark) sem.warn else sem.onWarnContainer
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
             // ── PINNED ZONE (Header + 3 Tabs + Search + Filter Chips) ────────
             Surface(
@@ -382,6 +384,8 @@ internal fun DefaultsSubpage(
                         backContentDescription = amL(en, "Kembali", "Back"),
                         categoryIcon = Icons.Rounded.Link,
                         categoryAccent = cs.primary,
+                        containerColor = headerBg,
+                        showDivider = false,
                         actions = {
                             IconButton(
                                 onClick = { showBackupOverlay = true },
@@ -423,7 +427,7 @@ internal fun DefaultsSubpage(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+                            .padding(top = 10.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         DfSegmentedTabs(
@@ -433,7 +437,8 @@ internal fun DefaultsSubpage(
                                 amL(en, "Tautan web", "Web links")
                             ),
                             selectedIndex = selectedTab,
-                            onSelect = { selectedTab = it }
+                            onSelect = { selectedTab = it },
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
 
                         when (selectedTab) {
@@ -442,7 +447,8 @@ internal fun DefaultsSubpage(
                                     value = roleQuery,
                                     onValueChange = { roleQuery = it },
                                     placeholder = amL(en, "Cari peran atau aplikasi…", "Search role or app…"),
-                                    clearDesc = amL(en, "Hapus", "Clear")
+                                    clearDesc = amL(en, "Bersihkan", "Clear"),
+                                    modifier = Modifier.padding(horizontal = 16.dp)
                                 )
                                 DfChipStrip(
                                     items = listOf(
@@ -460,7 +466,8 @@ internal fun DefaultsSubpage(
                                     value = extQuery,
                                     onValueChange = { extQuery = it },
                                     placeholder = amL(en, "Cari ekstensi, tipe, atau aplikasi…", "Search extension, type, or app…"),
-                                    clearDesc = amL(en, "Hapus", "Clear")
+                                    clearDesc = amL(en, "Bersihkan", "Clear"),
+                                    modifier = Modifier.padding(horizontal = 16.dp)
                                 )
                                 DfChipStrip(
                                     items = buildList {
@@ -487,7 +494,8 @@ internal fun DefaultsSubpage(
                                     value = linkQuery,
                                     onValueChange = { linkQuery = it },
                                     placeholder = amL(en, "Cari domain atau aplikasi…", "Search domain or app…"),
-                                    clearDesc = amL(en, "Hapus", "Clear")
+                                    clearDesc = amL(en, "Bersihkan", "Clear"),
+                                    modifier = Modifier.padding(horizontal = 16.dp)
                                 )
                                 DfChipStrip(
                                     items = listOf(
@@ -554,7 +562,7 @@ internal fun DefaultsSubpage(
                             LazyColumn(
                                 state = roleListState,
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp + navBottom),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 if (list == null) {
@@ -688,7 +696,7 @@ internal fun DefaultsSubpage(
                             LazyColumn(
                                 state = extListState,
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 128.dp),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 156.dp + navBottom),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 if (exts == null) {
@@ -794,7 +802,7 @@ internal fun DefaultsSubpage(
                                                             )
                                                         }
                                                         Text(
-                                                            text = if (opts == 0) "—" else amL(en, "$opts app", "$opts apps"),
+                                                            text = if (opts == 0) "—" else amL(en, "$opts aplikasi", "$opts apps"),
                                                             color = cs.onSurfaceVariant,
                                                             fontSize = 11.2.sp,
                                                             fontWeight = FontWeight.Medium,
@@ -851,7 +859,7 @@ internal fun DefaultsSubpage(
                             LazyColumn(
                                 state = linkListState,
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp + navBottom),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 if (list != null && list.firstOrNull()?.isLegacyMode != true) {
@@ -953,7 +961,7 @@ internal fun DefaultsSubpage(
                                                 val badge = when {
                                                     !app.isAllowed -> amL(en, "Mati", "Off") to DfTone.NEUTRAL
                                                     app.hasAnyConflict -> amL(en, "${app.conflictCount} ganda", "${app.conflictCount} shared") to DfTone.WARN
-                                                    app.verifiedCount > 0 -> amL(en, "${app.verifiedCount} sah", "${app.verifiedCount} verified") to DfTone.OK
+                                                    app.verifiedCount > 0 -> amL(en, "${app.verifiedCount} terverifikasi", "${app.verifiedCount} verified") to DfTone.OK
                                                     app.approvedCount > 0 -> amL(en, "${app.approvedCount} aktif", "${app.approvedCount} active") to DfTone.PRIMARY
                                                     app.isLegacyMode -> amL(en, "Sistem", "System") to DfTone.NEUTRAL
                                                     else -> amL(en, "${app.domains.size} domain", "${app.domains.size} domains") to DfTone.NEUTRAL
@@ -1095,7 +1103,7 @@ internal fun DefaultsSubpage(
                             value = customLookupInput,
                             onValueChange = { customLookupInput = it },
                             placeholder = amL(en, "Contoh: .gpx atau tg:", "Example: .gpx or tg:"),
-                            clearDesc = amL(en, "Hapus", "Clear"),
+                            clearDesc = amL(en, "Bersihkan", "Clear"),
                             showSearchIcon = false,
                             useTrackColor = true
                         )
@@ -1108,16 +1116,21 @@ internal fun DefaultsSubpage(
                                     onClick = { customLookupInput = ex },
                                     shape = RoundedCornerShape(9.dp),
                                     color = settingsControlTrackColor(),
-                                    border = BorderStroke(0.8.dp, cs.outlineVariant.copy(alpha = 0.45f))
+                                    border = BorderStroke(0.8.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+                                    modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
-                                    Text(
-                                        text = ex,
-                                        color = cs.onSurface,
-                                        fontSize = 11.4.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontFamily = FontFamily.Monospace,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            text = ex,
+                                            color = cs.onSurface,
+                                            fontSize = 11.4.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2050,7 +2063,7 @@ internal fun DefaultsSubpage(
                             val badgeFg = when (item.status) {
                                 DefaultsDiffStatus.CHANGED -> cs.onPrimaryContainer
                                 DefaultsDiffStatus.SAME -> cs.onSurfaceVariant
-                                else -> sem.warn
+                                else -> warnFg
                             }
                             Row(
                                 modifier = Modifier
@@ -2092,7 +2105,7 @@ internal fun DefaultsSubpage(
                                     )
                                     Text(
                                         text = if (en) item.detailEn else item.detailId,
-                                        color = if (canToggle) cs.onSurfaceVariant else sem.warn,
+                                        color = if (canToggle) cs.onSurfaceVariant else warnFg,
                                         fontSize = 11.2.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -2212,7 +2225,7 @@ private fun SmartCandidatePickerOverlay(
                         value = query,
                         onValueChange = { query = it },
                         placeholder = amL(en, "Cari aplikasi atau fitur…", "Search app or action…"),
-                        clearDesc = amL(en, "Hapus", "Clear")
+                        clearDesc = amL(en, "Bersihkan", "Clear")
                     )
                     DfChipStrip(
                         items = listOf(
@@ -2221,7 +2234,8 @@ private fun SmartCandidatePickerOverlay(
                             PickerAppFilter.SYSTEM to amL(en, "Sistem", "System")
                         ),
                         selected = filter,
-                        onSelect = { filter = it }
+                        onSelect = { filter = it },
+                        contentPadding = PaddingValues(0.dp)
                     )
                 }
 
@@ -2476,7 +2490,7 @@ private fun AppLinkDetailOverlay(
                             value = domainQ,
                             onValueChange = { domainQ = it },
                             placeholder = amL(en, "Cari alamat web…", "Search web address…"),
-                            clearDesc = amL(en, "Hapus", "Clear")
+                            clearDesc = amL(en, "Bersihkan", "Clear")
                         )
                     }
                 }
@@ -2621,7 +2635,7 @@ private fun AppLinkDetailOverlay(
                                                             onClick = { onCompareApp(otherPkg) },
                                                             shape = RoundedCornerShape(9.dp),
                                                             color = dfCardColor(),
-                                                            modifier = Modifier.fillMaxWidth()
+                                                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
                                                         ) {
                                                             Row(
                                                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
@@ -2645,8 +2659,8 @@ private fun AppLinkDetailOverlay(
                                                     if (hiddenCount > 0 || expanded) {
                                                         TextButton(
                                                             onClick = { expandedDomains[d.domain] = !expanded },
-                                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                                            modifier = Modifier.heightIn(min = 34.dp).align(Alignment.End)
+                                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                                            modifier = Modifier.heightIn(min = 44.dp).align(Alignment.End)
                                                         ) {
                                                             Text(
                                                                 text = if (expanded) amL(en, "Ringkas", "Show less")
@@ -2843,10 +2857,10 @@ private fun DfBanner(
                 if (!actionLabel.isNullOrBlank() && onAction != null) {
                     TextButton(
                         onClick = onAction,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.heightIn(min = 36.dp).align(Alignment.CenterVertically)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                        modifier = Modifier.heightIn(min = 44.dp).align(Alignment.CenterVertically)
                     ) {
-                        Text(actionLabel, color = fg, fontSize = 11.6.sp, fontWeight = FontWeight.Bold)
+                        Text(actionLabel, color = fg, fontSize = 11.6.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -2860,56 +2874,36 @@ private fun DfSearchBar(
     onValueChange: (String) -> Unit,
     placeholder: String,
     clearDesc: String,
+    modifier: Modifier = Modifier,
     showSearchIcon: Boolean = true,
     useTrackColor: Boolean = false
 ) {
-    val cs = MaterialTheme.colorScheme
-    var focused by remember { mutableStateOf(false) }
-    val border = if (focused) cs.primary else cs.outlineVariant.copy(alpha = 0.45f)
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (useTrackColor) settingsControlTrackColor() else dfCardColor(),
-        border = BorderStroke(if (focused) 1.dp else 0.8.dp, border),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (showSearchIcon) {
-                Icon(Icons.Rounded.Search, null, tint = if (focused) cs.primary else cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(9.dp))
-            }
-            Box(modifier = Modifier.weight(1f).padding(vertical = 11.dp), contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) {
-                    Text(placeholder, color = cs.onSurfaceVariant.copy(alpha = 0.8f), fontSize = 12.8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    textStyle = TextStyle(color = cs.onSurface, fontSize = 13.sp),
-                    cursorBrush = SolidColor(cs.primary),
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
-                )
-            }
-            if (value.isNotEmpty()) {
-                IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Rounded.Close, clearDesc, tint = cs.onSurfaceVariant, modifier = Modifier.size(17.dp))
-                }
-            } else {
-                Spacer(Modifier.width(8.dp))
-            }
-        }
-    }
+    LynxCompactSearchBar(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = placeholder,
+        modifier = modifier,
+        clearContentDescription = clearDesc,
+        showSearchIcon = showSearchIcon,
+        containerColor = if (useTrackColor) settingsControlTrackColor() else dfCardColor()
+    )
 }
 
 @Composable
-private fun <T> DfChipStrip(items: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+private fun <T> DfChipStrip(
+    items: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp)
+) {
     val cs = MaterialTheme.colorScheme
     val cardColor = dfCardColor()
     Row(
-        modifier = Modifier.fillMaxWidth().guardParentPagerSwipe().horizontalScroll(rememberScrollState()),
+        modifier = Modifier
+            .fillMaxWidth()
+            .guardParentPagerSwipe()
+            .horizontalScroll(rememberScrollState())
+            .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2921,10 +2915,10 @@ private fun <T> DfChipStrip(items: List<Pair<T, String>>, selected: T, onSelect:
                 shape = RoundedCornerShape(10.dp),
                 color = bg,
                 border = BorderStroke(0.8.dp, if (sel) cs.primary else cs.outlineVariant.copy(alpha = 0.45f)),
-                modifier = Modifier.heightIn(min = 36.dp)
+                modifier = Modifier.heightIn(min = 40.dp)
             ) {
                 Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-                    Text(label, color = if (sel) cs.onPrimaryContainer else cs.onSurfaceVariant, fontSize = 11.6.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(label, color = if (sel) cs.onPrimaryContainer else cs.onSurfaceVariant, fontSize = 11.6.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -2932,10 +2926,15 @@ private fun <T> DfChipStrip(items: List<Pair<T, String>>, selected: T, onSelect:
 }
 
 @Composable
-private fun DfSegmentedTabs(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+private fun DfSegmentedTabs(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val cs = MaterialTheme.colorScheme
     val cardColor = dfCardColor()
-    Surface(shape = RoundedCornerShape(14.dp), color = settingsControlTrackColor(), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(14.dp), color = settingsControlTrackColor(), modifier = modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             labels.forEachIndexed { idx, label ->
                 val active = idx == selectedIndex
@@ -2943,7 +2942,7 @@ private fun DfSegmentedTabs(labels: List<String>, selectedIndex: Int, onSelect: 
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 44.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(bg)
                         .clickable(role = Role.Tab, interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(idx) }

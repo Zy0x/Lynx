@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -271,7 +272,7 @@ internal fun ApkBackupSubpage(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Surface(color = if (isDark) cs.background else cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -286,6 +287,8 @@ internal fun ApkBackupSubpage(
                         backContentDescription = amL(en, "Kembali", "Back"),
                         categoryIcon = Icons.Rounded.Inventory2,
                         categoryAccent = cs.primary,
+                        containerColor = if (isDark) cs.background else cs.surfaceContainerHigh,
+                        showDivider = false,
                         actions = {
                             IconButton(onClick = { showSavedOverlay = true }, enabled = !isExporting, modifier = Modifier.size(44.dp)) {
                                 Icon(Icons.Rounded.FolderOpen, amL(en, "Cadangan tersimpan", "Saved backups"), tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -293,8 +296,14 @@ internal fun ApkBackupSubpage(
                             AmRefreshIconButton(isRefreshing = isLoading, enabled = !isExporting, contentDescription = amL(en, "Segarkan", "Refresh"), onClick = { loadCatalog(force = true) })
                         }
                     )
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AmSearchBar(value = query, onValueChange = { query = it }, placeholder = amL(en, "Cari aplikasi atau paket…", "Search app or package…"), clearContentDescription = amL(en, "Bersihkan", "Clear"))
+                    Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AmSearchBar(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = amL(en, "Cari aplikasi atau paket…", "Search app or package…"),
+                            clearContentDescription = amL(en, "Bersihkan", "Clear"),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
                         AmChipStrip(
                             items = listOf(
                                 "all" to amL(en, "Semua", "All"),
@@ -335,7 +344,7 @@ internal fun ApkBackupSubpage(
                                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                         val bytesTxt = if (p.totalBytes > 0L) "${formatApkSize(p.currentBytes)} / ${formatApkSize(p.totalBytes)}" else ""
                                         Text(bytesTxt, color = cs.onSurfaceVariant, fontSize = 10.8.sp, fontFamily = FontFamily.Monospace)
-                                        TextButton(onClick = { cancelFlag.set(true) }, modifier = Modifier.heightIn(min = 36.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                                        TextButton(onClick = { cancelFlag.set(true) }, modifier = Modifier.heightIn(min = 44.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
                                             Text(amL(en, "Batal", "Cancel"), color = cs.error, fontSize = 11.6.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
@@ -464,7 +473,7 @@ internal fun ApkBackupSubpage(
                             enabled = !isExporting && filtered.isNotEmpty(),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(0.9f).heightIn(min = 48.dp)
-                        ) { Text(if (selectedPkgs.isNotEmpty()) amL(en, "Batal pilih", "Clear") else amL(en, "Pilih semua", "Select all"), maxLines = 1) }
+                        ) { Text(if (selectedPkgs.isNotEmpty()) amL(en, "Batal pilih", "Clear") else amL(en, "Pilih semua", "Select all"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         Button(
                             onClick = { startExport(selectedApps, clearOnDone = true) },
                             enabled = !isExporting && selectedApps.isNotEmpty() && !isOverSpace,
@@ -491,7 +500,7 @@ internal fun ApkBackupSubpage(
             visible = showScrollTop,
             enter = fadeIn() + scaleIn(initialScale = 0.8f),
             exit = fadeOut() + scaleOut(targetScale = 0.8f),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 92.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 92.dp)
         ) {
             SmallFloatingActionButton(
                 onClick = { scope.launch { listState.animateScrollToItem(0) } },

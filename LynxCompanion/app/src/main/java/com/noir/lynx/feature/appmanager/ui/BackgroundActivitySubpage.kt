@@ -16,11 +16,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -215,7 +220,10 @@ internal fun BackgroundSubpage(
         sessionCache.backgroundEntries = updated
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val warnFg = if (isDark) sem.warn else sem.onWarnContainer
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    Box(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
             // ── Pinned top zone: Header + Search + Chips ────────────────────
             Surface(
@@ -236,6 +244,8 @@ internal fun BackgroundSubpage(
                         backContentDescription = amL(en, "Kembali", "Back"),
                         categoryIcon = Icons.Rounded.DarkMode,
                         categoryAccent = cs.primary,
+                        containerColor = if (isDark) cs.background else cs.surfaceContainerHigh,
+                        showDivider = false,
                         actions = {
                             AmRefreshIconButton(
                                 isRefreshing = isLoading,
@@ -248,15 +258,15 @@ internal fun BackgroundSubpage(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 10.dp),
+                            .padding(top = 10.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AmSearchBar(
                             value = query,
                             onValueChange = { query = it },
                             placeholder = amL(en, "Cari aplikasi atau paket…", "Search app or package…"),
-                            clearContentDescription = amL(en, "Bersihkan", "Clear")
+                            clearContentDescription = amL(en, "Bersihkan", "Clear"),
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                         AmChipStrip(
                             items = listOf(
@@ -284,7 +294,7 @@ internal fun BackgroundSubpage(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 84.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 84.dp + navBottom)
                 ) {
                     item(key = "bg_metrics") {
                         Row(
@@ -300,7 +310,7 @@ internal fun BackgroundSubpage(
                             AmMetricTile(
                                 label = amL(en, "Jarang / Dibatasi", "Rare / Strict"),
                                 value = rareOrStrictCount?.toString() ?: "—",
-                                valueColor = sem.warn,
+                                valueColor = warnFg,
                                 modifier = Modifier.weight(1f)
                             )
                             AmMetricTile(
@@ -441,6 +451,7 @@ internal fun BackgroundSubpage(
             exit = fadeOut() + scaleOut(targetScale = 0.8f),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
                 .padding(end = 18.dp, bottom = 22.dp)
         ) {
             SmallFloatingActionButton(
@@ -459,7 +470,7 @@ internal fun BackgroundSubpage(
         val sortOptions = listOf(
             Triple("name", amL(en, "Nama (A–Z)", "Name (A–Z)"), amL(en, "Urutan abjad standar", "Standard alphabetical order")),
             Triple("saving", amL(en, "Paling hemat dulu", "Most battery saving first"), amL(en, "Dibatasi & Jarang tampil di atas", "Restricted & Rare come first")),
-            Triple("free", amL(en, "Paling bebas dulu", "Most active first"), amL(en, "Kebal & Aktif tampil di atas", "Exempt & Active come first")),
+            Triple("free", amL(en, "Paling bebas dulu", "Most active first"), amL(en, "Diizinkan penuh & Aktif tampil di atas", "Exempt & Active come first")),
             Triple("exempt", amL(en, "Bebas hemat daya dulu", "Battery exempt first"), amL(en, "Aplikasi yang dikecualikan di atas", "Exempted apps come first"))
         )
         LynxModalBottomSheet(
@@ -560,16 +571,21 @@ internal fun BackgroundSubpage(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Text(
-                        text = if (showTechDetail) amL(en, "Sembunyikan teknis", "Hide technical") else amL(en, "Detail teknis", "Technical details"),
-                        color = cs.primary,
-                        fontSize = 11.4.sp,
-                        fontWeight = FontWeight.SemiBold,
+                    Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
+                            .defaultMinSize(minHeight = 44.dp)
                             .clickable { showTechDetail = !showTechDetail }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (showTechDetail) amL(en, "Sembunyikan teknis", "Hide technical") else amL(en, "Detail teknis", "Technical details"),
+                            color = cs.primary,
+                            fontSize = 11.4.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
 
                 androidx.compose.animation.AnimatedVisibility(visible = showTechDetail) {
@@ -605,7 +621,7 @@ internal fun BackgroundSubpage(
                     AmBanner(
                         text = amL(
                             en,
-                            "Saat ini berstatus Kebal karena pengecualian sistem atau hemat daya. Mematikan pengecualian akan mengembalikan batas otomatis Android.",
+                            "Saat ini berstatus Bebas karena pengecualian sistem atau hemat daya. Mematikan pengecualian akan mengembalikan batas otomatis Android.",
                             "Currently Exempt due to system or battery whitelist. Turning off exemption restores automatic limits."
                         ),
                         tone = AmTone.PRIMARY,
@@ -836,7 +852,9 @@ private fun BackgroundAppRow(
     onClick: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val isDark = LocalLynxThemeDark.current
     val sem = LocalLynxSemanticColors.current
+    val warnFg = if (isDark) sem.warn else sem.onWarnContainer
     val pillTone = when (entry.bucket) {
         StandbyBucket.EXEMPTED -> AmTone.PRIMARY
         StandbyBucket.ACTIVE, StandbyBucket.WORKING -> AmTone.OK
@@ -855,8 +873,8 @@ private fun BackgroundAppRow(
         append(wlText)
         if (entry.isBgOpRestricted) {
             append(" · ")
-            withStyle(SpanStyle(color = sem.warn, fontWeight = FontWeight.SemiBold)) {
-                append(amL(en, "Izin latar ditahan", "Bg op held"))
+            withStyle(SpanStyle(color = warnFg, fontWeight = FontWeight.SemiBold)) {
+                append(amL(en, "Izin latar ditahan", "Background restricted"))
             }
         }
     }

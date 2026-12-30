@@ -9,6 +9,11 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,10 +27,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,7 +45,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -52,7 +60,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -85,11 +92,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,6 +103,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.core.storage.LynxStoragePaths
+import com.noir.lynx.designsystem.controls.LynxCompactSearchBar
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
@@ -314,25 +321,45 @@ fun RootModulesSubscreen(
     val pendingRemoveCount by remember(modules) { derivedStateOf { modules.count { it.isPendingRemove } } }
     val updateCount by remember(updates.size) { derivedStateOf { updates.values.count { it.hasUpdate } } }
 
+    val headerBg = if (isDark) cs.background else cs.surfaceContainerHigh
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val isBusyRefresh = isLoading || isRefreshing
+    val refreshRotation = if (isBusyRefresh) {
+        val transition = rememberInfiniteTransition(label = "rootModulesRefreshSpin")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing)),
+            label = "rootModulesRefreshAngle"
+        ).value
+    } else 0f
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(if (isDark) Color.Transparent else cs.surfaceContainerHigh)
             .statusBarsPadding()
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().imePadding()) {
             // Pinned top bar + search + chips
-            Surface(color = if (isDark) cs.background else cs.surfaceContainerHigh) {
+            Surface(color = headerBg) {
                 Column {
                     LynxSubscreenTopBar(
                         title = t("Modul root", "Root modules"),
                         subtitle = "${host.kind.displayName} · $activeCount ${t("aktif", "active")}" +
-                            if (conflicts.isNotEmpty()) " · ${conflicts.size} ${t("bentrok", "conflict")}" else "",
+                            if (conflicts.isNotEmpty()) {
+                                " · ${conflicts.size} ${t("bentrok", if (conflicts.size == 1) "conflict" else "conflicts")}"
+                            } else "",
                         onBack = onBack,
                         backContentDescription = t("Kembali", "Back"),
                         categoryIcon = Icons.Rounded.Layers,
+                        containerColor = headerBg,
+                        showDivider = false,
                         actions = {
-                            IconButton(onClick = { showRebootSheet = true }) {
+                            IconButton(
+                                onClick = { showRebootSheet = true },
+                                modifier = Modifier.size(48.dp)
+                            ) {
                                 Box {
                                     Icon(Icons.Rounded.PowerSettingsNew, t("Opsi mulai ulang", "Reboot options"))
                                     if (pendingRemoveCount > 0) {
@@ -343,57 +370,35 @@ fun RootModulesSubscreen(
                                     }
                                 }
                             }
-                            IconButton(onClick = { showBackups = true; reloadBackups() }) {
+                            IconButton(
+                                onClick = { showBackups = true; reloadBackups() },
+                                modifier = Modifier.size(48.dp)
+                            ) {
                                 Icon(Icons.Rounded.Save, t("Cadangan daftar", "Saved list"))
                             }
-                            IconButton(onClick = { reload(true) }) {
-                                Icon(Icons.Rounded.Refresh, t("Segarkan", "Refresh"))
+                            IconButton(
+                                onClick = { reload(true) },
+                                enabled = !isLoading && !isRefreshing,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Refresh,
+                                    t("Segarkan", "Refresh"),
+                                    modifier = Modifier.graphicsLayer { rotationZ = refreshRotation }
+                                )
                             }
                         }
                     )
 
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = cs.surfaceContainer,
-                        border = BorderStroke(0.8.dp, cs.outlineVariant),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Rounded.Search, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                            Box(Modifier.weight(1f)) {
-                                if (query.isEmpty()) {
-                                    Text(
-                                        t("Cari modul, ID, pembuat, atau berkas…", "Search module, ID, author, or file…"),
-                                        color = cs.onSurfaceVariant.copy(alpha = 0.72f),
-                                        fontSize = 12.8.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                BasicTextField(
-                                    value = query,
-                                    onValueChange = { query = it },
-                                    singleLine = true,
-                                    textStyle = TextStyle(color = cs.onSurface, fontSize = 13.sp),
-                                    cursorBrush = SolidColor(cs.primary),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            if (query.isNotEmpty()) {
-                                Box(
-                                    modifier = Modifier.size(26.dp).clip(CircleShape).background(settingsControlTrackColor())
-                                        .clickable { query = "" },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.Close, t("Hapus", "Clear"), tint = cs.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                                }
-                            }
-                        }
-                    }
+                    Spacer(Modifier.height(10.dp))
+
+                    LynxCompactSearchBar(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = t("Cari modul, ID, pembuat, atau berkas…", "Search module, ID, author, or file…"),
+                        clearContentDescription = t("Hapus", "Clear"),
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
 
                     Spacer(Modifier.height(8.dp))
 
@@ -421,7 +426,7 @@ fun RootModulesSubscreen(
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (selected) cs.primaryContainer else Color.Transparent,
                                 border = BorderStroke(0.9.dp, if (selected) cs.primary else cs.outlineVariant),
-                                modifier = Modifier.defaultMinSize(minHeight = 35.dp)
+                                modifier = Modifier.defaultMinSize(minHeight = 38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 11.dp)) {
                                     Text(label, color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant, fontSize = 11.4.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -443,7 +448,7 @@ fun RootModulesSubscreen(
             ) {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 116.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 132.dp + navBottom),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Host status + 4-tile capability strip
@@ -478,7 +483,7 @@ fun RootModulesSubscreen(
                                     ModCapTile(t("Aktif", "Active"), "$activeCount/${modules.size}", sem.safe, Modifier.weight(1f))
                                     ModCapTile("Zygisk", if (host.hasZygisk) host.zygiskLabel else t("Mati", "Off"), cs.onSurface, Modifier.weight(1f))
                                     ModCapTile("SELinux", host.selinuxMode, cs.onSurface, Modifier.weight(1f))
-                                    ModCapTile("Skip mount", "${modules.count { it.isSkipMount }}", cs.onSurface, Modifier.weight(1f))
+                                    ModCapTile(t("Lewati mount", "Skip mount"), "${modules.count { it.isSkipMount }}", cs.onSurface, Modifier.weight(1f))
                                 }
                             }
                         }
@@ -493,7 +498,7 @@ fun RootModulesSubscreen(
                                 if (conflicts.isNotEmpty()) sem.warn else cs.onSurface,
                                 Modifier.weight(1f)
                             ) { showConflicts = true }
-                            ModQuickBtn(t("Cek update", "Updates"), cs.onSurface, Modifier.weight(1f)) {
+                            ModQuickBtn(t("Cek pembaruan", "Updates"), cs.onSurface, Modifier.weight(1f)) {
                                 if (isCheckingUpdates) return@ModQuickBtn
                                 isCheckingUpdates = true
                                 scope.launch {
@@ -533,11 +538,11 @@ fun RootModulesSubscreen(
                                     shape = RoundedCornerShape(10.dp),
                                     color = if (batchMode) cs.primary.copy(alpha = 0.14f) else settingsControlTrackColor(),
                                     border = BorderStroke(0.8.dp, if (batchMode) cs.primary else cs.outlineVariant),
-                                    modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                    modifier = Modifier.defaultMinSize(minHeight = 40.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
                                         Text(
-                                            if (batchMode) t("Batal pilih", "Done") else t("Pilih massal", "Select"),
+                                            if (batchMode) t("Batal pilih", "Clear selection") else t("Pilih massal", "Select"),
                                             color = if (batchMode) cs.primary else cs.onSurfaceVariant,
                                             fontSize = 11.2.sp, fontWeight = FontWeight.SemiBold
                                         )
@@ -548,7 +553,7 @@ fun RootModulesSubscreen(
                                     shape = RoundedCornerShape(10.dp),
                                     color = if (sortMode != "name") cs.primary.copy(alpha = 0.14f) else settingsControlTrackColor(),
                                     border = BorderStroke(0.8.dp, if (sortMode != "name") cs.primary else cs.outlineVariant),
-                                    modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                    modifier = Modifier.defaultMinSize(minHeight = 40.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 10.dp)) {
                                         Icon(Icons.Rounded.SwapVert, null, tint = if (sortMode != "name") cs.primary else cs.onSurfaceVariant, modifier = Modifier.size(14.dp))
@@ -736,7 +741,7 @@ fun RootModulesSubscreen(
                                                         onClick = { runActionScript(mod) },
                                                         shape = RoundedCornerShape(10.dp),
                                                         contentPadding = PaddingValues(horizontal = 12.dp),
-                                                        modifier = Modifier.defaultMinSize(minHeight = 38.dp)
+                                                        modifier = Modifier.defaultMinSize(minHeight = 42.dp)
                                                     ) {
                                                         Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(16.dp))
                                                         Spacer(Modifier.size(4.dp))
@@ -748,7 +753,7 @@ fun RootModulesSubscreen(
                                                         onClick = { webUiModule = mod },
                                                         shape = RoundedCornerShape(10.dp),
                                                         color = cs.primaryContainer,
-                                                        modifier = Modifier.defaultMinSize(minHeight = 38.dp)
+                                                        modifier = Modifier.defaultMinSize(minHeight = 42.dp)
                                                     ) {
                                                         Row(
                                                             verticalAlignment = Alignment.CenterVertically,
@@ -799,7 +804,7 @@ fun RootModulesSubscreen(
                         },
                         enabled = batchSelected.isNotEmpty(),
                         contentPadding = PaddingValues(horizontal = 10.dp),
-                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 40.dp)
+                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                     ) { Text(t("Aktifkan", "Enable"), fontSize = 11.4.sp, maxLines = 1) }
                     FilledTonalButton(
                         onClick = {
@@ -815,9 +820,12 @@ fun RootModulesSubscreen(
                         enabled = batchSelected.isNotEmpty(),
                         contentPadding = PaddingValues(horizontal = 10.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = sem.warn.copy(alpha = 0.16f), contentColor = sem.warn),
-                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 40.dp)
+                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                     ) { Text(t("Nonaktif", "Disable"), fontSize = 11.4.sp, maxLines = 1) }
-                    IconButton(onClick = { batchMode = false; batchSelected = emptySet() }) {
+                    IconButton(
+                        onClick = { batchMode = false; batchSelected = emptySet() },
+                        modifier = Modifier.size(48.dp)
+                    ) {
                         Icon(Icons.Rounded.Close, t("Tutup", "Close"))
                     }
                 }
@@ -1119,7 +1127,7 @@ fun RootModulesSubscreen(
                                                 }
                                             },
                                             contentPadding = PaddingValues(horizontal = 10.dp),
-                                            modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                            modifier = Modifier.defaultMinSize(minHeight = 40.dp)
                                         ) { Text(t("Lewati mount", "Skip mount"), fontSize = 11.sp) }
                                     }
                                 }
@@ -1228,13 +1236,17 @@ fun RootModulesSubscreen(
             }
         ) {
             Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                Surface(shape = RoundedCornerShape(14.dp), color = if (isDark) Color(0xFF0E0D12) else Color(0xFFF7F4FB)) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = cs.surfaceContainerLowest,
+                    border = BorderStroke(0.6.dp, cs.outlineVariant.copy(alpha = 0.45f))
+                ) {
                     Text(
                         text = previewText.ifEmpty { "# (${t("kosong", "empty")})" },
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
                         lineHeight = 16.5.sp,
-                        color = if (isDark) Color(0xFFD9D4E2) else Color(0xFF2B2733),
+                        color = cs.onSurface,
                         modifier = Modifier.fillMaxWidth().padding(14.dp)
                     )
                 }
@@ -1279,10 +1291,15 @@ fun RootModulesSubscreen(
                 if (consoleRunning) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(CircleShape))
                 }
-                Surface(shape = RoundedCornerShape(14.dp), color = if (isDark) Color(0xFF0E0D12) else Color(0xFF18161D), modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = cs.surfaceContainerLowest,
+                    border = BorderStroke(0.6.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                ) {
                     LazyColumn(contentPadding = PaddingValues(12.dp)) {
                         itemsIndexed(consoleLines) { _, line ->
-                            Text(line, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 16.sp, color = Color(0xFFD9D4E2))
+                            Text(line, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 16.sp, color = cs.onSurface)
                         }
                     }
                 }
@@ -1503,7 +1520,7 @@ private fun ModQuickBtn(label: String, fg: Color, modifier: Modifier = Modifier,
         shape = RoundedCornerShape(12.dp),
         color = cs.surfaceContainer,
         border = BorderStroke(0.7.dp, cs.outlineVariant.copy(alpha = 0.45f)),
-        modifier = modifier.defaultMinSize(minHeight = 42.dp)
+        modifier = modifier.defaultMinSize(minHeight = 44.dp)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
             Text(label, color = fg, fontSize = 11.2.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
@@ -85,9 +87,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -344,15 +348,13 @@ fun BenchmarkLabSubscreen(
             backContentDescription = L("Kembali ke Alat", "Back to Tools"),
             categoryIcon = Icons.Rounded.ShowChart,
             categoryAccent = cs.primary,
+            containerColor = if (isDark) cs.background else cs.surfaceContainerHigh,
+            showDivider = isScrolled,
             actions = {
                 IconButton(onClick = { activeSheet = BenchSheet.Guide }, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.HelpOutline, L("Panduan cepat", "Quick guide"), tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }
             }
-        )
-        HorizontalDivider(
-            color = if (isScrolled) cs.outlineVariant.copy(alpha = 0.42f) else Color.Transparent,
-            thickness = 0.6.dp
         )
 
         LynxPullToRefreshBox(
@@ -1125,6 +1127,7 @@ fun BenchmarkLabSubscreen(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val focusManager = LocalFocusManager.current
                     OutlinedTextField(
                         value = appQuery,
                         onValueChange = { appQuery = it },
@@ -1132,10 +1135,21 @@ fun BenchmarkLabSubscreen(
                         leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(18.dp)) },
                         trailingIcon = {
                             if (appQuery.isNotEmpty()) {
-                                IconButton(onClick = { appQuery = "" }) { Icon(Icons.Rounded.Close, null, modifier = Modifier.size(18.dp)) }
+                                IconButton(
+                                    onClick = { appQuery = "" },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = L("Bersihkan", "Clear"),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         },
                         placeholder = { Text(L("Cari nama atau ketik paket...", "Search name or type package..."), fontSize = 13.sp) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )

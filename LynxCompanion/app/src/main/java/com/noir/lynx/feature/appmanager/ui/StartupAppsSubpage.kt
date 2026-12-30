@@ -21,11 +21,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -299,11 +304,15 @@ internal fun StartupSubpage(
         sessionCache.startupApps = updated
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val headerBg = if (isDark) cs.background else cs.surfaceContainerHigh
+    val warnFg = if (isDark) sem.warn else sem.onWarnContainer
+
+    Box(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
             // ── Pinned top zone: Header + Search + Filter Chips ─────────────
             Surface(
-                color = if (isDark) cs.background else cs.surfaceContainerHigh,
+                color = headerBg,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -320,11 +329,13 @@ internal fun StartupSubpage(
                         backContentDescription = amL(en, "Kembali", "Back"),
                         categoryIcon = Icons.Rounded.PowerSettingsNew,
                         categoryAccent = cs.primary,
+                        containerColor = headerBg,
+                        showDivider = false,
                         actions = {
                             IconButton(
                                 onClick = { showBackupOverlay = true },
                                 enabled = !isMutating,
-                                modifier = Modifier.size(44.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Save,
@@ -344,15 +355,15 @@ internal fun StartupSubpage(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 10.dp),
+                            .padding(top = 10.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AmSearchBar(
                             value = query,
                             onValueChange = { query = it },
                             placeholder = amL(en, "Cari aplikasi atau paket…", "Search app or package…"),
-                            clearContentDescription = amL(en, "Bersihkan", "Clear")
+                            clearContentDescription = amL(en, "Bersihkan", "Clear"),
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                         AmChipStrip(
                             items = listOf(
@@ -383,7 +394,7 @@ internal fun StartupSubpage(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 84.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 84.dp + navBottom)
                 ) {
                     item(key = "st_banner") {
                         if (filter == "early") {
@@ -567,6 +578,7 @@ internal fun StartupSubpage(
             exit = fadeOut() + scaleOut(targetScale = 0.8f),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
                 .padding(end = 18.dp, bottom = 22.dp)
         ) {
             SmallFloatingActionButton(
@@ -864,8 +876,8 @@ internal fun StartupSubpage(
                             Text(
                                 text = amL(
                                     en,
-                                    "Satu sumber pengaturan untuk RUN_ANY_IN_BACKGROUND agar tidak ganda.",
-                                    "Single control for RUN_ANY_IN_BACKGROUND to avoid duplicate switches."
+                                    "Satu sumber pengaturan untuk izin aktivitas latar agar tidak ganda.",
+                                    "Single control for background activity permission to avoid duplicate switches."
                                 ),
                                 color = cs.onSurfaceVariant,
                                 fontSize = 11.2.sp,
@@ -895,16 +907,22 @@ internal fun StartupSubpage(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Text(
-                            text = if (showTechClass) amL(en, "Sembunyikan teknis", "Hide technical") else amL(en, "Detail teknis", "Technical details"),
-                            color = cs.primary,
-                            fontSize = 11.2.sp,
-                            fontWeight = FontWeight.SemiBold,
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
+                                .defaultMinSize(minHeight = 44.dp)
                                 .clickable { showTechClass = !showTechClass }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                                .padding(horizontal = 10.dp)
+                        ) {
+                            Text(
+                                text = if (showTechClass) amL(en, "Sembunyikan teknis", "Hide technical") else amL(en, "Detail teknis", "Technical details"),
+                                color = cs.primary,
+                                fontSize = 11.2.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
                     }
                     ReceiverGroupCard(
                         receivers = bootComps,
@@ -950,16 +968,22 @@ internal fun StartupSubpage(
                             fontWeight = FontWeight.SemiBold
                         )
                         if (bootComps.isEmpty()) {
-                            Text(
-                                text = if (showTechClass) amL(en, "Sembunyikan teknis", "Hide technical") else amL(en, "Detail teknis", "Technical details"),
-                                color = cs.primary,
-                                fontSize = 11.2.sp,
-                                fontWeight = FontWeight.SemiBold,
+                            Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
+                                    .defaultMinSize(minHeight = 44.dp)
                                     .clickable { showTechClass = !showTechClass }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                                    .padding(horizontal = 10.dp)
+                            ) {
+                                Text(
+                                    text = if (showTechClass) amL(en, "Sembunyikan teknis", "Hide technical") else amL(en, "Detail teknis", "Technical details"),
+                                    color = cs.primary,
+                                    fontSize = 11.2.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                     Surface(
@@ -973,14 +997,14 @@ internal fun StartupSubpage(
                             verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Rounded.WarningAmber, null, tint = sem.warn, modifier = Modifier.size(16.dp).padding(top = 1.dp))
+                            Icon(Icons.Rounded.WarningAmber, null, tint = warnFg, modifier = Modifier.size(16.dp).padding(top = 1.dp))
                             Text(
                                 text = amL(
                                     en,
                                     "Mematikan pemicu ini bisa mengganggu penjadwalan ulang widget, alarm, atau sinkronisasi setelah aplikasi diperbarui.",
                                     "Disabling this may disrupt widget, alarm, or sync rescheduling after app updates."
                                 ),
-                                color = sem.warn,
+                                color = warnFg,
                                 fontSize = 11.4.sp,
                                 lineHeight = 15.5.sp
                             )
@@ -1582,7 +1606,7 @@ private fun ReceiverGroupCard(
                                 ) {
                                     Text(
                                         text = AppManagerRepository.humanizeTriggerAction(act, en),
-                                        color = if (isEarly) sem.warn else cs.onSurfaceVariant,
+                                        color = if (isEarly) (if (isDark) sem.warn else sem.onWarnContainer) else cs.onSurfaceVariant,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
@@ -1637,7 +1661,7 @@ private fun ReceiverGroupCard(
                                         ) {
                                             Text(
                                                 text = amL(en, "bawaan: nonaktif", "default: off"),
-                                                color = sem.warn,
+                                                color = if (isDark) sem.warn else sem.onWarnContainer,
                                                 fontSize = 9.3.sp,
                                                 fontFamily = FontFamily.Monospace,
                                                 fontWeight = FontWeight.SemiBold,

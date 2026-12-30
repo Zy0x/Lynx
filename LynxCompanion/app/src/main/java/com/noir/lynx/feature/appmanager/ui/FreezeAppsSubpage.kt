@@ -18,11 +18,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -256,7 +261,10 @@ internal fun FreezeSubpage(
         catalogApps.firstOrNull { it.packageName == pkg }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val warnFg = if (isDark) sem.warn else sem.onWarnContainer
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    Box(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Surface(
                 color = if (isDark) cs.background else cs.surfaceContainerHigh,
@@ -273,6 +281,8 @@ internal fun FreezeSubpage(
                         backContentDescription = amL(en, "Kembali", "Back"),
                         categoryIcon = Icons.Rounded.AcUnit,
                         categoryAccent = cs.primary,
+                        containerColor = if (isDark) cs.background else cs.surfaceContainerHigh,
+                        showDivider = false,
                         actions = {
                             IconButton(onClick = { showBackupOverlay = true }, enabled = !isMutating, modifier = Modifier.size(44.dp)) {
                                 Icon(Icons.Rounded.Save, amL(en, "Cadangan bekukan", "Freeze backup"), tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -281,14 +291,15 @@ internal fun FreezeSubpage(
                         }
                     )
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AmSearchBar(
                             value = query,
                             onValueChange = { query = it },
                             placeholder = amL(en, "Cari aplikasi atau paket…", "Search app or package…"),
-                            clearContentDescription = amL(en, "Bersihkan", "Clear")
+                            clearContentDescription = amL(en, "Bersihkan", "Clear"),
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                         AmChipStrip(
                             items = listOf(
@@ -315,7 +326,7 @@ internal fun FreezeSubpage(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 84.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 84.dp + navBottom)
                 ) {
                     item(key = "fr_banner") {
                         AmBanner(
@@ -398,7 +409,7 @@ internal fun FreezeSubpage(
             visible = showScrollTop,
             enter = fadeIn() + scaleIn(initialScale = 0.8f),
             exit = fadeOut() + scaleOut(targetScale = 0.8f),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 22.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 22.dp)
         ) {
             SmallFloatingActionButton(
                 onClick = { scope.launch { listState.animateScrollToItem(0) } },
@@ -510,7 +521,7 @@ internal fun FreezeSubpage(
                                 enabled = !isMutating,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text(amL(en, "Tangguhkan", "Suspend"), maxLines = 1) }
+                            ) { Text(amL(en, "Tangguhkan", "Suspend"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             Button(
                                 onClick = {
                                     if (app.isSystem) {
@@ -530,7 +541,7 @@ internal fun FreezeSubpage(
                                 enabled = !isMutating,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text(amL(en, "Bekukan", "Freeze"), fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                            ) { Text(amL(en, "Bekukan", "Freeze"), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     } else {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -557,7 +568,7 @@ internal fun FreezeSubpage(
                                 enabled = !isMutating,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text(amL(en, "Aktifkan kembali", "Restore app"), fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                            ) { Text(amL(en, "Aktifkan kembali", "Restore app"), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
                 }
@@ -635,7 +646,7 @@ internal fun FreezeSubpage(
                     ) {
                         Icon(Icons.Rounded.FileDownload, null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(amL(en, "Simpan cadangan", "Save backup"), maxLines = 1)
+                        Text(amL(en, "Simpan cadangan", "Save backup"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -804,7 +815,7 @@ internal fun FreezeSubpage(
                         enabled = !isMutating && selected.isNotEmpty(),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1.3f).heightIn(min = 48.dp)
-                    ) { Text(amL(en, "Terapkan (${selected.size})", "Apply (${selected.size})"), maxLines = 1) }
+                    ) { Text(amL(en, "Terapkan (${selected.size})", "Apply (${selected.size})"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
         ) {
@@ -832,12 +843,12 @@ internal fun FreezeSubpage(
                                 AppIconImage(item.pkg, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
                                 Column(Modifier.weight(1f)) {
                                     Text(item.label, color = if (canToggle) cs.onSurface else cs.onSurfaceVariant, fontSize = 12.8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(if (en) item.detailEn else item.detailId, color = if (canToggle) cs.onSurfaceVariant else sem.warn, fontSize = 11.2.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (en) item.detailEn else item.detailId, color = if (canToggle) cs.onSurfaceVariant else warnFg, fontSize = 11.2.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 val (bg, fg, lbl) = when (item.status) {
                                     FreezeDiffStatus.CHANGED -> Triple(cs.primaryContainer, cs.onPrimaryContainer, amL(en, "Berubah", "Changed"))
                                     FreezeDiffStatus.SAME -> Triple(settingsControlTrackColor(), cs.onSurfaceVariant, amL(en, "Sama", "Same"))
-                                    FreezeDiffStatus.SKIP_NOT_INSTALLED -> Triple(sem.warn.copy(alpha = 0.16f), sem.warn, amL(en, "Dilewati", "Skipped"))
+                                    FreezeDiffStatus.SKIP_NOT_INSTALLED -> Triple(sem.warn.copy(alpha = 0.16f), warnFg, amL(en, "Dilewati", "Skipped"))
                                     FreezeDiffStatus.SKIP_PROTECTED -> Triple(cs.primaryContainer.copy(alpha = 0.55f), cs.primary, amL(en, "Inti", "Core"))
                                 }
                                 Box(Modifier.clip(CircleShape).background(bg).padding(horizontal = 8.dp, vertical = 3.dp)) {

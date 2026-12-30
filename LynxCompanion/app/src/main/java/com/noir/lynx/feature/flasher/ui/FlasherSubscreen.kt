@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,6 +52,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
@@ -113,10 +116,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -632,10 +637,11 @@ fun FlasherSubscreen(
 
     // ── Layout Host: Standalone pinned header + LynxTabPager vs LazyColumn-safe fallback ──
     if (onBack != null) {
+        val headerBg = if (isDark) cs.background else cs.surfaceContainerHigh
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .background(if (isDark) cs.background else cs.surfaceContainerHigh)
+                .background(if (isDark) Color.Transparent else cs.surfaceContainerHigh)
                 .statusBarsPadding()
         ) {
             LynxSubscreenTopBar(
@@ -645,6 +651,8 @@ fun FlasherSubscreen(
                 backContentDescription = L("Kembali ke Alat", "Back to Tools"),
                 categoryIcon = Icons.Rounded.Bolt,
                 categoryAccent = cs.primary,
+                containerColor = headerBg,
+                showDivider = false,
                 actions = {
                     IconButton(
                         onClick = { reloadAllData(forceRefresh = true) },
@@ -696,7 +704,8 @@ fun FlasherSubscreen(
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .navigationBarsPadding(),
+                            .navigationBarsPadding()
+                            .imePadding(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         if (page == 0) installContent() else backupContent()
@@ -2288,6 +2297,7 @@ private fun InstallTabContent(
                                             }
                                         }
 
+                                        val focusManager = LocalFocusManager.current
                                         OutlinedTextField(
                                             value = hashCompareInput,
                                             onValueChange = onHashCompareChange,
@@ -2298,10 +2308,12 @@ private fun InstallTabContent(
                                                     fontSize = 11.5.sp
                                                 )
                                             },
+                                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                                             trailingIcon = if (hashCompareInput.isNotEmpty()) {
                                                 {
-                                                    IconButton(onClick = { onHashCompareChange("") }) {
-                                                        Icon(Icons.Rounded.Close, contentDescription = L("Hapus", "Clear"), modifier = Modifier.size(18.dp))
+                                                    IconButton(onClick = { onHashCompareChange("") }, modifier = Modifier.size(44.dp)) {
+                                                        Icon(Icons.Rounded.Close, contentDescription = L("Bersihkan", "Clear"), modifier = Modifier.size(18.dp))
                                                     }
                                                 }
                                             } else null,

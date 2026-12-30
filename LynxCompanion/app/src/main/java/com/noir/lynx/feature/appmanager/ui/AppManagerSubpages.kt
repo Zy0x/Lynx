@@ -23,7 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +44,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
@@ -53,7 +51,6 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Info
@@ -61,7 +58,6 @@ import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -71,7 +67,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -89,16 +84,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -108,6 +100,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.apps.CoreAppInfo
 import com.noir.lynx.core.apps.LynxAppCatalog
+import com.noir.lynx.designsystem.controls.LynxCompactSearchBar
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
 import com.noir.lynx.designsystem.controls.LynxLivePulseDot
@@ -322,13 +315,15 @@ internal fun AmBanner(
                     TextButton(
                         onClick = onAction,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 38.dp)
+                        modifier = Modifier.heightIn(min = 44.dp)
                     ) {
                         Text(
                             text = actionLabel,
                             color = fg,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(Modifier.width(4.dp))
                         Icon(
@@ -365,7 +360,7 @@ internal fun AmPill(
     val fg = when (tone) {
         AmTone.OK -> sem.safe
         AmTone.WARN -> if (isDark) sem.warn else sem.onWarnContainer
-        AmTone.ERR -> if (isDark) cs.error else Color(0xFFB3261E)
+        AmTone.ERR -> cs.error
         AmTone.PRIMARY -> cs.onPrimaryContainer
         AmTone.NEUTRAL -> cs.onSurfaceVariant
     }
@@ -393,7 +388,8 @@ internal fun AmPill(
                 color = fg,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -430,78 +426,14 @@ internal fun AmSearchBar(
     clearContentDescription: String,
     modifier: Modifier = Modifier
 ) {
-    val cs = MaterialTheme.colorScheme
-    var focused by remember { mutableStateOf(false) }
-    val borderColor = if (focused) cs.primary else cs.outlineVariant.copy(alpha = 0.45f)
-
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = rememberGroupCardColor(),
-        border = BorderStroke(if (focused) 1.dp else 0.8.dp, borderColor),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 46.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = null,
-                tint = if (focused) cs.primary else cs.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(9.dp))
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                if (value.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        color = cs.onSurfaceVariant.copy(alpha = 0.8f),
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    textStyle = TextStyle(
-                        color = cs.onSurface,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Normal
-                    ),
-                    cursorBrush = SolidColor(cs.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { focused = it.isFocused }
-                )
-            }
-            if (value.isNotEmpty()) {
-                IconButton(
-                    onClick = { onValueChange("") },
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = clearContentDescription,
-                        tint = cs.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            } else {
-                Spacer(Modifier.width(8.dp))
-            }
-        }
-    }
+    LynxCompactSearchBar(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = placeholder,
+        modifier = modifier,
+        clearContentDescription = clearContentDescription,
+        containerColor = rememberGroupCardColor()
+    )
 }
 
 @Composable
@@ -517,7 +449,8 @@ internal fun <T> AmChipStrip(
         modifier = modifier
             .fillMaxWidth()
             .guardParentPagerSwipe()
-            .horizontalScroll(rememberScrollState()),
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -536,7 +469,7 @@ internal fun <T> AmChipStrip(
                 shape = RoundedCornerShape(10.dp),
                 color = bg,
                 border = BorderStroke(0.8.dp, border),
-                modifier = Modifier.heightIn(min = 40.dp)
+                modifier = Modifier.heightIn(min = 42.dp)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -547,7 +480,8 @@ internal fun <T> AmChipStrip(
                         color = fg,
                         fontSize = 11.8.sp,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -590,63 +524,6 @@ internal fun AmLoadingPlaceholder(
             progress = progress
         )
         LynxSkeletonList(rowCount = rowCount, showIcon = true)
-    }
-}
-
-@Composable
-private fun AmRadioRow(
-    title: String,
-    subtitle: String?,
-    selected: Boolean,
-    enabled: Boolean = true,
-    leading: (@Composable () -> Unit)? = null,
-    badge: String? = null,
-    onClick: () -> Unit
-) {
-    val cs = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 52.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(if (selected) cs.primaryContainer.copy(alpha = 0.44f) else Color.Transparent)
-            .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            enabled = enabled,
-            modifier = Modifier.size(22.dp)
-        )
-        if (leading != null) {
-            leading()
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = if (enabled) cs.onSurface else cs.onSurface.copy(alpha = 0.5f),
-                fontSize = 13.6.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    color = cs.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    fontFamily = if (subtitle.contains('.')) FontFamily.Monospace else FontFamily.Default,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        if (!badge.isNullOrBlank()) {
-            AmPill(text = badge, tone = AmTone.OK)
-        }
     }
 }
 
@@ -731,61 +608,6 @@ internal fun AmAppSummaryCard(
 }
 
 @Composable
-private fun AmSegmentedTabs(
-    labels: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val cs = MaterialTheme.colorScheme
-    val cardColor = rememberGroupCardColor()
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = settingsControlTrackColor(),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            labels.forEachIndexed { idx, label ->
-                val active = idx == selectedIndex
-                val bg by animateColorAsState(
-                    targetValue = if (active) cardColor else Color.Transparent,
-                    animationSpec = tween(160),
-                    label = "am_tab_bg"
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 44.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(bg)
-                        .clickable(
-                            role = Role.Tab,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onSelect(idx) }
-                        .padding(horizontal = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        color = if (active) cs.onSurface else cs.onSurfaceVariant,
-                        fontSize = 12.2.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun AmGroupItemSurface(
     index: Int,
     lastIndex: Int,
@@ -844,7 +666,8 @@ internal fun AmMetricTile(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

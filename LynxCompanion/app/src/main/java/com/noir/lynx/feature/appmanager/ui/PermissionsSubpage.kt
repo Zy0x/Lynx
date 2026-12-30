@@ -17,11 +17,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -198,7 +203,7 @@ internal fun PermissionsSubpage(
     val sortLabel = remember(sortMode, showSystem, en) {
         val base = when (sortMode) {
             "denied" -> amL(en, "Paling dibatasi", "Most denied")
-            "special" -> amL(en, "Izin khusus", "Special ops")
+            "special" -> amL(en, "Izin khusus", "Special access")
             else -> amL(en, "Urutkan", "Sort")
         }
         if (showSystem) "$base · ${amL(en, "+ Sistem", "+ System")}" else base
@@ -215,7 +220,9 @@ internal fun PermissionsSubpage(
         entries?.firstOrNull { it.core.packageName == pkg }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    Box(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Surface(
                 color = if (isDark) cs.background else cs.surfaceContainerHigh,
@@ -227,11 +234,13 @@ internal fun PermissionsSubpage(
                         subtitle = entries?.let {
                             if (showSystem) amL(en, "$userTotal pengguna · $sysTotal sistem", "$userTotal user · $sysTotal system")
                             else amL(en, "$userTotal pengguna · tanpa sistem", "$userTotal user · system hidden")
-                        } ?: amL(en, "Membaca izin UID & paket…", "Reading UID & package ops…"),
+                        } ?: amL(en, "Memeriksa izin aplikasi…", "Checking app permissions…"),
                         onBack = onBack,
                         backContentDescription = amL(en, "Kembali", "Back"),
                         categoryIcon = Icons.Rounded.Shield,
                         categoryAccent = cs.primary,
+                        containerColor = if (isDark) cs.background else cs.surfaceContainerHigh,
+                        showDivider = false,
                         actions = {
                             AmRefreshIconButton(
                                 isRefreshing = isLoading,
@@ -244,25 +253,25 @@ internal fun PermissionsSubpage(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 10.dp),
+                            .padding(top = 10.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AmSearchBar(
                             value = query,
                             onValueChange = { query = it },
                             placeholder = amL(en, "Cari aplikasi atau paket…", "Search app or package…"),
-                            clearContentDescription = amL(en, "Bersihkan", "Clear")
+                            clearContentDescription = amL(en, "Bersihkan", "Clear"),
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                         AmChipStrip(
                             items = listOf(
                                 "all" to amL(en, "Semua", "All"),
                                 "lim" to if (entries != null) amL(en, "Dibatasi ($chipLimitedCount)", "Limited ($chipLimitedCount)") else amL(en, "Dibatasi", "Limited"),
                                 "loc" to amL(en, "Lokasi", "Location"),
-                                "cam" to amL(en, "Kamera/Mic", "Cam/Mic"),
+                                "cam" to amL(en, "Kamera & mic", "Camera & mic"),
                                 "ovl" to "Overlay",
                                 "spc" to amL(en, "Izin khusus", "Special"),
-                                "bg" to amL(en, "Latar ditahan", "Bg held")
+                                "bg" to amL(en, "Latar ditahan", "Background held")
                             ),
                             selected = filter,
                             onSelect = { filter = it }
@@ -282,14 +291,14 @@ internal fun PermissionsSubpage(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 84.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 84.dp + navBottom)
                 ) {
                     item(key = "pm_banner") {
                         AmBanner(
                             text = amL(
                                 en,
-                                "Membaca status UID & paket asli dari sistem. Menolak izin tertentu dapat memengaruhi fungsi aplikasi terkait.",
-                                "Reads true UID & package modes from Android. Denying permissions may break app features."
+                                "Membaca status izin asli dari sistem. Menolak izin tertentu dapat memengaruhi fungsi aplikasi terkait.",
+                                "Reads true permission modes from Android. Denying permissions may break app features."
                             ),
                             tone = AmTone.PRIMARY,
                             icon = Icons.Rounded.Shield
@@ -397,7 +406,7 @@ internal fun PermissionsSubpage(
             visible = showScrollTop,
             enter = fadeIn() + scaleIn(initialScale = 0.8f),
             exit = fadeOut() + scaleOut(targetScale = 0.8f),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 22.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 22.dp)
         ) {
             SmallFloatingActionButton(
                 onClick = { scope.launch { listState.animateScrollToItem(0) } },
@@ -526,13 +535,21 @@ internal fun PermissionsSubpage(
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(amL(en, "Izin privasi & latar (${coreOps.size})", "Privacy & background (${coreOps.size})"), color = cs.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        text = if (showTechDetail) amL(en, "Sembunyikan teknis", "Hide technical") else amL(en, "Detail teknis", "Technical details"),
-                        color = cs.primary,
-                        fontSize = 11.2.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { showTechDetail = !showTechDetail }.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .defaultMinSize(minHeight = 44.dp)
+                            .clickable { showTechDetail = !showTechDetail }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (showTechDetail) amL(en, "Sembunyikan teknis", "Hide technical") else amL(en, "Detail teknis", "Technical details"),
+                            color = cs.primary,
+                            fontSize = 11.2.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
                 PermissionOpsCard(
                     entry = entry,
@@ -661,10 +678,11 @@ private fun PermissionOpsCard(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         modes.forEach { mode ->
                             val isSel = mode == curMode
+                            val warnFg = if (isDark) sem.warn else sem.onWarnContainer
                             val (selBg, selBorder, selFg) = when (mode) {
-                                AppOpMode.ALLOW -> Triple(sem.safe.copy(alpha = 0.16f), sem.safe, sem.safe)
+                                AppOpMode.ALLOW -> Triple(sem.safe.copy(alpha = 0.16f), sem.safe, if (isDark) sem.safe else sem.onSafeContainer)
                                 AppOpMode.FOREGROUND -> Triple(cs.primaryContainer.copy(alpha = 0.8f), cs.primary, cs.onPrimaryContainer)
-                                else -> Triple(sem.warnContainer.copy(alpha = 0.65f), sem.warn, sem.warn)
+                                else -> Triple(sem.warnContainer.copy(alpha = if (isDark) 0.65f else 0.85f), warnFg, warnFg)
                             }
                             Surface(
                                 onClick = { if (!locked && !busy && mode != curMode) onChange(opKey, mode) },
@@ -705,7 +723,7 @@ private fun PermissionOpsCard(
                                 }
                                 if (curMode == AppOpMode.DEFAULT) {
                                     Box(Modifier.clip(RoundedCornerShape(5.dp)).background(sem.warn.copy(alpha = 0.14f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                                        Text("mode: default", color = sem.warn, fontSize = 9.4.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+                                        Text("mode: default", color = if (isDark) sem.warn else sem.onWarnContainer, fontSize = 9.4.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }

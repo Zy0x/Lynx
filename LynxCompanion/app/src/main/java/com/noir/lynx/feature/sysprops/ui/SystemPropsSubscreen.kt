@@ -8,6 +8,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -24,10 +29,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,17 +47,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapVert
@@ -81,7 +87,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -93,6 +99,7 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.core.storage.LynxStoragePaths
+import com.noir.lynx.designsystem.controls.LynxCompactSearchBar
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
@@ -235,15 +242,28 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
     val showFab by remember { derivedStateOf { listState.firstVisibleItemIndex > 3 } }
     val hasCustomSort = sortMode != "name" || !showRo || !showVendor || !hideEmpty
 
+    val headerBg = if (isDark) cs.background else cs.surfaceContainerHigh
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val isBusyRefresh = isLoading || isRefreshing
+    val refreshRotation = if (isBusyRefresh) {
+        val transition = rememberInfiniteTransition(label = "sysPropsRefreshSpin")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing)),
+            label = "sysPropsRefreshAngle"
+        ).value
+    } else 0f
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(if (isDark) Color.Transparent else cs.surfaceContainerHigh)
             .statusBarsPadding()
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().imePadding()) {
             // Pinned top bar + search + chips
-            Surface(color = if (isDark) cs.background else cs.surfaceContainerHigh) {
+            Surface(color = headerBg) {
                 Column {
                     LynxSubscreenTopBar(
                         title = t("Properti sistem", "System properties"),
@@ -251,65 +271,39 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
                         onBack = onBack,
                         backContentDescription = t("Kembali", "Back"),
                         categoryIcon = Icons.Rounded.Tune,
+                        containerColor = headerBg,
+                        showDivider = false,
                         actions = {
-                            IconButton(onClick = { showBackupOverlay = true; reloadBackups() }) {
+                            IconButton(
+                                onClick = { showBackupOverlay = true; reloadBackups() },
+                                modifier = Modifier.size(48.dp)
+                            ) {
                                 Icon(Icons.Rounded.Save, t("Cadangan properti", "Property backups"), tint = cs.onSurface)
                             }
-                            IconButton(onClick = { reload(true) }) {
-                                Icon(Icons.Rounded.Refresh, t("Segarkan", "Refresh"), tint = cs.onSurface)
+                            IconButton(
+                                onClick = { reload(true) },
+                                enabled = !isLoading && !isRefreshing,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Refresh,
+                                    t("Segarkan", "Refresh"),
+                                    tint = cs.onSurface,
+                                    modifier = Modifier.graphicsLayer { rotationZ = refreshRotation }
+                                )
                             }
                         }
                     )
 
-                    // Search bar
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = cs.surfaceContainer,
-                        border = BorderStroke(0.8.dp, cs.outlineVariant),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .height(44.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Rounded.Search, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                            Box(modifier = Modifier.weight(1f)) {
-                                if (query.isEmpty()) {
-                                    Text(
-                                        text = t("Cari nama atau nilai properti…", "Search property key or value…"),
-                                        color = cs.onSurfaceVariant.copy(alpha = 0.72f),
-                                        fontSize = 13.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                BasicTextField(
-                                    value = query,
-                                    onValueChange = { query = it },
-                                    singleLine = true,
-                                    textStyle = TextStyle(color = cs.onSurface, fontSize = 13.sp),
-                                    cursorBrush = SolidColor(cs.primary),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            if (query.isNotEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(settingsControlTrackColor())
-                                        .clickable { query = "" },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.Close, t("Hapus pencarian", "Clear search"), tint = cs.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                                }
-                            }
-                        }
-                    }
+                    Spacer(Modifier.height(10.dp))
+
+                    LynxCompactSearchBar(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = t("Cari nama atau nilai properti…", "Search property key or value…"),
+                        clearContentDescription = t("Hapus pencarian", "Clear search"),
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
 
                     Spacer(Modifier.height(8.dp))
 
@@ -335,7 +329,7 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (selected) cs.primaryContainer else Color.Transparent,
                                 border = BorderStroke(0.9.dp, if (selected) cs.primary else cs.outlineVariant),
-                                modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                modifier = Modifier.defaultMinSize(minHeight = 38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
                                     Text(
@@ -363,7 +357,7 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
             ) {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp + navBottom),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Read-only / edit mode guard card
@@ -459,7 +453,7 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (hasCustomSort) cs.primary.copy(alpha = 0.14f) else settingsControlTrackColor(),
                                 border = BorderStroke(0.8.dp, if (hasCustomSort) cs.primary.copy(alpha = 0.48f) else cs.outlineVariant),
-                                modifier = Modifier.defaultMinSize(minHeight = 38.dp)
+                                modifier = Modifier.defaultMinSize(minHeight = 40.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -761,7 +755,7 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
                                         shape = RoundedCornerShape(9.dp),
                                         color = if (on) cs.primaryContainer else Color.Transparent,
                                         border = BorderStroke(0.9.dp, if (on) cs.primary else cs.outlineVariant),
-                                        modifier = Modifier.defaultMinSize(minHeight = 34.dp)
+                                        modifier = Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
                                             Text(
@@ -987,7 +981,7 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
                                             }
                                         },
                                         contentPadding = PaddingValues(horizontal = 10.dp),
-                                        modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                        modifier = Modifier.defaultMinSize(minHeight = 40.dp)
                                     ) { Text(t("Tinjau", "Review"), fontSize = 11.2.sp) }
                                     IconButton(onClick = { SystemPropsRepository.shareBackupFile(context, b, en) }) {
                                         Icon(Icons.Rounded.Share, t("Bagikan", "Share"), modifier = Modifier.size(18.dp))
@@ -1112,7 +1106,7 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
     confirmApplyProp?.let { (entry, next) ->
         LynxConfirmDialog(
             title = t("Simpan perubahan properti?", "Apply property change?"),
-            message = "${entry.key}\n${entry.value.ifEmpty { "—" }} → ${next.ifEmpty { "(kosong)" }}",
+            message = "${entry.key}\n${entry.value.ifEmpty { "—" }} → ${next.ifEmpty { t("(kosong)", "(empty)") }}",
             confirmLabel = t("Terapkan", "Apply"),
             dismissLabel = t("Batal", "Cancel"),
             accentColor = sem.warn,

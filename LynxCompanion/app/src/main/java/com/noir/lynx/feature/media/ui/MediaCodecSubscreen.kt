@@ -393,6 +393,8 @@ fun MediaCodecSubscreen(
             backContentDescription = L("Kembali ke Alat", "Back to Tools"),
             categoryIcon = Icons.Rounded.Movie,
             categoryAccent = cs.primary,
+            containerColor = if (isDark) cs.background else cs.surfaceContainerHigh,
+            showDivider = isScrolled,
             actions = {
                 IconButton(
                     onClick = { refreshAll(true) },
@@ -424,10 +426,6 @@ fun MediaCodecSubscreen(
             }
         )
         LynxIndeterminateStrip(visible = anyBusy)
-        HorizontalDivider(
-            color = if (isScrolled) cs.outlineVariant.copy(alpha = 0.42f) else Color.Transparent,
-            thickness = 0.6.dp
-        )
 
         LynxPullToRefreshBox(
             isRefreshing = isPullRefreshing,
@@ -1298,20 +1296,22 @@ private fun CodecCatalogOverlay(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(top = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             LynxSearchField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = L("Cari codec (avc, hevc, vp9, av1)…", "Search codec (avc, hevc, vp9, av1)…")
+                placeholder = L("Cari codec (avc, hevc, vp9, av1)…", "Search codec (avc, hevc, vp9, av1)…"),
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .guardParentPagerSwipe()
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf("ALL" to L("Semua", "All"), "HW" to "HW", "SW" to "SW").forEach { (k, lbl) ->
@@ -1323,7 +1323,8 @@ private fun CodecCatalogOverlay(
                 modifier = Modifier
                     .fillMaxWidth()
                     .guardParentPagerSwipe()
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf(
