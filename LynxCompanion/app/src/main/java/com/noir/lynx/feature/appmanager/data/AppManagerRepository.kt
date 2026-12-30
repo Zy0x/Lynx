@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
+import com.noir.lynx.BuildConfig
 import com.noir.lynx.core.apps.CoreAppInfo
 import com.noir.lynx.core.apps.CorePackageGuard
 import com.noir.lynx.core.apps.LynxAppCatalog
@@ -24,15 +25,23 @@ import com.noir.lynx.feature.appmanager.model.AppOpMode
 import com.noir.lynx.feature.appmanager.model.AppOpsEntry
 import com.noir.lynx.feature.appmanager.model.BackgroundAppEntry
 import com.noir.lynx.feature.appmanager.model.BootReceiverEntry
+import com.noir.lynx.feature.appmanager.model.BootTriggerGroup
 import com.noir.lynx.feature.appmanager.model.ExtensionHandlerEntry
 import com.noir.lynx.feature.appmanager.model.FreezeActionResult
 import com.noir.lynx.feature.appmanager.model.FreezeListItem
 import com.noir.lynx.feature.appmanager.model.FreezeListPayload
 import com.noir.lynx.feature.appmanager.model.StandbyBucket
 import com.noir.lynx.feature.appmanager.model.StartupAppEntry
+import com.noir.lynx.feature.appmanager.model.StartupBackupFileSummary
+import com.noir.lynx.feature.appmanager.model.StartupBackupItem
+import com.noir.lynx.feature.appmanager.model.StartupBackupPayload
+import com.noir.lynx.feature.appmanager.model.StartupDiffStatus
+import com.noir.lynx.feature.appmanager.model.StartupRestoreDiffItem
 import com.noir.lynx.feature.appmanager.model.SystemRoleEntry
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -59,6 +68,7 @@ import java.util.zip.ZipOutputStream
  * - Blocks modifications on core packages (`CorePackageGuard`) and Lynx itself.
  */
 object AppManagerRepository {
+    private val startupMutex = Mutex()
     private val BOOT_ACTIONS = listOf(
         "android.intent.action.BOOT_COMPLETED",
         "android.intent.action.LOCKED_BOOT_COMPLETED",
@@ -320,7 +330,65 @@ object AppManagerRepository {
         }
     }
 
-    // ── 2. Startup Apps (Boot receivers + RUN_ANY_IN_BACKGROUND) ─────────────
+    // ── 2. Startup Apps (Boot receivers grouped per unique className + RUN_ANY_IN_BACKGROUND) ─
+
+    /**
+     * Pure helper: merges multiple broadcast actions registered on the SAME receiver className
+     * into 1 switchable component, separating post-update-only receivers from boot receivers.
+     */
+    fun groupStartupReceivers(raw: List<BootReceiverEntry>): List<BootReceiverEntry> {
+        if (raw.isEmpty()) return emptyList()
+        val byClass = linkedMapOf<String, MutableList<BootReceiverEntry>>()
+        raw.forEach { entry -> byClass.getOrPut(entry.className) { mutableListOf() }.add(entry) }
+        return byClass.entries.map { (cls, list) ->
+            val mergedActions = list.flatMap { it.actions.ifEmpty { listOf(it.action) } }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .sortedWith(compareBy<String> { it == "MY_PACKAGE_REPLACED" }.thenBy { it })
+            val isBoot = mergedActions.any { it != "MY_PACKAGE_REPLACED" }
+            val primary = mergedActions.firstOrNull().orEmpty()
+            BootReceiverEntry(
+                className = cls,
+                action = primary,
+                isEnabled = list.any { it.isEnabled },
+                actions = mergedActions,
+                isDefaultEnabled = list.all { it.isDefaultEnabled },
+                group = if (isBoot) BootTriggerGroup.BOOT else BootTriggerGroup.POST_UPDATE
+            )
+        }.sortedWith(compareBy<BootReceiverEntry> { it.group != BootTriggerGroup.BOOT }.thenBy { it.className.lowercase(Locale.ROOT) })
+    }
+
+    fun humanizeTriggerAction(action: String, en: Boolean): String = when (action) {
+        "BOOT_COMPLETED" -> if (en) "On boot" else "Saat menyala"
+        "LOCKED_BOOT_COMPLETED" -> if (en) "Early boot" else "Boot awal"
+        "QUICKBOOT_POWERON" -> if (en) "Quick boot" else "Boot cepat"
+        "MY_PACKAGE_REPLACED" -> if (en) "After update" else "Setelah update"
+        else -> action.replace('_', ' ').lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
+    }
+
+    fun humanizeReceiverLabel(className: String, en: Boolean): String {
+        val simple = className.substringAfterLast('.').ifBlank { className }
+        val low = simple.lowercase(Locale.ROOT)
+        return when {
+            low.contains("reschedulereceiver") || className.contains("androidx.work", ignoreCase = true) ->
+                if (en) "Background job scheduler" else "Penjadwal tugas latar"
+            low.contains("alarm") ->
+                if (en) "Alarm initializer" else "Inisialisasi alarm"
+            low.contains("job") && low.contains("receiver") ->
+                if (en) "Scheduled job receiver" else "Penerima tugas terjadwal"
+            low.contains("widget") || low.contains("appwidget") ->
+                if (en) "Widget updater" else "Pembaruan widget"
+            low.contains("notification") || low.contains("notif") ->
+                if (en) "Notification receiver" else "Penerima notifikasi"
+            low.contains("sync") ->
+                if (en) "Sync trigger" else "Pemicu sinkronisasi"
+            low.contains("package") && low.contains("replace") ->
+                if (en) "Post-update trigger" else "Pemicu pasca-update"
+            low.contains("boot") && (low == "bootreceiver" || low == "bootcompletedreceiver" || low == "onbootreceiver") ->
+                if (en) "Boot receiver" else "Penerima saat menyala"
+            else -> simple
+        }
+    }
 
     suspend fun loadStartupApps(
         context: Context,
@@ -333,7 +401,7 @@ object AppManagerRepository {
 
         return withContext(Dispatchers.IO) {
             val pm = appCtx.packageManager
-            val receiverMap = linkedMapOf<String, MutableList<BootReceiverEntry>>()
+            val rawMap = linkedMapOf<String, MutableList<BootReceiverEntry>>()
 
             BOOT_ACTIONS.forEach { action ->
                 val shortAction = action.substringAfterLast('.')
@@ -365,35 +433,54 @@ object AppManagerRepository {
                         else -> ai.enabled
                     }
                     val displayCls = if (cls.startsWith("$pkg.")) cls.removePrefix(pkg) else cls
-                    val list = receiverMap.getOrPut(pkg) { mutableListOf() }
-                    if (list.none { it.className == displayCls && it.action == shortAction }) {
-                        list.add(BootReceiverEntry(displayCls, shortAction, isEnabled))
-                    }
+                    val list = rawMap.getOrPut(pkg) { mutableListOf() }
+                    list.add(
+                        BootReceiverEntry(
+                            className = displayCls,
+                            action = shortAction,
+                            isEnabled = isEnabled,
+                            actions = listOf(shortAction),
+                            isDefaultEnabled = ai.enabled
+                        )
+                    )
                 }
             }
 
             // Single batched App Ops lookup for RUN_ANY_IN_BACKGROUND restricted packages
             val bgRestrictedSet = queryOpsWithMode("RUN_ANY_IN_BACKGROUND", setOf("ignore", "deny"))
 
-            receiverMap.entries.mapNotNull { (pkg, rcvList) ->
+            rawMap.entries.mapNotNull { (pkg, rawList) ->
                 val core = byPkg[pkg] ?: return@mapNotNull null
+                val grouped = groupStartupReceivers(rawList)
+                if (grouped.isEmpty()) return@mapNotNull null
                 StartupAppEntry(
                     core = core,
                     isBackgroundRestricted = pkg in bgRestrictedSet,
-                    receivers = rcvList.sortedWith(compareBy({ it.action }, { it.className }))
+                    receivers = grouped
                 )
             }.sortedWith(compareBy<StartupAppEntry> { it.core.isSystem }.thenBy { it.core.label.lowercase(Locale.ROOT) })
         }
     }
 
-    suspend fun setReceiverEnabled(context: Context, pkg: String, className: String, enabled: Boolean): FreezeActionResult =
-        withContext(Dispatchers.IO) {
-            if (isProtected(context, pkg)) {
-                return@withContext FreezeActionResult(false, "Komponen inti dilindungi.", "Core component is protected.")
+    suspend fun setReceiverEnabled(
+        context: Context,
+        pkg: String,
+        className: String,
+        enabled: Boolean,
+        isDefaultEnabled: Boolean = true
+    ): FreezeActionResult = withContext(Dispatchers.IO) {
+        if (isProtected(context, pkg)) {
+            return@withContext FreezeActionResult(false, "Komponen inti dilindungi.", "Core component is protected.")
+        }
+        val target = buildSafeComponentTarget(pkg, className)
+            ?: return@withContext FreezeActionResult(false, "Nama komponen tidak valid.", "Invalid component name.")
+        startupMutex.withLock {
+            // Avoid force-enabling a receiver that the app developer ships disabled by default.
+            val verb = when {
+                !enabled -> "disable"
+                !isDefaultEnabled -> "default-state"
+                else -> "enable"
             }
-            val target = buildSafeComponentTarget(pkg, className)
-                ?: return@withContext FreezeActionResult(false, "Nama komponen tidak valid.", "Invalid component name.")
-            val verb = if (enabled) "enable" else "disable"
             val (ok, _) = runRootOut("pm $verb --user 0 ${ShellEscape.quote(target)} 2>/dev/null")
             if (ok) {
                 FreezeActionResult(
@@ -405,6 +492,177 @@ object AppManagerRepository {
                 FreezeActionResult(false, "Gagal mengubah status pemicu.", "Failed to update receiver state.")
             }
         }
+    }
+
+    // ── 2b. Startup Rules Backup & Restore (`/sdcard/Lynx/apps/`) ───────────
+
+    fun buildStartupBackupJson(entries: List<StartupAppEntry>): String {
+        val root = JSONObject()
+        root.put("format", StartupBackupPayload.FORMAT_V1)
+        root.put("createdAtMs", System.currentTimeMillis())
+        root.put("androidRelease", Build.VERSION.RELEASE.orEmpty())
+        root.put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+        root.put("appVersion", BuildConfig.VERSION_NAME)
+        val arr = JSONArray()
+        entries.filter { it.isPartiallyRestricted && ShellEscape.isSafePackageName(it.core.packageName) }
+            .sortedBy { it.core.packageName }
+            .forEach { e ->
+                val disabled = e.receivers.filter { !it.isEnabled && ShellEscape.isSafeComponentClass(it.className) }.map { it.className }
+                if (e.isBackgroundRestricted || disabled.isNotEmpty()) {
+                    val obj = JSONObject()
+                        .put("pkg", e.core.packageName)
+                        .put("bgRestricted", e.isBackgroundRestricted)
+                    val rArr = JSONArray()
+                    disabled.forEach { rArr.put(it) }
+                    obj.put("disabledReceivers", rArr)
+                    arr.put(obj)
+                }
+            }
+        root.put("items", arr)
+        return root.toString(2)
+    }
+
+    fun parseStartupBackupJson(raw: String): Result<StartupBackupPayload> = runCatching {
+        val trimmed = raw.trim()
+        require(trimmed.isNotEmpty() && trimmed.length <= LynxStoragePaths.MAX_IMPORT_BYTES) { "Empty or oversized backup" }
+        val obj = JSONObject(trimmed)
+        require(obj.optString("format") == StartupBackupPayload.FORMAT_V1) { "Unsupported format" }
+        val arr = obj.optJSONArray("items") ?: JSONArray()
+        val items = mutableListOf<StartupBackupItem>()
+        for (i in 0 until arr.length()) {
+            val row = arr.optJSONObject(i) ?: continue
+            val pkg = row.optString("pkg").trim()
+            if (!ShellEscape.isSafePackageName(pkg)) continue
+            val bg = row.optBoolean("bgRestricted", false)
+            val rArr = row.optJSONArray("disabledReceivers") ?: JSONArray()
+            val dis = mutableListOf<String>()
+            for (j in 0 until rArr.length()) {
+                val cls = rArr.optString(j).trim()
+                if (ShellEscape.isSafeComponentClass(cls)) dis.add(cls)
+            }
+            if (bg || dis.isNotEmpty()) {
+                items.add(StartupBackupItem(pkg, bg, dis.distinct()))
+            }
+        }
+        StartupBackupPayload(
+            format = StartupBackupPayload.FORMAT_V1,
+            items = items.distinctBy { it.pkg },
+            createdAtMs = obj.optLong("createdAtMs", 0L),
+            androidRelease = obj.optString("androidRelease", "").trim(),
+            deviceModel = obj.optString("deviceModel", "").trim(),
+            appVersion = obj.optString("appVersion", "").trim()
+        )
+    }
+
+    fun buildStartupRestoreDiff(
+        payload: StartupBackupPayload,
+        currentEntries: List<StartupAppEntry>,
+        installedPackages: Set<String>,
+        appLabels: Map<String, String>
+    ): List<StartupRestoreDiffItem> {
+        val curByPkg = currentEntries.associateBy { it.core.packageName }
+        return payload.items.map { item ->
+            val label = appLabels[item.pkg] ?: item.pkg
+            val cur = curByPkg[item.pkg]
+            val curDis = cur?.receivers?.filter { !it.isEnabled }?.map { it.className }?.toSet().orEmpty()
+            val wantDis = item.disabledReceivers.toSet()
+            val (status, dId, dEn) = when {
+                item.pkg !in installedPackages -> Triple(
+                    StartupDiffStatus.SKIP_NOT_INSTALLED,
+                    "Aplikasi belum terpasang",
+                    "App not installed"
+                )
+                cur != null && cur.isBackgroundRestricted == item.bgRestricted && wantDis.all { it in curDis } -> Triple(
+                    StartupDiffStatus.SAME,
+                    "Sudah sesuai dengan cadangan",
+                    "Already matches backup"
+                )
+                else -> {
+                    val partsId = buildList {
+                        if (item.disabledReceivers.isNotEmpty()) add("${item.disabledReceivers.size} pemicu mati")
+                        if (item.bgRestricted) add("latar dibatasi")
+                    }.joinToString(" · ")
+                    val partsEn = buildList {
+                        if (item.disabledReceivers.isNotEmpty()) add("${item.disabledReceivers.size} receivers off")
+                        if (item.bgRestricted) add("bg restricted")
+                    }.joinToString(" · ")
+                    Triple(StartupDiffStatus.CHANGED, partsId.ifBlank { "Perbarui aturan" }, partsEn.ifBlank { "Update rules" })
+                }
+            }
+            StartupRestoreDiffItem(item.pkg, label, item.bgRestricted, item.disabledReceivers, dId, dEn, status)
+        }
+    }
+
+    suspend fun exportStartupBackup(context: Context, entries: List<StartupAppEntry>): FreezeActionResult =
+        withContext(Dispatchers.IO) {
+            val json = buildStartupBackupJson(entries)
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val fileName = "lynx_startup_$stamp.json"
+            val saved = LynxStoragePaths.writeStream(context, LynxStoragePaths.SUB_APPS, fileName, "application/json") {
+                it.write(json.toByteArray(Charsets.UTF_8))
+            }
+            if (saved.ok) {
+                FreezeActionResult(true, "Tersimpan di ${saved.displayPath}", "Saved to ${saved.displayPath}")
+            } else {
+                FreezeActionResult(false, "Gagal menyimpan cadangan startup.", "Failed to save startup backup.")
+            }
+        }
+
+    suspend fun listStartupBackups(): List<StartupBackupFileSummary> = withContext(Dispatchers.IO) {
+        LynxStoragePaths.listFiles(LynxStoragePaths.SUB_APPS, prefix = "lynx_startup_", suffix = ".json")
+            .take(20)
+            .map { e ->
+                val p = LynxStoragePaths.readTextBounded(e.absolutePath)?.let { parseStartupBackupJson(it).getOrNull() }
+                StartupBackupFileSummary(e.name, e.absolutePath, e.sizeBytes, e.lastModifiedMs, p?.items?.size, p?.androidRelease.orEmpty())
+            }
+    }
+
+    suspend fun readStartupBackupFile(summary: StartupBackupFileSummary): StartupBackupPayload? =
+        withContext(Dispatchers.IO) {
+            LynxStoragePaths.readTextBounded(summary.absolutePath)?.let { parseStartupBackupJson(it).getOrNull() }
+        }
+
+    suspend fun deleteStartupBackupFile(fileName: String): Boolean = withContext(Dispatchers.IO) {
+        LynxStoragePaths.deleteFile(LynxStoragePaths.SUB_APPS, fileName)
+    }
+
+    fun shareStartupBackupFile(context: Context, summary: StartupBackupFileSummary, en: Boolean): Boolean =
+        LynxStoragePaths.shareStoredFile(
+            context = context,
+            entry = LynxStoragePaths.StoredFileEntry(summary.name, summary.absolutePath, summary.sizeBytes, summary.lastModifiedMs),
+            mimeType = "application/json",
+            chooserTitle = if (en) "Share startup backup" else "Bagikan cadangan startup"
+        )
+
+    suspend fun applySelectedStartupRestore(
+        context: Context,
+        items: List<StartupRestoreDiffItem>,
+        onProgress: (done: Int, total: Int, label: String) -> Unit = { _, _, _ -> }
+    ): Triple<Int, Int, Int> = withContext(Dispatchers.IO) {
+        var applied = 0
+        var failed = 0
+        var skipped = 0
+        val total = items.size
+        items.forEachIndexed { idx, item ->
+            onProgress(idx, total, item.label)
+            if (item.status == StartupDiffStatus.SKIP_NOT_INSTALLED || isProtected(context, item.pkg)) {
+                skipped++
+                return@forEachIndexed
+            }
+            var okAll = true
+            item.disabledReceivers.forEach { cls ->
+                val r = setReceiverEnabled(context, item.pkg, cls, false)
+                if (!r.ok) okAll = false
+            }
+            if (item.bgRestricted) {
+                val r = setAppOpMode(context, item.pkg, AppOpKey.BG_RUN, AppOpMode.IGNORE)
+                if (!r.ok) okAll = false
+            }
+            if (okAll) applied++ else failed++
+        }
+        onProgress(total, total, "")
+        Triple(applied, failed, skipped)
+    }
 
     // ── 3. Advanced Permissions (App Ops) ────────────────────────────────────
 

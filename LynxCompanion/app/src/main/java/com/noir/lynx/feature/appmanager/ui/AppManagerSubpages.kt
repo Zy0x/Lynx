@@ -61,7 +61,6 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
@@ -191,7 +190,7 @@ private fun rememberGroupCardColor(): Color {
 }
 
 @Composable
-private fun rememberDelayedLoading(isLoading: Boolean, isEmpty: Boolean, delayMs: Long = 180L): Boolean {
+internal fun rememberDelayedLoading(isLoading: Boolean, isEmpty: Boolean, delayMs: Long = 180L): Boolean {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(isLoading, isEmpty) {
         if (isLoading && isEmpty) {
@@ -205,7 +204,7 @@ private fun rememberDelayedLoading(isLoading: Boolean, isEmpty: Boolean, delayMs
 }
 
 @Composable
-private fun PreloadAppIcons(packages: List<String>) {
+internal fun PreloadAppIcons(packages: List<String>) {
     val context = LocalContext.current
     val key = remember(packages) { packages.take(36) }
     LaunchedEffect(key) {
@@ -216,7 +215,7 @@ private fun PreloadAppIcons(packages: List<String>) {
 }
 
 @Composable
-private fun AmRefreshIconButton(
+internal fun AmRefreshIconButton(
     isRefreshing: Boolean,
     enabled: Boolean = true,
     contentDescription: String,
@@ -250,7 +249,7 @@ private fun AmRefreshIconButton(
 }
 
 @Composable
-private fun AmBanner(
+internal fun AmBanner(
     text: String,
     tone: AmTone,
     icon: ImageVector,
@@ -347,7 +346,7 @@ private fun AmBanner(
 }
 
 @Composable
-private fun AmPill(
+internal fun AmPill(
     text: String,
     tone: AmTone,
     modifier: Modifier = Modifier,
@@ -402,7 +401,7 @@ private fun AmPill(
 }
 
 @Composable
-private fun AmAppAvatar(
+internal fun AmAppAvatar(
     packageName: String,
     size: Dp = 34.dp,
     modifier: Modifier = Modifier
@@ -425,7 +424,7 @@ private fun AmAppAvatar(
 }
 
 @Composable
-private fun AmSearchBar(
+internal fun AmSearchBar(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -507,7 +506,7 @@ private fun AmSearchBar(
 }
 
 @Composable
-private fun <T> AmChipStrip(
+internal fun <T> AmChipStrip(
     items: List<Pair<T, String>>,
     selected: T,
     onSelect: (T) -> Unit,
@@ -558,7 +557,7 @@ private fun <T> AmChipStrip(
 }
 
 @Composable
-private fun AmEmptyBox(text: String, modifier: Modifier = Modifier) {
+internal fun AmEmptyBox(text: String, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = settingsControlTrackColor(),
@@ -577,7 +576,7 @@ private fun AmEmptyBox(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AmLoadingPlaceholder(
+internal fun AmLoadingPlaceholder(
     title: String,
     progress: Float? = null,
     rowCount: Int = 6,
@@ -682,7 +681,7 @@ private fun AmKvRow(label: String, value: String) {
 }
 
 @Composable
-private fun AmAppSummaryCard(
+internal fun AmAppSummaryCard(
     pkg: String,
     label: String,
     isProtected: Boolean,
@@ -788,7 +787,7 @@ private fun AmSegmentedTabs(
 }
 
 @Composable
-private fun AmGroupItemSurface(
+internal fun AmGroupItemSurface(
     index: Int,
     lastIndex: Int,
     dividerStartPadding: Dp = 64.dp,
@@ -818,460 +817,6 @@ private fun AmGroupItemSurface(
 // ═════════════════════════════════════════════════════════════════════════════
 // 1. Aplikasi default (Peran sistem | Ekstensi & tautan)
 // ═════════════════════════════════════════════════════════════════════════════
-// ═════════════════════════════════════════════════════════════════════════════
-
-@Composable
-internal fun StartupSubpage(
-    sessionCache: AppManagerSessionCache,
-    en: Boolean,
-    onBack: () -> Unit
-) {
-    val context = LocalContext.current
-    val cs = MaterialTheme.colorScheme
-    val haptic = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-
-    var entries by remember { mutableStateOf(sessionCache.startupApps) }
-    var isLoading by remember { mutableStateOf(false) }
-    var isMutating by remember { mutableStateOf(false) }
-    var scanProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("all") }
-    var selectedPkg by remember { mutableStateOf<String?>(null) }
-
-    fun loadStartup(force: Boolean) {
-        if (isLoading) return
-        isLoading = true
-        scanProgress = null
-        scope.launch {
-            val loaded = AppManagerRepository.loadStartupApps(
-                context = context,
-                forceRefresh = force,
-                onProgress = { done, total -> scope.launch { scanProgress = done to total } }
-            )
-            entries = loaded
-            sessionCache.startupApps = loaded
-            scanProgress = null
-            isLoading = false
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        loadStartup(force = false)
-    }
-
-    BackHandler(enabled = selectedPkg == null) {
-        onBack()
-    }
-
-    val restrictedCount = remember(entries) {
-        entries?.count { it.isPartiallyRestricted } ?: 0
-    }
-
-    val filtered = remember(entries, query, filter) {
-        val list = entries.orEmpty()
-        val q = query.trim().lowercase(Locale.ROOT)
-        list.filter { entry ->
-            val matchQ = q.isEmpty() ||
-                entry.core.label.lowercase(Locale.ROOT).contains(q) ||
-                entry.core.packageName.lowercase(Locale.ROOT).contains(q)
-            val matchF = when (filter) {
-                "user" -> !entry.core.isSystem
-                "sys" -> entry.core.isSystem
-                "lim" -> entry.isPartiallyRestricted
-                else -> true
-            }
-            matchQ && matchF
-        }
-    }
-
-    PreloadAppIcons(filtered.map { it.core.packageName })
-
-    val showColdSkeleton = rememberDelayedLoading(isLoading, entries == null)
-    val selectedEntry = remember(entries, selectedPkg) {
-        val pkg = selectedPkg ?: return@remember null
-        entries?.firstOrNull { it.core.packageName == pkg }
-    }
-
-    fun updateEntry(pkg: String, transform: (StartupAppEntry) -> StartupAppEntry) {
-        val updated = entries?.map { if (it.core.packageName == pkg) transform(it) else it }
-        entries = updated
-        sessionCache.startupApps = updated
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        LynxSubscreenTopBar(
-            title = amL(en, "Aplikasi startup", "Startup apps"),
-            subtitle = entries?.let {
-                amL(en, "${it.size} aplikasi · $restrictedCount dibatasi", "${it.size} apps · $restrictedCount limited")
-            } ?: amL(en, "Memindai pemicu saat menyala…", "Scanning boot triggers…"),
-            onBack = onBack,
-            backContentDescription = amL(en, "Kembali", "Back"),
-            categoryIcon = Icons.Rounded.PowerSettingsNew,
-            categoryAccent = cs.primary,
-            actions = {
-                AmRefreshIconButton(
-                    isRefreshing = isLoading,
-                    enabled = !isMutating,
-                    contentDescription = amL(en, "Segarkan", "Refresh"),
-                    onClick = { loadStartup(force = true) }
-                )
-            }
-        )
-        LynxIndeterminateStrip(visible = isLoading && entries != null)
-
-        LynxPullToRefreshBox(
-            isRefreshing = isLoading && entries != null,
-            onRefresh = { loadStartup(force = true) },
-            enabled = selectedEntry == null && !isMutating,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 32.dp)
-            ) {
-                item(key = "st_banner") {
-                    AmBanner(
-                        text = amL(
-                            en,
-                            "Hanya menonaktifkan pemicu boot atau membatasi latar — data & fungsi utama aplikasi tetap utuh.",
-                            "Disables boot receivers or limits background only — app data and features stay intact."
-                        ),
-                        tone = AmTone.PRIMARY,
-                        icon = Icons.Rounded.Shield
-                    )
-                    Spacer(Modifier.height(10.dp))
-                }
-                item(key = "st_search") {
-                    AmSearchBar(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = amL(en, "Cari aplikasi atau paket…", "Search app or package…"),
-                        clearContentDescription = amL(en, "Bersihkan", "Clear")
-                    )
-                    Spacer(Modifier.height(9.dp))
-                }
-                item(key = "st_chips") {
-                    AmChipStrip(
-                        items = listOf(
-                            "all" to amL(en, "Semua", "All"),
-                            "user" to amL(en, "Pengguna", "User"),
-                            "sys" to amL(en, "Sistem", "System"),
-                            "lim" to amL(en, "Dibatasi", "Limited")
-                        ),
-                        selected = filter,
-                        onSelect = { filter = it }
-                    )
-                    Spacer(Modifier.height(10.dp))
-                }
-
-                if (entries == null) {
-                    if (showColdSkeleton) {
-                        item(key = "st_skel") {
-                            val prog = scanProgress
-                            val title = if (prog != null && prog.second > 0) {
-                                amL(en, "Memindai ${prog.first}/${prog.second} aplikasi…", "Scanning ${prog.first}/${prog.second} apps…")
-                            } else {
-                                amL(en, "Memindai pemicu startup…", "Scanning startup receivers…")
-                            }
-                            val frac = if (prog != null && prog.second > 0) prog.first.toFloat() / prog.second else null
-                            AmLoadingPlaceholder(title = title, progress = frac, rowCount = 7)
-                        }
-                    }
-                } else if (filtered.isEmpty()) {
-                    item(key = "st_empty") {
-                        AmEmptyBox(amL(en, "Tidak ada aplikasi yang cocok.", "No matching apps."))
-                    }
-                } else {
-                    itemsIndexed(
-                        items = filtered,
-                        key = { _, it -> it.core.packageName }
-                    ) { idx, entry ->
-                        val offCnt = entry.disabledReceiverCount
-                        val (badgeTone, badgeText) = when {
-                            entry.core.isCoreProtected -> AmTone.PRIMARY to amL(en, "Inti", "Core")
-                            entry.isFullyRestricted -> AmTone.WARN to amL(en, "Dibatasi", "Limited")
-                            entry.isPartiallyRestricted -> AmTone.WARN to amL(en, "Sebagian", "Partial")
-                            else -> AmTone.OK to amL(en, "Aktif", "Active")
-                        }
-                        val sub = buildString {
-                            append(if (entry.core.isSystem) amL(en, "Sistem", "System") else amL(en, "Pengguna", "User"))
-                            append(" · ")
-                            append(amL(en, "${entry.receivers.size} pemicu", "${entry.receivers.size} receivers"))
-                            if (offCnt > 0) {
-                                append(" · ")
-                                append(amL(en, "$offCnt mati", "$offCnt off"))
-                            }
-                        }
-                        AmGroupItemSurface(index = idx, lastIndex = filtered.lastIndex) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 58.dp)
-                                    .clickable(role = Role.Button) { selectedPkg = entry.core.packageName }
-                                    .padding(horizontal = 15.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                AmAppAvatar(packageName = entry.core.packageName, size = 34.dp)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = entry.core.label,
-                                        color = cs.onSurface,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = sub,
-                                        color = cs.onSurfaceVariant,
-                                        fontSize = 11.6.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                AmPill(text = badgeText, tone = badgeTone)
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
-                                    contentDescription = null,
-                                    tint = cs.onSurfaceVariant.copy(alpha = 0.72f),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Detail full-screen overlay (showBackArrow = true, no duplicate ×)
-    selectedEntry?.let { entry ->
-        val locked = entry.core.isCoreProtected || AppManagerRepository.isProtected(context, entry.core.packageName)
-        LynxFullScreenOverlay(
-            title = entry.core.label,
-            subtitle = amL(en, "Kontrol startup & latar", "Startup & background control"),
-            showBackArrow = true,
-            scrollableBody = true,
-            onDismiss = { selectedPkg = null },
-            bottomBar = {
-                if (locked) {
-                    FilledTonalButton(
-                        onClick = { selectedPkg = null },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                    ) {
-                        Text(amL(en, "Tutup", "Close"), fontWeight = FontWeight.SemiBold)
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilledTonalButton(
-                            onClick = {
-                                if (isMutating) return@FilledTonalButton
-                                isMutating = true
-                                scope.launch {
-                                    val pkg = entry.core.packageName
-                                    entry.receivers.filter { !it.isEnabled }.forEach { r ->
-                                        AppManagerRepository.setReceiverEnabled(context, pkg, r.className, true)
-                                    }
-                                    AppManagerRepository.setAppOpMode(context, pkg, AppOpKey.BG_RUN, AppOpMode.ALLOW)
-                                    updateEntry(pkg) { cur ->
-                                        cur.copy(
-                                            isBackgroundRestricted = false,
-                                            receivers = cur.receivers.map { it.copy(isEnabled = true) }
-                                        )
-                                    }
-                                    isMutating = false
-                                    Toast.makeText(
-                                        context,
-                                        amL(en, "Semua pemicu diaktifkan kembali", "All receivers re-enabled"),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            enabled = !isMutating,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Text(amL(en, "Aktifkan semua", "Enable all"), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Button(
-                            onClick = { selectedPkg = null },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Text(amL(en, "Selesai", "Done"), fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-        ) {
-            LynxIndeterminateStrip(visible = isMutating)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AmAppSummaryCard(
-                    pkg = entry.core.packageName,
-                    label = entry.core.label,
-                    isProtected = locked,
-                    en = en
-                )
-                if (locked) {
-                    AmBanner(
-                        text = amL(
-                            en,
-                            "Komponen inti sistem & Lynx dikunci otomatis agar perangkat, alarm, dan otomasi tidak terganggu.",
-                            "Core system & Lynx components are locked so calls, alarms, and automation stay safe."
-                        ),
-                        tone = AmTone.WARN,
-                        icon = Icons.Rounded.Lock
-                    )
-                }
-
-                // Background run restriction switch
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = settingsSheetCardColor(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 60.dp)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = amL(en, "Batasi jalan di latar", "Restrict background run"),
-                                color = cs.onSurface,
-                                fontSize = 13.8.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = amL(
-                                    en,
-                                    "Disarankan di Android 11+ agar aplikasi tidak aktif sendiri di latar belakang",
-                                    "Recommended on Android 11+ to limit automatic background activity"
-                                ),
-                                color = cs.onSurfaceVariant,
-                                fontSize = 11.4.sp,
-                                lineHeight = 15.5.sp
-                            )
-                        }
-                        Switch(
-                            checked = entry.isBackgroundRestricted,
-                            enabled = !locked && !isMutating,
-                            onCheckedChange = { checked ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                isMutating = true
-                                scope.launch {
-                                    val res = AppManagerRepository.setAppOpMode(
-                                        context,
-                                        entry.core.packageName,
-                                        AppOpKey.BG_RUN,
-                                        if (checked) AppOpMode.IGNORE else AppOpMode.ALLOW
-                                    )
-                                    isMutating = false
-                                    Toast.makeText(context, if (en) res.messageEn else res.messageId, Toast.LENGTH_SHORT).show()
-                                    if (res.ok) {
-                                        updateEntry(entry.core.packageName) { it.copy(isBackgroundRestricted = checked) }
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
-
-                SettingsGroupLabel(
-                    text = amL(en, "Pemicu saat menyala (${entry.receivers.size})", "Boot receivers (${entry.receivers.size})"),
-                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 0.dp)
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = settingsSheetCardColor(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        entry.receivers.forEachIndexed { rIdx, r ->
-                            if (rIdx > 0) SettingsInsetDivider(fullWidth = false, startPadding = 14.dp)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 56.dp)
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = r.action,
-                                        color = cs.onSurface,
-                                        fontSize = 11.8.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontFamily = FontFamily.Monospace,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = r.className,
-                                        color = cs.onSurfaceVariant,
-                                        fontSize = 10.6.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Switch(
-                                    checked = r.isEnabled,
-                                    enabled = !locked && !isMutating,
-                                    onCheckedChange = { checked ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        isMutating = true
-                                        scope.launch {
-                                            val res = AppManagerRepository.setReceiverEnabled(
-                                                context,
-                                                entry.core.packageName,
-                                                r.className,
-                                                checked
-                                            )
-                                            isMutating = false
-                                            Toast.makeText(context, if (en) res.messageEn else res.messageId, Toast.LENGTH_SHORT).show()
-                                            if (res.ok) {
-                                                updateEntry(entry.core.packageName) { cur ->
-                                                    cur.copy(
-                                                        receivers = cur.receivers.map { item ->
-                                                            if (item.className == r.className && item.action == r.action) {
-                                                                item.copy(isEnabled = checked)
-                                                            } else item
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ═════════════════════════════════════════════════════════════════════════════
 // 3. Izin lanjutan (App Ops per aplikasi)
 // ═════════════════════════════════════════════════════════════════════════════

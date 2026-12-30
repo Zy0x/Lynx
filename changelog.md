@@ -1,3 +1,13 @@
+# Lynx [Startup Apps Overhaul & /sdcard/Lynx/apps/ Backup] 7.0.0-RC648 / Companion v3.4.261
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.261` (`versionCode: 20261707`)
+
+### Perombakan Aplikasi Startup & Cadangan Aturan (`StartupAppsSubpage`, `AppManagerRepository`)
+- **Daftar & Header Rapi**: Header, pencarian, dan chip filter (`Semua`, `Pengguna`, `Sistem`, `Dibatasi`, `Aktif`) tetap di atas, ditambah tombol lompat ke atas (`↑`) saat digulir. Nama aplikasi ganda otomatis menampilkan `packageName` kecil untuk pembeda.
+- **Status Jujur & Komponen Unik**: Label status kini spesifik (`Inti`, `Boot & latar`, `Boot mati`, `X/Y mati`, `Latar dibatasi`, `Aktif`). Setiap switch kini mewakili 1 komponen `className` unik (menghapus duplikat pemicu), memisahkan **`Saat perangkat menyala`** vs **`Setelah diperbarui`**, memakai nama yang mudah dibaca, serta opsi `Detail teknis`.
+- **Aksi Massal Terverifikasi & Progres Real-Time**: `Aktifkan semua` otomatis memakai `pm default-state` untuk komponen yang bawaan nonaktif, dan `Batasi boot` hanya menonaktifkan pemicu boot dengan laporan progres langkah nyata.
+- **Cadangan & Tinjau Pemulihan (`/sdcard/Lynx/apps/`)**: Cadangkan aturan startup ke `lynx_startup_*.json`, lihat/bagikan/hapus berkas lokal, dan tinjau perbedaan per aplikasi (`Berubah`, `Sama`, `Dilewati`) sebelum memulihkan.
+
 # Lynx [Unified /sdcard/Lynx/ Storage, Clean Defaults Backup & AGENTS Standards] 7.0.0-RC648 / Companion v3.4.260
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.260` (`versionCode: 20261706`)

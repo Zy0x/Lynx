@@ -1,5 +1,6 @@
 package com.noir.lynx.feature.appmanager
 
+import com.noir.lynx.core.apps.CoreAppInfo
 import com.noir.lynx.core.apps.CorePackageGuard
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.core.storage.LynxStoragePaths
@@ -8,12 +9,18 @@ import com.noir.lynx.feature.appmanager.data.DefaultAppsRepository
 import com.noir.lynx.feature.appmanager.model.AppLinkDomainEntry
 import com.noir.lynx.feature.appmanager.model.AppLinkDomainState
 import com.noir.lynx.feature.appmanager.model.AppLinkPackageEntry
+import com.noir.lynx.feature.appmanager.model.BootReceiverEntry
+import com.noir.lynx.feature.appmanager.model.BootTriggerGroup
 import com.noir.lynx.feature.appmanager.model.DefaultsBackupPayload
 import com.noir.lynx.feature.appmanager.model.DefaultsDiffStatus
 import com.noir.lynx.feature.appmanager.model.DefaultsRoleBackupItem
 import com.noir.lynx.feature.appmanager.model.DefaultsWebLinkBackupItem
 import com.noir.lynx.feature.appmanager.model.FreezeListItem
 import com.noir.lynx.feature.appmanager.model.FreezeListPayload
+import com.noir.lynx.feature.appmanager.model.StartupAppEntry
+import com.noir.lynx.feature.appmanager.model.StartupBackupItem
+import com.noir.lynx.feature.appmanager.model.StartupBackupPayload
+import com.noir.lynx.feature.appmanager.model.StartupDiffStatus
 import com.noir.lynx.feature.appmanager.model.SystemRoleEntry
 import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
@@ -278,5 +285,144 @@ class AppManagerPolicyTest {
         assertEquals(DefaultsDiffStatus.SAME, diff.first { it.id == "role:android.app.role.DIALER" }.status)
         assertEquals(DefaultsDiffStatus.SKIP_NOT_INSTALLED, diff.first { it.id == "role:android.app.role.NOTES" }.status)
         assertEquals(DefaultsDiffStatus.CHANGED, diff.first { it.id == "link:com.example.app" }.status)
+    }
+
+    private fun testCoreApp(pkg: String, label: String, isSystem: Boolean = false) = CoreAppInfo(
+        packageName = pkg,
+        label = label,
+        versionName = "1.0",
+        versionCode = 1L,
+        firstInstallTime = 0L,
+        lastUpdateTime = 0L,
+        isSystem = isSystem,
+        isEnabled = true,
+        isSuspended = false,
+        isGame = false,
+        targetSdk = 34,
+        abi = "arm64-v8a",
+        isSplit = false,
+        sourceDir = "/data/app/$pkg/base.apk",
+        splitSourceDirs = emptyList(),
+        apkSizeBytes = 1024L,
+        isCoreProtected = false,
+        uid = 10100,
+        category = -1
+    )
+
+    @Test
+    fun startupReceivers_groupsSameClassNameAndSeparatesPostUpdate() {
+        val raw = listOf(
+            BootReceiverEntry(
+                className = ".receivers.DownloadReceiver",
+                action = "BOOT_COMPLETED",
+                isEnabled = true,
+                actions = listOf("BOOT_COMPLETED"),
+                isDefaultEnabled = true
+            ),
+            BootReceiverEntry(
+                className = ".receivers.DownloadReceiver",
+                action = "QUICKBOOT_POWERON",
+                isEnabled = false,
+                actions = listOf("QUICKBOOT_POWERON"),
+                isDefaultEnabled = true
+            ),
+            BootReceiverEntry(
+                className = ".receivers.UpdateReceiver",
+                action = "MY_PACKAGE_REPLACED",
+                isEnabled = true,
+                actions = listOf("MY_PACKAGE_REPLACED"),
+                isDefaultEnabled = false
+            )
+        )
+        val grouped = AppManagerRepository.groupStartupReceivers(raw)
+        assertEquals(2, grouped.size)
+        val boot = grouped.first { it.className == ".receivers.DownloadReceiver" }
+        val upd = grouped.first { it.className == ".receivers.UpdateReceiver" }
+        assertEquals(BootTriggerGroup.BOOT, boot.group)
+        assertEquals(listOf("BOOT_COMPLETED", "QUICKBOOT_POWERON"), boot.actions)
+        assertTrue(boot.isEnabled)
+        assertEquals(BootTriggerGroup.POST_UPDATE, upd.group)
+        assertFalse(upd.isDefaultEnabled)
+    }
+
+    @Test
+    fun startupHumanizer_producesPlainLabels() {
+        assertEquals(
+            "Penjadwal tugas latar",
+            AppManagerRepository.humanizeReceiverLabel("androidx.work.impl.background.systemalarm.RescheduleReceiver", en = false)
+        )
+        assertEquals(
+            "Background job scheduler",
+            AppManagerRepository.humanizeReceiverLabel("androidx.work.impl.background.systemalarm.RescheduleReceiver", en = true)
+        )
+        assertEquals("Saat menyala", AppManagerRepository.humanizeTriggerAction("BOOT_COMPLETED", en = false))
+        assertEquals("On boot", AppManagerRepository.humanizeTriggerAction("BOOT_COMPLETED", en = true))
+        assertEquals("Setelah update", AppManagerRepository.humanizeTriggerAction("MY_PACKAGE_REPLACED", en = false))
+    }
+
+    @Test
+    fun startupBackupJson_roundTripsFiltersUnsafeAndBuildsDiff() {
+        val entries = listOf(
+            StartupAppEntry(
+                core = testCoreApp("com.example.changed", "Changed App"),
+                isBackgroundRestricted = false,
+                receivers = listOf(
+                    BootReceiverEntry(".BootReceiver", "BOOT_COMPLETED", isEnabled = false)
+                )
+            ),
+            StartupAppEntry(
+                core = testCoreApp("com.example.same", "Same App"),
+                isBackgroundRestricted = true,
+                receivers = listOf(
+                    BootReceiverEntry(".BootReceiver", "BOOT_COMPLETED", isEnabled = false)
+                )
+            ),
+            StartupAppEntry(
+                core = testCoreApp("com.example.clean", "Clean App"),
+                isBackgroundRestricted = false,
+                receivers = listOf(
+                    BootReceiverEntry(".BootReceiver", "BOOT_COMPLETED", isEnabled = true)
+                )
+            )
+        )
+        val raw = AppManagerRepository.buildStartupBackupJson(entries)
+        val parsed = AppManagerRepository.parseStartupBackupJson(raw).getOrNull()
+        assertNotNull(parsed)
+        assertEquals(StartupBackupPayload.FORMAT_V1, parsed!!.format)
+        assertEquals(2, parsed.items.size)
+
+        val unsafeMixed = """
+            {"format":"lynx_startup_backup_v1","items":[
+              {"pkg":"com.example.changed","bgRestricted":false,"disabledReceivers":[".BootReceiver"]},
+              {"pkg":"com.example.same","bgRestricted":true,"disabledReceivers":[".BootReceiver"]},
+              {"pkg":"com.example.missing","bgRestricted":false,"disabledReceivers":[".BootReceiver"]},
+              {"pkg":"bad;pkg","bgRestricted":true,"disabledReceivers":[".BootReceiver"]},
+              {"pkg":"com.example.changed2","bgRestricted":false,"disabledReceivers":["bad;cls"]}
+            ]}
+        """.trimIndent()
+        val parsedMixed = AppManagerRepository.parseStartupBackupJson(unsafeMixed).getOrNull()!!
+        assertEquals(3, parsedMixed.items.size)
+
+        val cur = listOf(
+            StartupAppEntry(
+                core = testCoreApp("com.example.changed", "Changed App"),
+                isBackgroundRestricted = false,
+                receivers = listOf(BootReceiverEntry(".BootReceiver", "BOOT_COMPLETED", isEnabled = true))
+            ),
+            StartupAppEntry(
+                core = testCoreApp("com.example.same", "Same App"),
+                isBackgroundRestricted = true,
+                receivers = listOf(BootReceiverEntry(".BootReceiver", "BOOT_COMPLETED", isEnabled = false))
+            )
+        )
+        val diff = AppManagerRepository.buildStartupRestoreDiff(
+            payload = parsedMixed,
+            currentEntries = cur,
+            installedPackages = setOf("com.example.changed", "com.example.same"),
+            appLabels = mapOf("com.example.changed" to "Changed App", "com.example.same" to "Same App")
+        )
+        assertEquals(StartupDiffStatus.CHANGED, diff.first { it.pkg == "com.example.changed" }.status)
+        assertEquals(StartupDiffStatus.SAME, diff.first { it.pkg == "com.example.same" }.status)
+        assertEquals(StartupDiffStatus.SKIP_NOT_INSTALLED, diff.first { it.pkg == "com.example.missing" }.status)
     }
 }

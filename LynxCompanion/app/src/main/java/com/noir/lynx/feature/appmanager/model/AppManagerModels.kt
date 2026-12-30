@@ -188,26 +188,92 @@ data class DefaultsBackupFileSummary(
 )
 
 /**
- * Boot / startup broadcast receiver metadata for one app.
+ * Logical grouping for startup broadcast triggers so post-update hooks are clearly separated from boot.
+ */
+enum class BootTriggerGroup {
+    BOOT,
+    POST_UPDATE
+}
+
+/**
+ * Unique BroadcastReceiver component (1 switch = 1 real component className).
+ * Multiple actions declared on the same receiver class are merged into [actions].
  */
 data class BootReceiverEntry(
     val className: String,
     val action: String,
-    val isEnabled: Boolean
-)
+    val isEnabled: Boolean,
+    val actions: List<String> = listOf(action),
+    val isDefaultEnabled: Boolean = true,
+    val group: BootTriggerGroup = if (actions.any { it != "MY_PACKAGE_REPLACED" }) BootTriggerGroup.BOOT else BootTriggerGroup.POST_UPDATE
+) {
+    val isWorkManager: Boolean
+        get() = className.contains("RescheduleReceiver", ignoreCase = true) ||
+            className.contains("androidx.work", ignoreCase = true)
+}
 
 /**
- * App joined with lazy-loaded startup receiver & RUN_ANY_IN_BACKGROUND state.
+ * App joined with deduplicated startup receiver components & RUN_ANY_IN_BACKGROUND state.
  */
 data class StartupAppEntry(
     val core: CoreAppInfo,
     val isBackgroundRestricted: Boolean,
     val receivers: List<BootReceiverEntry>
 ) {
+    val bootReceivers: List<BootReceiverEntry> get() = receivers.filter { it.group == BootTriggerGroup.BOOT }
+    val updateReceivers: List<BootReceiverEntry> get() = receivers.filter { it.group == BootTriggerGroup.POST_UPDATE }
+    val disabledBootCount: Int get() = bootReceivers.count { !it.isEnabled }
     val disabledReceiverCount: Int get() = receivers.count { !it.isEnabled }
-    val isFullyRestricted: Boolean get() = receivers.isNotEmpty() && disabledReceiverCount == receivers.size
+    val isFullyRestricted: Boolean get() = bootReceivers.isNotEmpty() && disabledBootCount == bootReceivers.size
     val isPartiallyRestricted: Boolean get() = disabledReceiverCount > 0 || isBackgroundRestricted
 }
+
+/**
+ * Portable JSON backup format for Startup rules under `/sdcard/Lynx/apps/`.
+ */
+data class StartupBackupItem(
+    val pkg: String,
+    val bgRestricted: Boolean,
+    val disabledReceivers: List<String>
+)
+
+data class StartupBackupPayload(
+    val format: String = FORMAT_V1,
+    val items: List<StartupBackupItem>,
+    val createdAtMs: Long = 0L,
+    val androidRelease: String = "",
+    val deviceModel: String = "",
+    val appVersion: String = ""
+) {
+    companion object {
+        const val FORMAT_V1 = "lynx_startup_backup_v1"
+    }
+}
+
+data class StartupBackupFileSummary(
+    val name: String,
+    val absolutePath: String,
+    val sizeBytes: Long,
+    val lastModifiedMs: Long,
+    val appCount: Int?,
+    val androidRelease: String
+)
+
+enum class StartupDiffStatus {
+    CHANGED,
+    SAME,
+    SKIP_NOT_INSTALLED
+}
+
+data class StartupRestoreDiffItem(
+    val pkg: String,
+    val label: String,
+    val bgRestricted: Boolean,
+    val disabledReceivers: List<String>,
+    val detailId: String,
+    val detailEn: String,
+    val status: StartupDiffStatus
+)
 
 /**
  * Supported App Ops categories matching `app_manager_1to1.html`.
