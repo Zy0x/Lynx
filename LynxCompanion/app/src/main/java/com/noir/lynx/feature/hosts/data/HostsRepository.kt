@@ -36,6 +36,17 @@ object HostsRepository {
 
     private const val DEFAULT_HOSTS_HEADER = "127.0.0.1 localhost\n::1 ip6-localhost\n"
 
+    @Volatile var cachedStatus: HostsStatusSnapshot? = null
+        private set
+    @Volatile var cachedRules: List<HostsRuleEntry>? = null
+        private set
+    @Volatile var cachedSourcesState: Pair<List<HostsSourceEntry>, Set<String>>? = null
+        private set
+
+    fun invalidateStatusCache() {
+        cachedStatus = null
+    }
+
     val DEFAULT_SOURCES = listOf(
         HostsSourceEntry(
             id = "stevenblack_base",
@@ -196,7 +207,7 @@ object HostsRepository {
             conflictModules = conflicts.distinct(),
             targetPath = SYSTEM_HOSTS,
             hasRoot = true
-        )
+        ).also { cachedStatus = it }
     }
 
     fun serializeSourcesMeta(sources: List<HostsSourceEntry>): String {
@@ -251,7 +262,7 @@ object HostsRepository {
         } else {
             emptySet()
         }
-        mergedSources to cachedDomains
+        (mergedSources to cachedDomains).also { cachedSourcesState = it }
     }
 
     suspend fun saveSourcesState(context: Context, sources: List<HostsSourceEntry>, domains: Set<String>?) =
@@ -271,6 +282,10 @@ object HostsRepository {
                         }
                     }
                 }
+                cachedSourcesState = sources to domains
+            } else {
+                val prevDomains = cachedSourcesState?.second ?: emptySet()
+                cachedSourcesState = sources to prevDomains
             }
         }
 
@@ -278,11 +293,11 @@ object HostsRepository {
         val local = File(context.filesDir, RULES_FILE_NAME)
         if (local.isFile && local.canRead()) {
             val raw = runCatching { local.inputStream().use { LynxStoragePaths.readStreamTextBounded(it) } }.getOrNull()
-            if (!raw.isNullOrBlank()) return@withContext parseRulesJson(raw)
+            if (!raw.isNullOrBlank()) return@withContext parseRulesJson(raw).also { cachedRules = it }
         }
         val sdPath = "${LynxStoragePaths.dir(LynxStoragePaths.SUB_HOSTS).absolutePath}/$RULES_FILE_NAME"
         val raw = LynxStoragePaths.readTextBounded(sdPath)
-        if (!raw.isNullOrBlank()) parseRulesJson(raw) else emptyList()
+        (if (!raw.isNullOrBlank()) parseRulesJson(raw) else emptyList()).also { cachedRules = it }
     }
 
     suspend fun saveCustomRules(context: Context, rules: List<HostsRuleEntry>): Boolean = withContext(Dispatchers.IO) {
@@ -294,6 +309,7 @@ object HostsRepository {
         LynxStoragePaths.writeStream(context, LynxStoragePaths.SUB_HOSTS, RULES_FILE_NAME, "application/json") { out ->
             out.write(json.toByteArray(Charsets.UTF_8))
         }
+        if (okLocal) cachedRules = rules
         okLocal
     }
 
@@ -400,6 +416,7 @@ object HostsRepository {
         ).exec()
         runCatching { stage.delete() }
         if (r.isSuccess) {
+            invalidateStatusCache()
             HostsActionResult(true, "Berkas hosts diperbarui.", "Hosts file updated.")
         } else {
             HostsActionResult(false, "Gagal menerapkan berkas hosts. Periksa konflik modul.", "Failed to apply hosts file. Check module conflicts.")

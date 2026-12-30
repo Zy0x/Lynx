@@ -152,11 +152,14 @@ fun RootModulesSubscreen(
     }
 
     var host by remember {
-        mutableStateOf(RootHostInfo(RootHostKind.UNKNOWN, "—", false, "—", "—", RootModulesRepository.MODULES_DIR, false))
+        mutableStateOf(
+            RootModulesRepository.cachedHost
+                ?: RootHostInfo(RootHostKind.UNKNOWN, "—", false, "—", "—", RootModulesRepository.MODULES_DIR, false)
+        )
     }
-    var modules by remember { mutableStateOf<List<RootModuleEntry>>(emptyList()) }
+    var modules by remember { mutableStateOf(RootModulesRepository.cachedModules ?: emptyList()) }
     val updates = remember { mutableStateMapOf<String, ModuleUpdateInfo>() }
-    var isLoading by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(RootModulesRepository.cachedModules == null) }
     var isRefreshing by remember { mutableStateOf(false) }
     var isCheckingUpdates by remember { mutableStateOf(false) }
 
@@ -287,7 +290,7 @@ fun RootModulesSubscreen(
         }
     }
 
-    LaunchedEffect(Unit) { reload(false) }
+    LaunchedEffect(Unit) { reload(manual = RootModulesRepository.cachedModules != null) }
 
     BackHandler(
         enabled = webUiModule != null || showConsole || previewTitle != null || filesModuleId != null ||

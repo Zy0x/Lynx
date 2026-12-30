@@ -50,6 +50,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.designsystem.controls.LocalLynxPagerSwipeGuard
 import com.noir.lynx.designsystem.controls.LynxCompactSearchBar
@@ -114,6 +115,18 @@ fun DeviceInfoHubScreen(
     LaunchedEffect(Unit) {
         deviceInfoViewModel.ensureTabLoaded(context, state.selectedTab, force = false)
         deviceInfoViewModel.startBackgroundPrefetch(context)
+    }
+
+    // Keep Info Perangkat -> Aplikasi synchronized when apps change in App Manager / Freeze / system broadcasts
+    val catalogRev by LynxAppCatalog.revision.collectAsState()
+    var lastSyncedCatalogRev by remember { mutableLongStateOf(catalogRev) }
+    LaunchedEffect(catalogRev) {
+        if (catalogRev != lastSyncedCatalogRev) {
+            lastSyncedCatalogRev = catalogRev
+            if (DeviceInfoTab.APPS in state.loadedTabs) {
+                deviceInfoViewModel.ensureTabLoaded(context, DeviceInfoTab.APPS, force = true)
+            }
+        }
     }
 
     // Handle deep-link navigation (e.g. App Manager -> App Inspector)

@@ -1,3 +1,18 @@
+# Lynx [Shared Cache Hub & Instant View Synchronization] 7.0.0-RC648 / Companion v3.4.273
+Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.273` (`versionCode: 20261719`)
+
+### Penyatuan Cache Lintas Halaman & Instant View (Stale-While-Revalidate)
+- **Katalog Aplikasi Terpadu (`LynxAppCatalog` sebagai Sumber Tunggal)**:
+  - `SystemMaintenanceToolsRepository`: mengganti 2 pemindaian ulang `pm.getInstalledPackages` pada pemindai cache sementara dan manajer optimasi ART dengan `LynxAppCatalog.getApps(forceRefresh = false)` agar langsung memakai daftar paket serta label dari memori.
+  - `LynxAppProfileRulesRepository`: menyinkronkan cache daftar aplikasi terhadap `LynxAppCatalog.revision` agar perubahan instalasi/pembaruan/pencopotan tidak lagi basi.
+  - `HudAppCatalog`: menghapus `BroadcastReceiver` duplikat dan `CoroutineScope` lepas di `onReceive`, mengaitkan pembaruan langsung ke `LynxAppCatalog.revision`, serta memakai ulang label dari `LynxAppCatalog`.
+  - `DeviceInfoHubScreen`: ikut menyinkronkan tab `Aplikasi` secara diam-diam saat `LynxAppCatalog.revision` berubah (hanya bila tab sudah pernah dimuat).
+- **Cache Properti & Sesi Lintas Layar**:
+  - `DeviceInfoShell.getProp` & `LynxCpuTopologyRepository`: mengarahkan pembacaan properti ke `SystemProbeCache.getProp` terlebih dahulu agar tidak memanggil shell root `getprop` berulang kali.
+  - `AppManagerSubscreen`: mempromosikan `AppManagerSessionCache` menjadi singleton sesi proses (`SharedAppManagerSessionCache`) agar hasil pindai 6 subhalaman langsung tampil saat kembali.
+  - `RootModulesRepository`, `HostsRepository`, `SystemPropsRepository` beserta layarnya: menambahkan cache snapshot in-memory (tampil instan 0 ms dengan penyegaran latar) serta invalidasi silang otomatis (perubahan modul root menginvalidasi cache konflik `hosts`; perubahan properti menginvalidasi `SystemProbeCache` dan daftar properti).
+
 # Lynx [Device Info Audit Fixes: Safety, Search, Insets & Copy] 7.0.0-RC648 / Companion v3.4.272
 Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.272` (`versionCode: 20261718`)

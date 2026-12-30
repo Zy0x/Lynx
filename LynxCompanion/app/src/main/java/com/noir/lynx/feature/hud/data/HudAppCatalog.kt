@@ -1,17 +1,18 @@
 package com.noir.lynx.feature.hud.data
 
-import android.content.*
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.os.Build
 import android.util.LruCache
+import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.feature.hud.HudApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -34,39 +35,20 @@ class HudAppCatalog(private val context: Context) {
 
     private val appContext = context.applicationContext ?: context
 
-    val apps: Flow<List<HudApp>> = callbackFlow {
+    val apps: Flow<List<HudApp>> = flow {
+        LynxAppCatalog.ensureRegistered(appContext)
         // 1. Emit existing memory cache immediately if available (0 ms latency)
-        memoryCache?.let { trySend(it) }
+        memoryCache?.let { emit(it) }
 
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
+        var lastRev = -1L
+        LynxAppCatalog.revision.collect { rev ->
+            if (lastRev >= 0L && rev != lastRev) {
                 invalidateCache()
-                val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.IO)
-                scope.async {
-                    val updated = load()
-                    trySend(updated)
-                }
             }
+            lastRev = rev
+            emit(load())
         }
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_PACKAGE_ADDED)
-            addAction(Intent.ACTION_PACKAGE_REMOVED)
-            addAction(Intent.ACTION_PACKAGE_CHANGED)
-            addDataScheme("package")
-        }
-        if (Build.VERSION.SDK_INT >= 33) appContext.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-        else appContext.registerReceiver(receiver, filter)
-
-        // Perform load if memoryCache was null
-        if (memoryCache == null) {
-            withContext(Dispatchers.IO) {
-                val loaded = load()
-                trySend(loaded)
-            }
-        }
-
-        awaitClose { runCatching { appContext.unregisterReceiver(receiver) } }
-    }
+    }.flowOn(Dispatchers.IO)
 
     @Suppress("DEPRECATION")
     fun loadTargetPackages(targetPackages: List<String>): List<HudApp> {
@@ -86,7 +68,9 @@ class HudAppCatalog(private val context: Context) {
                 val info = pm.getApplicationInfo(pkg, 0)
                 if (!info.enabled) return@runCatching null
 
-                val label = labelCache[pkg] ?: pm.getApplicationLabel(info).toString().also { labelCache[pkg] = it }
+                val label = LynxAppCatalog.getApp(pkg)?.label?.takeIf { it.isNotBlank() }
+                    ?: labelCache[pkg]
+                    ?: pm.getApplicationLabel(info).toString().also { labelCache[pkg] = it }
                 val bitmap = iconCache.get(pkg) ?: run {
                     val icon = pm.getApplicationIcon(info)
                     val bmp = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
@@ -120,7 +104,9 @@ class HudAppCatalog(private val context: Context) {
                 async {
                     runCatching {
                         val pkg = resolveInfo.activityInfo.packageName
-                        val label = labelCache[pkg] ?: resolveInfo.loadLabel(pm).toString().also { labelCache[pkg] = it }
+                        val label = LynxAppCatalog.getApp(pkg)?.label?.takeIf { it.isNotBlank() }
+                            ?: labelCache[pkg]
+                            ?: resolveInfo.loadLabel(pm).toString().also { labelCache[pkg] = it }
 
                         val bitmap = iconCache.get(pkg) ?: run {
                             val icon = resolveInfo.loadIcon(pm)

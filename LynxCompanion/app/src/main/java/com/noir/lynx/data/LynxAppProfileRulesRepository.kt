@@ -23,6 +23,9 @@ internal object LynxAppProfileRulesRepository {
     @Volatile
     private var cachedAppInfos: List<AppInfo> = emptyList()
 
+    @Volatile
+    private var cachedCatalogRev: Long = -1L
+
     fun invalidateRulesCache() {
         cachedRules = null
     }
@@ -371,7 +374,8 @@ internal object LynxAppProfileRulesRepository {
     }
 
     suspend fun readInstalledApps(): List<String> = withContext(Dispatchers.IO) {
-        if (cachedAppPackages.isNotEmpty()) return@withContext cachedAppPackages
+        val curRev = com.noir.lynx.core.apps.LynxAppCatalog.revision.value
+        if (cachedAppPackages.isNotEmpty() && cachedCatalogRev == curRev) return@withContext cachedAppPackages
         val infos = readInstalledAppInfos()
         val list = infos.map { it.packageName }.sorted()
         cachedAppPackages = list
@@ -379,7 +383,8 @@ internal object LynxAppProfileRulesRepository {
     }
 
     suspend fun readInstalledAppInfos(): List<AppInfo> = withContext(Dispatchers.IO) {
-        if (cachedAppInfos.isNotEmpty()) return@withContext cachedAppInfos
+        val curRev = com.noir.lynx.core.apps.LynxAppCatalog.revision.value
+        if (cachedAppInfos.isNotEmpty() && cachedCatalogRev == curRev) return@withContext cachedAppInfos
         try {
             val context = LynxApp.instance
             val coreCatalog = com.noir.lynx.core.apps.LynxAppCatalog.getApps(context, forceRefresh = false)
@@ -390,6 +395,7 @@ internal object LynxAppProfileRulesRepository {
                     .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
                 cachedAppInfos = sorted
                 cachedAppPackages = sorted.map { it.packageName }
+                cachedCatalogRev = com.noir.lynx.core.apps.LynxAppCatalog.revision.value
                 return@withContext sorted
             }
             val pm = context.packageManager

@@ -107,6 +107,8 @@ internal class AppManagerSessionCache {
     var backgroundEntries by mutableStateOf<List<BackgroundAppEntry>?>(null)
 }
 
+internal val SharedAppManagerSessionCache = AppManagerSessionCache()
+
 /**
  * AppManagerSubscreen — Grouped Material 3 Hub matching `app_manager_1to1.html`.
  *
@@ -131,7 +133,7 @@ fun AppManagerSubscreen(
     var route by remember { mutableStateOf(AppManagerRoute.HUB) }
     var showGuideSheet by remember { mutableStateOf(false) }
     var isRefreshingCatalog by remember { mutableStateOf(false) }
-    val sessionCache = remember { AppManagerSessionCache() }
+    val sessionCache = SharedAppManagerSessionCache
 
     LaunchedEffect(Unit) {
         LynxAppCatalog.ensureRegistered(context)

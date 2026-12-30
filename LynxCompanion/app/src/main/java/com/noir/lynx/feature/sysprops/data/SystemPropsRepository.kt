@@ -3,6 +3,7 @@ package com.noir.lynx.feature.sysprops.data
 import android.content.Context
 import android.os.Build
 import com.noir.lynx.BuildConfig
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.core.storage.LynxStoragePaths
 import com.noir.lynx.feature.sysprops.model.PropActionResult
@@ -118,6 +119,12 @@ object SystemPropsRepository {
     )
 
     private val GETPROP_LINE_REGEX = Regex("^\\[([^\\]]+)]: \\[(.*)]$")
+
+    @Volatile var cachedProps: List<SystemPropEntry>? = null
+        private set
+    @Volatile var cachedHasResetprop: Boolean? = null
+        private set
+    val cachedBaseline = LinkedHashMap<String, String>()
 
     fun isProtectedKey(key: String): Boolean {
         val k = key.trim().lowercase(Locale.ROOT)
@@ -316,7 +323,7 @@ object SystemPropsRepository {
                     proc.inputStream.bufferedReader().readLines()
                 }.getOrDefault(emptyList())
             }
-            parseGetpropOutput(lines, baseline)
+            parseGetpropOutput(lines, baseline).also { cachedProps = it }
         }
 
     suspend fun applyProperty(key: String, value: String): PropActionResult = withContext(Dispatchers.IO) {
@@ -341,6 +348,8 @@ object SystemPropsRepository {
         }
         val r = Shell.cmd(cmd).exec()
         if (r.isSuccess) {
+            SystemProbeCache.invalidateProp(key)
+            cachedProps = null
             val verify = Shell.cmd("getprop $qk").exec().out.firstOrNull()?.trim().orEmpty()
             if (verify == value) {
                 PropActionResult(true, "Properti diterapkan & terverifikasi.", "Property applied & verified.")
@@ -413,6 +422,7 @@ object SystemPropsRepository {
     }
 
     suspend fun hasResetprop(): Boolean = withContext(Dispatchers.IO) {
-        Shell.isAppGrantedRoot() != false && Shell.cmd("command -v resetprop >/dev/null 2>&1").exec().isSuccess
+        (Shell.isAppGrantedRoot() != false && Shell.cmd("command -v resetprop >/dev/null 2>&1").exec().isSuccess)
+            .also { cachedHasResetprop = it }
     }
 }

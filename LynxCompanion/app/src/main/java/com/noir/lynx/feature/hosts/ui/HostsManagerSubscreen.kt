@@ -129,13 +129,16 @@ fun HostsManagerSubscreen(
     }
 
     var status by remember {
-        mutableStateOf(HostsStatusSnapshot(false, 0, 0L, 0L, emptyList(), HostsRepository.SYSTEM_HOSTS, true))
+        mutableStateOf(
+            HostsRepository.cachedStatus
+                ?: HostsStatusSnapshot(false, 0, 0L, 0L, emptyList(), HostsRepository.SYSTEM_HOSTS, true)
+        )
     }
-    var rules by remember { mutableStateOf<List<HostsRuleEntry>>(emptyList()) }
-    var sources by remember { mutableStateOf<List<HostsSourceEntry>>(HostsRepository.DEFAULT_SOURCES) }
-    var cachedSourceDomains by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var rules by remember { mutableStateOf(HostsRepository.cachedRules ?: emptyList()) }
+    var sources by remember { mutableStateOf(HostsRepository.cachedSourcesState?.first ?: HostsRepository.DEFAULT_SOURCES) }
+    var cachedSourceDomains by remember { mutableStateOf(HostsRepository.cachedSourcesState?.second ?: emptySet()) }
 
-    var isLoading by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(HostsRepository.cachedStatus == null) }
     var isRefreshing by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var activeChip by remember { mutableStateOf("all") }
@@ -203,7 +206,7 @@ fun HostsManagerSubscreen(
         }
     }
 
-    LaunchedEffect(Unit) { reload(false) }
+    LaunchedEffect(Unit) { reload(manual = HostsRepository.cachedStatus != null) }
 
     BackHandler(enabled = showRuleOverlay || showSourcesOverlay || showBackupsOverlay) {
         when {

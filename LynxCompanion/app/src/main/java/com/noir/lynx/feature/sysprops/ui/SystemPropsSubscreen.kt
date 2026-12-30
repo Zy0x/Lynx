@@ -138,11 +138,13 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
     fun t(id: String, english: String) = if (en) english else id
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
-    val baseline = remember { mutableStateMapOf<String, String>() }
-    var props by remember { mutableStateOf<List<SystemPropEntry>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    val baseline = remember {
+        mutableStateMapOf<String, String>().apply { putAll(SystemPropsRepository.cachedBaseline) }
+    }
+    var props by remember { mutableStateOf(SystemPropsRepository.cachedProps ?: emptyList()) }
+    var isLoading by remember { mutableStateOf(SystemPropsRepository.cachedProps == null) }
     var isRefreshing by remember { mutableStateOf(false) }
-    var hasResetprop by remember { mutableStateOf(false) }
+    var hasResetprop by remember { mutableStateOf(SystemPropsRepository.cachedHasResetprop ?: false) }
     var editMode by remember { mutableStateOf(false) }
     var confirmEditDialog by remember { mutableStateOf(false) }
 
@@ -175,6 +177,7 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
                 val loaded = SystemPropsRepository.loadProps(baseline)
                 if (baseline.isEmpty()) {
                     loaded.forEach { baseline[it.key] = it.value }
+                    SystemPropsRepository.cachedBaseline.putAll(baseline)
                 }
                 props = loaded
                 hasResetprop = SystemPropsRepository.hasResetprop()
@@ -222,7 +225,7 @@ fun SystemPropsSubscreen(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(Unit) { reload(false) }
+    LaunchedEffect(Unit) { reload(isManualRefresh = SystemPropsRepository.cachedProps != null) }
 
     BackHandler(enabled = diffFileName != null || showBackupOverlay || activePropKey != null || showSortSheet) {
         when {

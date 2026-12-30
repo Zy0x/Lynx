@@ -2,6 +2,7 @@ package com.noir.lynx.data
 import android.util.Log
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -14,9 +15,11 @@ import kotlin.math.abs
 internal object LynxCpuTopologyRepository {
     suspend fun getSocPlatformName(): String = withContext(Dispatchers.IO) {
         try {
-            val model = Shell.cmd("getprop ro.soc.model 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
+            val model = SystemProbeCache.getProp("ro.soc.model").trim()
+                .ifBlank { Shell.cmd("getprop ro.soc.model 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
             if (model.isNotBlank()) return@withContext model
-            val plat = Shell.cmd("getprop ro.board.platform 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
+            val plat = SystemProbeCache.getProp("ro.board.platform").trim()
+                .ifBlank { Shell.cmd("getprop ro.board.platform 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
             if (plat.isNotBlank()) {
                 return@withContext when {
                     plat.contains("mt6877", ignoreCase = true) -> "MT6877 (Dimensity 920)"
@@ -44,7 +47,8 @@ internal object LynxCpuTopologyRepository {
                     else -> plat.uppercase()
                 }
             }
-            val hw = Shell.cmd("getprop ro.hardware 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
+            val hw = SystemProbeCache.getProp("ro.hardware").trim()
+                .ifBlank { Shell.cmd("getprop ro.hardware 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty() }
             if (hw.isNotBlank()) hw.uppercase() else "Generic CPU"
         } catch (_: Exception) { "Universal SoC" }
     }

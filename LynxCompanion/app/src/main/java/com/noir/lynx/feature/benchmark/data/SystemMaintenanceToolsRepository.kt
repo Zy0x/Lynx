@@ -9,6 +9,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
@@ -486,15 +487,9 @@ object SystemMaintenanceToolsRepository {
                 )
             )
             val activePackages = detectActivePackages(appCtx.packageName)
-            val labelCache = mutableMapOf<String, String>()
-            val installedPkgs = runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0)).map { it.packageName }.toSet()
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getInstalledPackages(0).map { it.packageName }.toSet()
-                }
-            }.getOrDefault(emptySet())
+            val catalogApps = LynxAppCatalog.getApps(appCtx, forceRefresh = false)
+            val labelCache = catalogApps.associateTo(mutableMapOf()) { it.packageName to it.label }
+            val installedPkgs = catalogApps.mapTo(HashSet(catalogApps.size)) { it.packageName }
 
             onProgress?.invoke(
                 TempScanProgress(
@@ -1171,14 +1166,9 @@ object SystemMaintenanceToolsRepository {
                     0.15f
                 )
             )
-            val installed = runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0))
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getInstalledPackages(0)
-                }
-            }.getOrDefault(emptyList())
+            val catalogApps = LynxAppCatalog.getApps(appCtx, forceRefresh = false)
+            val catalogByPkg = catalogApps.associateBy { it.packageName }
+            val installed = catalogApps.map { it.packageName }
 
             onProgress?.invoke(
                 ArtScanProgress(
@@ -1205,18 +1195,23 @@ object SystemMaintenanceToolsRepository {
                     0.92f
                 )
             )
-            val entries = installed.mapNotNull { pi ->
-                val pkg = pi.packageName ?: return@mapNotNull null
+            val entries = installed.mapNotNull { pkg ->
                 if (!ShellEscape.isSafePackageName(pkg)) return@mapNotNull null
-                val ai = pi.applicationInfo ?: return@mapNotNull null
-                val isSys = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
-                    (ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
-                val label = runCatching { pm.getApplicationLabel(ai).toString().trim() }
-                    .getOrDefault("").ifBlank { pkg.substringAfterLast('.') }
-                val abi = resolvePrimaryAbi(ai)
+                val core = catalogByPkg[pkg] ?: return@mapNotNull null
+                val ai = runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0L))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        pm.getApplicationInfo(pkg, 0)
+                    }
+                }.getOrNull()
+                val isSys = core.isSystem && (ai == null || (ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0)
+                val label = core.label.ifBlank { pkg.substringAfterLast('.') }
+                val abi = core.abi
                 val (filter, reason, loc) = dexoptMap[pkg] ?: Triple("unknown", "unknown", "")
 
-                val baseDir = ai.sourceDir?.substringBeforeLast('/', "").orEmpty()
+                val baseDir = core.sourceDir.substringBeforeLast('/', "")
                 var odexBytes = if (baseDir.isNotEmpty()) odexSizes[baseDir] ?: 0L else 0L
                 if (odexBytes == 0L && loc.isNotBlank()) {
                     val stem = loc.substringBeforeLast('.', loc)

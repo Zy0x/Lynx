@@ -1,12 +1,11 @@
 package com.noir.lynx.feature.deviceinfo.data
 
+import com.noir.lynx.core.cache.SystemProbeCache
 import com.topjohnwu.superuser.Shell
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.lang.reflect.Method
 import java.util.Locale
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Ultra-fast, safe read-only shell & file helper for Device Info probing.
@@ -25,16 +24,6 @@ object DeviceInfoShell {
     private const val DEFAULT_TIMEOUT_SEC = 6
     private const val MAX_DIRECT_READ_BYTES = 256 * 1024
     private val SAFE_KEY_REGEX = Regex("[^a-zA-Z0-9_.-]")
-    private val roPropCache = ConcurrentHashMap<String, String>()
-
-    private val sysPropGetMethod: Method? by lazy {
-        try {
-            Class.forName("android.os.SystemProperties")
-                .getMethod("get", String::class.java, String::class.java)
-        } catch (_: Throwable) {
-            null
-        }
-    }
 
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
@@ -237,19 +226,8 @@ object DeviceInfoShell {
     }
 
     fun getProp(key: String): String {
-        val m = sysPropGetMethod
-        if (m != null) {
-            try {
-                return (m.invoke(null, key, "") as? String)?.trim().orEmpty()
-            } catch (_: Throwable) {
-            }
-        }
-        if (key.startsWith("ro.")) {
-            roPropCache[key]?.let { return it }
-            val value = execSingle("getprop ${shellQuote(key)} 2>/dev/null")
-            roPropCache[key] = value
-            return value
-        }
+        val fast = SystemProbeCache.getProp(key).trim()
+        if (fast.isNotEmpty()) return fast
         return execSingle("getprop ${shellQuote(key)} 2>/dev/null")
     }
 

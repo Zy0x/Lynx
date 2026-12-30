@@ -7,6 +7,7 @@ import android.net.Uri
 import android.util.LruCache
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.core.storage.LynxStoragePaths
+import com.noir.lynx.feature.hosts.data.HostsRepository
 import com.noir.lynx.feature.rootmodules.model.ModuleActionResult
 import com.noir.lynx.feature.rootmodules.model.ModuleBackupFileSummary
 import com.noir.lynx.feature.rootmodules.model.ModuleFileEntry
@@ -42,6 +43,16 @@ object RootModulesRepository {
     private val BANNER_EXTS = listOf("png", "jpg", "jpeg", "webp")
 
     private val bannerCache = LruCache<String, Bitmap>(16)
+
+    @Volatile var cachedHost: RootHostInfo? = null
+        private set
+    @Volatile var cachedModules: List<RootModuleEntry>? = null
+        private set
+
+    fun invalidateModulesCache() {
+        cachedModules = null
+        HostsRepository.invalidateStatusCache()
+    }
 
     /** Resolves a safe local relative banner path from `module.prop` (ignores remote URLs / traversal). */
     fun sanitizeLocalBannerPath(raw: String): String {
@@ -171,7 +182,7 @@ object RootModulesRepository {
             selinuxMode = kv["SE"].orEmpty().ifBlank { "—" },
             modulesDir = MODULES_DIR,
             canInstallZip = kind != RootHostKind.UNKNOWN
-        )
+        ).also { cachedHost = it }
     }
 
     suspend fun loadModules(): List<RootModuleEntry> = withContext(Dispatchers.IO) {
@@ -263,6 +274,7 @@ object RootModulesRepository {
             }
         }
         flush()
+        cachedModules = out
         out
     }
 
@@ -317,6 +329,7 @@ object RootModulesRepository {
     suspend fun setModuleEnabled(moduleId: String, enabled: Boolean): ModuleActionResult {
         val ok = toggleFlag(moduleId, "disable", present = !enabled)
         return if (ok) {
+            invalidateModulesCache()
             ModuleActionResult(
                 true,
                 if (enabled) "Diaktifkan · berlaku setelah mulai ulang." else "Dinonaktifkan · berlaku setelah mulai ulang.",
@@ -330,6 +343,7 @@ object RootModulesRepository {
     suspend fun setSkipMount(moduleId: String, skip: Boolean): ModuleActionResult {
         val ok = toggleFlag(moduleId, "skip_mount", present = skip)
         return if (ok) {
+            invalidateModulesCache()
             ModuleActionResult(
                 true,
                 if (skip) "skip_mount dipasang · aktif setelah restart." else "skip_mount dilepas · aktif setelah restart.",
@@ -343,6 +357,7 @@ object RootModulesRepository {
     suspend fun setRemoveFlag(moduleId: String, remove: Boolean): ModuleActionResult {
         val ok = toggleFlag(moduleId, "remove", present = remove)
         return if (ok) {
+            invalidateModulesCache()
             ModuleActionResult(
                 true,
                 if (remove) "Ditandai hapus saat mulai ulang." else "Penanda hapus dibatalkan.",
@@ -581,6 +596,7 @@ object RootModulesRepository {
         }
         val res = Shell.cmd(cmd).to(cbList).exec()
         runCatching { f.delete() }
+        if (res.code == 0) invalidateModulesCache()
         res.code
     }
 
