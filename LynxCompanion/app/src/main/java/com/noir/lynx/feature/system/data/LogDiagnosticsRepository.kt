@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import com.noir.lynx.BuildConfig
 import com.noir.lynx.core.locale.AppLocale
+import com.noir.lynx.core.storage.LynxStoragePaths
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.feature.deviceinfo.data.DeviceInfoSnapshotCollector
 import com.noir.lynx.feature.settings.data.LynxFeedbackClient
@@ -1609,34 +1610,15 @@ object LogDiagnosticsRepository {
         desiredName: String,
         sourceFile: File
     ): Triple<String, Boolean, Boolean> {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val msResult = runCatching {
-                val values = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, desiredName)
-                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Lynx/Logs")
-                    put(MediaStore.Downloads.IS_PENDING, 1)
-                }
-                val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("insert null")
-                resolver.openOutputStream(uri)?.use { out ->
-                    sourceFile.inputStream().use { input -> input.copyTo(out) }
-                } ?: error("openOutputStream null")
-                values.clear()
-                values.put(MediaStore.Downloads.IS_PENDING, 0)
-                resolver.update(uri, values, null, null)
-                Triple(uri.toString(), true, false)
-            }.getOrNull()
-            if (msResult != null) return msResult
-        } else {
-            val legacyResult = runCatching {
-                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Lynx/Logs")
-                if (!dir.exists()) dir.mkdirs()
-                val dst = File(dir, desiredName)
-                sourceFile.copyTo(dst, overwrite = true)
-                Triple(dst.absolutePath, false, false)
-            }.getOrNull()
-            if (legacyResult != null) return legacyResult
+        val saved = LynxStoragePaths.copyFile(
+            context = context,
+            sourceFile = sourceFile,
+            subFolder = LynxStoragePaths.SUB_LOGS,
+            fileName = desiredName,
+            mimeType = "text/plain"
+        )
+        if (saved.ok) {
+            return Triple(saved.refPathOrUri, saved.isMediaStore, saved.usedFallback)
         }
         val fallbackDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Lynx/Logs")
         if (!fallbackDir.exists()) fallbackDir.mkdirs()
@@ -1650,36 +1632,15 @@ object LogDiagnosticsRepository {
         desiredName: String,
         contentBytes: ByteArray
     ): Triple<String, Boolean, Boolean> {
-        // Returns (uriOrPath, isMediaStore, usedFallback)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val msResult = runCatching {
-                val values = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, desiredName)
-                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Lynx/Logs")
-                    put(MediaStore.Downloads.IS_PENDING, 1)
-                }
-                val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("insert null")
-                resolver.openOutputStream(uri)?.use { it.write(contentBytes) } ?: error("openOutputStream null")
-                values.clear()
-                values.put(MediaStore.Downloads.IS_PENDING, 0)
-                resolver.update(uri, values, null, null)
-                Triple(uri.toString(), true, false)
-            }.getOrNull()
-            if (msResult != null) return msResult
-        } else {
-            val legacyResult = runCatching {
-                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Lynx/Logs")
-                if (!dir.exists()) dir.mkdirs()
-                val dst = File(dir, desiredName)
-                dst.writeBytes(contentBytes)
-                Triple(dst.absolutePath, false, false)
-            }.getOrNull()
-            if (legacyResult != null) return legacyResult
+        val saved = LynxStoragePaths.writeStream(
+            context = context,
+            subFolder = LynxStoragePaths.SUB_LOGS,
+            fileName = desiredName,
+            mimeType = "text/plain"
+        ) { out -> out.write(contentBytes) }
+        if (saved.ok) {
+            return Triple(saved.refPathOrUri, saved.isMediaStore, saved.usedFallback)
         }
-
-        // Safe fallback inside app-external Downloads/Lynx/Logs
         val fallbackDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Lynx/Logs")
         if (!fallbackDir.exists()) fallbackDir.mkdirs()
         val dst = File(fallbackDir, desiredName)
@@ -1730,10 +1691,10 @@ object LogDiagnosticsRepository {
         )
         recordSaveIndex(context, saved, sha256Hex(signatureRaw.toByteArray(Charsets.UTF_8)))
         val loc = if (usedFallback) {
-            if (english) "App fallback storage/Lynx/Logs/$fileName"
-            else "Penyimpanan cadangan aplikasi/Lynx/Logs/$fileName"
+            if (english) "App fallback storage/Lynx/logs/$fileName"
+            else "Penyimpanan cadangan aplikasi/Lynx/logs/$fileName"
         } else {
-            "Download/Lynx/Logs/$fileName"
+            LynxStoragePaths.displayPath(LynxStoragePaths.SUB_LOGS, fileName)
         }
         LogcatSaveResult(file = saved, usedFallback = usedFallback, displayLocation = loc)
     }
@@ -1849,8 +1810,8 @@ object LogDiagnosticsRepository {
                 val usedFb = writeOutcome?.third ?: false
                 val savedLocation = when {
                     ref.isBlank() -> null
-                    usedFb -> if (english) "App fallback storage/Lynx/Logs/$fileName" else "Penyimpanan cadangan aplikasi/Lynx/Logs/$fileName"
-                    else -> "Download/Lynx/Logs/$fileName"
+                    usedFb -> if (english) "App fallback storage/Lynx/logs/$fileName" else "Penyimpanan cadangan aplikasi/Lynx/logs/$fileName"
+                    else -> LynxStoragePaths.displayPath(LynxStoragePaths.SUB_LOGS, fileName)
                 }
                 if (ref.isBlank() && errorMsg == null) {
                     errorMsg = if (english) "No log data was captured." else "Tidak ada data log yang terekam."
@@ -1915,31 +1876,14 @@ object LogDiagnosticsRepository {
     }
 
     private fun saveCopyToDownloads(context: Context, sourceZip: File): Pair<String, Boolean>? {
-        return runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val values = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, sourceZip.name)
-                    put(MediaStore.Downloads.MIME_TYPE, "application/zip")
-                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Lynx")
-                    put(MediaStore.Downloads.IS_PENDING, 1)
-                }
-                val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
-                resolver.openOutputStream(uri)?.use { out ->
-                    sourceZip.inputStream().use { input -> input.copyTo(out) }
-                } ?: return null
-                values.clear()
-                values.put(MediaStore.Downloads.IS_PENDING, 0)
-                resolver.update(uri, values, null, null)
-                "Download/Lynx/${sourceZip.name}" to false
-            } else {
-                val dl = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Lynx")
-                if (!dl.exists()) dl.mkdirs()
-                val dst = File(dl, sourceZip.name)
-                sourceZip.copyTo(dst, overwrite = true)
-                "Download/Lynx/${sourceZip.name}" to false
-            }
-        }.getOrNull()
+        val saved = LynxStoragePaths.copyFile(
+            context = context,
+            sourceFile = sourceZip,
+            subFolder = LynxStoragePaths.SUB_LOGS,
+            fileName = sourceZip.name,
+            mimeType = "application/zip"
+        )
+        return if (saved.ok) saved.displayPath to saved.usedFallback else null
     }
 
     private fun writeZipEntryHashed(

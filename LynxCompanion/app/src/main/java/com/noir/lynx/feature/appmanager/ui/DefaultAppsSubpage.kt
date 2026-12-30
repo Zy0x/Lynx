@@ -52,9 +52,13 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Info
@@ -112,12 +116,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.apps.LynxAppCatalog
+import com.noir.lynx.core.storage.LynxStoragePaths
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
 import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.controls.LynxProgressCard
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSkeletonList
+import com.noir.lynx.designsystem.controls.LynxSmoothProgressBar
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
 import com.noir.lynx.designsystem.controls.LynxTabPager
 import com.noir.lynx.designsystem.controls.guardParentPagerSwipe
@@ -126,7 +133,10 @@ import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.feature.appmanager.data.DefaultAppsRepository
 import com.noir.lynx.feature.appmanager.model.AppLinkDomainState
 import com.noir.lynx.feature.appmanager.model.AppLinkPackageEntry
+import com.noir.lynx.feature.appmanager.model.DefaultsBackupFileSummary
 import com.noir.lynx.feature.appmanager.model.DefaultsBackupPayload
+import com.noir.lynx.feature.appmanager.model.DefaultsDiffStatus
+import com.noir.lynx.feature.appmanager.model.DefaultsRestoreDiffItem
 import com.noir.lynx.feature.appmanager.model.ExtensionCategory
 import com.noir.lynx.feature.appmanager.model.ExtensionHandlerEntry
 import com.noir.lynx.feature.appmanager.model.HandlerCandidate
@@ -236,6 +246,13 @@ internal fun DefaultsSubpage(
     var clearDefaultConfirmPkg by remember { mutableStateOf<String?>(null) }
     var showBackupOverlay by remember { mutableStateOf(false) }
     var pendingImportPayload by remember { mutableStateOf<DefaultsBackupPayload?>(null) }
+    var pendingImportLabel by remember { mutableStateOf("") }
+    var backupPreviewExpanded by remember { mutableStateOf(false) }
+    var savedBackups by remember { mutableStateOf<List<DefaultsBackupFileSummary>?>(null) }
+    var isLoadingBackups by remember { mutableStateOf(false) }
+    var backupToDelete by remember { mutableStateOf<DefaultsBackupFileSummary?>(null) }
+    var restoreProgressText by remember { mutableStateOf("") }
+    var restoreProgressFrac by remember { mutableStateOf<Float?>(null) }
 
     fun loadRoles(force: Boolean) {
         val tok = rolesToken.incrementAndGet()
@@ -308,17 +325,24 @@ internal fun DefaultsSubpage(
         scope.launch {
             val raw = withContext(Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    context.contentResolver.openInputStream(uri)?.use {
+                        LynxStoragePaths.readStreamTextBounded(it, LynxStoragePaths.MAX_IMPORT_BYTES)
+                    }
                 }.getOrNull()
             }
             if (raw.isNullOrBlank()) {
-                Toast.makeText(context, amL(en, "Berkas tidak bisa dibaca.", "Unable to read file."), Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    amL(en, "Berkas tidak bisa dibaca atau melebihi batas 512 KB.", "Unable to read file or it exceeds 512 KB."),
+                    Toast.LENGTH_SHORT
+                ).show()
                 return@launch
             }
             val parsed = DefaultAppsRepository.parseDefaultsBackupJson(raw).getOrNull()
             if (parsed == null) {
                 Toast.makeText(context, amL(en, "Format cadangan tidak sesuai.", "Unsupported backup format."), Toast.LENGTH_SHORT).show()
             } else {
+                pendingImportLabel = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "cadangan.json" } ?: "cadangan.json"
                 pendingImportPayload = parsed
             }
         }
@@ -1449,18 +1473,54 @@ internal fun DefaultsSubpage(
         )
     }
 
-    // ── Full-Screen Overlay: Backup & Restore Defaults JSON ──────────────────
+    // ── Full-Screen Overlay: Backup & Restore Defaults (calm 3-block layout in /sdcard/Lynx/defaults/) ─
     if (showBackupOverlay) {
-        val roleCount = roles.orEmpty().count { it.roleName != null && it.currentPackage != null }
-        val linkCount = webLinks.orEmpty().count { !it.isAllowed || it.domains.any { d -> d.isUserSelected } }
+        LaunchedEffect(showBackupOverlay) {
+            if (roles == null && !isLoadingRoles) loadRoles(force = false)
+            if (webLinks == null && !isLoadingLinks) loadLinks(force = false)
+            isLoadingBackups = true
+            savedBackups = try {
+                DefaultAppsRepository.listDefaultsBackups()
+            } finally {
+                isLoadingBackups = false
+            }
+        }
+
+        val activeRoles = roles?.filter { it.roleName != null && it.currentPackage != null }.orEmpty()
+        val activeLinks = webLinks?.filter { !it.isAllowed || it.domains.any { d -> d.isUserSelected } }.orEmpty()
+        val stillLoadingRoles = roles == null || isLoadingRoles
+        val stillLoadingLinks = webLinks == null || isLoadingLinks
+        val stillLoadingAny = stillLoadingRoles || stillLoadingLinks
+
+        val backupIconPkgs = remember(activeRoles, activeLinks) {
+            (activeRoles.mapNotNull { it.currentPackage } + activeLinks.map { it.packageName }).distinct().take(40)
+        }
+        LaunchedEffect(backupIconPkgs) {
+            if (backupIconPkgs.isNotEmpty()) AppIconLoader.preload(context, backupIconPkgs)
+        }
+
+        val roleSummary = if (stillLoadingRoles) {
+            amL(en, "Memuat peran…", "Loading roles…")
+        } else {
+            amL(en, "${activeRoles.size} peran sistem", "${activeRoles.size} system roles")
+        }
+        val linkSummary = if (stillLoadingLinks) {
+            amL(en, "memuat tautan…", "loading links…")
+        } else {
+            amL(en, "${activeLinks.size} aturan tautan", "${activeLinks.size} link rules")
+        }
+
         LynxFullScreenOverlay(
             title = amL(en, "Cadangan aplikasi default", "Default apps backup"),
-            subtitle = amL(en, "Simpan & pulihkan peran dan tautan web", "Save & restore roles and web links"),
+            subtitle = "/sdcard/Lynx/defaults/",
             showBackArrow = true,
             scrollableBody = true,
             onDismiss = { if (!isMutating) showBackupOverlay = false },
             bottomBar = {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FilledTonalButton(
                         onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) },
                         enabled = !isMutating,
@@ -1469,53 +1529,333 @@ internal fun DefaultsSubpage(
                     ) {
                         Icon(Icons.Rounded.FileUpload, null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(amL(en, "Impor", "Import"))
+                        Text(amL(en, "Impor", "Import"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Button(
                         onClick = {
-                            if (isMutating) return@Button
+                            if (isMutating || stillLoadingAny) return@Button
                             isMutating = true
+                            restoreProgressFrac = null
+                            restoreProgressText = amL(en, "Menyimpan cadangan…", "Saving backup…")
                             scope.launch {
                                 try {
                                     val curRoles = roles ?: DefaultAppsRepository.loadSystemRoles(context)
                                     val curLinks = webLinks ?: DefaultAppsRepository.loadWebAppLinks(context)
                                     val res = DefaultAppsRepository.exportDefaultsBackupToDownloads(context, curRoles, curLinks)
                                     Toast.makeText(context, if (en) res.messageEn else res.messageId, Toast.LENGTH_LONG).show()
+                                    savedBackups = DefaultAppsRepository.listDefaultsBackups()
                                 } finally {
                                     isMutating = false
+                                    restoreProgressText = ""
+                                    restoreProgressFrac = null
                                 }
                             }
                         },
-                        enabled = !isMutating,
+                        enabled = !isMutating && !stillLoadingAny,
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1.2f).heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Rounded.FileDownload, null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(amL(en, "Ekspor JSON", "Export JSON"))
+                        Text(amL(en, "Simpan cadangan", "Save backup"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                DfBanner(
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // 1. Compact summary card with expandable preview (no fake 0 while loading!)
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest,
+                    border = if (isDark) null else BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        LynxIndeterminateStrip(visible = stillLoadingAny && !isMutating, color = cs.primary, height = 2.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { backupPreviewExpanded = !backupPreviewExpanded }
+                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "$roleSummary · $linkSummary",
+                                    color = cs.onSurface,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = amL(
+                                        en,
+                                        "Ketuk untuk ${if (backupPreviewExpanded) "ringkas" else "lihat isi cadangan"}",
+                                        "Tap to ${if (backupPreviewExpanded) "collapse" else "preview backup contents"}"
+                                    ),
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            Icon(
+                                imageVector = if (backupPreviewExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = cs.onSurfaceVariant
+                            )
+                        }
+
+                        androidx.compose.animation.AnimatedVisibility(visible = backupPreviewExpanded) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                                SettingsInsetDivider(fullWidth = true)
+                                if (stillLoadingAny) {
+                                    Box(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                        LynxSkeletonList(rowCount = 3, showIcon = true)
+                                    }
+                                } else {
+                                    activeRoles.forEachIndexed { idx, r ->
+                                        val pkg = r.currentPackage ?: return@forEachIndexed
+                                        val lbl = LynxAppCatalog.getLabel(context, pkg)
+                                        if (idx > 0) SettingsInsetDivider()
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            AppIconImage(pkg, Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(if (en) r.labelEn else r.labelId, color = cs.onSurface, fontSize = 12.6.sp, fontWeight = FontWeight.Medium)
+                                                Text(lbl, color = cs.onSurfaceVariant, fontSize = 11.2.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            Text(amL(en, "Peran", "Role"), color = cs.primary, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    if (activeLinks.isNotEmpty()) {
+                                        SettingsInsetDivider(fullWidth = true)
+                                        activeLinks.forEachIndexed { idx, lk ->
+                                            val selCount = lk.domains.count { it.isUserSelected }
+                                            if (idx > 0) SettingsInsetDivider()
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                AppIconImage(lk.packageName, Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(lk.label, color = cs.onSurface, fontSize = 12.6.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(
+                                                        if (!lk.isAllowed) amL(en, "Tautan web dinonaktifkan", "Web links disabled")
+                                                        else amL(en, "$selCount domain dipilih manual", "$selCount domains selected"),
+                                                        color = cs.onSurfaceVariant,
+                                                        fontSize = 11.2.sp
+                                                    )
+                                                }
+                                                Text(amL(en, "Tautan", "Link"), color = sem.safe, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
+                                    } else {
+                                        SettingsInsetDivider(fullWidth = true)
+                                        Text(
+                                            text = amL(
+                                                en,
+                                                "Belum ada aturan tautan khusus — semua mengikuti bawaan sistem.",
+                                                "No custom link rules yet — all follow system defaults."
+                                            ),
+                                            color = cs.onSurfaceVariant,
+                                            fontSize = 11.4.sp,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Single concise honest scope note
+                Text(
                     text = amL(
                         en,
-                        "Cadangan disimpan di Download/Lynx/ dan membantu memulihkan pilihan browser, telepon, SMS, beranda, serta tautan web setelah pindah ROM.",
-                        "Backups are saved to Download/Lynx/ to restore browser, phone, SMS, home, and web links after switching ROMs."
+                        "Pilihan ekstensi berkas (.pdf, .zip, dll.) tidak ikut disimpan karena dibatasi Android.",
+                        "File extension choices (.pdf, .zip, etc.) are not included due to Android restrictions."
                     ),
-                    tone = DfTone.NEUTRAL,
-                    icon = Icons.Rounded.Info
+                    color = cs.onSurfaceVariant,
+                    fontSize = 11.6.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DfMetricTile(amL(en, "Peran tersimpan", "Saved roles"), roleCount.toString(), DfTone.PRIMARY, modifier = Modifier.weight(1f))
-                    DfMetricTile(amL(en, "Aturan tautan", "Link rules"), linkCount.toString(), DfTone.OK, modifier = Modifier.weight(1f))
-                }
+
                 if (isMutating) {
-                    LynxProgressCard(title = amL(en, "Memproses cadangan…", "Processing backup…"), progress = null)
+                    LynxProgressCard(
+                        title = restoreProgressText.ifBlank { amL(en, "Memproses cadangan…", "Processing backup…") },
+                        progress = restoreProgressFrac
+                    )
+                }
+
+                // 2. Saved backups list in /sdcard/Lynx/defaults/
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = amL(en, "Cadangan tersimpan", "Saved backups"),
+                        color = cs.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${savedBackups?.size ?: 0}",
+                        color = cs.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+
+                val list = savedBackups
+                if (isLoadingBackups || list == null) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest,
+                        modifier = Modifier.fillMaxWidth().padding(0.dp)
+                    ) {
+                        Box(Modifier.padding(14.dp)) {
+                            LynxSkeletonList(rowCount = 2, showIcon = true)
+                        }
+                    }
+                } else if (list.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = settingsControlTrackColor(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = amL(
+                                en,
+                                "Belum ada berkas cadangan di /sdcard/Lynx/defaults/. Tekan \"Simpan cadangan\" untuk membuat salinan pertama.",
+                                "No backup files in /sdcard/Lynx/defaults/ yet. Tap \"Save backup\" to create your first copy."
+                            ),
+                            color = cs.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                } else {
+                    SettingsGroupCard {
+                        list.forEachIndexed { idx, file ->
+                            if (idx > 0) SettingsInsetDivider(fullWidth = true)
+                            val dateFmt = remember(file.lastModifiedMs, en) {
+                                java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", if (en) java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("id-ID"))
+                                    .format(java.util.Date(file.lastModifiedMs))
+                            }
+                            val sizeLabel = remember(file.sizeBytes) {
+                                if (file.sizeBytes >= 1024L) String.format(java.util.Locale.US, "%.1f KB", file.sizeBytes / 1024f)
+                                else "${file.sizeBytes} B"
+                            }
+                            val detailParts = buildList {
+                                if (file.androidRelease.isNotBlank()) add("Android ${file.androidRelease}")
+                                if (file.roleCount != null) add(amL(en, "${file.roleCount} peran", "${file.roleCount} roles"))
+                                if (file.linkCount != null) add(amL(en, "${file.linkCount} tautan", "${file.linkCount} links"))
+                                add(sizeLabel)
+                            }.joinToString(" · ")
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isMutating) {
+                                        scope.launch {
+                                            val payload = DefaultAppsRepository.readDefaultsBackupFile(file)
+                                            if (payload == null) {
+                                                Toast.makeText(context, amL(en, "Berkas cadangan tidak valid.", "Invalid backup file."), Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                pendingImportLabel = file.name
+                                                pendingImportPayload = payload
+                                            }
+                                        }
+                                    }
+                                    .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(cs.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.Description, null, tint = cs.onPrimaryContainer, modifier = Modifier.size(17.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = dateFmt,
+                                        color = cs.onSurface,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = detailParts,
+                                        color = cs.onSurfaceVariant,
+                                        fontSize = 11.2.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        if (!DefaultAppsRepository.shareDefaultsBackupFile(context, file, en)) {
+                                            Toast.makeText(context, amL(en, "Gagal membagikan berkas.", "Failed to share file."), Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Share, amL(en, "Bagikan", "Share"), tint = cs.primary, modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(
+                                    onClick = { backupToDelete = file },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(Icons.Rounded.DeleteOutline, amL(en, "Hapus", "Delete"), tint = cs.error, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    backupToDelete?.let { file ->
+        LynxConfirmDialog(
+            title = amL(en, "Hapus cadangan?", "Delete backup?"),
+            message = amL(
+                en,
+                "Berkas ${file.name} akan dihapus dari /sdcard/Lynx/defaults/. Pengaturan aplikasi default saat ini tetap aman.",
+                "${file.name} will be deleted from /sdcard/Lynx/defaults/. Your current default apps stay unchanged."
+            ),
+            confirmLabel = amL(en, "Hapus", "Delete"),
+            dismissLabel = amL(en, "Batal", "Cancel"),
+            isDestructive = true,
+            icon = Icons.Rounded.DeleteOutline,
+            onConfirm = {
+                backupToDelete = null
+                scope.launch {
+                    val ok = DefaultAppsRepository.deleteDefaultsBackupFile(file.name)
+                    Toast.makeText(
+                        context,
+                        if (ok) amL(en, "Cadangan dihapus", "Backup deleted")
+                        else amL(en, "Gagal menghapus cadangan", "Failed to delete backup"),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    savedBackups = DefaultAppsRepository.listDefaultsBackups()
+                }
+            },
+            onDismiss = { backupToDelete = null }
+        )
     }
 
     // ── Confirm Clear Preferred Defaults ─────────────────────────────────────
@@ -1568,56 +1908,210 @@ internal fun DefaultsSubpage(
         )
     }
 
-    // ── Confirm Restore Defaults Backup ──────────────────────────────────────
+    // ── Full-Screen Overlay: Review Import Diff Before Restoring ─────────────
     pendingImportPayload?.let { payload ->
-        AlertDialog(
-            onDismissRequest = { if (!isMutating) pendingImportPayload = null },
-            title = { Text(amL(en, "Pulihkan cadangan?", "Restore backup?")) },
-            text = {
+        var diffItems by remember(payload) { mutableStateOf<List<DefaultsRestoreDiffItem>?>(null) }
+        val checkedIds = remember(payload) { mutableStateMapOf<String, Boolean>() }
+
+        LaunchedEffect(payload) {
+            val curRoles = roles ?: DefaultAppsRepository.loadSystemRoles(context)
+            val curLinks = webLinks ?: DefaultAppsRepository.loadWebAppLinks(context)
+            val installed = withContext(Dispatchers.IO) { LynxAppCatalog.getApps(context, forceRefresh = false) }
+            val installedSet = installed.map { it.packageName }.toSet()
+            val labels = installed.associate { it.packageName to it.label }
+            val built = DefaultAppsRepository.buildRestoreDiff(payload, curRoles, curLinks, installedSet, labels)
+            AppIconLoader.preload(context, built.map { it.pkg }.distinct())
+            built.forEach { item ->
+                checkedIds[item.id] = item.status == DefaultsDiffStatus.CHANGED
+            }
+            diffItems = built
+        }
+
+        val items = diffItems
+        val selectedList = items.orEmpty().filter {
+            checkedIds[it.id] == true &&
+                it.status != DefaultsDiffStatus.SKIP_NOT_INSTALLED &&
+                it.status != DefaultsDiffStatus.UNSUPPORTED_ANDROID
+        }
+        val skippedCount = items.orEmpty().count {
+            it.status == DefaultsDiffStatus.SKIP_NOT_INSTALLED || it.status == DefaultsDiffStatus.UNSUPPORTED_ANDROID
+        }
+        val metaLine = buildList {
+            if (payload.androidRelease.isNotBlank()) add("Android ${payload.androidRelease}")
+            add(amL(en, "${payload.roles.size} peran", "${payload.roles.size} roles"))
+            add(amL(en, "${payload.webLinks.size} tautan", "${payload.webLinks.size} links"))
+        }.joinToString(" · ")
+
+        LynxFullScreenOverlay(
+            title = amL(en, "Tinjau sebelum memulihkan", "Review before restoring"),
+            subtitle = pendingImportLabel.ifBlank { metaLine },
+            showBackArrow = true,
+            scrollableBody = true,
+            onDismiss = { if (!isMutating) pendingImportPayload = null },
+            bottomBar = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = { pendingImportPayload = null },
+                        enabled = !isMutating,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text(amL(en, "Batal", "Cancel")) }
+                    Button(
+                        onClick = {
+                            if (isMutating || selectedList.isEmpty()) return@Button
+                            isMutating = true
+                            restoreProgressFrac = 0f
+                            restoreProgressText = amL(en, "Memulai pemulihan…", "Starting restore…")
+                            scope.launch {
+                                try {
+                                    val (ok, fail, skip) = DefaultAppsRepository.applySelectedDefaultsRestore(selectedList) { done, total, lbl ->
+                                        restoreProgressFrac = if (total > 0) done.toFloat() / total.toFloat() else null
+                                        restoreProgressText = if (lbl.isNotBlank()) {
+                                            amL(en, "Menerapkan $done/$total · $lbl", "Applying $done/$total · $lbl")
+                                        } else {
+                                            amL(en, "Menyelesaikan…", "Finishing…")
+                                        }
+                                    }
+                                    pendingImportPayload = null
+                                    showBackupOverlay = false
+                                    Toast.makeText(
+                                        context,
+                                        amL(
+                                            en,
+                                            "$ok diterapkan · $fail gagal · ${skip + skippedCount} dilewati",
+                                            "$ok applied · $fail failed · ${skip + skippedCount} skipped"
+                                        ),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    loadRoles(force = false)
+                                    loadLinks(force = false)
+                                } finally {
+                                    isMutating = false
+                                    restoreProgressText = ""
+                                    restoreProgressFrac = null
+                                }
+                            }
+                        },
+                        enabled = !isMutating && selectedList.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1.3f).heightIn(min = 48.dp)
+                    ) {
+                        Text(amL(en, "Pulihkan (${selectedList.size})", "Restore (${selectedList.size})"), maxLines = 1)
+                    }
+                }
+            }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    amL(
-                        en,
-                        "Menerapkan ${payload.roles.size} peran sistem dan ${payload.webLinks.size} aturan tautan web untuk aplikasi yang terpasang.",
-                        "Applies ${payload.roles.size} system roles and ${payload.webLinks.size} web link rules for installed apps."
-                    ),
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp
+                    text = metaLine,
+                    color = cs.onSurfaceVariant,
+                    fontSize = 11.8.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (isMutating) return@Button
-                        isMutating = true
-                        scope.launch {
-                            try {
-                                val (ok, skip) = DefaultAppsRepository.applyDefaultsBackup(context, payload)
-                                pendingImportPayload = null
-                                showBackupOverlay = false
-                                Toast.makeText(
-                                    context,
-                                    amL(en, "$ok diterapkan · $skip dilewati", "$ok applied · $skip skipped"),
-                                    Toast.LENGTH_LONG
-                                ).show()
-                                loadRoles(force = false)
-                                loadLinks(force = false)
-                            } finally {
-                                isMutating = false
+                if (isMutating) {
+                    LynxProgressCard(
+                        title = restoreProgressText.ifBlank { amL(en, "Memulihkan…", "Restoring…") },
+                        progress = restoreProgressFrac
+                    )
+                }
+                if (items == null) {
+                    Surface(shape = RoundedCornerShape(18.dp), color = if (isDark) cs.surfaceContainer else cs.surfaceContainerLowest) {
+                        Box(Modifier.padding(14.dp)) { LynxSkeletonList(rowCount = 4, showIcon = true) }
+                    }
+                } else if (items.isEmpty()) {
+                    Surface(shape = RoundedCornerShape(18.dp), color = settingsControlTrackColor(), modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            amL(en, "Berkas cadangan ini tidak berisi peran atau aturan tautan.", "This backup has no roles or web link rules."),
+                            color = cs.onSurfaceVariant,
+                            fontSize = 12.2.sp,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                } else {
+                    SettingsGroupCard {
+                        items.forEachIndexed { idx, item ->
+                            if (idx > 0) SettingsInsetDivider()
+                            val canToggle = item.status == DefaultsDiffStatus.CHANGED || item.status == DefaultsDiffStatus.SAME
+                            val isChecked = checkedIds[item.id] == true
+                            val badgeText = when (item.status) {
+                                DefaultsDiffStatus.CHANGED -> amL(en, "Berubah", "Changed")
+                                DefaultsDiffStatus.SAME -> amL(en, "Sama", "Same")
+                                DefaultsDiffStatus.SKIP_NOT_INSTALLED -> amL(en, "Dilewati", "Skipped")
+                                DefaultsDiffStatus.UNSUPPORTED_ANDROID -> amL(en, "Tidak didukung", "Unsupported")
+                            }
+                            val badgeBg = when (item.status) {
+                                DefaultsDiffStatus.CHANGED -> cs.primaryContainer
+                                DefaultsDiffStatus.SAME -> settingsControlTrackColor()
+                                else -> sem.warn.copy(alpha = 0.16f)
+                            }
+                            val badgeFg = when (item.status) {
+                                DefaultsDiffStatus.CHANGED -> cs.onPrimaryContainer
+                                DefaultsDiffStatus.SAME -> cs.onSurfaceVariant
+                                else -> sem.warn
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = canToggle && !isMutating) {
+                                        checkedIds[item.id] = !isChecked
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(if (isChecked && canToggle) cs.primary else Color.Transparent)
+                                        .let { m ->
+                                            if (!isChecked || !canToggle) {
+                                                m.clip(RoundedCornerShape(7.dp)).background(
+                                                    if (canToggle) settingsControlTrackColor() else settingsControlTrackColor().copy(alpha = 0.5f)
+                                                )
+                                            } else m
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isChecked && canToggle) {
+                                        Icon(Icons.Rounded.Check, null, tint = cs.onPrimary, modifier = Modifier.size(15.dp))
+                                    }
+                                }
+                                AppIconImage(item.pkg, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (en) item.titleEn else item.titleId,
+                                        color = if (canToggle) cs.onSurface else cs.onSurfaceVariant,
+                                        fontSize = 12.8.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (en) item.detailEn else item.detailId,
+                                        color = if (canToggle) cs.onSurfaceVariant else sem.warn,
+                                        fontSize = 11.2.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(badgeBg)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Text(badgeText, color = badgeFg, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
                             }
                         }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text(amL(en, "Pulihkan", "Restore")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingImportPayload = null }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(amL(en, "Batal", "Cancel"))
+                    }
                 }
-            },
-            containerColor = cs.surfaceContainerHigh,
-            shape = RoundedCornerShape(24.dp)
-        )
+            }
+        }
     }
 }
 

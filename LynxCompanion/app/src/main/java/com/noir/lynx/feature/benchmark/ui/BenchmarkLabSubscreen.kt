@@ -1427,7 +1427,7 @@ fun BenchmarkLabSubscreen(
                         )
                     }
                     Text(
-                        L("Arsip lengkap (.zip) berisi 10 berkas akan disimpan ke folder Download.", "The complete 10-file archive (.zip) will be saved to your Download folder."),
+                        L("Arsip lengkap (.zip) berisi 10 berkas akan disimpan ke /sdcard/Lynx/reports/.", "The complete 10-file archive (.zip) will be saved to /sdcard/Lynx/reports/."),
                         color = cs.onSurfaceVariant,
                         fontSize = 11.4.sp
                     )

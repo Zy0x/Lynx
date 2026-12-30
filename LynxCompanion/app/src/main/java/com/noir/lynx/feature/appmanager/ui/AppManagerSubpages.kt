@@ -2549,8 +2549,8 @@ internal fun FreezeSubpage(
                 Text(
                     text = amL(
                         en,
-                        "Simpan ke Download/Lynx/ agar mudah dipulihkan setelah pindah atau memperbarui ROM.",
-                        "Save to Download/Lynx/ for easy restore after switching or updating ROMs."
+                        "Simpan ke /sdcard/Lynx/apps/ agar mudah dipulihkan setelah pindah atau memperbarui ROM.",
+                        "Save to /sdcard/Lynx/apps/ for easy restore after switching or updating ROMs."
                     ),
                     color = cs.onSurfaceVariant,
                     fontSize = 12.sp,

@@ -894,6 +894,39 @@ Modul KPM dan pengontrolan GPU wajib mematuhi aturan manajemen daya berimbang:
 
 ---
 
+## 🧭 21. Standar Progress Realtime, Penyimpanan Terpusat `/sdcard/Lynx/`, & Konsistensi Desain (Mandatory)
+
+Seluruh halaman dan fitur baru maupun rombakan di `LynxCompanion` **WAJIB** mematuhi 3 aturan permanen berikut agar seluruh aplikasi terasa satu kesatuan, rapi, jujur, dan tidak membingungkan pengguna:
+
+### 21.1 Animasi Progress Realtime & Status Jujur (Anti-Stall / Anti-Fake-Zero)
+- **Umpan balik instan (`< 16 ms`)**: setiap aksi yang menyentuh I/O, shell root, pengemasan ZIP, cadangan, atau pemulihan wajib langsung mengubah status tombol/kartu (spinner, `Memulai...` / `Menyimpan...` / `Memulihkan...`, dan menonaktifkan ketukan ganda) sebelum tugas berat dimulai.
+- **Progress bertahap nyata**: operasi multi-item (ekspor APK, pemulihan peran/tautan, pembersihan cache, backup) wajib melaporkan langkah aktual (`3 / 7`, persentase, atau nama item aktif) menggunakan komponen bersama (`LynxIndeterminateStrip`, `LynxSmoothProgressBar`, `LynxProgressCard`).
+- **Dilarang menampilkan `0` atau kosong palsu saat data belum dimuat**: bila state masih `null` / sedang dipindai (mis. `webLinks == null` atau `sessionsLoaded == false`), tampilkan `—` / `"Memuat..."` + strip progres atau skeleton — bukan `0`.
+- **Operasi berat tidak boleh menahan transisi UI**: snapshot tambahan/arsip pendukung (mis. `sysfs_start.txt`, `sysfs_end.txt`, `dmesg`) dijalankan asinkron setelah state utama aman tersimpan, dan pemantauan live (seperti arus baterai) wajib berhenti otomatis saat layar tidak `RESUMED` agar hemat baterai.
+
+### 21.2 Penyimpanan Terpusat `/sdcard/Lynx/` & Keamanan Cadangan
+- **Satu Sumber Kebenaran (`core/storage/LynxStoragePaths.kt`)**: seluruh berkas cadangan & ekspor Lynx **WAJIB** diarahkan ke `/sdcard/Lynx/` (`/storage/emulated/0/Lynx/`), bukan disebar ke root `Download/`:
+  - `/sdcard/Lynx/backups/` — cadangan partisi `.img` + `.sha256` (Flasher)
+  - `/sdcard/Lynx/defaults/` — cadangan aplikasi default (`.json`)
+  - `/sdcard/Lynx/apps/` — cadangan daftar aplikasi beku (`.json`) & `apps/apk/` (ekspor `.apk`/`.apks`)
+  - `/sdcard/Lynx/reports/` — arsip laporan `.zip` / `.csv` Lab baterai & Lab benchmark
+  - `/sdcard/Lynx/logs/` — Diag Report `.zip`, logcat/log teks tersimpan, & Device Passport
+  - `/sdcard/Lynx/` *(root, kompatibilitas lama)* — `lynx_config_backup.json` & `lynx_app_rules_backup.json`
+  - *(Media Galeri tetap mengikuti standar Android: rekaman layar di `Movies/Lynx/`, screenshot di `Pictures/Screenshots/`.)*
+- **Fallback aman**: tulis langsung ke `/sdcard/Lynx/` terlebih dahulu (didukung `MANAGE_EXTERNAL_STORAGE` / root `Shell`), dan jatuh kembali ke `Download/Lynx/<subfolder>/` **hanya** jika kedua jalur gagal.
+- **Proteksi cadangan & batas stream**: pembersih berkas sementara (`SystemMaintenanceToolsRepository`) **DILARANG** menyentuh folder `backups/`, `defaults/`, `apps/`, `reports/`, maupun `logs/`. Seluruh impor JSON/teks wajib dibatasi di level stream (`<= 512 KB`), divalidasi dengan `ShellEscape` + format versi, dan dipulihkan melalui `Mutex` serialisasi.
+- **Transparansi & anti-padat**: layar cadangan harus ringkas (pratinjau opsional yang bisa dibuka/tutup, bukan memenuhi seluruh layar), jujur menyebut batasan Android (mis. pilihan ekstensi berkas tidak ikut disimpan), menyertakan metadata (`createdAtMs`, `androidRelease`, model generik, versi app), daftar berkas lokal (pulihkan/bagikan/hapus), serta tinjauan perbandingan (`Berubah` / `Sama` / `Dilewati`) sebelum memulihkan.
+
+### 21.3 Konsistensi Gaya, Tata Letak Anti-Tertutup, & Anti-AI-Slop
+- **Gunakan token & komponen bersama**: seluruh subhalaman & overlay memakai `LynxSubscreenTopBar`, `LynxFullScreenOverlay`, token warna `MaterialTheme.colorScheme` + `LocalLynxSemanticColors` (kontras terjaga di mode **Gelap & Terang**), dan ikon aplikasi nyata (`AppIconLoader` + `LynxAppCatalog`).
+- **Bebas elemen tertutup / melompat**:
+  - Area tombol aksi utama di bawah wajib memakai `navigationBarsPadding()` + pemisah tipis agar tidak tertimpa navigation bar / gesture pill pada rasio layar apa pun (`360–432 dp`, 20:9, 21:9, landscape, tablet).
+  - Tinggi baris status/durasi di atas tombol aksi utama wajib stabil agar tombol **tidak melompat** saat berpindah fase (mis. `Mulai rekam` ↔ `Berhenti & simpan`).
+  - Target sentuh minimal **48×48 dp** (ikon bar atas/aksi kecil minimal `44×44 dp`).
+- **Bahasa manusiawi ID/EN**: hindari jargon backend/CLI mentah (`JSON`, `cmd role`, path internal berulang, atau istilah prompt) di label utama tombol — gunakan bahasa ringkas & komunikatif seperti `Simpan cadangan`, `Impor`, `Tinjau sebelum memulihkan`, dan `Tautan ganda`.
+
+---
+
 *Dokumen ini sah sebagai panduan teknis dan acuan implementasi resmi proyek Lynx Universal.*
 
 

@@ -10,13 +10,18 @@ import android.os.Build
 import android.provider.MediaStore
 import android.provider.Settings
 import android.webkit.MimeTypeMap
+import com.noir.lynx.BuildConfig
 import com.noir.lynx.core.apps.CoreAppInfo
 import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.core.shell.ShellEscape
+import com.noir.lynx.core.storage.LynxStoragePaths
 import com.noir.lynx.feature.appmanager.model.AppLinkDomainEntry
 import com.noir.lynx.feature.appmanager.model.AppLinkDomainState
 import com.noir.lynx.feature.appmanager.model.AppLinkPackageEntry
+import com.noir.lynx.feature.appmanager.model.DefaultsBackupFileSummary
 import com.noir.lynx.feature.appmanager.model.DefaultsBackupPayload
+import com.noir.lynx.feature.appmanager.model.DefaultsDiffStatus
+import com.noir.lynx.feature.appmanager.model.DefaultsRestoreDiffItem
 import com.noir.lynx.feature.appmanager.model.DefaultsRoleBackupItem
 import com.noir.lynx.feature.appmanager.model.DefaultsWebLinkBackupItem
 import com.noir.lynx.feature.appmanager.model.ExtensionCategory
@@ -994,7 +999,7 @@ object DefaultAppsRepository {
         }
     }
 
-    // ── 4. Portable Backup & Restore (`lynx_defaults_backup_v1`) ─────────────
+    // ── 4. Portable Backup & Restore (`lynx_defaults_backup_v1` in `/sdcard/Lynx/defaults/`) ─
 
     fun buildDefaultsBackupJson(
         roles: List<SystemRoleEntry>,
@@ -1002,6 +1007,10 @@ object DefaultAppsRepository {
     ): String {
         val root = JSONObject()
         root.put("format", DefaultsBackupPayload.FORMAT_V1)
+        root.put("createdAtMs", System.currentTimeMillis())
+        root.put("androidRelease", Build.VERSION.RELEASE.orEmpty())
+        root.put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+        root.put("appVersion", BuildConfig.VERSION_NAME)
 
         val rolesArr = JSONArray()
         roles.forEach { r ->
@@ -1035,7 +1044,7 @@ object DefaultAppsRepository {
 
     fun parseDefaultsBackupJson(raw: String): Result<DefaultsBackupPayload> = runCatching {
         val trimmed = raw.trim()
-        require(trimmed.isNotEmpty() && trimmed.length <= 512_000) { "Empty or oversized backup" }
+        require(trimmed.isNotEmpty() && trimmed.length <= LynxStoragePaths.MAX_IMPORT_BYTES) { "Empty or oversized backup" }
         val obj = JSONObject(trimmed)
         require(obj.optString("format") == DefaultsBackupPayload.FORMAT_V1) { "Unsupported format" }
 
@@ -1069,8 +1078,125 @@ object DefaultAppsRepository {
         DefaultsBackupPayload(
             format = DefaultsBackupPayload.FORMAT_V1,
             roles = roles.distinctBy { it.roleName },
-            webLinks = links.distinctBy { it.pkg }
+            webLinks = links.distinctBy { it.pkg },
+            createdAtMs = obj.optLong("createdAtMs", 0L),
+            androidRelease = obj.optString("androidRelease", "").trim(),
+            deviceModel = obj.optString("deviceModel", "").trim(),
+            appVersion = obj.optString("appVersion", "").trim()
         )
+    }
+
+    /** Pure diff builder comparing a backup payload against current device roles, links & installed apps. */
+    fun buildRestoreDiff(
+        payload: DefaultsBackupPayload,
+        currentRoles: List<SystemRoleEntry>,
+        currentLinks: List<AppLinkPackageEntry>,
+        installedPackages: Set<String>,
+        appLabels: Map<String, String>,
+        sdkInt: Int = Build.VERSION.SDK_INT
+    ): List<DefaultsRestoreDiffItem> {
+        val roleMap = currentRoles.filter { it.roleName != null }.associateBy { it.roleName!! }
+        val linkMap = currentLinks.associateBy { it.packageName }
+        val out = mutableListOf<DefaultsRestoreDiffItem>()
+
+        payload.roles.forEach { item ->
+            val curRole = roleMap[item.roleName]
+            val roleLabelId = curRole?.labelId ?: item.roleName
+            val roleLabelEn = curRole?.labelEn ?: item.roleName
+            val targetLabel = appLabels[item.pkg] ?: item.pkg
+            val curPkg = curRole?.currentPackage
+            val curLabel = curPkg?.let { appLabels[it] ?: it }
+
+            val (status, detId, detEn) = when {
+                sdkInt < Build.VERSION_CODES.Q -> Triple(
+                    DefaultsDiffStatus.UNSUPPORTED_ANDROID,
+                    "Tidak didukung di versi Android ini",
+                    "Not supported on this Android version"
+                )
+                item.pkg !in installedPackages -> Triple(
+                    DefaultsDiffStatus.SKIP_NOT_INSTALLED,
+                    "$targetLabel belum terpasang",
+                    "$targetLabel is not installed"
+                )
+                curPkg == item.pkg -> Triple(
+                    DefaultsDiffStatus.SAME,
+                    "Tetap $targetLabel",
+                    "Already $targetLabel"
+                )
+                curLabel != null -> Triple(
+                    DefaultsDiffStatus.CHANGED,
+                    "$curLabel → $targetLabel",
+                    "$curLabel → $targetLabel"
+                )
+                else -> Triple(
+                    DefaultsDiffStatus.CHANGED,
+                    "Belum diatur → $targetLabel",
+                    "Unset → $targetLabel"
+                )
+            }
+            out.add(
+                DefaultsRestoreDiffItem(
+                    id = "role:${item.roleName}",
+                    isRole = true,
+                    pkg = item.pkg,
+                    roleName = item.roleName,
+                    titleId = roleLabelId,
+                    titleEn = roleLabelEn,
+                    detailId = detId,
+                    detailEn = detEn,
+                    status = status
+                )
+            )
+        }
+
+        payload.webLinks.forEach { item ->
+            val targetLabel = appLabels[item.pkg] ?: item.pkg
+            val curLink = linkMap[item.pkg]
+            val curDomains = curLink?.domains?.filter { it.isUserSelected }?.map { it.domain }?.toSet().orEmpty()
+            val wantDomains = item.selectedDomains.toSet()
+            val (status, detId, detEn) = when {
+                sdkInt < Build.VERSION_CODES.S -> Triple(
+                    DefaultsDiffStatus.UNSUPPORTED_ANDROID,
+                    "Tautan web perlu Android 12+",
+                    "Web links require Android 12+"
+                )
+                item.pkg !in installedPackages -> Triple(
+                    DefaultsDiffStatus.SKIP_NOT_INSTALLED,
+                    "Aplikasi belum terpasang",
+                    "App is not installed"
+                )
+                curLink != null && curLink.isAllowed == item.allowed && curDomains == wantDomains -> Triple(
+                    DefaultsDiffStatus.SAME,
+                    if (!item.allowed) "Tautan tetap nonaktif" else "Tetap ${wantDomains.size} domain dipilih",
+                    if (!item.allowed) "Links stay disabled" else "Keeps ${wantDomains.size} selected domains"
+                )
+                !item.allowed -> Triple(
+                    DefaultsDiffStatus.CHANGED,
+                    "Aktif → Nonaktif (tautan web)",
+                    "Enabled → Off (web links)"
+                )
+                else -> Triple(
+                    DefaultsDiffStatus.CHANGED,
+                    "Pilih ${wantDomains.size} domain manual",
+                    "Select ${wantDomains.size} domains manually"
+                )
+            }
+            out.add(
+                DefaultsRestoreDiffItem(
+                    id = "link:${item.pkg}",
+                    isRole = false,
+                    pkg = item.pkg,
+                    linkAllowed = item.allowed,
+                    selectedDomains = item.selectedDomains,
+                    titleId = targetLabel,
+                    titleEn = targetLabel,
+                    detailId = detId,
+                    detailEn = detEn,
+                    status = status
+                )
+            )
+        }
+        return out
     }
 
     suspend fun exportDefaultsBackupToDownloads(
@@ -1082,55 +1208,110 @@ object DefaultAppsRepository {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val fileName = "lynx_defaults_$stamp.json"
         val bytes = json.toByteArray(Charsets.UTF_8)
-        val saved = AppManagerRepository.writeDownloadBytes(context, "Lynx", fileName, "application/json") {
+        val saved = LynxStoragePaths.writeStream(context, LynxStoragePaths.SUB_DEFAULTS, fileName, "application/json") {
             it.write(bytes)
         }
-        if (saved) {
-            FreezeActionResult(true, "Tersimpan di Download/Lynx/$fileName", "Saved to Download/Lynx/$fileName")
+        if (saved.ok) {
+            FreezeActionResult(true, "Tersimpan di ${saved.displayPath}", "Saved to ${saved.displayPath}")
         } else {
             FreezeActionResult(false, "Gagal menyimpan cadangan default.", "Failed to save defaults backup.")
         }
+    }
+
+    suspend fun listDefaultsBackups(): List<DefaultsBackupFileSummary> = withContext(Dispatchers.IO) {
+        LynxStoragePaths.listFiles(LynxStoragePaths.SUB_DEFAULTS, prefix = "lynx_defaults_", suffix = ".json")
+            .take(20)
+            .map { entry ->
+                val parsed = LynxStoragePaths.readTextBounded(entry.absolutePath)
+                    ?.let { parseDefaultsBackupJson(it).getOrNull() }
+                DefaultsBackupFileSummary(
+                    name = entry.name,
+                    absolutePath = entry.absolutePath,
+                    sizeBytes = entry.sizeBytes,
+                    lastModifiedMs = entry.lastModifiedMs,
+                    roleCount = parsed?.roles?.size,
+                    linkCount = parsed?.webLinks?.size,
+                    androidRelease = parsed?.androidRelease.orEmpty()
+                )
+            }
+    }
+
+    suspend fun readDefaultsBackupFile(summary: DefaultsBackupFileSummary): DefaultsBackupPayload? =
+        withContext(Dispatchers.IO) {
+            LynxStoragePaths.readTextBounded(summary.absolutePath)?.let { parseDefaultsBackupJson(it).getOrNull() }
+        }
+
+    suspend fun deleteDefaultsBackupFile(fileName: String): Boolean = withContext(Dispatchers.IO) {
+        LynxStoragePaths.deleteFile(LynxStoragePaths.SUB_DEFAULTS, fileName)
+    }
+
+    fun shareDefaultsBackupFile(context: Context, summary: DefaultsBackupFileSummary, en: Boolean): Boolean =
+        LynxStoragePaths.shareStoredFile(
+            context = context,
+            entry = LynxStoragePaths.StoredFileEntry(summary.name, summary.absolutePath, summary.sizeBytes, summary.lastModifiedMs),
+            mimeType = "application/json",
+            chooserTitle = if (en) "Share default apps backup" else "Bagikan cadangan aplikasi default"
+        )
+
+    /** Applies selected review items under mutationMutex with honest per-item ok/fail/skip counts & live progress. */
+    suspend fun applySelectedDefaultsRestore(
+        items: List<DefaultsRestoreDiffItem>,
+        onProgress: (done: Int, total: Int, label: String) -> Unit = { _, _, _ -> }
+    ): Triple<Int, Int, Int> = withContext(Dispatchers.IO) {
+        var applied = 0
+        var failed = 0
+        var skipped = 0
+        val total = items.size
+        mutationMutex.withLock {
+            items.forEachIndexed { idx, item ->
+                onProgress(idx, total, item.titleId)
+                if (item.status == DefaultsDiffStatus.SKIP_NOT_INSTALLED || item.status == DefaultsDiffStatus.UNSUPPORTED_ANDROID) {
+                    skipped++
+                    return@forEachIndexed
+                }
+                if (item.isRole && !item.roleName.isNullOrBlank()) {
+                    val (ok, _) = runRootOut(
+                        "cmd role add-role-holder --user 0 ${ShellEscape.quote(item.roleName)} ${ShellEscape.quote(item.pkg)} 1 2>/dev/null"
+                    )
+                    if (ok) {
+                        val readback = runRootOut("cmd role get-role-holders --user 0 ${ShellEscape.quote(item.roleName)} 2>/dev/null")
+                        if (readback.second.any { it.contains(item.pkg) } || readback.first) applied++ else failed++
+                    } else {
+                        failed++
+                    }
+                } else {
+                    var itemOk = false
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val allowedOk = runRootOut(
+                            "pm set-app-links-allowed --user 0 --package ${ShellEscape.quote(item.pkg)} ${if (item.linkAllowed) "true" else "false"} 2>/dev/null"
+                        ).first
+                        var domainsOk = true
+                        item.selectedDomains.forEach { d ->
+                            if (!ShellEscape.isSafeDomain(d)) return@forEach
+                            val dOk = runRootOut(
+                                "pm set-app-links-user-selection --user 0 --package ${ShellEscape.quote(item.pkg)} true ${ShellEscape.quote(d)} 2>/dev/null"
+                            ).first
+                            if (!dOk) domainsOk = false
+                        }
+                        itemOk = allowedOk && domainsOk
+                    }
+                    if (itemOk) applied++ else failed++
+                }
+            }
+            onProgress(total, total, "")
+        }
+        Triple(applied, failed, skipped)
     }
 
     suspend fun applyDefaultsBackup(
         context: Context,
         payload: DefaultsBackupPayload
     ): Pair<Int, Int> = withContext(Dispatchers.IO) {
-        val installed = LynxAppCatalog.getApps(context, forceRefresh = false).map { it.packageName }.toSet()
-        var okCount = 0
-        var skipCount = 0
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            payload.roles.forEach { item ->
-                if (item.pkg !in installed) {
-                    skipCount++
-                } else {
-                    val (ok, _) = runRootOut(
-                        "cmd role add-role-holder --user 0 ${ShellEscape.quote(item.roleName)} ${ShellEscape.quote(item.pkg)} 1 2>/dev/null"
-                    )
-                    if (ok) okCount++ else skipCount++
-                }
-            }
-        } else {
-            skipCount += payload.roles.size
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            payload.webLinks.forEach { item ->
-                if (item.pkg !in installed) {
-                    skipCount++
-                } else {
-                    val res = setAppLinksAllowed(item.pkg, item.allowed)
-                    if (res.ok) okCount++ else skipCount++
-                    item.selectedDomains.forEach { d ->
-                        val dr = setDomainUserSelection(item.pkg, d, true)
-                        if (dr.ok) okCount++ else skipCount++
-                    }
-                }
-            }
-        } else {
-            skipCount += payload.webLinks.size
-        }
-        okCount to skipCount
+        val installed = LynxAppCatalog.getApps(context, forceRefresh = false)
+        val installedSet = installed.map { it.packageName }.toSet()
+        val labels = installed.associate { it.packageName to it.label }
+        val diff = buildRestoreDiff(payload, loadSystemRoles(context), loadWebAppLinks(context), installedSet, labels)
+        val (ok, fail, skip) = applySelectedDefaultsRestore(diff)
+        ok to (fail + skip)
     }
 }

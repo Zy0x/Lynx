@@ -165,12 +165,8 @@ object SessionStore {
 
     suspend fun exportToDownload(context: Context, report: FrameSessionReport): String? = withContext(Dispatchers.IO) {
         try {
-            val downloadDir = File("/sdcard/Download/Lynx")
-            if (!downloadDir.exists()) downloadDir.mkdirs()
-
             val cleanPkg = report.packageName.replace(".", "_")
-            val targetFile = File(downloadDir, "Lynx_Lab_${cleanPkg}_${report.timestamp}.csv")
-
+            val fileName = "Lynx_Lab_${cleanPkg}_${report.timestamp}.csv"
             val sb = StringBuilder()
             sb.appendLine("LYNX KERNEL MANAGER - PERFORMANCE LAB SESSION REPORT")
             sb.appendLine("Package,${report.packageName}")
@@ -190,8 +186,13 @@ object SessionStore {
                 sb.appendLine("${s.timestampMs},${s.frameDurationMs},${s.gpuClockMhz},${s.gpuLoadPct},${s.tempC}")
             }
 
-            targetFile.writeText(sb.toString())
-            targetFile.absolutePath
+            val saved = com.noir.lynx.core.storage.LynxStoragePaths.writeStream(
+                context = context,
+                subFolder = com.noir.lynx.core.storage.LynxStoragePaths.SUB_REPORTS,
+                fileName = fileName,
+                mimeType = "text/csv"
+            ) { out -> out.write(sb.toString().toByteArray(Charsets.UTF_8)) }
+            if (saved.ok) saved.displayPath else null
         } catch (e: Exception) {
             null
         }

@@ -2,15 +2,20 @@ package com.noir.lynx.feature.appmanager
 
 import com.noir.lynx.core.apps.CorePackageGuard
 import com.noir.lynx.core.shell.ShellEscape
+import com.noir.lynx.core.storage.LynxStoragePaths
 import com.noir.lynx.feature.appmanager.data.AppManagerRepository
 import com.noir.lynx.feature.appmanager.data.DefaultAppsRepository
 import com.noir.lynx.feature.appmanager.model.AppLinkDomainEntry
 import com.noir.lynx.feature.appmanager.model.AppLinkDomainState
 import com.noir.lynx.feature.appmanager.model.AppLinkPackageEntry
 import com.noir.lynx.feature.appmanager.model.DefaultsBackupPayload
+import com.noir.lynx.feature.appmanager.model.DefaultsDiffStatus
+import com.noir.lynx.feature.appmanager.model.DefaultsRoleBackupItem
+import com.noir.lynx.feature.appmanager.model.DefaultsWebLinkBackupItem
 import com.noir.lynx.feature.appmanager.model.FreezeListItem
 import com.noir.lynx.feature.appmanager.model.FreezeListPayload
 import com.noir.lynx.feature.appmanager.model.SystemRoleEntry
+import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -189,5 +194,89 @@ class AppManagerPolicyTest {
         )
         val alphaShared = parsed.first().domains.first().conflictPackages
         assertEquals(listOf("com.example.beta", "com.example.gamma", "com.example.zeta"), alphaShared)
+    }
+
+    @Test
+    fun storagePaths_validatesSafeFilenamesAndBoundedStreamReads() {
+        assertTrue(LynxStoragePaths.isSafeFileName("lynx_defaults_20261230_140000.json"))
+        assertFalse(LynxStoragePaths.isSafeFileName("../evil.json"))
+        assertFalse(LynxStoragePaths.isSafeFileName("sub/file.json"))
+        assertFalse(LynxStoragePaths.isSafeFileName(""))
+        assertEquals("apps/apk", LynxStoragePaths.sanitizeSubFolder("/apps/../apk/"))
+        assertEquals("/sdcard/Lynx/defaults/", LynxStoragePaths.displayDir(LynxStoragePaths.SUB_DEFAULTS))
+
+        val okBytes = "hello".toByteArray(Charsets.UTF_8)
+        assertEquals("hello", LynxStoragePaths.readStreamTextBounded(ByteArrayInputStream(okBytes), maxBytes = 10))
+        val bigBytes = ByteArray(32) { 'a'.code.toByte() }
+        assertNull(LynxStoragePaths.readStreamTextBounded(ByteArrayInputStream(bigBytes), maxBytes = 16))
+    }
+
+    @Test
+    fun defaultsRestoreDiff_classifiesChangedSameAndMissingAccurately() {
+        val payload = DefaultsBackupPayload(
+            roles = listOf(
+                DefaultsRoleBackupItem("android.app.role.BROWSER", "org.mozilla.firefox"),
+                DefaultsRoleBackupItem("android.app.role.DIALER", "com.google.android.dialer"),
+                DefaultsRoleBackupItem("android.app.role.NOTES", "com.missing.notes")
+            ),
+            webLinks = listOf(
+                DefaultsWebLinkBackupItem("com.example.app", allowed = false, selectedDomains = emptyList())
+            ),
+            createdAtMs = 1_700_000_000_000L,
+            androidRelease = "14"
+        )
+        val curRoles = listOf(
+            SystemRoleEntry(
+                id = "browser",
+                roleName = "android.app.role.BROWSER",
+                labelId = "Browser",
+                labelEn = "Browser",
+                currentPackage = "com.android.chrome",
+                candidatePackages = listOf("com.android.chrome", "org.mozilla.firefox"),
+                supportsDirectSet = true
+            ),
+            SystemRoleEntry(
+                id = "dialer",
+                roleName = "android.app.role.DIALER",
+                labelId = "Telepon",
+                labelEn = "Phone",
+                currentPackage = "com.google.android.dialer",
+                candidatePackages = listOf("com.google.android.dialer"),
+                supportsDirectSet = true
+            )
+        )
+        val curLinks = listOf(
+            AppLinkPackageEntry(
+                packageName = "com.example.app",
+                label = "Example",
+                isSystem = false,
+                isAllowed = true,
+                domains = listOf(
+                    AppLinkDomainEntry(
+                        domain = "example.com",
+                        rawState = "verified",
+                        state = AppLinkDomainState.VERIFIED,
+                        isUserSelected = false
+                    )
+                )
+            )
+        )
+        val diff = DefaultAppsRepository.buildRestoreDiff(
+            payload = payload,
+            currentRoles = curRoles,
+            currentLinks = curLinks,
+            installedPackages = setOf("org.mozilla.firefox", "com.google.android.dialer", "com.example.app"),
+            appLabels = mapOf(
+                "com.android.chrome" to "Chrome",
+                "org.mozilla.firefox" to "Firefox",
+                "com.google.android.dialer" to "Telepon",
+                "com.example.app" to "Example"
+            ),
+            sdkInt = 34
+        )
+        assertEquals(DefaultsDiffStatus.CHANGED, diff.first { it.id == "role:android.app.role.BROWSER" }.status)
+        assertEquals(DefaultsDiffStatus.SAME, diff.first { it.id == "role:android.app.role.DIALER" }.status)
+        assertEquals(DefaultsDiffStatus.SKIP_NOT_INSTALLED, diff.first { it.id == "role:android.app.role.NOTES" }.status)
+        assertEquals(DefaultsDiffStatus.CHANGED, diff.first { it.id == "link:com.example.app" }.status)
     }
 }

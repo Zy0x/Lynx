@@ -1041,12 +1041,16 @@ fun DeviceInfoHubScreen(
                                         val ext = if (report.asJson) "json" else "md"
                                         val tag = if (report.includeSensitive) "full_sensitive" else "safe"
                                         val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(java.util.Date())
-                                        val dir = java.io.File("/sdcard/Lynx")
                                         val saved = runCatching {
-                                            if (!dir.exists()) dir.mkdirs()
-                                            val outFile = java.io.File(dir, "device_passport_${tag}_$ts.$ext")
-                                            outFile.writeText(report.content)
-                                            outFile.absolutePath to false
+                                            val res = com.noir.lynx.core.storage.LynxStoragePaths.writeStream(
+                                                context = context,
+                                                subFolder = com.noir.lynx.core.storage.LynxStoragePaths.SUB_LOGS,
+                                                fileName = "device_passport_${tag}_$ts.$ext",
+                                                mimeType = if (report.asJson) "application/json" else "text/markdown"
+                                            ) { out ->
+                                                out.write(report.content.toByteArray(Charsets.UTF_8))
+                                            }
+                                            if (res.ok) res.displayPath to res.usedFallback else error("save failed")
                                         }.getOrElse {
                                             val fallback = java.io.File(context.getExternalFilesDir(null) ?: context.cacheDir, "device_passport_${tag}_$ts.$ext")
                                             fallback.writeText(report.content)

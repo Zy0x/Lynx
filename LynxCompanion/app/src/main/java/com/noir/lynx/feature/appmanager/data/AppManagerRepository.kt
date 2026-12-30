@@ -16,6 +16,7 @@ import com.noir.lynx.core.apps.CoreAppInfo
 import com.noir.lynx.core.apps.CorePackageGuard
 import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.core.shell.ShellEscape
+import com.noir.lynx.core.storage.LynxStoragePaths
 import com.noir.lynx.feature.appmanager.model.ApkExportProgress
 import com.noir.lynx.feature.appmanager.model.ApkExportResult
 import com.noir.lynx.feature.appmanager.model.AppOpKey
@@ -638,11 +639,11 @@ object AppManagerRepository {
             val fileName = "lynx_freeze_list_$stamp.json"
             val bytes = json.toByteArray(Charsets.UTF_8)
 
-            val saved = writeDownloadBytes(context, "Lynx", fileName, "application/json") { out ->
+            val saved = LynxStoragePaths.writeStream(context, LynxStoragePaths.SUB_APPS, fileName, "application/json") { out ->
                 out.write(bytes)
             }
-            if (saved) {
-                FreezeActionResult(true, "Tersimpan di Download/Lynx/$fileName", "Saved to Download/Lynx/$fileName")
+            if (saved.ok) {
+                FreezeActionResult(true, "Tersimpan di ${saved.displayPath}", "Saved to ${saved.displayPath}")
             } else {
                 FreezeActionResult(false, "Gagal menyimpan daftar bekukan.", "Failed to save freeze list.")
             }
@@ -673,9 +674,10 @@ object AppManagerRepository {
         onProgress: (ApkExportProgress) -> Unit
     ): ApkExportResult = withContext(Dispatchers.IO) {
         val total = apps.size
-        if (total == 0) return@withContext ApkExportResult(0, 0, "Download/Lynx/APK/")
+        if (total == 0) return@withContext ApkExportResult(0, 0, LynxStoragePaths.displayDir(LynxStoragePaths.SUB_APPS_APK))
         var exported = 0
         var failed = 0
+        var lastDir = LynxStoragePaths.displayDir(LynxStoragePaths.SUB_APPS_APK)
         apps.forEachIndexed { idx, app ->
             onProgress(
                 ApkExportProgress(
@@ -687,9 +689,9 @@ object AppManagerRepository {
             )
             val safeName = app.label.replace(Regex("[^a-zA-Z0-9._-]"), "_").trim('_').ifEmpty { app.packageName }
             val safeVer = app.versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifEmpty { "0" }
-            val ok = if (app.isSplit && app.splitSourceDirs.isNotEmpty()) {
+            val res = if (app.isSplit && app.splitSourceDirs.isNotEmpty()) {
                 val fileName = "${safeName}_v${safeVer}.apks"
-                writeDownloadBytes(context, "Lynx/APK", fileName, "application/zip") { out ->
+                LynxStoragePaths.writeStream(context, LynxStoragePaths.SUB_APPS_APK, fileName, "application/zip") { out ->
                     ZipOutputStream(BufferedOutputStream(out, 32 * 1024)).use { zos ->
                         val allPaths = buildList {
                             if (app.sourceDir.isNotBlank()) add(app.sourceDir)
@@ -710,17 +712,20 @@ object AppManagerRepository {
                 val f = File(app.sourceDir)
                 val fileName = "${safeName}_v${safeVer}.apk"
                 if (f.isFile && f.canRead()) {
-                    writeDownloadBytes(context, "Lynx/APK", fileName, "application/vnd.android.package-archive") { out ->
+                    LynxStoragePaths.writeStream(context, LynxStoragePaths.SUB_APPS_APK, fileName, "application/vnd.android.package-archive") { out ->
                         BufferedInputStream(FileInputStream(f), 32 * 1024).use { inp ->
                             BufferedOutputStream(out, 32 * 1024).use { bos -> inp.copyTo(bos) }
                         }
                     }
-                } else false
+                } else null
             }
-            if (ok) exported++ else failed++
+            if (res?.ok == true) {
+                exported++
+                lastDir = res.displayPath.substringBeforeLast('/') + "/"
+            } else failed++
         }
         onProgress(ApkExportProgress(total, total, "", 1f))
-        ApkExportResult(exported, failed, "Download/Lynx/APK/")
+        ApkExportResult(exported, failed, lastDir)
     }
 
     internal fun writeDownloadBytes(

@@ -1819,7 +1819,7 @@ fun BatteryLabSubscreen(
                         )
                     }
                     Text(
-                        text = L("Arsip lengkap (.zip) akan disimpan ke folder Download.", "The complete archive (.zip) will be saved to your Download folder."),
+                        text = L("Arsip lengkap (.zip) akan disimpan ke /sdcard/Lynx/reports/.", "The complete archive (.zip) will be saved to /sdcard/Lynx/reports/."),
                         color = cs.onSurfaceVariant,
                         fontSize = 11.4.sp
                     )

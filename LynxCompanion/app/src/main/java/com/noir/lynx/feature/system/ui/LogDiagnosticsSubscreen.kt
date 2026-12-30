@@ -1334,7 +1334,7 @@ fun LogDiagnosticsSubscreen(
                         valueColor = sem.warn
                     )
                     HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
-                    InfoKvRow(bi(isEn, "Lokasi simpan", "Saved to"), "Download/Lynx/Logs/", mono = true)
+                    InfoKvRow(bi(isEn, "Lokasi simpan", "Saved to"), "/sdcard/Lynx/logs/", mono = true)
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -1409,7 +1409,7 @@ fun LogDiagnosticsSubscreen(
 
         LynxFullScreenOverlay(
             title = bi(isEn, "Ekspor diagnostik", "Export diagnostics"),
-            subtitle = bi(isEn, "Tersimpan di Download/Lynx/", "Saved to Download/Lynx/"),
+            subtitle = bi(isEn, "Tersimpan di /sdcard/Lynx/logs/", "Saved to /sdcard/Lynx/logs/"),
             scrollableBody = true,
             onDismiss = { if (!exportInProgress) showExportOverlay = false },
             bottomBar = {
@@ -1785,7 +1785,7 @@ fun LogDiagnosticsSubscreen(
                     HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
                     InfoKvRow(bi(isEn, "Nama berkas baru", "New filename"), nextName, mono = true)
                     HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
-                    InfoKvRow(bi(isEn, "Folder", "Folder"), "Download/Lynx/Logs/", mono = true)
+                    InfoKvRow(bi(isEn, "Folder", "Folder"), "/sdcard/Lynx/logs/", mono = true)
                 }
             }
 

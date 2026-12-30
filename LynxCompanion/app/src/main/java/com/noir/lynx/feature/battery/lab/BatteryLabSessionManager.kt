@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.noir.lynx.BuildConfig
 import com.noir.lynx.core.locale.AppLocale
+import com.noir.lynx.core.storage.LynxStoragePaths
 import com.noir.lynx.data.BatteryDetails
 import com.noir.lynx.data.BatteryHealthStats
 import com.noir.lynx.data.ChargingConfig
@@ -1527,30 +1528,16 @@ object BatteryLabSessionManager {
         }.getOrNull()
     }
 
-    private fun saveCopyToDownloads(context: Context, sourceZip: File): String? = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, sourceZip.name)
-                put(MediaStore.Downloads.MIME_TYPE, "application/zip")
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                put(MediaStore.Downloads.IS_PENDING, 1)
-            }
-            val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
-            resolver.openOutputStream(uri)?.use { out ->
-                sourceZip.inputStream().use { input -> input.copyTo(out) }
-            } ?: return null
-            values.clear()
-            values.put(MediaStore.Downloads.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            "Download/${sourceZip.name}"
-        } else {
-            val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            if (!dl.exists()) dl.mkdirs()
-            sourceZip.copyTo(File(dl, sourceZip.name), overwrite = true)
-            "Download/${sourceZip.name}"
-        }
-    }.getOrNull()
+    private fun saveCopyToDownloads(context: Context, sourceZip: File): String? {
+        val saved = LynxStoragePaths.copyFile(
+            context = context,
+            sourceFile = sourceZip,
+            subFolder = LynxStoragePaths.SUB_REPORTS,
+            fileName = sourceZip.name,
+            mimeType = "application/zip"
+        )
+        return if (saved.ok) saved.displayPath else null
+    }
 
     fun shareZipFile(context: Context, file: File) {
         runCatching {

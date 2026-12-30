@@ -1,3 +1,23 @@
+# Lynx [Unified /sdcard/Lynx/ Storage, Clean Defaults Backup & AGENTS Standards] 7.0.0-RC648 / Companion v3.4.260
+Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.260` (`versionCode: 20261706`)
+
+### Penyimpanan Terpusat `/sdcard/Lynx/` & Standar Baru (`LynxStoragePaths`, `AGENTS.md`)
+- **Satu Rumah Penyimpanan `/sdcard/Lynx/`**:
+  - Menambahkan helper tunggal `core/storage/LynxStoragePaths.kt` (tulis langsung → salin via root → fallback `Download/Lynx/<subfolder>/` hanya jika keduanya tidak tersedia) disertai validasi nama berkas ketat dan batas baca stream (`<= 512 KB`).
+  - Memindahkan seluruh ekspor & cadangan yang sebelumnya tersebar di `Download/` atau `Download/Lynx/` ke struktur rapi:
+    - `/sdcard/Lynx/defaults/` — cadangan aplikasi default (`.json`)
+    - `/sdcard/Lynx/apps/` & `apps/apk/` — daftar aplikasi beku & ekspor APK/split bundle
+    - `/sdcard/Lynx/reports/` — laporan `.zip`/`.csv` Lab baterai & Lab benchmark
+    - `/sdcard/Lynx/logs/` — Diag Report `.zip`, logcat/log teks tersimpan, & Device Passport
+    - *(Media Galeri `Movies/Lynx/`, `Pictures/Screenshots/`, `/sdcard/Lynx/backups/`, dan berkas root konfigurasi lama tetap kompatibel.)*
+  - Mengunci ganda folder `backups/`, `defaults/`, `apps/`, `reports/`, `logs/`, dan `scenes/` pada pembersih berkas sementara agar tidak pernah terhapus tidak sengaja.
+- **Rombakan Ringkas `Cadangan aplikasi default` (`DefaultAppsSubpage`, `DefaultAppsRepository`)**:
+  - Merampingkan tampilan menjadi 3 bagian bersih: kartu ringkasan yang dapat dibuka untuk melihat pratinjau peran/tautan (dengan ikon aplikasi nyata & status memuat jujur tanpa `0` palsu), catatan jujur batasan Android untuk ekstensi berkas, serta daftar berkas lokal di `/sdcard/Lynx/defaults/` dengan aksi tinjau/pulihkan, bagikan, dan hapus.
+  - Mengganti dialog impor satu baris menjadi overlay **`Tinjau sebelum memulihkan`** dengan ikon aplikasi, status **`Berubah` / `Sama` / `Dilewati`**, kotak centang, progress bertahap, serialisasi `mutationMutex`, verifikasi readback, serta metadata (`createdAtMs`, versi Android, model generik, versi app).
+  - Menambahkan standar permanen di `AGENTS.md` §21 terkait animasi progress realtime, penyimpanan terpusat `/sdcard/Lynx/`, dan konsistensi desain anti-tertutup.
+  - Menambahkan unit test untuk validasi path/stream `LynxStoragePaths` serta klasifikasi diff pemulihan.
+
 # Lynx [Battery Lab Live 1 Hz Telemetry, Instant Start/Stop & Toybox dmesg Fix] 7.0.0-RC648 / Companion v3.4.259
 Released on: 2026-12-30 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.259` (`versionCode: 20261705`)

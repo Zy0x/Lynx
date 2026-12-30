@@ -139,12 +139,53 @@ data class DefaultsWebLinkBackupItem(
 data class DefaultsBackupPayload(
     val format: String = FORMAT_V1,
     val roles: List<DefaultsRoleBackupItem>,
-    val webLinks: List<DefaultsWebLinkBackupItem>
+    val webLinks: List<DefaultsWebLinkBackupItem>,
+    val createdAtMs: Long = 0L,
+    val androidRelease: String = "",
+    val deviceModel: String = "",
+    val appVersion: String = ""
 ) {
     companion object {
         const val FORMAT_V1 = "lynx_defaults_backup_v1"
     }
 }
+
+enum class DefaultsDiffStatus {
+    CHANGED,
+    SAME,
+    SKIP_NOT_INSTALLED,
+    UNSUPPORTED_ANDROID
+}
+
+/**
+ * One reviewable item shown in the Import Review overlay before restoring.
+ */
+data class DefaultsRestoreDiffItem(
+    val id: String,
+    val isRole: Boolean,
+    val pkg: String,
+    val roleName: String? = null,
+    val linkAllowed: Boolean = true,
+    val selectedDomains: List<String> = emptyList(),
+    val titleId: String,
+    val titleEn: String,
+    val detailId: String,
+    val detailEn: String,
+    val status: DefaultsDiffStatus
+)
+
+/**
+ * Local backup summary displayed in the Saved Backups section under `/sdcard/Lynx/defaults/`.
+ */
+data class DefaultsBackupFileSummary(
+    val name: String,
+    val absolutePath: String,
+    val sizeBytes: Long,
+    val lastModifiedMs: Long,
+    val roleCount: Int?,
+    val linkCount: Int?,
+    val androidRelease: String
+)
 
 /**
  * Boot / startup broadcast receiver metadata for one app.
