@@ -714,6 +714,7 @@ data class LynxUiState(
     val selectedNetworkTab: Int = 0,
     val selectedThermalTab: Int = 0,
     val selectedMemoryTab: Int = 0,
+    val selectedAudioTab: Int = 0,
     val selectedSystemTab: Int = 0,
     val cpuHealthScore: Int = 100,
     val cpuRecommendation: String? = null,

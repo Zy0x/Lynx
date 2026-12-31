@@ -61,14 +61,6 @@ fun LazyListScope.tuningGpuCategoryItems(
 
     when (targetTab.coerceIn(0, 2)) {
         0 -> {
-            item(key = "gpu_silicon_init") {
-                LaunchedEffect(Unit) {
-                    if (!uiState.isGpuHydrated) {
-                        viewModel.refreshGpuSilicon()
-                    }
-                }
-            }
-
             // ── 1. HERO CARD STATUS GPU ──
             item(key = "gpu_status_hero") {
                 GpuStatusHeroCard(
@@ -119,7 +111,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                             )
                             TextButton(
                                 onClick = { viewModel.resetGpuProfileToMaster(context) },
-                                modifier = Modifier.heightIn(min = 44.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text("Ikuti Global", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.primary)
                             }

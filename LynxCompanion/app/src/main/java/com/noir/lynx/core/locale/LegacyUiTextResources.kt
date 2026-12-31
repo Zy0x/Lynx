@@ -2485,6 +2485,7 @@ private fun putLegacyUiChunk3(target: MutableMap<String, Int>) {
     target["Opsi Lainnya"] = R.string.legacy_ext_bb01db2675063c
     target["Opsi pengembang dikembalikan ke bawaan OEM."] = R.string.legacy_ext_69dc2c22e99474
     target["Optimalisasi performa game, backend Vulkan, dan respon grafis"] = R.string.legacy_ext_237b2b448d2a60
+    target["Optimalisasi performa game, mesin render Vulkan, dan respon grafis"] = R.string.legacy_ext_237b2b448d2a60
     target["Optimasi Buffer Memori Jaringan"] = R.string.legacy_ext_98570bd7180e4c
     target["Optimasi Kecepatan Baca/Tulis"] = R.string.legacy_ext_3863e3c13e4a87
     target["Optimasi Protokol & Jalur Data"] = R.string.legacy_ext_dc900f957c9544
@@ -2652,6 +2653,7 @@ private fun putLegacyUiChunk3(target: MutableMap<String, Int>) {
     target["Pilih Ukuran"] = R.string.legacy_ext_cd75b64bd3ecbf
     target["Pilih aplikasi untuk konfigurasi profil"] = R.string.legacy_ext_c8090f7d2b9174
     target["Pilih backend pemrosesan grafis untuk antarmuka sistem"] = R.string.legacy_ext_938cde3706bc2b
+    target["Pilih mesin pemrosesan grafis untuk antarmuka sistem"] = R.string.legacy_ext_938cde3706bc2b
     target["Pilih berkas kernel .ZIP untuk diekstrak langsung via AnyKernel3, atau berkas .IMG untuk dituliskan secara presisi ke partisi boot target."] = R.string.legacy_ext_7506f23fc61d3f
     target["Pilih indikator visual saat profil performa beralih"] = R.string.legacy_ext_a2668f723f4e70
     target["Pilih kategori penyimpanan untuk mengatur kecepatan antrean data"] = R.string.legacy_ext_f02dd71310bbbe
@@ -3356,6 +3358,7 @@ private fun putLegacyUiChunk4(target: MutableMap<String, Int>) {
     target["BENTUK ANTARMUKA UTAMA"] = R.string.legacy_ext2_5188fd02a8d7db
     target["BUKA LIMIT FPS GAME"] = R.string.legacy_ext2_d3cf34d4fcbea1
     target["Backend render Vulkan, buffer swapchain & shader cache"] = R.string.legacy_ext2_164e169a482bc3
+    target["Mesin render Vulkan, buffer swapchain & shader cache"] = R.string.legacy_ext2_164e169a482bc3
     target["Background (Tugas Latar Belakang)"] = R.string.legacy_ext2_1c233f109ff877
     target["Basis Auto (AI)"] = R.string.legacy_ext2_7e5b6d93312d7e
     target["Basis Mount"] = R.string.legacy_ext2_4340edabaf41c2

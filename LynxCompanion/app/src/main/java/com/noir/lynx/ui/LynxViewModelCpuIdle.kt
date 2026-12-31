@@ -36,8 +36,8 @@ import kotlinx.coroutines.launch
  * Uses [StateFileObserver] for real-time inotify-based 2-way sync.
  */
 
-fun LynxViewModel.loadCpuIdleInfo(context: Context? = null) {
-    viewModelScope.launch {
+fun LynxViewModel.loadCpuIdleInfo(context: Context? = null): kotlinx.coroutines.Job {
+    return viewModelScope.launch {
         val fresh = safeReadCpuIdleInfo(context)
         _uiState.update { current ->
             current.copy(

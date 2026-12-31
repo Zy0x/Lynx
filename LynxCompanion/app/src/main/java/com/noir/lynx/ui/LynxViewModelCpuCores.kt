@@ -7,8 +7,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
 
 
-    fun LynxViewModel.refreshCpuCores() {
-        viewModelScope.launch {
+    fun LynxViewModel.refreshCpuCores(): kotlinx.coroutines.Job {
+        return viewModelScope.launch {
             try {
                 val rawCores = LynxRepository.readCpuCores()
                 val cores: List<CpuCoreInfo> = mergeCoresWithActiveIntents(rawCores)

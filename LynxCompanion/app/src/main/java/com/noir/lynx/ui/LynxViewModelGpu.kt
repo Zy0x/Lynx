@@ -40,8 +40,8 @@ import kotlinx.coroutines.launch
 
 private var gpuFreqDebounceJob: Job? = null
 
-fun LynxViewModel.refreshGpuInfo() {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshGpuInfo(): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         try {
             val raw = LynxRepository.readGpuInfo()
             val gpu = mergeGpuInfoWithIntent(raw)
@@ -439,8 +439,8 @@ fun LynxViewModel.applyGpuProfile(profile: String, context: android.content.Cont
     }
 }
 
-fun LynxViewModel.refreshGraphicsHwui() {
-    viewModelScope.launch {
+fun LynxViewModel.refreshGraphicsHwui(): kotlinx.coroutines.Job {
+    return viewModelScope.launch {
         try {
             val info = LynxRepository.readGraphicsHwuiInfo()
             _uiState.update { it.copy(graphicsHwui = info) }

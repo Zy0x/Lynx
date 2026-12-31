@@ -1,3 +1,18 @@
+# Lynx [Tuning Hub Parity: Search, Real Pull-To-Refresh, EN Aliases & Cleanup] 7.0.0-RC648 / Companion v3.4.281
+Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.281` (`versionCode: 20261727`)
+
+### Keselarasan Hub `Tuning`, Refresh Nyata, Lokalisasi & Pembersihan Kode
+- **Hub `Tuning` Selaras dengan `Alat`, `Info Perangkat` & `Setelan`**:
+  - Menambahkan header pinned `26.sp` dengan pembatas halus saat discroll, pencarian cepat `LynxCompactSearchBar` lintas 11 modul + kata kunci, serta `LynxPullToRefreshBox` untuk menyegarkan badge telemetri secara langsung.
+  - Menyeragamkan format angka suhu (`Locale.US` pada Termal & Baterai), mencegah tampilan `"0 Mbps"` sesaat saat Wi-Fi baru tersambung, dan merapikan istilah badge (`"Dinamis"`, `"Beban"`, `"ZRAM Mati"`, `"Perangkat I/O"`, `"Log Kernel Senyap"`, `"Jaringan"`).
+- **Refresh Nyata (Tanpa `delay()` Buatan) & Persistensi Tab**:
+  - Mengembalikan `Job` (`Job?` untuk `refreshBatteryDetails`) dari fungsi refresh `LynxViewModel` terkait sehingga `LynxPullToRefreshBox` di seluruh sub-halaman `Tuning` dan `ThermalSubscreen` menunggu job selesai sungguhan (`joinAll()` dengan batas aman `6 detik`).
+  - Memindahkan state tab aktif `Audio` (`selectedAudioTab`) ke `LynxUiState` agar konsisten dengan seluruh sub-halaman `Tuning` lainnya.
+- **Performa, Aksesibilitas, Keamanan Shell & Lokalisasi**:
+  - Menghapus double-hydration `refreshGpuSilicon()` pada `GpuSubscreen`, menaikkan target sentuh `"Ikuti Global"` ke `48.dp`, menghapus facade mati `TuningGameHudCategory` & `TuningAudioCategory`, memperbarui komentar KDoc usang, dan membungkus path `lynxd` pada `LynxThermalControlRepository` dengan `ShellEscape.quote(...)`.
+  - Menyinkronkan 3 alias EN/ID untuk teks `"mesin render"` / `"mesin pemrosesan grafis"` di `LegacyUiTextResources.kt` serta ketiga `strings.xml`.
+
 # Lynx [Tuning Tab Deep Audit: Lifecycle, Null-Safety & Shell Hardening] 7.0.0-RC648 / Companion v3.4.280
 Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.280` (`versionCode: 20261726`)

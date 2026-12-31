@@ -66,15 +66,6 @@ fun TuningGpuCategory(
 }
 
 @Composable
-fun TuningGameHudCategory(
-    uiState: LynxUiState,
-    viewModel: LynxViewModel,
-    modifier: Modifier = Modifier
-) {
-    com.noir.lynx.feature.hud.ui.GameHudSubscreen(uiState = uiState, viewModel = viewModel, modifier = modifier)
-}
-
-@Composable
 fun TuningThermalCategory(
     uiState: LynxUiState,
     viewModel: LynxViewModel,
@@ -99,15 +90,6 @@ fun TuningNetworkCategory(
     modifier: Modifier = Modifier
 ) {
     NetworkSubscreen(uiState = uiState, viewModel = viewModel, modifier = modifier)
-}
-
-@Composable
-fun TuningAudioCategory(
-    uiState: LynxUiState,
-    viewModel: LynxViewModel,
-    modifier: Modifier = Modifier
-) {
-    AudioSubscreen(uiState = uiState, viewModel = viewModel, modifier = modifier)
 }
 
 @Composable

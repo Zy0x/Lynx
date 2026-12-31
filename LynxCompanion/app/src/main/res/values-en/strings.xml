@@ -3773,7 +3773,7 @@
     <string name="legacy_ext_dde240004ef682">Operation failed.</string>
     <string name="legacy_ext_bb01db2675063c">More Options</string>
     <string name="legacy_ext_69dc2c22e99474">Developer options restored to OEM Default.</string>
-    <string name="legacy_ext_237b2b448d2a60">Optimize game performance, Vulkan backend, and graphics responsiveness</string>
+    <string name="legacy_ext_237b2b448d2a60">Optimize game performance, Vulkan rendering engine, and graphics responsiveness</string>
     <string name="legacy_ext_98570bd7180e4c">Network Memory Buffer Optimization</string>
     <string name="legacy_ext_3863e3c13e4a87">Read/Write Speed Optimization</string>
     <string name="legacy_ext_dc900f957c9544">Protocol &amp; Data Path Optimization</string>
@@ -3940,7 +3940,7 @@
     <string name="legacy_ext_eefc5708f43a7b">Select Option...</string>
     <string name="legacy_ext_cd75b64bd3ecbf">Select Size</string>
     <string name="legacy_ext_c8090f7d2b9174">Select app for profile configuration</string>
-    <string name="legacy_ext_938cde3706bc2b">Select graphics processing backend for the system UI</string>
+    <string name="legacy_ext_938cde3706bc2b">Select graphics processing engine for the system UI</string>
     <string name="legacy_ext_7506f23fc61d3f">Select a kernel .ZIP file to extract directly via AnyKernel3, or an .IMG file to write directly to the target boot partition.</string>
     <string name="legacy_ext_a2668f723f4e70">Select visual indicator when performance profile switches</string>
     <string name="legacy_ext_f02dd71310bbbe">Select a storage category to tune data queue speed</string>
@@ -4993,7 +4993,7 @@
     <string name="legacy_ext2_4aa458bf953528">OEM BASELINE</string>
     <string name="legacy_ext2_5188fd02a8d7db">PRIMARY INTERFACE LAYOUT</string>
     <string name="legacy_ext2_d3cf34d4fcbea1">UNLOCK GAME FPS LIMIT</string>
-    <string name="legacy_ext2_164e169a482bc3">Vulkan render backend, swapchain buffer &amp; shader cache</string>
+    <string name="legacy_ext2_164e169a482bc3">Vulkan rendering engine, swapchain buffer &amp; shader cache</string>
     <string name="legacy_ext2_1c233f109ff877">Background (Background Tasks)</string>
     <string name="legacy_ext2_7e5b6d93312d7e">Auto (AI) Base</string>
     <string name="legacy_ext2_4340edabaf41c2">Mount Base</string>

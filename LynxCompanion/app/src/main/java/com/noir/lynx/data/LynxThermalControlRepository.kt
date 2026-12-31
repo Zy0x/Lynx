@@ -21,7 +21,8 @@ internal object LynxThermalControlRepository {
                     "extreme", "bypass" -> "extreme"
                     "custom" -> {
                         val safeLimit = customTempLimit.coerceIn(40, 85)
-                        val customRes = Shell.cmd("'$lynxdPath' thermal set-limit $safeLimit").exec()
+                        val qLynxd = com.noir.lynx.core.shell.ShellEscape.quote(lynxdPath)
+                        val customRes = Shell.cmd("$qLynxd thermal set-limit $safeLimit").exec()
                         if (customRes.isSuccess && customRes.out.none { it.contains("Error:") }) {
                             return@withContext true
                         }
@@ -29,7 +30,8 @@ internal object LynxThermalControlRepository {
                     }
                     else -> mode.lowercase()
                 }
-                val res = Shell.cmd("'$lynxdPath' thermal mode ${com.noir.lynx.core.shell.ShellEscape.quote(rustMode)}").exec()
+                val qLynxd = com.noir.lynx.core.shell.ShellEscape.quote(lynxdPath)
+                val res = Shell.cmd("$qLynxd thermal mode ${com.noir.lynx.core.shell.ShellEscape.quote(rustMode)}").exec()
                 if (res.isSuccess && res.out.none { it.contains("Error:") }) return@withContext true
             }
             com.noir.lynx.safety.OEMRestoreManager.captureBaselineIfMissing()

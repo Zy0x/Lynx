@@ -34,8 +34,8 @@ import kotlinx.coroutines.launch
  * Uses [StateFileObserver] for real-time inotify-based 2-way sync.
  */
 
-fun LynxViewModel.refreshDisplayRefreshRate() {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshDisplayRefreshRate(): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         try {
             val raw = LynxRepository.readDisplayRefreshRate()
             val isAuto = LynxRepository.readIsAutoRefreshRate()

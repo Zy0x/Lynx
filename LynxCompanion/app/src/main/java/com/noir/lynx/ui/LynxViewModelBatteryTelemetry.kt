@@ -28,9 +28,9 @@ import kotlinx.coroutines.flow.update
     }
 
 
-    fun LynxViewModel.refreshBatteryDetails(forceDeepStats: Boolean = false) {
-        if (isRefreshingBattery && !forceDeepStats) return
-        viewModelScope.launch(Dispatchers.IO) {
+    fun LynxViewModel.refreshBatteryDetails(forceDeepStats: Boolean = false): kotlinx.coroutines.Job? {
+        if (isRefreshingBattery && !forceDeepStats) return null
+        return viewModelScope.launch(Dispatchers.IO) {
             isRefreshingBattery = true
             try {
                 val includeDeep = forceDeepStats || _uiState.value.isBatteryDetailSheetOpen

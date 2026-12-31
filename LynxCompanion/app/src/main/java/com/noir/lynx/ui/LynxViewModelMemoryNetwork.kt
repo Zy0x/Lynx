@@ -36,8 +36,8 @@ import kotlinx.coroutines.supervisorScope
  * Uses [StateFileObserver] for real-time inotify-based 2-way sync.
  */
 
-fun LynxViewModel.refreshKsmStats() {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshKsmStats(): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         try {
             val ksm = LynxRepository.readKsmStats()
             _uiState.update { it.copy(ksmStats = ksm) }
@@ -89,8 +89,8 @@ fun LynxViewModel.setKsmTunables(pagesToScan: Int, sleepMs: Int) {
 //  Phase 1 Quick Wins: I/O Scheduler
 // ----------------------------------------------------------------
 
-fun LynxViewModel.refreshIoDevices(forceRefresh: Boolean = false) {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshIoDevices(forceRefresh: Boolean = false): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         try {
             val raw = LynxRepository.readIoDevices(forceRefresh = forceRefresh)
             val devices = mergeIoDevicesWithIntents(raw)
@@ -428,8 +428,8 @@ private fun deriveAudioPreset(
     else -> "custom"
 }
 
-fun LynxViewModel.refreshAudioSubsystem() {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshAudioSubsystem(): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         try {
             supervisorScope {
                 val audioDef = async { LynxRepository.readAudioTelemetry() }
@@ -1242,8 +1242,8 @@ fun LynxViewModel.applyLmkPreset(preset: String) {
 //  Phase 2: Game Mode & Per-App Profiles (applist_perf)
 // ----------------------------------------------------------------
 
-fun LynxViewModel.refreshApplistPerf() {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshApplistPerf(): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         try {
             val list = LynxRepository.readApplistPerf()
             _uiState.update { it.copy(applistPerf = list) }

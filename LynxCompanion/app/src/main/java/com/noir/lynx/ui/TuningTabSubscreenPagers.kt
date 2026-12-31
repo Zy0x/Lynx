@@ -18,8 +18,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.noir.lynx.data.AppProfileRule
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
@@ -87,10 +88,13 @@ fun MemoryStorageSwipeableSubscreen(
                 isRefreshing = true
                 scope.launch {
                     try {
-                        viewModel.loadMemorySubsystemData(forceRefresh = true)
-                        viewModel.refreshKsmStats()
-                        viewModel.refreshIoDevices(forceRefresh = true)
-                        delay(450L)
+                        withTimeoutOrNull(6_000L) {
+                            listOfNotNull(
+                                viewModel.loadMemorySubsystemData(forceRefresh = true),
+                                viewModel.refreshKsmStats(),
+                                viewModel.refreshIoDevices(forceRefresh = true)
+                            ).joinAll()
+                        }
                     } finally {
                         isRefreshing = false
                     }
@@ -168,12 +172,15 @@ fun CpuSwipeableSubscreen(
                 isRefreshing = true
                 scope.launch {
                     try {
-                        viewModel.refreshClusters()
-                        viewModel.refreshCpuCores()
-                        viewModel.refreshSchedulerInfo()
-                        viewModel.loadCpuSetsInfo()
-                        viewModel.loadCpuIdleInfo()
-                        delay(480L)
+                        withTimeoutOrNull(6_000L) {
+                            listOfNotNull(
+                                viewModel.refreshClusters(),
+                                viewModel.refreshCpuCores(),
+                                viewModel.refreshSchedulerInfo(),
+                                viewModel.loadCpuSetsInfo(),
+                                viewModel.loadCpuIdleInfo()
+                            ).joinAll()
+                        }
                     } finally {
                         isRefreshing = false
                     }
@@ -255,14 +262,17 @@ fun GpuSwipeableSubscreen(
                 isRefreshing = true
                 scope.launch {
                     try {
-                        viewModel.refreshGpuInfo()
-                        viewModel.refreshGpuSilicon()
-                        viewModel.refreshGraphicsHwui()
-                        viewModel.refreshDisplayRefreshRate()
-                        viewModel.refreshDisplayCalibration()
-                        viewModel.refreshGraphicsCapabilities()
-                        viewModel.refreshDisplayPipeline()
-                        delay(480L)
+                        withTimeoutOrNull(6_000L) {
+                            listOfNotNull(
+                                viewModel.refreshGpuInfo(),
+                                viewModel.refreshGpuSilicon(),
+                                viewModel.refreshGraphicsHwui(),
+                                viewModel.refreshDisplayRefreshRate(),
+                                viewModel.refreshDisplayCalibration(),
+                                viewModel.refreshGraphicsCapabilities(),
+                                viewModel.refreshDisplayPipeline()
+                            ).joinAll()
+                        }
                     } finally {
                         isRefreshing = false
                     }
@@ -326,10 +336,13 @@ fun BatterySwipeableSubscreen(
                 isRefreshing = true
                 scope.launch {
                     try {
-                        viewModel.refreshBatteryDetails(forceDeepStats = page == 1)
-                        viewModel.refreshChargingCapabilities(forceRefresh = true)
-                        if (page == 1) viewModel.refreshBatteryHealth()
-                        delay(450L)
+                        withTimeoutOrNull(6_000L) {
+                            listOfNotNull(
+                                viewModel.refreshBatteryDetails(forceDeepStats = page == 1),
+                                viewModel.refreshChargingCapabilities(forceRefresh = true),
+                                if (page == 1) viewModel.refreshBatteryHealth() else null
+                            ).joinAll()
+                        }
                     } finally {
                         isRefreshing = false
                     }
@@ -426,9 +439,12 @@ fun ProfilesSwipeableSubscreen(
                     isRefreshing = true
                     scope.launch {
                         try {
-                            viewModel.refreshState()
-                            viewModel.refreshApplistPerf()
-                            delay(420L)
+                            withTimeoutOrNull(6_000L) {
+                                listOfNotNull(
+                                    viewModel.refreshState(),
+                                    viewModel.refreshApplistPerf()
+                                ).joinAll()
+                            }
                         } finally {
                             isRefreshing = false
                         }
@@ -522,10 +538,13 @@ fun NetworkSwipeableSubscreen(
                 isRefreshing = true
                 scope.launch {
                     try {
-                        viewModel.refreshNetworkEngineAll(runPing = false)
-                        viewModel.refreshWifiTelemetry()
-                        viewModel.refreshAdbConfig()
-                        delay(450L)
+                        withTimeoutOrNull(6_000L) {
+                            listOfNotNull(
+                                viewModel.refreshNetworkEngineAll(runPing = false),
+                                viewModel.refreshWifiTelemetry(),
+                                viewModel.refreshAdbConfig()
+                            ).joinAll()
+                        }
                     } finally {
                         isRefreshing = false
                     }
@@ -568,7 +587,6 @@ fun AudioSwipeableSubscreen(
         }
     }
 
-    var selectedAudioTab by rememberSaveable { mutableIntStateOf(0) }
     val page0State = rememberLazyListState()
     val page1State = rememberLazyListState()
     val page2State = rememberLazyListState()
@@ -578,8 +596,8 @@ fun AudioSwipeableSubscreen(
 
     LynxTabPager(
         pageCount = 4,
-        selectedPage = selectedAudioTab.coerceIn(0, 3),
-        onPageSelected = { selectedAudioTab = it },
+        selectedPage = uiState.selectedAudioTab.coerceIn(0, 3),
+        onPageSelected = { viewModel.selectAudioTab(it) },
         tabRow = { curPage, onSelect ->
             AudioTabRow(
                 selectedTab = curPage,
@@ -602,8 +620,9 @@ fun AudioSwipeableSubscreen(
                 isRefreshing = true
                 scope.launch {
                     try {
-                        viewModel.refreshAudioSubsystem()
-                        delay(420L)
+                        withTimeoutOrNull(6_000L) {
+                            viewModel.refreshAudioSubsystem().join()
+                        }
                     } finally {
                         isRefreshing = false
                     }

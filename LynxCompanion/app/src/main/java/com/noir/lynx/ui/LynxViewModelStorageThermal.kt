@@ -105,8 +105,8 @@ fun LynxViewModel.executeCustomRules() {
     }
 }
 
-fun LynxViewModel.refreshThermalZones() {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshThermalZones(): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         val zones = LynxRepository.readThermalZones()
         _uiState.update { current ->
             val writableCount = zones.count { it.isWritable }
@@ -121,8 +121,8 @@ fun LynxViewModel.refreshThermalZones() {
     }
 }
 
-fun LynxViewModel.refreshThermalCapabilities() {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshThermalCapabilities(): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         com.noir.lynx.safety.LynxPersistenceManager.checkKernelChangeAndInvalidate()
         val rootInfo = com.noir.lynx.hardware.RootCapabilityChecker.check()
         val caps = com.noir.lynx.hardware.ThermalCapabilityDetector.detect()
@@ -142,8 +142,8 @@ fun LynxViewModel.refreshThermalCapabilities() {
     }
 }
 
-fun LynxViewModel.refreshChargingCapabilities(forceRefresh: Boolean = false) {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshChargingCapabilities(forceRefresh: Boolean = false): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         val caps = com.noir.lynx.hardware.ChargingCapabilityDetector.detect(forceRefresh = forceRefresh)
         _uiState.update { it.copy(chargingCapabilities = caps) }
     }

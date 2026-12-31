@@ -60,6 +60,12 @@ fun LynxViewModel.selectProfileTab(tab: Int) = setSelectedProfileTab(tab)
 
 fun LynxViewModel.selectNetworkTab(tab: Int) = setSelectedNetworkTab(tab)
 
+fun LynxViewModel.setSelectedAudioTab(tab: Int) {
+    _uiState.update { it.copy(selectedAudioTab = tab.coerceIn(0, 3)) }
+}
+
+fun LynxViewModel.selectAudioTab(tab: Int) = setSelectedAudioTab(tab)
+
 fun LynxViewModel.setSelectedSystemTab(tab: Int) {
     val clamped = tab.coerceIn(0, 3)
     _uiState.update { it.copy(selectedSystemTab = clamped) }

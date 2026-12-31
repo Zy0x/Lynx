@@ -335,8 +335,8 @@ fun LynxViewModel.setNetworkQdisc(qdisc: String) {
     }
 }
 
-fun LynxViewModel.refreshNetworkEngineAll(runPing: Boolean = false) {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshNetworkEngineAll(runPing: Boolean = false): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         supervisorScope {
             val engineDef = async { LynxRepository.readNetworkEngineInfo() }
             val teleFastDef = async { LynxRepository.readWifiTelemetry(includePing = false) }
@@ -564,15 +564,15 @@ fun LynxViewModel.startNetworkSpeedtest() {
     }
 }
 
-fun LynxViewModel.refreshWifiTelemetry() {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshWifiTelemetry(): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         val tele = LynxRepository.readWifiTelemetry(includePing = true)
         _uiState.update { it.copy(wifiTelemetry = tele) }
     }
 }
 
-fun LynxViewModel.refreshAdbConfig() {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshAdbConfig(): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         val (enabled, port) = LynxRepository.readAdbKeepAliveConfig()
         val status = LynxRepository.getAdbStatus()
         val isListening = status.contains("\"is_listening\":true")

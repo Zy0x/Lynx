@@ -92,23 +92,17 @@ import com.noir.lynx.feature.thermal.ui.*
 import com.noir.lynx.feature.telemetry.ui.*
 import com.noir.lynx.feature.battery.ui.*
 import com.noir.lynx.feature.memory.ui.*
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.noir.lynx.feature.network.ui.*
 import com.noir.lynx.feature.system.ui.*
 import com.noir.lynx.feature.navigation.model.TuningCategory
 
 
 /**
- * MainActivity — Lynx Kernel Manager Native App.
- *
- * Full-screen Compose UI with Luxury Cyberpunk OLED Material 3 Expressive theme.
- * Dual-Mode Root support: operates standalone on any rooted device,
- * and unlocks enhanced background features when the Lynx root module is present.
- *
- * 4-Tab Luxury Navigation:
- *   1. Dashboard (Hardware Gauges, CPU Clusters Matrix, Bento Telemetry, Quick Profiles)
- *   2. SoC Tuner (Dynamic CPU Clusters, Min/Max Frequency Sliders, Governors, Thermal Limits)
- *   3. Lynx Engine (ZRAM, Charging Bypass, Audio MMAP, Network BBR, OEM Neutralizer)
- *   4. Tools & Flasher (AnyKernel3 Flasher, Boot Backup/Restore, Storage TRIM, CCleaner)
+ * TuningTabContent — Pusat Tuning hub & swipeable subsystem pagers.
+ * Matches the 5-tab companion architecture (Dasbor, Tuning, Info Perangkat, Alat, Setelan).
  */
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -129,12 +123,28 @@ fun TuningTabContent(
 ) {
     val state = uiState.state
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showProfilesFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     var activeAddonId by rememberSaveable { mutableStateOf<String?>(null) }
+    var isHubSearchOpen by rememberSaveable { mutableStateOf(false) }
+    var hubSearchQuery by rememberSaveable { mutableStateOf("") }
+    var isHubRefreshing by remember { mutableStateOf(false) }
+    val hubScrolled by remember(tuningHubLazyState) {
+        derivedStateOf {
+            tuningHubLazyState.firstVisibleItemIndex > 0 || tuningHubLazyState.firstVisibleItemScrollOffset > 8
+        }
+    }
     LaunchedEffect(selectedCategory) {
         if (selectedCategory != "addons" && activeAddonId != null) {
             activeAddonId = null
         }
+    }
+    fun matchesHub(cat: TuningCategory, extraKeywords: String): Boolean {
+        val q = hubSearchQuery.trim()
+        if (q.isEmpty()) return true
+        return cat.title.contains(q, ignoreCase = true) ||
+            cat.subtitle.contains(q, ignoreCase = true) ||
+            extraKeywords.contains(q, ignoreCase = true)
     }
     val hudAddonStore = remember(context) { com.noir.lynx.feature.hud.data.HudPreferencesStore(context) }
     val hudAddonPrefs by hudAddonStore.changes.collectAsState(initial = hudAddonStore.read())
@@ -153,38 +163,45 @@ fun TuningTabContent(
                         label = "TuningHubTransition"
                     ) { currentCategory ->
                         if (currentCategory == null) {
-                            // ── HUB VIEW (FULL-WIDTH SUBSYSTEM CARDS) ──
-                            LazyColumn(
-                                state = tuningHubLazyState,
-                                flingBehavior = tuningHubFling,
+                            // ── HUB VIEW (PINNED HEADER + SEARCH + PULL-TO-REFRESH) ──
+                            val showProfiles = matchesHub(TuningCategory.PROFILES, "otomatis ai mode game app rules aturan profil")
+                            val showHud = matchesHub(TuningCategory.HUD, "overlay fps osd bilah samping sidebar game")
+                            val showAddons = matchesHub(TuningCategory.ADDONS, "ekstensi addon auto skip combo unlocker")
+                            val showCpu = matchesHub(TuningCategory.CPU, "kluster core inti governor schedutil ppm cpuidle cpuset frekuensi")
+                            val showGpu = matchesHub(TuningCategory.GPU, "grafis layar refresh rate hz vulkan hwui driver touch kalibrasi kcal")
+                            val showThermal = matchesHub(TuningCategory.THERMAL, "suhu panas sensor joyose gos bypass trip cooling")
+                            val showCharging = matchesHub(TuningCategory.CHARGING, "baterai charger arus fast charge bypass auto cut hyper")
+                            val showMemory = matchesHub(TuningCategory.MEMORY, "ram zram swap swappiness lmk ksm io storage fstrim ufs emmc")
+                            val showNetwork = matchesHub(TuningCategory.NETWORK, "wifi tcp bbr dns adb ping seluler jaringan")
+                            val showAudio = matchesHub(TuningCategory.AUDIO, "suara mmap dac gain bluetooth haptic getar aaudio")
+                            val showSystem = matchesHub(TuningCategory.SYSTEM, "kernel sysfs printk selinux skrip opsi dev gsi")
+                            val showGrpAuto = showProfiles || showHud || showAddons
+                            val showGrpCompute = showCpu || showGpu
+                            val showGrpPower = showThermal || showCharging
+                            val showGrpSys = showMemory || showNetwork || showAudio || showSystem
+                            val anyHubMatch = showGrpAuto || showGrpCompute || showGrpPower || showGrpSys
+
+                            Column(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .statusBarsPadding()
                             ) {
-                                item(key = "hub_header") {
-                                    Spacer(Modifier.height(8.dp))
-                                    if (!uiState.isModuleInstalled) {
-                                        StandaloneModuleBanner(
-                                            onInstallModule = {
-                                                viewModel.installLynxModule("")
-                                            }
-                                        )
-                                    }
-
-                                    // Flat Typographic Hub Header (Minimalist & Clean)
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 20.dp, vertical = 10.dp)
-                                    ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                         Text(
                                             "Pusat Tuning",
                                             color = TextPrimary,
-                                            fontSize = 24.sp,
+                                            fontSize = 26.sp,
                                             fontWeight = FontWeight.Bold,
-                                            letterSpacing = (-0.3).sp
+                                            letterSpacing = (-0.5).sp
                                         )
-                                        Spacer(Modifier.height(3.dp))
+                                        Spacer(Modifier.height(2.dp))
                                         Text(
                                             "Pilih modul subsistem untuk konfigurasi hardware & kernel",
                                             color = TextSecondary,
@@ -192,20 +209,108 @@ fun TuningTabContent(
                                             lineHeight = 16.sp
                                         )
                                     }
+                                    IconButton(
+                                        onClick = {
+                                            if (isHubSearchOpen && hubSearchQuery.isNotBlank()) {
+                                                hubSearchQuery = ""
+                                            }
+                                            isHubSearchOpen = !isHubSearchOpen
+                                        },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isHubSearchOpen || hubSearchQuery.isNotBlank()) Icons.Default.Close else Icons.Default.Search,
+                                            contentDescription = localizedUiText("Cari modul tuning"),
+                                            tint = if (isHubSearchOpen || hubSearchQuery.isNotBlank()) MaterialTheme.colorScheme.primary else TextSecondary
+                                        )
+                                    }
                                 }
-
-                                // ── GROUP 1: OTOMASI & OVERLAY ENGINE ──
-                                item(key = "hub_sec_automation") {
-                                    Text(
-                                        text = "Otomasi & Overlay",
-                                        color = TextSecondary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                                AnimatedVisibility(visible = isHubSearchOpen || hubSearchQuery.isNotBlank()) {
+                                    LynxCompactSearchBar(
+                                        value = hubSearchQuery,
+                                        onValueChange = { hubSearchQuery = it },
+                                        placeholder = localizedUiText("Cari: CPU, ZRAM, GPU, termal, DNS..."),
+                                        clearContentDescription = localizedUiText("Bersihkan"),
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                                     )
                                 }
+                                HorizontalDivider(
+                                    color = if (hubScrolled) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f) else Color.Transparent,
+                                    thickness = 0.6.dp
+                                )
+                                LynxPullToRefreshBox(
+                                    isRefreshing = isHubRefreshing,
+                                    onRefresh = {
+                                        if (isHubRefreshing) return@LynxPullToRefreshBox
+                                        isHubRefreshing = true
+                                        scope.launch {
+                                            try {
+                                                withTimeoutOrNull(6_000L) {
+                                                    listOfNotNull(
+                                                        viewModel.refreshState(),
+                                                        viewModel.refreshClusters(),
+                                                        viewModel.refreshCpuCores(),
+                                                        viewModel.refreshGpuInfo(),
+                                                        viewModel.refreshThermalZones(),
+                                                        viewModel.refreshBatteryDetails(forceDeepStats = false),
+                                                        viewModel.refreshWifiTelemetry()
+                                                    ).joinAll()
+                                                }
+                                            } finally {
+                                                isHubRefreshing = false
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f).fillMaxWidth()
+                                ) {
+                                    LazyColumn(
+                                        state = tuningHubLazyState,
+                                        flingBehavior = tuningHubFling,
+                                        modifier = Modifier.fillMaxSize()
+                                    ) {
+                                        if (!uiState.isModuleInstalled) {
+                                            item(key = "hub_standalone_banner") {
+                                                Spacer(Modifier.height(6.dp))
+                                                StandaloneModuleBanner(
+                                                    onInstallModule = {
+                                                        viewModel.installLynxModule("")
+                                                    }
+                                                )
+                                            }
+                                        }
 
-                                item(key = "hub_card_profiles") {
+                                        if (!anyHubMatch) {
+                                            item(key = "hub_empty_search") {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 24.dp, vertical = 48.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = "Tidak ada modul tuning yang cocok.",
+                                                        color = TextSecondary,
+                                                        fontSize = 13.5.sp
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                // ── GROUP 1: OTOMASI & OVERLAY ENGINE ──
+                                if (showGrpAuto) {
+                                    item(key = "hub_sec_automation") {
+                                        Text(
+                                            text = "Otomasi & Overlay",
+                                            color = TextSecondary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp)
+                                        )
+                                    }
+                                }
+
+                                if (showProfiles) item(key = "hub_card_profiles") {
                                     SubsystemCategoryCard(
                                         category = TuningCategory.PROFILES,
                                         badgeText = com.noir.lynx.core.locale.AppLocale.profileBadgeLabel(context, state.activeProfile),
@@ -216,7 +321,7 @@ fun TuningTabContent(
                                     )
                                 }
 
-                                item(key = "hub_card_hud") {
+                                if (showHud) item(key = "hub_card_hud") {
                                     val detailSecondary = if (uiState.hudPinMiniFps) "Monitor OSD Tersemat" else "Laci Samping In-Game"
                                     SubsystemCategoryCard(
                                         category = TuningCategory.HUD,
@@ -228,7 +333,7 @@ fun TuningTabContent(
                                     )
                                 }
 
-                                item(key = "hub_card_addons") {
+                                if (showAddons) item(key = "hub_card_addons") {
                                     val hasNotifAccess = remember(context, hudAddonPrefs.glowEnabled) {
                                         com.noir.lynx.feature.hud.ui.hasNotificationListenerAccess(context)
                                     }
@@ -252,17 +357,19 @@ fun TuningTabContent(
                                 }
 
                                 // ── GROUP 2: KOMPUTASI & GRAFIS ──
-                                item(key = "hub_sec_compute") {
-                                    Text(
-                                        text = "Komputasi & Grafis",
-                                        color = TextSecondary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)
-                                    )
+                                if (showGrpCompute) {
+                                    item(key = "hub_sec_compute") {
+                                        Text(
+                                            text = "Komputasi & Grafis",
+                                            color = TextSecondary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)
+                                        )
+                                    }
                                 }
 
-                                item(key = "hub_card_cpu") {
+                                if (showCpu) item(key = "hub_card_cpu") {
                                     SubsystemCategoryCard(
                                         category = TuningCategory.CPU,
                                         badgeText = "${uiState.cpuCores.count { it.isOnline }}/${uiState.cpuCores.size} Inti",
@@ -273,11 +380,11 @@ fun TuningTabContent(
                                     )
                                 }
 
-                                item(key = "hub_card_gpu") {
+                                if (showGpu) item(key = "hub_card_gpu") {
                                     SubsystemCategoryCard(
                                         category = TuningCategory.GPU,
-                                        badgeText = if (uiState.gpuInfo.curFreqMhz > 0) "${uiState.gpuInfo.curFreqMhz} MHz" else "Dynamic",
-                                        detailText1 = "Load ${uiState.gpuInfo.gpuLoadPercent}%",
+                                        badgeText = if (uiState.gpuInfo.curFreqMhz > 0) "${uiState.gpuInfo.curFreqMhz} MHz" else "Dinamis",
+                                        detailText1 = "Beban ${uiState.gpuInfo.gpuLoadPercent}%",
                                         detailText2 = "${uiState.displayRefreshRate}Hz",
                                         onClick = { onSelectedCategoryChange("gpu") },
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
@@ -285,17 +392,19 @@ fun TuningTabContent(
                                 }
 
                                 // ── GROUP 3: DAYA & TERMAL ──
-                                item(key = "hub_sec_power") {
-                                    Text(
-                                        text = "Daya & Suhu",
-                                        color = TextSecondary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)
-                                    )
+                                if (showGrpPower) {
+                                    item(key = "hub_sec_power") {
+                                        Text(
+                                            text = "Daya & Suhu",
+                                            color = TextSecondary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)
+                                        )
+                                    }
                                 }
 
-                                item(key = "hub_card_thermal") {
+                                if (showThermal) item(key = "hub_card_thermal") {
                                     val validThermalZones = uiState.thermalZones.filter { it.tempC in 15f..115f }
                                     val maxT = validThermalZones.maxOfOrNull { it.tempC } ?: (uiState.telemetry?.temp?.toFloat() ?: 0f)
                                     val caps = uiState.thermalCapabilities
@@ -317,14 +426,14 @@ fun TuningTabContent(
                                     SubsystemCategoryCard(
                                         category = TuningCategory.THERMAL,
                                         badgeText = thermalBadge,
-                                        detailText1 = if (maxT > 0) "Maks ${String.format("%.1f", maxT)}°C" else "Normal",
+                                        detailText1 = if (maxT > 0) "Maks ${String.format(java.util.Locale.US, "%.1f", maxT)}°C" else "Normal",
                                         detailText2 = oemTag,
                                         onClick = { onSelectedCategoryChange("thermal") },
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
                                     )
                                 }
 
-                                item(key = "hub_card_charging") {
+                                if (showCharging) item(key = "hub_card_charging") {
                                     val chgSummary = com.noir.lynx.feature.battery.model.resolveChargingUiSummary(
                                         charging = state.charging,
                                         batteryDetails = uiState.batteryDetails
@@ -345,26 +454,28 @@ fun TuningTabContent(
                                 }
 
                                 // ── GROUP 4: MEMORI, JARINGAN & SISTEM ──
-                                item(key = "hub_sec_sys") {
-                                    Text(
-                                        text = "Memori, Konektivitas & Sistem",
-                                        color = TextSecondary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)
-                                    )
+                                if (showGrpSys) {
+                                    item(key = "hub_sec_sys") {
+                                        Text(
+                                            text = "Memori, Konektivitas & Sistem",
+                                            color = TextSecondary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)
+                                        )
+                                    }
                                 }
 
-                                item(key = "hub_card_memory") {
+                                if (showMemory) item(key = "hub_card_memory") {
                                     val zramTotalMb = (uiState.telemetry?.zramTotalMb ?: state.memory.zramSizeMb).coerceAtLeast(0)
                                     val memBadge = when {
                                         !uiState.isMemoryHydrated && uiState.zramCompAlgorithm.isBlank() -> "ZRAM ..."
-                                        zramTotalMb <= 0 && uiState.isMemoryHydrated -> "ZRAM OFF"
+                                        zramTotalMb <= 0 && uiState.isMemoryHydrated -> "ZRAM Mati"
                                         uiState.zramCompAlgorithm.isNotBlank() -> "ZRAM ${uiState.zramCompAlgorithm.uppercase()}"
                                         else -> "ZRAM"
                                     }
                                     val liveSwap = if (uiState.isMemoryHydrated) uiState.vmAdvanced.swappiness else state.memory.swappiness
-                                    val ioCountText = if (uiState.isStorageHydrated) "${uiState.ioDevices.size} I/O Dev" else "Memindai I/O"
+                                    val ioCountText = if (uiState.isStorageHydrated) "${uiState.ioDevices.size} Perangkat I/O" else "Memindai I/O"
                                     SubsystemCategoryCard(
                                         category = TuningCategory.MEMORY,
                                         badgeText = memBadge,
@@ -375,7 +486,7 @@ fun TuningTabContent(
                                     )
                                 }
 
-                                item(key = "hub_card_network") {
+                                if (showNetwork) item(key = "hub_card_network") {
                                     val netTele = uiState.wifiTelemetry
                                     val netDetail1 = when (state.network.activePreset.lowercase()) {
                                         "gaming" -> "Mode Gaming"
@@ -385,7 +496,8 @@ fun TuningTabContent(
                                     }
                                     val netDetail2 = when {
                                         !uiState.isNetworkHydrated -> "Memeriksa..."
-                                        netTele.isConnected -> "${netTele.linkSpeedMbps} Mbps"
+                                        netTele.isConnected && netTele.linkSpeedMbps > 0 -> "${netTele.linkSpeedMbps} Mbps"
+                                        netTele.isConnected -> "Wi-Fi"
                                         netTele.cellularConnected -> netTele.cellularNetworkType.ifBlank { "Seluler" }
                                         netTele.activeIface.isNotBlank() -> netTele.activeIface
                                         else -> "Offline"
@@ -393,7 +505,7 @@ fun TuningTabContent(
                                     SubsystemCategoryCard(
                                         category = TuningCategory.NETWORK,
                                         badgeText = uiState.currentTcpCongestion.ifBlank {
-                                            uiState.networkEngineInfo.currentAlgo.ifBlank { "NET" }
+                                            uiState.networkEngineInfo.currentAlgo.ifBlank { "Jaringan" }
                                         }.uppercase(),
                                         detailText1 = netDetail1,
                                         detailText2 = netDetail2,
@@ -405,7 +517,7 @@ fun TuningTabContent(
                                     )
                                 }
 
-                                item(key = "hub_card_audio") {
+                                if (showAudio) item(key = "hub_card_audio") {
                                     val audioBadge = when {
                                         !uiState.isAudioHydrated -> "Memindai..."
                                         state.audio.lowLatencyMmap -> "MMAP Direct"
@@ -435,13 +547,13 @@ fun TuningTabContent(
                                     )
                                 }
 
-                                item(key = "hub_card_system") {
+                                if (showSystem) item(key = "hub_card_system") {
                                     val systemBadge = when {
                                         !uiState.isSystemHydrated -> "Memindai..."
                                         uiState.deepTunables.isNotEmpty() -> "${uiState.deepTunables.size} Sysfs"
                                         else -> uiState.selinuxMode.ifBlank { "Enforcing" }
                                     }
-                                    val systemDetail1 = if (uiState.isPrintkSilent) "Printk Silent" else "Log Kernel Aktif"
+                                    val systemDetail1 = if (uiState.isPrintkSilent) "Log Kernel Senyap" else "Log Kernel Aktif"
                                     val systemDetail2 = when {
                                         uiState.customScripts.isNotEmpty() -> "${uiState.customScripts.size} Skrip"
                                         uiState.devOptsState.baselineCaptured -> "Baseline OEM"
@@ -459,6 +571,8 @@ fun TuningTabContent(
 
                                 item(key = "hub_bottom_spacer") {
                                     Spacer(modifier = Modifier.height(115.dp).navigationBarsPadding())
+                                }
+                                    }
                                 }
                             }
                         } else {

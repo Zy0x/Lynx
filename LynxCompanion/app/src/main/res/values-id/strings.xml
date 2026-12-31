@@ -3797,7 +3797,7 @@
     <string name="legacy_ext_dde240004ef682">Operasi gagal dijalankan.</string>
     <string name="legacy_ext_bb01db2675063c">Opsi Lainnya</string>
     <string name="legacy_ext_69dc2c22e99474">Opsi pengembang dikembalikan ke bawaan OEM.</string>
-    <string name="legacy_ext_237b2b448d2a60">Optimalisasi performa game, backend Vulkan, dan respon grafis</string>
+    <string name="legacy_ext_237b2b448d2a60">Optimalisasi performa game, mesin render Vulkan, dan respon grafis</string>
     <string name="legacy_ext_98570bd7180e4c">Optimasi Buffer Memori Jaringan</string>
     <string name="legacy_ext_3863e3c13e4a87">Optimasi Kecepatan Baca/Tulis</string>
     <string name="legacy_ext_dc900f957c9544">Optimasi Protokol &amp; Jalur Data</string>
@@ -3964,7 +3964,7 @@
     <string name="legacy_ext_eefc5708f43a7b">Pilih Opsi...</string>
     <string name="legacy_ext_cd75b64bd3ecbf">Pilih Ukuran</string>
     <string name="legacy_ext_c8090f7d2b9174">Pilih aplikasi untuk konfigurasi profil</string>
-    <string name="legacy_ext_938cde3706bc2b">Pilih backend pemrosesan grafis untuk antarmuka sistem</string>
+    <string name="legacy_ext_938cde3706bc2b">Pilih mesin pemrosesan grafis untuk antarmuka sistem</string>
     <string name="legacy_ext_7506f23fc61d3f">Pilih berkas kernel .ZIP untuk diekstrak langsung via AnyKernel3, atau berkas .IMG untuk dituliskan secara presisi ke partisi boot target.</string>
     <string name="legacy_ext_a2668f723f4e70">Pilih indikator visual saat profil performa beralih</string>
     <string name="legacy_ext_f02dd71310bbbe">Pilih kategori penyimpanan untuk mengatur kecepatan antrean data</string>
@@ -5017,7 +5017,7 @@
     <string name="legacy_ext2_4aa458bf953528">BASELINE OEM</string>
     <string name="legacy_ext2_5188fd02a8d7db">BENTUK ANTARMUKA UTAMA</string>
     <string name="legacy_ext2_d3cf34d4fcbea1">BUKA LIMIT FPS GAME</string>
-    <string name="legacy_ext2_164e169a482bc3">Backend render Vulkan, buffer swapchain &amp; shader cache</string>
+    <string name="legacy_ext2_164e169a482bc3">Mesin render Vulkan, buffer swapchain &amp; shader cache</string>
     <string name="legacy_ext2_1c233f109ff877">Background (Tugas Latar Belakang)</string>
     <string name="legacy_ext2_7e5b6d93312d7e">Basis Auto (AI)</string>
     <string name="legacy_ext2_4340edabaf41c2">Basis Mount</string>

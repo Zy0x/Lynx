@@ -34,8 +34,9 @@ import com.noir.lynx.designsystem.card.LynxSectionHeader
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSwitch
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.noir.lynx.designsystem.controls.LynxTabPager
 import com.noir.lynx.designsystem.controls.SafeSlider
 import com.noir.lynx.designsystem.theme.*
@@ -103,9 +104,12 @@ fun ThermalSwipeableSubscreen(
                 isRefreshing = true
                 scope.launch {
                     try {
-                        viewModel.refreshThermalCapabilities()
-                        viewModel.refreshThermalZones()
-                        delay(450L)
+                        withTimeoutOrNull(6_000L) {
+                            listOf(
+                                viewModel.refreshThermalCapabilities(),
+                                viewModel.refreshThermalZones()
+                            ).joinAll()
+                        }
                     } finally {
                         isRefreshing = false
                     }

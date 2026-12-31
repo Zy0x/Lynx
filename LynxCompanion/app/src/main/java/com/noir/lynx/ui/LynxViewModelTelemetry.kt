@@ -251,8 +251,8 @@ import kotlinx.coroutines.launch
     }
 
 
-    internal fun LynxViewModel.refreshState() {
-        viewModelScope.launch(Dispatchers.IO) {
+    internal fun LynxViewModel.refreshState(): kotlinx.coroutines.Job {
+        return viewModelScope.launch(Dispatchers.IO) {
             try {
                 if (System.currentTimeMillis() - lastStateMutationTime < 6000L) {
                     return@launch
@@ -300,8 +300,8 @@ import kotlinx.coroutines.launch
         }
     }
 
-    internal fun LynxViewModel.refreshClusters() {
-        viewModelScope.launch(Dispatchers.IO) {
+    internal fun LynxViewModel.refreshClusters(): kotlinx.coroutines.Job {
+        return viewModelScope.launch(Dispatchers.IO) {
             try {
                 val clusters = LynxRepository.readClusters()
                 val freshSets = safeReadCpuSetsInfo()

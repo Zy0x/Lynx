@@ -136,8 +136,8 @@ internal suspend fun LynxViewModel.fetchMemorySubsystemSnapshot(forceRefresh: Bo
     }
 }
 
-fun LynxViewModel.loadMemorySubsystemData(forceRefresh: Boolean = false) {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.loadMemorySubsystemData(forceRefresh: Boolean = false): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         fetchMemorySubsystemSnapshot(forceRefresh = forceRefresh)
     }
 }

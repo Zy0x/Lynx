@@ -37,8 +37,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 private val schedulerDebounceJobs = ConcurrentHashMap<String, Job>()
 
-fun LynxViewModel.refreshSchedulerInfo(context: Context? = null) {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshSchedulerInfo(context: Context? = null): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         val sched = safeReadSchedulerInfo(context)
         _uiState.update { it.copy(schedulerInfo = sched) }
     }
@@ -241,8 +241,8 @@ fun LynxViewModel.applySchedulerPreset(preset: String, context: Context? = null,
 
 // ── CPU Sets & Task Affinity Isolation (Task Shield) ───────────
 
-fun LynxViewModel.loadCpuSetsInfo(context: Context? = null) {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.loadCpuSetsInfo(context: Context? = null): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         try {
             val sets = safeReadCpuSetsInfo(context)
             _uiState.update { it.copy(cpuSets = sets) }

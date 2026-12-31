@@ -11,8 +11,8 @@ import kotlinx.coroutines.launch
  * SurfaceFlinger Compositor Pipeline, and Studio Lab Stress Benchmark.
  */
 
-fun LynxViewModel.refreshGpuSilicon() {
-    viewModelScope.launch {
+fun LynxViewModel.refreshGpuSilicon(): kotlinx.coroutines.Job {
+    return viewModelScope.launch {
         LynxGpuSiliconRepository.refreshSiliconInfo()
         val info = LynxGpuSiliconRepository.siliconState.value
         _uiState.update { it.copy(gpuSilicon = info) }

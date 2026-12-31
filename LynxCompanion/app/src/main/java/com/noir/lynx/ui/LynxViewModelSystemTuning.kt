@@ -25,16 +25,16 @@ import kotlinx.coroutines.flow.update
     }
 
 
-    fun LynxViewModel.refreshBatteryHealth() {
-        viewModelScope.launch(Dispatchers.IO) {
+    fun LynxViewModel.refreshBatteryHealth(): kotlinx.coroutines.Job {
+        return viewModelScope.launch(Dispatchers.IO) {
             val stats = LynxRepository.readBatteryHealth()
             _uiState.update { it.copy(batteryHealthStats = stats) }
         }
     }
 
 
-    fun LynxViewModel.refreshDisplayCalibration() {
-        viewModelScope.launch(Dispatchers.IO) {
+    fun LynxViewModel.refreshDisplayCalibration(): kotlinx.coroutines.Job {
+        return viewModelScope.launch(Dispatchers.IO) {
             try {
                 val cal = LynxRepository.readDisplayCalibration()
                 _uiState.update { it.copy(displayCalibration = cal) }

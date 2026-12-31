@@ -34,8 +34,8 @@ import kotlinx.coroutines.launch
  * Uses [StateFileObserver] for real-time inotify-based 2-way sync.
  */
 
-fun LynxViewModel.refreshGraphicsCapabilities() {
-    viewModelScope.launch {
+fun LynxViewModel.refreshGraphicsCapabilities(): kotlinx.coroutines.Job {
+    return viewModelScope.launch {
         try {
             val caps = LynxRepository.readGraphicsCapabilities()
             _uiState.update { it.copy(graphicsCapabilities = caps) }
@@ -43,8 +43,8 @@ fun LynxViewModel.refreshGraphicsCapabilities() {
     }
 }
 
-fun LynxViewModel.refreshDisplayPipeline() {
-    viewModelScope.launch {
+fun LynxViewModel.refreshDisplayPipeline(): kotlinx.coroutines.Job {
+    return viewModelScope.launch {
         try {
             val pipe = LynxRepository.readDisplayPipeline()
             _uiState.update { it.copy(displayPipeline = pipe) }
