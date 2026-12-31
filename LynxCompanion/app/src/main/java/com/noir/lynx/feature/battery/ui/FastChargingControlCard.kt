@@ -68,13 +68,13 @@ fun ChargingLiveTelemetryHeroCard(
     val curLevel = (battDetails?.level ?: uiState.telemetry?.battLevel ?: 0).coerceIn(0, 100)
     val smartLimit = state.charging.maxBatteryPercent.coerceIn(50, 100)
     val isAutoCut = state.charging.autoCutEnabled
-    val isOvernightLatched = isPlugged && isAutoCut && (battDetails?.isOvernightBypassLatched == true || curLevel >= 100)
+    val isOvernightLatched = isPlugged && isAutoCut && (battDetails.isOvernightBypassLatched || curLevel >= 100)
     val isLimitLatched = isPlugged && isAutoCut && smartLimit < 100 &&
-        (battDetails?.isSmartLimitLatched == true || (battDetails?.isBypassActive == true && curLevel >= (smartLimit - 2)))
-    val isManualBypass = isPlugged && state.charging.bypassEnabled && battDetails?.isBypassActive == true
-    val isGameGuardBypass = isPlugged && battDetails?.gameChargeGuardLayer == "bypass"
-    val isGameGuardLimit = isPlugged && (battDetails?.gameChargeGuardLayer == "limit_auto" || battDetails?.gameChargeGuardLayer == "limit_manual")
-    val isNightGentle = isPlugged && (battDetails?.isNightGentleActive == true ||
+        (battDetails.isSmartLimitLatched || (battDetails.isBypassActive && curLevel >= (smartLimit - 2)))
+    val isManualBypass = isPlugged && state.charging.bypassEnabled && battDetails.isBypassActive
+    val isGameGuardBypass = isPlugged && battDetails.gameChargeGuardLayer == "bypass"
+    val isGameGuardLimit = isPlugged && (battDetails.gameChargeGuardLayer == "limit_auto" || battDetails.gameChargeGuardLayer == "limit_manual")
+    val isNightGentle = isPlugged && (battDetails.isNightGentleActive ||
         (state.charging.nightSleepGuardEnabled && isCharging && Calendar.getInstance().get(Calendar.HOUR_OF_DAY).let { it >= 23 || it < 6 })) && !isManualBypass && !isGameGuardBypass
 
     val cleanProtocol = battDetails?.fastChargeProtocol.orEmpty().trim().takeIf {
@@ -89,10 +89,10 @@ fun ChargingLiveTelemetryHeroCard(
         isOvernightLatched -> "Auto-Cut 100% aktif — arus masuk dihentikan untuk menjaga sel."
         isLimitLatched -> "Auto-Cut $smartLimit% aktif — daya dialihkan langsung (Bypass)."
         isGameGuardBypass -> "Proteksi Gaming Lapis 1 aktif — Direct Bypass 5V sejuk saat bermain."
-        isGameGuardLimit -> "Proteksi Gaming Lapis 2 aktif — Limit arus aman ${battDetails?.gameChargeGuardMa ?: 1600} mA."
+        isGameGuardLimit -> "Proteksi Gaming Lapis 2 aktif — Limit arus aman ${battDetails.gameChargeGuardMa} mA."
         isManualBypass -> "Direct Bypass aktif — adaptor memberi daya ke motherboard tanpa mengisi sel."
         isNightGentle -> "Night Sleep Guard aktif — regulasi pengisian sejuk ~1.5A."
-        cleanProtocol != null -> "Terhubung: $cleanProtocol • ${battDetails?.portType ?: "Adaptor"}"
+        cleanProtocol != null -> "Terhubung: $cleanProtocol • ${battDetails.portType}"
         else -> "Pengisian daya terhubung — ${summary.modeDescription}"
     }
 
@@ -114,7 +114,7 @@ fun ChargingLiveTelemetryHeroCard(
             if (isManualBypass || isGameGuardBypass) bypassAccent else SemanticSafe
         )
         isGameGuardLimit -> Triple(
-            "Limit Gaming ${battDetails?.gameChargeGuardMa ?: 1600} mA",
+            "Limit Gaming ${battDetails.gameChargeGuardMa} mA",
             Icons.Default.Shield,
             SemanticSafe
         )

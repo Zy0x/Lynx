@@ -439,8 +439,7 @@ fun CpuTelemetryHeroCard(
         }
     }
 
-    if (pendingHotplugCore != null) {
-        val core = pendingHotplugCore!!
+    pendingHotplugCore?.let { core ->
         val willTurnOff = core.isOnline
         LynxConfirmDialog(
             title = if (willTurnOff) "Parkir Inti CPU ${core.coreId}?" else "Aktifkan Inti CPU ${core.coreId}?",

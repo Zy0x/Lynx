@@ -199,8 +199,8 @@ internal object LynxTelemetryMapper {
             }
             val tempFloat = when {
                 parsedTemp > 0f -> parsedTemp
-                (existingBatt?.realPhysicalTempC ?: 0f) > 0f -> existingBatt!!.realPhysicalTempC
-                (existingBatt?.tempC ?: 0f) > 0f -> existingBatt!!.tempC
+                existingBatt != null && existingBatt.realPhysicalTempC > 0f -> existingBatt.realPhysicalTempC
+                existingBatt != null && existingBatt.tempC > 0f -> existingBatt.tempC
                 else -> 0f
             }
 
@@ -208,7 +208,7 @@ internal object LynxTelemetryMapper {
             val isBypass = existingBatt?.isBypassActive == true
             val isPlugged = when {
                 tel.isCharging -> true
-                isBypass -> existingBatt?.isPlugged == true
+                isBypass -> existingBatt.isPlugged
                 isDischargingHardware -> false
                 else -> existingBatt?.isPlugged == true && tel.battCurrentMa >= 0
             }
@@ -225,14 +225,14 @@ internal object LynxTelemetryMapper {
 
             val liveAdapterWatt = if (isPlugged && existingBatt != null && existingBatt.adapterWatt > 0.5f) {
                 existingBatt.adapterWatt
-            } else if (isPlugged && adpVoltMv in 4000..25000 && (existingBatt?.adapterCurrentMa ?: 0) in 100..15000) {
-                (adpVoltMv.toFloat() * existingBatt!!.adapterCurrentMa.toFloat()) / 1_000_000f
+            } else if (isPlugged && existingBatt != null && adpVoltMv in 4000..25000 && existingBatt.adapterCurrentMa in 100..15000) {
+                (adpVoltMv.toFloat() * existingBatt.adapterCurrentMa.toFloat()) / 1_000_000f
             } else {
                 0f
             }
 
-            val liveAdapterCurrentMa = if (isPlugged && (existingBatt?.adapterCurrentMa ?: 0) in 100..15000) {
-                existingBatt!!.adapterCurrentMa
+            val liveAdapterCurrentMa = if (isPlugged && existingBatt != null && existingBatt.adapterCurrentMa in 100..15000) {
+                existingBatt.adapterCurrentMa
             } else {
                 0
             }
@@ -259,8 +259,8 @@ internal object LynxTelemetryMapper {
                     android.os.Build.BOARD.contains("taro", ignoreCase = true)
 
             val mappedProtocol = when {
-                !existingBatt?.fastChargeProtocol.isNullOrBlank() -> {
-                    val p = existingBatt!!.fastChargeProtocol
+                existingBatt != null && existingBatt.fastChargeProtocol.isNotBlank() -> {
+                    val p = existingBatt.fastChargeProtocol
                     if (!isTranssionDevice && p.contains("Transsion", ignoreCase = true)) {
                         if (isXiaomiDevice) "Xiaomi TurboCharge"
                         else if (isSamsungDevice) "Samsung Fast Charging"

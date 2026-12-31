@@ -251,12 +251,12 @@ fun CpuUnifiedSystemCard(
         )
     }
 
-    if (activeTooltip != null) {
+    activeTooltip?.let { tooltip ->
         AlertDialog(
             onDismissRequest = { activeTooltip = null },
             containerColor = BgModalSheet,
             title = { Text("Informasi Kernel Hardware", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary) },
-            text = { Text(activeTooltip!!, fontSize = 12.5.sp, color = TextSecondary, lineHeight = 18.sp) },
+            text = { Text(tooltip, fontSize = 12.5.sp, color = TextSecondary, lineHeight = 18.sp) },
             confirmButton = {
                 TextButton(
                     onClick = { activeTooltip = null },

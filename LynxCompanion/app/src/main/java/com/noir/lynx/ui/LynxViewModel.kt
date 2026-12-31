@@ -632,6 +632,8 @@ class LynxViewModel : ViewModel() {
                         )
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.d("LynxCPU", "cpuMonitorStream ended: ${e.message}")
             }

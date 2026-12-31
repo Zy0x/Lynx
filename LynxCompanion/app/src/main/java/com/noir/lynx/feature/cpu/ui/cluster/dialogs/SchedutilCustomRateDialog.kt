@@ -265,7 +265,7 @@ fun SchedutilCustomRateDialog(
                 onClick = {
                     if (canApply) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onApply(policyId, upVal!!, downVal!!)
+                        onApply(policyId, upVal, downVal)
                         onDismiss()
                     }
                 },

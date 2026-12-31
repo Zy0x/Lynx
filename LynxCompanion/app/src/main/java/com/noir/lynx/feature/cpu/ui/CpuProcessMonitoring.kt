@@ -65,9 +65,10 @@ fun ProcessIcon(
         }
     }
 
-    if (cachedBitmap != null) {
+    val iconBitmap = cachedBitmap
+    if (iconBitmap != null) {
         Image(
-            bitmap = cachedBitmap!!,
+            bitmap = iconBitmap,
             contentDescription = processName,
             modifier = modifier
                 .size(32.dp)

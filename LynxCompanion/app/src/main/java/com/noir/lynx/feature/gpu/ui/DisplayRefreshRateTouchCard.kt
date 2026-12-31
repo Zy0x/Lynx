@@ -7,6 +7,9 @@ import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -66,6 +69,7 @@ fun DisplayRefreshRateTouchCard(
     val maxHz = supportedRates.maxOrNull() ?: currentHz.coerceAtLeast(60)
 
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val displayManager = remember { context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager }
     var liveHz by remember { mutableIntStateOf(if (currentHz > 0) currentHz else 60) }
     var targetHzLock by remember { mutableIntStateOf(0) }
@@ -78,31 +82,33 @@ fun DisplayRefreshRateTouchCard(
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            val defaultDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                try { context.display } catch (_: Exception) { null }
-            } else {
-                @Suppress("DEPRECATION")
-                (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay
-            } ?: (displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY))
-            val dynamicRate = defaultDisplay?.refreshRate?.roundToInt() ?: 0
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (isActive) {
+                val defaultDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    try { context.display } catch (_: Exception) { null }
+                } else {
+                    @Suppress("DEPRECATION")
+                    (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay
+                } ?: (displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY))
+                val dynamicRate = defaultDisplay?.refreshRate?.roundToInt() ?: 0
 
-            val isLockActive = (System.currentTimeMillis() - targetHzTime) < 2500L
-            if (isLockActive) {
-                if (dynamicRate == targetHzLock && dynamicRate > 0) {
-                    targetHzLock = 0
-                    targetHzTime = 0L
-                    if (dynamicRate != liveHz) {
-                        liveHz = dynamicRate
-                        onLiveRateChanged?.invoke(dynamicRate)
+                val isLockActive = (System.currentTimeMillis() - targetHzTime) < 2500L
+                if (isLockActive) {
+                    if (dynamicRate == targetHzLock && dynamicRate > 0) {
+                        targetHzLock = 0
+                        targetHzTime = 0L
+                        if (dynamicRate != liveHz) {
+                            liveHz = dynamicRate
+                            onLiveRateChanged?.invoke(dynamicRate)
+                        }
                     }
+                } else if (dynamicRate > 0 && dynamicRate != liveHz) {
+                    liveHz = dynamicRate
+                    onLiveRateChanged?.invoke(dynamicRate)
                 }
-            } else if (dynamicRate > 0 && dynamicRate != liveHz) {
-                liveHz = dynamicRate
-                onLiveRateChanged?.invoke(dynamicRate)
+                delay(1000)
             }
-            delay(1000)
         }
     }
 

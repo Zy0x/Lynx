@@ -469,7 +469,7 @@ internal object LynxBatteryInfoStatsRepository {
                 val voltageMv = when {
                     rawVNow > 100000L -> (rawVNow / 1000L).toInt()
                     rawVNow in 2500L..10000L -> rawVNow.toInt()
-                    (currentDetails?.voltageMv ?: 0) > 0 -> currentDetails!!.voltageMv
+                    currentDetails != null && currentDetails.voltageMv > 0 -> currentDetails.voltageMv
                     else -> 0
                 }
                 val isQcomBatt = currentDetails?.hardwarePlatform == "Qualcomm"
@@ -486,7 +486,7 @@ internal object LynxBatteryInfoStatsRepository {
                 val bmsTemp = when {
                     rawTNow > 1000 -> rawTNow / 1000f
                     rawTNow in 100..850 -> rawTNow / 10f
-                    (currentDetails?.tempC ?: 0f) > 5f -> currentDetails!!.tempC
+                    currentDetails != null && currentDetails.tempC > 5f -> currentDetails.tempC
                     else -> 0f
                 }
 
@@ -687,8 +687,8 @@ internal object LynxBatteryInfoStatsRepository {
                     (it.first.contains("usb", ignoreCase = true) || it.first.contains("type-c", ignoreCase = true)) &&
                         it.second in 10.0f..110.0f
                 }?.second ?: 0f
-                val vbus = if ((currentDetails?.adapterVoltageMv ?: 0) > 1000) {
-                    currentDetails!!.adapterVoltageMv.toFloat() / 1000f
+                val vbus = if (currentDetails != null && currentDetails.adapterVoltageMv > 1000) {
+                    currentDetails.adapterVoltageMv.toFloat() / 1000f
                 } else 0f
                 val protocol = currentDetails?.fastChargeProtocol?.ifBlank { "-" } ?: "-"
 

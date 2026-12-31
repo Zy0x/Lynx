@@ -145,7 +145,7 @@ fun GraphicsDriverHwuiCard(
                     )
                 }
             }
-            Text("Pilih backend pemrosesan grafis untuk antarmuka sistem", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+            Text("Pilih mesin pemrosesan grafis untuk antarmuka sistem", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
 
             val backends = listOf(
                 Triple("auto", "Default", "Stabil"),
@@ -313,7 +313,7 @@ fun GraphicsDriverHwuiCard(
     if (wrapInCard) {
         LynxCard(
             title = "Pengaturan Grafis & Driver Game",
-            subtitle = "Optimalisasi performa game, backend Vulkan, dan respon grafis",
+            subtitle = "Optimalisasi performa game, mesin render Vulkan, dan respon grafis",
             icon = Icons.Default.Speed,
             accentColor = cardAccent,
             modifier = modifier

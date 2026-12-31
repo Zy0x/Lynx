@@ -1,3 +1,19 @@
+# Lynx [Tuning Tab Deep Audit: Lifecycle, Null-Safety & Shell Hardening] 7.0.0-RC648 / Companion v3.4.280
+Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.280` (`versionCode: 20261726`)
+
+### Perbaikan Lifecycle, Null-Safety, Shell Quoting & Bahasa Antarmuka `Tuning`
+- **Pencegahan Kebocoran Polling & Cancellation**:
+  - Membungkus loop pemantauan refresh rate `DisplayRefreshRateTouchCard` dengan `lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED)` agar berhenti otomatis saat aplikasi masuk latar belakang.
+  - Membungkus timer durasi `BatteryLabSubscreen` dengan `repeatOnLifecycle(Lifecycle.State.STARTED)`.
+  - Meneruskan ulang `CancellationException` pada `LynxViewModel.startCpuMonitorStream()`.
+- **Penghapusan `!!` & Peringatan Null-Safety**:
+  - Membersihkan seluruh assertion `!!` dan safe-call redundan pada `CpuHardwareMonitorCard`, `CpuProcessMonitoring`, `CpuSchedLoadBoostCard`, `CpuUnifiedSystemCard`, `SchedutilCustomRateDialog`, `ThermalSubscreen`, `BatteryLabSubscreen`, `ChargingUiStateResolver`, `FastChargingControlCard`, `LynxBatteryInfoStatsRepository`, `LynxTelemetryMapper`, `MediaTekGedAdapter`, `LynxAppProfileRulesRepository`, `LynxCpuIdleRepository`, `LynxCpuSetsRepository`, `LynxSchedulerInfoRepository`, `LynxSystemTuningRepository`, dan `LynxVmTuningRepository`.
+  - Memperbaiki peringatan `Condition is always 'true'` pada `LynxGpuControlRepository.setGpuFreq()`.
+- **Keamanan Shell & Bahasa Pengguna**:
+  - Menggunakan `ShellEscape.quote(...)` untuk path `lynxd`/biner dan argumen preset pada `LynxCpuIdleRepository`, `LynxCpuSetsRepository`, serta `LynxSystemTuningRepository`.
+  - Merapikan istilah teknis `"backend"` menjadi `"mesin render"` / `"mesin pemrosesan grafis"` di `GpuSubscreen` dan `GraphicsDriverHwuiCard`.
+
 # Lynx [Device Credential Guard & Default-On Privacy Shield] 7.0.0-RC648 / Companion v3.4.279
 Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.279` (`versionCode: 20261725`)

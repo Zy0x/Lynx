@@ -20,8 +20,9 @@ internal object LynxSchedulerInfoRepository {
 
     suspend fun readSchedulerInfo(context: Context? = null, force: Boolean = false): SchedulerInfo = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        if (!force && cachedSchedulerInfo != null && (now - lastSchedulerReadMs < 12_000L)) {
-            return@withContext cachedSchedulerInfo!!
+        val cached = cachedSchedulerInfo
+        if (!force && cached != null && (now - lastSchedulerReadMs < 12_000L)) {
+            return@withContext cached
         }
         try {
             val script = LynxSchedulerProbeScript.build()

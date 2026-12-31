@@ -206,9 +206,9 @@ fun ThermalSwipeableSubscreen(
         }
     }
 
-    if (activeRawEditorContent != null) {
+    activeRawEditorContent?.let { editorContent ->
         VendorThermalRawEditorSheet(
-            initialContent = activeRawEditorContent!!,
+            initialContent = editorContent,
             onDismiss = { activeRawEditorContent = null }
         )
     }

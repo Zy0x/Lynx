@@ -144,7 +144,7 @@ internal object LynxGpuControlRepository {
                     [ -n "${'$'}max_pwr_idx" ] && echo "${'$'}max_pwr_idx" > "${'$'}K/default_pwrlevel" 2>/dev/null
                     echo 1 > "${'$'}K/pwrscale" 2>/dev/null
                 elif [ -d /proc/gpufreq ] || [ -d /sys/module/ged ] || [ -d /sys/kernel/ged/hal ]; then
-                    ${if (isLock && maxMhzVal != null) """
+                    ${if (isLock) """
                         lockKhz=${maxMhzVal * 1000}
                         [ -e /proc/gpufreq/gpufreq_opp_freq ] && echo ${'$'}lockKhz > /proc/gpufreq/gpufreq_opp_freq 2>/dev/null && wrote=1
                         [ -e /proc/gpufreqv2/gpufreq_opp_freq ] && echo ${'$'}lockKhz > /proc/gpufreqv2/gpufreq_opp_freq 2>/dev/null && wrote=1

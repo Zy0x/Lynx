@@ -329,7 +329,7 @@ fun SchedLoadBoostCustomDialog(
                 onClick = {
                     if (canApply) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onApply(litVal!!, bigVal!!)
+                        onApply(litVal, bigVal)
                     }
                 },
                 enabled = canApply,

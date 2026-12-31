@@ -335,13 +335,15 @@ fun BatteryLabSubscreen(
         }
     }
 
-    LaunchedEffect(sessionState.isRunning, sessionState.startTimestampMs, sessionState.elapsedSeconds) {
+    LaunchedEffect(lifecycleOwner, sessionState.isRunning, sessionState.startTimestampMs, sessionState.elapsedSeconds) {
         if (!sessionState.isRunning || sessionState.startTimestampMs <= 0L) {
             displayElapsedSec = sessionState.elapsedSeconds
         } else {
-            while (true) {
-                displayElapsedSec = ((System.currentTimeMillis() - sessionState.startTimestampMs) / 1000L).coerceAtLeast(0L)
-                kotlinx.coroutines.delay(1000L)
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    displayElapsedSec = ((System.currentTimeMillis() - sessionState.startTimestampMs) / 1000L).coerceAtLeast(0L)
+                    kotlinx.coroutines.delay(1000L)
+                }
             }
         }
     }
@@ -351,40 +353,41 @@ fun BatteryLabSubscreen(
     val isStoppingPhase = sessionState.phase == BatteryLabPhase.STOPPING
     val useSessionLive = sessionState.phase != BatteryLabPhase.IDLE &&
         (sessionState.currentVoltageMv > 0 || sessionState.currentLevel > 0 || sessionState.liveCurrentMa != 0)
+    val fastSnap = previewFast
 
     val isPlugged = when {
         useSessionLive -> sessionState.liveIsPlugged
-        previewFast != null -> previewFast!!.isPlugged
+        fastSnap != null -> fastSnap.isPlugged
         else -> details?.isPlugged == true
     }
     val curLevel = when {
         useSessionLive && sessionState.currentLevel > 0 -> sessionState.currentLevel
-        previewFast != null -> previewFast!!.level
+        fastSnap != null -> fastSnap.level
         else -> details?.level ?: 0
     }
     val curVolt = when {
         useSessionLive && sessionState.currentVoltageMv > 0 -> sessionState.currentVoltageMv
-        previewFast != null && previewFast!!.voltageMv > 0 -> previewFast!!.voltageMv
+        fastSnap != null && fastSnap.voltageMv > 0 -> fastSnap.voltageMv
         else -> details?.voltageMv ?: 0
     }
     val curMa = when {
         useSessionLive -> sessionState.liveCurrentMa
-        previewFast != null -> previewFast!!.currentMa
+        fastSnap != null -> fastSnap.currentMa
         else -> details?.currentMa ?: 0
     }
     val curTemp = when {
         useSessionLive && sessionState.liveTempC > 0f -> sessionState.liveTempC
-        previewFast != null && previewFast!!.tempC > 0f -> previewFast!!.tempC
+        fastSnap != null && fastSnap.tempC > 0f -> fastSnap.tempC
         else -> details?.tempC ?: 0f
     }
     val isCharging = when {
         useSessionLive -> sessionState.liveIsCharging || curMa > 50
-        previewFast != null -> previewFast!!.isCharging
+        fastSnap != null -> fastSnap.isCharging
         else -> details?.isCharging == true || curMa > 50
     }
     val liveWatt = when {
         useSessionLive -> if (sessionState.liveWatt > 0f) sessionState.liveWatt else BatteryLabSessionManager.computeWatt(null, curVolt, curMa)
-        previewFast != null -> previewFast!!.watt
+        fastSnap != null -> fastSnap.watt
         else -> BatteryLabSessionManager.computeWatt(details, curVolt, curMa)
     }
     val tempHigh = curTemp >= 43f

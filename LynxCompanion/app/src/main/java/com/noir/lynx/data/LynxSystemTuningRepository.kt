@@ -20,8 +20,9 @@ internal object LynxSystemTuningRepository {
     private var cachedTcpCurrent: String? = null
 
     suspend fun readKsmStats(forceRefresh: Boolean = false): KsmStats = withContext(Dispatchers.IO) {
-        if (!forceRefresh && cachedKsmStats != null) {
-            return@withContext cachedKsmStats!!
+        val cached = cachedKsmStats
+        if (!forceRefresh && cached != null) {
+            return@withContext cached
         }
         try {
             val r = Shell.cmd("""
@@ -97,8 +98,9 @@ internal object LynxSystemTuningRepository {
     // ----------------------------------------------------------------
 
     suspend fun readIoDevices(forceRefresh: Boolean = false): List<IoDeviceInfo> = withContext(Dispatchers.IO) {
-        if (!forceRefresh && cachedIoDevices != null) {
-            return@withContext cachedIoDevices!!
+        val cached = cachedIoDevices
+        if (!forceRefresh && cached != null) {
+            return@withContext cached
         }
         try {
             val baseList = mutableListOf<IoDeviceInfo>()
@@ -344,8 +346,9 @@ internal object LynxSystemTuningRepository {
     }
 
     suspend fun readStorageVolumes(forceRefresh: Boolean = false): List<StorageVolumeInfo> = withContext(Dispatchers.IO) {
-        if (!forceRefresh && cachedStorageVolumes != null) {
-            return@withContext cachedStorageVolumes!!
+        val cached = cachedStorageVolumes
+        if (!forceRefresh && cached != null) {
+            return@withContext cached
         }
         val devs = readIoDevices(forceRefresh = forceRefresh)
         cachedStorageVolumes ?: readMountedVolumesFallback(devs).also { cachedStorageVolumes = it }
@@ -700,8 +703,9 @@ internal object LynxSystemTuningRepository {
     // ----------------------------------------------------------------
 
     suspend fun readAvailableTcpAlgorithms(forceRefresh: Boolean = false): List<String> = withContext(Dispatchers.IO) {
-        if (!forceRefresh && cachedTcpAlgos != null) {
-            return@withContext cachedTcpAlgos!!
+        val cached = cachedTcpAlgos
+        if (!forceRefresh && cached != null) {
+            return@withContext cached
         }
         try {
             val direct = java.io.File("/proc/sys/net/ipv4/tcp_available_congestion_control")
@@ -714,7 +718,8 @@ internal object LynxSystemTuningRepository {
             }
             val bin = LynxSystemControlRepository.resolveNetworkBinary()
             if (bin != null) {
-                val lynxRes = Shell.cmd("'$bin' network info 2>/dev/null").exec()
+                val qBin = com.noir.lynx.core.shell.ShellEscape.quote(bin)
+                val lynxRes = Shell.cmd("$qBin network info 2>/dev/null").exec()
                 if (lynxRes.isSuccess && lynxRes.out.isNotEmpty()) {
                     val raw = lynxRes.out.joinToString("").trim()
                     if (raw.startsWith("{")) {
@@ -737,8 +742,9 @@ internal object LynxSystemTuningRepository {
     }
 
     suspend fun readCurrentTcpCongestion(forceRefresh: Boolean = false): String = withContext(Dispatchers.IO) {
-        if (!forceRefresh && cachedTcpCurrent != null) {
-            return@withContext cachedTcpCurrent!!
+        val cached = cachedTcpCurrent
+        if (!forceRefresh && cached != null) {
+            return@withContext cached
         }
         try {
             val direct = java.io.File("/proc/sys/net/ipv4/tcp_congestion_control")
@@ -751,7 +757,8 @@ internal object LynxSystemTuningRepository {
             }
             val bin = LynxSystemControlRepository.resolveNetworkBinary()
             if (bin != null) {
-                val lynxRes = Shell.cmd("'$bin' network info 2>/dev/null").exec()
+                val qBin = com.noir.lynx.core.shell.ShellEscape.quote(bin)
+                val lynxRes = Shell.cmd("$qBin network info 2>/dev/null").exec()
                 if (lynxRes.isSuccess && lynxRes.out.isNotEmpty()) {
                     val raw = lynxRes.out.joinToString("").trim()
                     if (raw.startsWith("{")) {

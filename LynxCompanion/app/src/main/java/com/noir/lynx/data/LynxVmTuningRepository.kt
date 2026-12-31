@@ -672,8 +672,9 @@ LYNX_EOF
     }
 
     suspend fun readVirtualMemoryAdvancedConfig(forceRefresh: Boolean = false): VirtualMemoryAdvancedConfig = withContext(Dispatchers.IO) {
-        if (!forceRefresh && cachedVmConfig != null) {
-            return@withContext cachedVmConfig!!
+        val cached = cachedVmConfig
+        if (!forceRefresh && cached != null) {
+            return@withContext cached
         }
         try {
             val probe = Shell.cmd("""

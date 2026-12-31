@@ -43,9 +43,9 @@ fun resolveChargingUiSummary(
     }).coerceIn(500, 25000)
 
     val isPlugged = batteryDetails?.isPlugged == true
-    val isManualBypass = isPlugged && charging.bypassEnabled && batteryDetails?.isBypassActive == true
+    val isManualBypass = isPlugged && charging.bypassEnabled && batteryDetails.isBypassActive
     val isAutoCutLatched = isPlugged && charging.autoCutEnabled &&
-        (batteryDetails?.isSmartLimitLatched == true || batteryDetails?.isOvernightBypassLatched == true)
+        (batteryDetails.isSmartLimitLatched || batteryDetails.isOvernightBypassLatched)
 
     val hubBadge = when {
         isManualBypass || (charging.bypassEnabled && isPlugged) -> "Bypass"
@@ -71,8 +71,8 @@ fun resolveChargingUiSummary(
     }
 
     val normTemp = when {
-        (batteryDetails?.realPhysicalTempC ?: 0f) in 5f..95f -> batteryDetails!!.realPhysicalTempC
-        (batteryDetails?.tempC ?: 0f) in 5f..95f -> batteryDetails!!.tempC
+        batteryDetails != null && batteryDetails.realPhysicalTempC in 5f..95f -> batteryDetails.realPhysicalTempC
+        batteryDetails != null && batteryDetails.tempC in 5f..95f -> batteryDetails.tempC
         else -> 0f
     }
 

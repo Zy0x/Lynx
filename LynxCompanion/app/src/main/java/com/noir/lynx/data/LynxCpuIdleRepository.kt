@@ -1,6 +1,7 @@
 package com.noir.lynx.data
 import android.content.Context
 import android.util.Log
+import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -75,8 +76,9 @@ internal object LynxCpuIdleRepository {
     }
 
     suspend fun readCpuIdleInfo(context: Context? = null, forceRefresh: Boolean = false): CpuIdleInfo = withContext(Dispatchers.IO) {
-        if (!forceRefresh && cachedCpuIdle != null) {
-            return@withContext cachedCpuIdle!!
+        val cached = cachedCpuIdle
+        if (!forceRefresh && cached != null) {
+            return@withContext cached
         }
         try {
             val direct = readCpuIdleInfoDirect(context)
@@ -86,8 +88,8 @@ internal object LynxCpuIdleRepository {
             }
             // Tier 0: lynxd Native Fast-Path (<1ms, single native binary call)
             if (LynxRepository.isModuleInstalled()) {
-                val lynxdPath = "$MODULE_DIR/system/bin/lynxd"
-                val res = Shell.cmd("[ -x '$lynxdPath' ] && '$lynxdPath' cpuidle info 2>/dev/null").exec()
+                val lynxdPath = ShellEscape.quote("$MODULE_DIR/system/bin/lynxd")
+                val res = Shell.cmd("[ -x $lynxdPath ] && $lynxdPath cpuidle info 2>/dev/null").exec()
                 if (res.isSuccess && res.out.isNotEmpty()) {
                     val raw = res.out.joinToString("\n").trim()
                     if (raw.startsWith("{")) {
@@ -321,7 +323,9 @@ internal object LynxCpuIdleRepository {
     suspend fun applyCpuIdlePreset(preset: String, context: Context? = null): Boolean = withContext(Dispatchers.IO) {
         val lynxdPath = LynxRepository.getLynxdPath()
         if (LynxRepository.isLynxdAvailable()) {
-            val res = Shell.cmd("'$lynxdPath' cpuidle apply ${preset.lowercase()}").exec()
+            val qLynxd = ShellEscape.quote(lynxdPath)
+            val qPreset = ShellEscape.quote(preset.lowercase())
+            val res = Shell.cmd("$qLynxd cpuidle apply $qPreset").exec()
             if (res.isSuccess) {
                 if (context != null) LynxRepository.appContext = context.applicationContext
                 val ctx = context ?: LynxRepository.appContext

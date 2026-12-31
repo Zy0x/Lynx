@@ -1,6 +1,7 @@
 package com.noir.lynx.data
 import android.content.Context
 import android.util.Log
+import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -68,8 +69,9 @@ internal object LynxCpuSetsRepository {
     }
 
     suspend fun readCpuSetsInfo(context: Context? = null, forceRefresh: Boolean = false): CpuSetsInfo = withContext(Dispatchers.IO) {
-        if (!forceRefresh && cachedCpuSets != null) {
-            return@withContext cachedCpuSets!!
+        val cached = cachedCpuSets
+        if (!forceRefresh && cached != null) {
+            return@withContext cached
         }
         try {
             if (!LynxRepository.isRootAvailable()) {
@@ -81,8 +83,8 @@ internal object LynxCpuSetsRepository {
             }
             // Tier 0: lynxd Native Fast-Path (<1ms, single native binary call)
             if (LynxRepository.isModuleInstalled()) {
-                val lynxdPath = "$MODULE_DIR/system/bin/lynxd"
-                val res = Shell.cmd("[ -x '$lynxdPath' ] && '$lynxdPath' cpuset info 2>/dev/null").exec()
+                val lynxdPath = ShellEscape.quote("$MODULE_DIR/system/bin/lynxd")
+                val res = Shell.cmd("[ -x $lynxdPath ] && $lynxdPath cpuset info 2>/dev/null").exec()
                 if (res.isSuccess && res.out.isNotEmpty()) {
                     val raw = res.out.joinToString("\n").trim()
                     if (raw.startsWith("{")) {
@@ -236,7 +238,9 @@ internal object LynxCpuSetsRepository {
         try {
             val lynxdPath = LynxRepository.getLynxdPath()
             if (LynxRepository.isLynxdAvailable()) {
-                val res = Shell.cmd("'$lynxdPath' cpuset apply ${preset.lowercase()}").exec()
+                val qLynxd = ShellEscape.quote(lynxdPath)
+                val qPreset = ShellEscape.quote(preset.lowercase())
+                val res = Shell.cmd("$qLynxd cpuset apply $qPreset").exec()
                 if (res.isSuccess) {
                     context?.let { ctx ->
                         val prefs = ctx.getSharedPreferences("lynx_cpusets", Context.MODE_PRIVATE)

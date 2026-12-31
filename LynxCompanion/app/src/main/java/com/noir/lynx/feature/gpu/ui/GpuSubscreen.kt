@@ -185,7 +185,7 @@ fun LazyListScope.tuningGpuCategoryItems(
             item(key = "gpu_accordion_compositor_pipeline") {
                 GpuCollapsibleSection(
                     title = "Compositor & Pipeline HWUI",
-                    subtitle = "Backend render Vulkan, buffer swapchain & shader cache",
+                    subtitle = "Mesin render Vulkan, buffer swapchain & shader cache",
                     accentColor = MaterialTheme.colorScheme.primary,
                     badge = "HWUI",
                     defaultExpanded = false

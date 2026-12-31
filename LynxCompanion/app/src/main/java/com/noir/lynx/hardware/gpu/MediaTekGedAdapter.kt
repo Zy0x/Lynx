@@ -368,7 +368,7 @@ class MediaTekGedAdapter : GpuBackendAdapter {
     override suspend fun setFrequencyRange(minMhz: Int?, maxMhz: Int?): WriteResult = withContext(Dispatchers.IO) {
         var res: WriteResult = WriteResult.Applied
         val isLocked = minMhz != null && maxMhz != null && minMhz > 0 && minMhz == maxMhz
-        val oppLockVal = if (isLocked) (maxMhz!! * 1000).toString() else "0"
+        val oppLockVal = if (isLocked) (maxMhz * 1000).toString() else "0"
         Shell.cmd(
             "if [ -e /proc/gpufreq/gpufreq_opp_freq ]; then echo $oppLockVal > /proc/gpufreq/gpufreq_opp_freq 2>/dev/null; fi; " +
             "if [ -e /proc/gpufreqv2/gpufreq_opp_freq ]; then echo $oppLockVal > /proc/gpufreqv2/gpufreq_opp_freq 2>/dev/null; fi"

@@ -31,8 +31,9 @@ internal object LynxAppProfileRulesRepository {
     }
 
     suspend fun readAppProfileRules(forceRefresh: Boolean = false): List<AppProfileRule> = withContext(Dispatchers.IO) {
-        if (!forceRefresh && cachedRules != null) {
-            return@withContext cachedRules!!
+        val cached = cachedRules
+        if (!forceRefresh && cached != null) {
+            return@withContext cached
         }
         try {
             val path = LynxRepository.getAppRulesPathForFeature()
