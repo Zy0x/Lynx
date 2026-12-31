@@ -776,6 +776,10 @@ fun TuningTabContent(
                                         onAddAppClick = onAddAppClick,
                                         onEditRuleClick = onEditRuleClick,
                                         onExtremeConfirmRequired = onExtremeConfirmRequired,
+                                        onOpenCharging = {
+                                            viewModel.setBatterySubTab(0)
+                                            onSelectedCategoryChange("charging")
+                                        },
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )
                                     "network" -> NetworkSwipeableSubscreen(

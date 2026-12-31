@@ -9,6 +9,7 @@ import com.noir.lynx.feature.battery.*
 import com.noir.lynx.feature.battery.ui.*
 
 import android.os.Bundle
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -222,26 +223,51 @@ fun MainDashboard(
     val currentAccent = MaterialTheme.colorScheme.primary
     val showBottomDock = !isSubscreenOpen
     val snackbarHostState = LocalLynxSnackbar.current
+    val ruleSnackScope = rememberCoroutineScope()
 
-    // ── Edit App Profile Rule Dialog (Modular Zen) ──────────
-    if (editingRule != null) {
-        val rule = editingRule!!
+    // ── Edit App Profile Rule Sheet (M3 Unified) ────────────
+    editingRule?.let { rule ->
         val isExistingRule = remember(rule, uiState.appProfileRules) {
             uiState.appProfileRules.any { it.packageName == rule.packageName }
+        }
+        val availableProfiles = remember(uiState.kernelProfileCatalog.profiles) {
+            uiState.kernelProfileCatalog.profiles
+                .filterNot { it.id.equals("auto", ignoreCase = true) }
+                .map { it.id to it.name }
+        }
+        val hasGfxHzConflict = remember(rule.packageName, uiState.perAppGraphicsRules) {
+            uiState.perAppGraphicsRules.any {
+                it.packageName.equals(rule.packageName, ignoreCase = true) && it.targetRefreshRate > 0
+            }
         }
         EditAppRuleDialog(
             rule = rule,
             isExistingRule = isExistingRule,
             supportedRefreshRates = uiState.supportedRefreshRates,
+            availableProfiles = availableProfiles,
+            hasGfxRefreshRateConflict = hasGfxHzConflict,
             onDismiss = { editingRule = null },
             onSave = { updatedRule ->
                 viewModel.addOrUpdateAppProfileRule(context, updatedRule)
                 editingRule = null
             },
             onDelete = { pkg ->
+                val deletedSnapshot = uiState.appProfileRules.firstOrNull { it.packageName == pkg }
                 viewModel.deleteAppProfileRule(context, pkg)
                 viewModel.removeAppFromPerf(pkg)
                 editingRule = null
+                if (deletedSnapshot != null && snackbarHostState != null) {
+                    ruleSnackScope.launch {
+                        val res = snackbarHostState.showSnackbar(
+                            message = "Aturan ${deletedSnapshot.appName} dihapus",
+                            actionLabel = "Urungkan",
+                            duration = SnackbarDuration.Short
+                        )
+                        if (res == SnackbarResult.ActionPerformed) {
+                            viewModel.addOrUpdateAppProfileRule(context, deletedSnapshot)
+                        }
+                    }
+                }
             }
         )
     }

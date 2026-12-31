@@ -28,11 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Speed
 import com.noir.lynx.R
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
@@ -43,11 +46,15 @@ import com.noir.lynx.ui.LynxViewModel
 import com.noir.lynx.ui.setAutoCutEnabled
 import com.noir.lynx.ui.setBypassCharging
 import com.noir.lynx.ui.setDualCellMultiplier
+import com.noir.lynx.ui.setGameAutoBypassEnabled
+import com.noir.lynx.ui.setGameAutoLimitEnabled
+import com.noir.lynx.ui.setGameLimitCurrentMa
 import com.noir.lynx.ui.setMaxBatteryPercent
 import com.noir.lynx.ui.setNightSleepGuard
 import com.noir.lynx.ui.setSmartTapering
 import com.noir.lynx.ui.setTempCutoff
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 @Composable
 fun BatteryProtectionCard(
@@ -332,60 +339,278 @@ fun BatteryProtectionCard(
 
             Spacer(Modifier.height(6.dp))
 
-            // 4b. Synced 2-Layer Gaming Guard Summary (configured inside Otomasi Aplikasi)
+            // 4b. Single-Source-of-Truth 2-Layer Gaming Power Guard (moved from Otomasi Aplikasi)
+            val haptic = LocalHapticFeedback.current
+            val chg = state.charging
+            val capsScanned = caps != null
             val hasHwBypassCap = caps?.hasDedicatedHwBypass == true
+            val autoBypassOn = chg.gameAutoBypassEnabled && (!capsScanned || hasHwBypassCap)
+            val autoLimitOn = chg.gameAutoLimitEnabled
+            val customGameMa = chg.gameLimitCurrentMa.coerceIn(0, 3000)
+            val isManualFlat = customGameMa > 0
+            val gamingAccent = colorScheme.tertiary
             val gamingGuardSummary = when {
-                state.charging.gameAutoBypassEnabled && (caps == null || hasHwBypassCap) -> "Lapis 1: Auto-Bypass 5V"
-                state.charging.gameAutoLimitEnabled && state.charging.gameLimitCurrentMa > 0 -> "Lapis 2: Flat ${state.charging.gameLimitCurrentMa} mA"
-                state.charging.gameAutoLimitEnabled -> "Lapis 2: Adaptif 1.5–1.7A"
+                autoBypassOn -> "Lapis 1: Bypass 5V"
+                autoLimitOn && !isManualFlat -> "Lapis 2: Adaptif 1.5–1.7A"
+                autoLimitOn && isManualFlat -> "Lapis 2: Flat $customGameMa mA"
                 else -> "Nonaktif"
             }
-            val gamingGuardAccent = when {
-                state.charging.gameAutoBypassEnabled && (caps == null || hasHwBypassCap) -> bypassAccent
-                state.charging.gameAutoLimitEnabled -> SemanticSafe
+            val gamingGuardColor = when {
+                autoBypassOn -> gamingAccent
+                autoLimitOn -> SemanticSafe
                 else -> colorScheme.onSurfaceVariant
             }
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = BgSurfaceLowest,
-                border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                modifier = Modifier.fillMaxWidth()
+
+            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f), modifier = Modifier.padding(vertical = 4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = "Proteksi Daya Saat Gaming (2 Lapis)",
+                        color = colorScheme.onSurface,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Otomatis aktif saat game berjalan & charger terhubung",
+                        color = colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = gamingGuardColor.copy(alpha = 0.14f),
+                    border = BorderStroke(0.6.dp, gamingGuardColor.copy(alpha = 0.4f))
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            text = "Proteksi Daya Gaming (Otomasi)",
-                            color = colorScheme.onSurface,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "Atur strategi 2-lapis di menu Otomasi Aplikasi",
-                            color = colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Text(
+                        text = gamingGuardSummary,
+                        color = gamingGuardColor,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            LynxSwitch(
+                label = "Lapis 1: Auto-Bypass Charging",
+                checked = chg.gameAutoBypassEnabled && (!capsScanned || hasHwBypassCap),
+                enabled = !capsScanned || hasHwBypassCap,
+                optimistic = false,
+                subLabel = when {
+                    !capsScanned -> "Memeriksa dukungan bypass perangkat keras..."
+                    hasHwBypassCap -> "Alihkan daya langsung ke mesin (5V sejuk, 0 mA sel baterai) saat main game."
+                    else -> "Perangkat ini tidak memiliki jalur Bypass hardware — Lapis 2 mengambil alih otomatis."
+                },
+                onCheckedChange = { checked ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.setGameAutoBypassEnabled(checked)
+                }
+            )
+
+            LynxSwitch(
+                label = "Lapis 2: Auto-Limit Arus Gaming",
+                checked = autoLimitOn,
+                optimistic = false,
+                subLabel = if (autoBypassOn) {
+                    "Cadangan otomatis bila Auto-Bypass dimatikan atau ditolak pengaman baterai rendah."
+                } else {
+                    "Pengaman utama saat gaming — tahan pengisian sejuk & cegah baterai berkurang."
+                },
+                onCheckedChange = { checked ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.setGameAutoLimitEnabled(checked)
+                }
+            )
+
+            AnimatedVisibility(
+                visible = autoLimitOn,
+                enter = expandVertically(animationSpec = tween(200)) + fadeIn(animationSpec = tween(200)),
+                exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(animationSpec = tween(180))
+            ) {
+                var sliderMa by remember(customGameMa) {
+                    mutableFloatStateOf(if (customGameMa > 0) customGameMa.toFloat() else 1600f)
+                }
+                var isSliding by remember { mutableStateOf(false) }
+
+                LaunchedEffect(customGameMa) {
+                    if (!isSliding && customGameMa > 0) {
+                        sliderMa = customGameMa.toFloat()
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = gamingGuardAccent.copy(alpha = 0.14f),
-                        border = BorderStroke(0.6.dp, gamingGuardAccent.copy(alpha = 0.4f))
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = gamingGuardSummary,
-                            color = gamingGuardAccent,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        val adaptiveSelected = !isManualFlat
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (adaptiveSelected) SemanticSafe.copy(alpha = 0.16f) else colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(
+                                if (adaptiveSelected) 1.dp else 0.7.dp,
+                                if (adaptiveSelected) SemanticSafe.copy(alpha = 0.55f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.setGameLimitCurrentMa(0)
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Speed,
+                                    contentDescription = null,
+                                    tint = if (adaptiveSelected) SemanticSafe else colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Column {
+                                    Text(
+                                        text = "Auto Adaptif",
+                                        color = if (adaptiveSelected) SemanticSafe else colorScheme.onSurface,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = "1500–1700 mA",
+                                        color = colorScheme.onSurfaceVariant,
+                                        fontSize = 10.5.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isManualFlat) gamingAccent.copy(alpha = 0.16f) else colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(
+                                if (isManualFlat) 1.dp else 0.7.dp,
+                                if (isManualFlat) gamingAccent.copy(alpha = 0.55f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.setGameLimitCurrentMa(if (customGameMa > 0) customGameMa else 1600)
+                                }
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = "Kustom Flat",
+                                    color = if (isManualFlat) gamingAccent else colorScheme.onSurface,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = if (isManualFlat) "$customGameMa mA Tetap" else "Atur Manual",
+                                    color = colorScheme.onSurfaceVariant,
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    if (!isManualFlat) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(0.6.dp, colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Baseline 1600 mA (1.5–1.7A): naik bertahap bila baterai mulai terpakai (-mA) dan turun sejuk bila beban ringan atau suhu hangat.",
+                                color = colorScheme.onSurfaceVariant,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            )
+                        }
+                    } else {
+                        LynxSlider(
+                            label = "Batas Arus Flat Saat Gaming",
+                            value = sliderMa,
+                            enabled = true,
+                            onValueChange = { raw ->
+                                isSliding = true
+                                sliderMa = ((raw / 100f).roundToInt() * 100).coerceIn(800, 3000).toFloat()
+                            },
+                            onValueChangeFinished = {
+                                isSliding = false
+                                viewModel.setGameLimitCurrentMa(((sliderMa / 100f).roundToInt() * 100).coerceIn(800, 3000))
+                            },
+                            valueRange = 800f..3000f,
+                            steps = 21,
+                            displayValue = "${sliderMa.roundToInt()} mA",
+                            formatDisplay = { v -> "${((v / 100f).roundToInt() * 100)} mA" },
+                            accentColor = gamingAccent
                         )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(1200, 1500, 1700, 2000).forEach { preset ->
+                                val selected = customGameMa == preset
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) gamingAccent.copy(alpha = 0.16f) else colorScheme.surfaceContainerLowest,
+                                    border = BorderStroke(
+                                        if (selected) 1.dp else 0.7.dp,
+                                        if (selected) gamingAccent.copy(alpha = 0.55f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            sliderMa = preset.toFloat()
+                                            viewModel.setGameLimitCurrentMa(preset)
+                                        }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                        Text(
+                                            text = "$preset mA",
+                                            color = if (selected) gamingAccent else colorScheme.onSurfaceVariant,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

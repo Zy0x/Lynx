@@ -255,6 +255,34 @@ private fun safeStartService(context: Context, intent: android.content.Intent, f
     }
 
 
+    fun LynxViewModel.batchSetAppRuleProfile(
+        context: android.content.Context,
+        packages: Set<String>,
+        targetProfile: String
+    ) {
+        if (packages.isEmpty()) return
+        recordStateMutation()
+        val updatedRules = _uiState.value.appProfileRules.map { rule ->
+            if (rule.packageName in packages) rule.copy(targetProfile = targetProfile) else rule
+        }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.appName.ifBlank { it.packageName } })
+        _uiState.update { it.copy(appProfileRules = updatedRules) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = LynxRepository.saveAllAppProfileRules(updatedRules)
+            if (ok) {
+                _uiState.update { it.copy(successMessage = "${packages.size} aturan diubah ke $targetProfile") }
+                if (_uiState.value.isAppAutomationActive || com.noir.lynx.service.LynxAppAutomationService.isRunning) {
+                    val intent = android.content.Intent(context, com.noir.lynx.service.LynxAppAutomationService::class.java).apply {
+                        action = com.noir.lynx.service.LynxAppAutomationService.ACTION_RELOAD_RULES
+                    }
+                    safeStartService(context, intent)
+                }
+            } else {
+                _uiState.update { it.copy(errorMessage = "Gagal menyimpan perubahan massal") }
+            }
+        }
+    }
+
+
     fun LynxViewModel.toggleAppProfileRule(context: android.content.Context, packageName: String, enabled: Boolean) {
         recordStateMutation()
         _uiState.update { current ->

@@ -1,37 +1,44 @@
 package com.noir.lynx.designsystem.profile
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.AppProfileRule
-import com.noir.lynx.designsystem.theme.*
+import com.noir.lynx.designsystem.controls.LynxConfirmDialog
+import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
+import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.ui.AppIconImage
 
 /**
- * EditAppRuleDialog — Material Design 3 App Profile Configuration Dialog.
- * Uses chunked grid selectors (>= 44dp touch targets), standard MD3 Switches, and >= 11sp typography.
+ * EditAppRuleDialog — Material 3 Bottom Sheet for adding/editing per-app automation rules.
+ * Supports adaptive light/dark colors, custom profiles, refresh-rate conflict warning,
+ * live GPU boost override, quick app actions, and safe delete/extreme confirmations.
  */
 @Composable
 fun EditAppRuleDialog(
@@ -39,568 +46,452 @@ fun EditAppRuleDialog(
     isExistingRule: Boolean,
     supportedRefreshRates: List<Int> = listOf(60, 90, 120),
     availableProfiles: List<Pair<String, String>> = emptyList(),
+    hasGfxRefreshRateConflict: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (AppProfileRule) -> Unit,
     onDelete: (String) -> Unit
 ) {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val sem = LocalLynxSemanticColors.current
     val haptic = LocalHapticFeedback.current
-    val accent = MaterialTheme.colorScheme.primary
 
     var targetProf by remember(rule.packageName) { mutableStateOf(rule.targetProfile) }
     var targetHz by remember(rule.packageName) { mutableStateOf(rule.targetRefreshRate) }
     var autoHud by remember(rule.packageName) { mutableStateOf(rule.autoFloatingHud) }
     var isRuleEnabled by remember(rule.packageName) { mutableStateOf(rule.enabled) }
+    var gpuBoostLevel by remember(rule.packageName) { mutableStateOf(rule.gpuBoostLevel) }
+    var showAdvanced by remember(rule.packageName) { mutableStateOf((rule.gpuBoostLevel ?: -1) >= 0) }
     var showExtremeWarning by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val resolvedRefreshRates = remember(supportedRefreshRates) {
         val cleanList = supportedRefreshRates.filter { it in 30..240 }.distinct().sorted()
         if (cleanList.isEmpty()) listOf(60, 90, 120) else cleanList
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    LynxModalBottomSheet(
+        title = if (isExistingRule) "Ubah Aturan" else "Tambah Aturan",
+        subtitle = "${rule.appName} · ${rule.packageName}",
+        onDismiss = onDismiss
     ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = BgModalSheet,
-            border = BorderStroke(
-                0.8.dp,
-                Brush.verticalGradient(
-                    listOf(BorderGlass, BorderSubtle)
-                )
-            ),
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 420.dp)
-                .heightIn(max = 640.dp)
-                .imePadding()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(15.dp)
+        // App Identity & Quick Actions (only for existing rules)
+        if (isExistingRule) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // ── 1. Header Row (App identity + 48dp close button) ───
+                AppIconImage(
+                    packageName = rule.packageName,
+                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
+                )
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.packageManager.getLaunchIntentForPackage(rule.packageName)?.let { intent ->
+                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(intent)
+                            }
+                        }
+                    },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                ) {
+                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Buka Aplikasi", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${rule.packageName}")
+                            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                            context.startActivity(intent)
+                        }
+                    },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                ) {
+                    Icon(Icons.Rounded.Info, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Info Aplikasi", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // 1. Master Rule Status
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = cs.surfaceContainerLow,
+                border = BorderStroke(0.6.dp, cs.outlineVariant.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            isRuleEnabled = !isRuleEnabled
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = BgSurfaceLowest,
-                            border = BorderStroke(0.8.dp, BorderGlass),
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                AppIconImage(
-                                    packageName = rule.packageName,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                )
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = rule.appName,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                if (rule.isGame) {
-                                    Spacer(Modifier.width(6.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = BgElevated,
-                                        border = BorderStroke(0.6.dp, BorderSubtle)
-                                    ) {
-                                        Text(
-                                            text = "GAME",
-                                            color = TextSecondary,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = rule.packageName,
-                                fontSize = 11.sp,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onDismiss()
-                        },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Tutup"),
-                            tint = TextSecondary,
-                            modifier = Modifier.size(20.dp)
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text("Status Aturan", color = cs.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                        Text(
+                            text = if (isRuleEnabled) "Aktif saat aplikasi dibuka" else "Aturan dijeda sementara",
+                            color = cs.onSurfaceVariant,
+                            fontSize = 11.5.sp
                         )
                     }
+                    Switch(
+                        checked = isRuleEnabled,
+                        onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            isRuleEnabled = it
+                        }
+                    )
                 }
+            }
 
-                Spacer(Modifier.height(10.dp))
+            // 2. Performance Profile Selector (includes custom catalog profiles)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = cs.surfaceContainerLow,
+                border = BorderStroke(0.6.dp, cs.outlineVariant.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                    Text("Profil Performa", color = cs.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                    Text("Termasuk profil kustom dari Katalog Profil", color = cs.onSurfaceVariant, fontSize = 11.5.sp)
+                    Spacer(Modifier.height(8.dp))
 
-                // ── 2. Scrollable Configuration Sections ───────────────
-                Column(
+                    val builtInProfiles = listOf(
+                        "powersave" to "Hemat",
+                        "balance" to "Seimbang",
+                        "performance" to "Performa",
+                        "extreme" to "Ekstrem",
+                        "dormant" to "Pasif"
+                    )
+                    val profOptions = remember(availableProfiles, targetProf) {
+                        val base = if (availableProfiles.isNotEmpty()) {
+                            availableProfiles.filterNot { it.first.equals("auto", ignoreCase = true) }
+                        } else builtInProfiles
+                        if (base.any { it.first.equals(targetProf, ignoreCase = true) } || targetProf.isBlank()) base
+                        else base + (targetProf to targetProf.replaceFirstChar { it.uppercase() })
+                    }
+                    val chunks = remember(profOptions) { profOptions.chunked(2) }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        chunks.forEach { chunk ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                chunk.forEach { (id, label) ->
+                                    val isSel = targetProf.equals(id, ignoreCase = true)
+                                    val accentColor = when (id.lowercase()) {
+                                        "extreme" -> sem.danger
+                                        "powersave" -> sem.safe
+                                        "performance" -> sem.warn
+                                        "dormant" -> cs.onSurfaceVariant
+                                        else -> cs.primary
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            if (id.equals("extreme", ignoreCase = true) && !targetProf.equals("extreme", ignoreCase = true)) {
+                                                showExtremeWarning = true
+                                            } else {
+                                                targetProf = id
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(11.dp),
+                                        color = if (isSel) accentColor.copy(alpha = 0.14f) else cs.surfaceContainerLowest,
+                                        border = BorderStroke(
+                                            if (isSel) 1.dp else 0.6.dp,
+                                            if (isSel) accentColor.copy(alpha = 0.5f) else cs.outlineVariant.copy(alpha = 0.35f)
+                                        ),
+                                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                                            Text(
+                                                text = label,
+                                                color = if (isSel) accentColor else cs.onSurfaceVariant,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                if (chunk.size < 2) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Refresh Rate Lock + Conflict Notice
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = cs.surfaceContainerLow,
+                border = BorderStroke(0.6.dp, cs.outlineVariant.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                    Text("Kunci Refresh Rate Layar", color = cs.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                    Text("Mengikuti mode panel yang didukung perangkat", color = cs.onSurfaceVariant, fontSize = 11.5.sp)
+                    Spacer(Modifier.height(8.dp))
+
+                    val hzOptions: List<Pair<Int?, String>> = listOf(null to "Bawaan") +
+                        resolvedRefreshRates.map { it to "$it Hz" }
+                    val hzChunks = remember(hzOptions) { hzOptions.chunked(3) }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        hzChunks.forEach { chunk ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                chunk.forEach { (hz, label) ->
+                                    val isSel = targetHz == hz
+                                    Surface(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            targetHz = hz
+                                        },
+                                        shape = RoundedCornerShape(11.dp),
+                                        color = if (isSel) cs.primaryContainer.copy(alpha = 0.65f) else cs.surfaceContainerLowest,
+                                        border = BorderStroke(
+                                            if (isSel) 1.dp else 0.6.dp,
+                                            if (isSel) cs.primary.copy(alpha = 0.5f) else cs.outlineVariant.copy(alpha = 0.35f)
+                                        ),
+                                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+                                            Text(
+                                                text = label,
+                                                color = if (isSel) cs.primary else cs.onSurfaceVariant,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                                if (hzChunks.size > 1 && chunk.size < 3) repeat(3 - chunk.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+
+                    if (hasGfxRefreshRateConflict && targetHz != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = sem.warn.copy(alpha = 0.12f),
+                            border = BorderStroke(0.6.dp, sem.warn.copy(alpha = 0.38f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Catatan: Driver Grafis Per-Aplikasi juga menyetel batas refresh rate untuk aplikasi ini. Nilai di sini akan diterapkan saat aplikasi dibuka.",
+                                color = sem.warn,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. Overlay Game (HUD)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = cs.surfaceContainerLow,
+                border = BorderStroke(0.6.dp, cs.outlineVariant.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Card 1: Master Rule Active Switch
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                Text(
-                                    text = "Status Aturan",
-                                    color = TextPrimary,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = if (isRuleEnabled) "Aktif saat aplikasi di foreground" else "Aturan dinonaktifkan sementara",
-                                    color = TextSecondary,
-                                    fontSize = 11.5.sp
-                                )
-                            }
-                            Switch(
-                                checked = isRuleEnabled,
-                                onCheckedChange = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    isRuleEnabled = it
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = BgDeepOled,
-                                    checkedTrackColor = accent,
-                                    uncheckedThumbColor = TextSecondary,
-                                    uncheckedTrackColor = BgElevated,
-                                    uncheckedBorderColor = BorderSubtle
-                                )
-                            )
+                        .heightIn(min = 54.dp)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            autoHud = !autoHud
                         }
-                    }
-
-                    // Card 2: Performance Profile Selector (2x2 Grid >= 44dp)
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(10.dp)
-                        ) {
-                            Text(
-                                text = "Profil Performa",
-                                color = TextPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "Konfigurasi komputasi CPU & GPU",
-                                color = TextSecondary,
-                                fontSize = 11.5.sp
-                            )
-                            Spacer(Modifier.height(8.dp))
-
-                            val dangerColor = SemanticDanger
-                            val secondaryColor = TextSecondary
-                            val builtInProfiles = listOf(
-                                "extreme" to ("Ekstrem" to dangerColor),
-                                "performance" to ("Performa" to accent),
-                                "balance" to ("Seimbang" to accent),
-                                "powersave" to ("Hemat" to accent),
-                                "dormant" to ("Pasif" to secondaryColor),
-                            )
-                            val profOptions = remember(availableProfiles, targetProf, accent, dangerColor, secondaryColor) {
-                                val base = if (availableProfiles.isNotEmpty()) {
-                                    availableProfiles.map { (id, label) ->
-                                        val color = when (id.lowercase()) {
-                                            "extreme" -> dangerColor
-                                            "dormant" -> secondaryColor
-                                            else -> accent
-                                        }
-                                        id to (label to color)
-                                    }
-                                } else {
-                                    builtInProfiles
-                                }
-                                if (base.any { it.first.equals(targetProf, ignoreCase = true) } || targetProf.isBlank()) {
-                                    base
-                                } else {
-                                    base + (targetProf to (targetProf.replaceFirstChar { it.uppercase() } to accent))
-                                }
-                            }
-                            val profChunks = remember(profOptions) { profOptions.chunked(2) }
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                profChunks.forEach { chunk ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        chunk.forEach { (prof, meta) ->
-                                            val isSel = targetProf.equals(prof, ignoreCase = true)
-                                            val profColor = meta.second
-                                            Surface(
-                                                onClick = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    if (prof.equals("extreme", ignoreCase = true) && !targetProf.equals("extreme", ignoreCase = true)) {
-                                                        showExtremeWarning = true
-                                                    } else {
-                                                        targetProf = prof
-                                                    }
-                                                },
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = if (isSel) profColor.copy(alpha = 0.12f) else BgElevated,
-                                                border = BorderStroke(
-                                                    if (isSel) 0.9.dp else 0.6.dp,
-                                                    if (isSel) profColor.copy(alpha = 0.42f) else BorderSubtle
-                                                ),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 44.dp)
-                                            ) {
-                                                Box(
-                                                    contentAlignment = Alignment.Center,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-                                                ) {
-                                                    Text(
-                                                        text = meta.first,
-                                                        color = if (isSel) profColor else TextSecondary,
-                                                        fontSize = 12.sp,
-                                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (chunk.size < 2) {
-                                            Spacer(Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Card 3: Screen Refresh Rate Lock (Wrapped with chunked >= 44dp)
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(10.dp)
-                        ) {
-                            Text(
-                                text = "Kunci Refresh Rate Layar",
-                                color = TextPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "Kunci refresh rate display saat aplikasi aktif",
-                                color = TextSecondary,
-                                fontSize = 11.5.sp
-                            )
-                            Spacer(Modifier.height(8.dp))
-
-                            val hzOptions: List<Pair<Int?, String>> = listOf(null to "Bawaan") +
-                                resolvedRefreshRates.map { it to "${it}Hz" }
-                            val hzChunks = remember(hzOptions) { hzOptions.chunked(3) }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                hzChunks.forEach { chunk ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        chunk.forEach { (hz, label) ->
-                                            val isSel = targetHz == hz
-                                            Surface(
-                                                onClick = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    targetHz = hz
-                                                },
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = if (isSel) accent.copy(alpha = 0.12f) else BgElevated,
-                                                border = BorderStroke(
-                                                    if (isSel) 0.9.dp else 0.6.dp,
-                                                    if (isSel) accent.copy(alpha = 0.42f) else BorderSubtle
-                                                ),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 44.dp)
-                                            ) {
-                                                Box(
-                                                    contentAlignment = Alignment.Center,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
-                                                ) {
-                                                    Text(
-                                                        text = label,
-                                                        color = if (isSel) accent else TextSecondary,
-                                                        fontSize = 11.5.sp,
-                                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (hzChunks.size > 1 && chunk.size < 3) {
-                                            repeat(3 - chunk.size) {
-                                                Spacer(Modifier.weight(1f))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Card 4: Lynx Engine In-Game Overlay Toggle
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                Text(
-                                    text = "Lynx Engine Overlay",
-                                    color = TextPrimary,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = "Tampilkan overlay FPS, suhu, & daya watt real-time",
-                                    color = TextSecondary,
-                                    fontSize = 11.5.sp
-                                )
-                            }
-                            Switch(
-                                checked = autoHud,
-                                onCheckedChange = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    autoHud = it
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = BgDeepOled,
-                                    checkedTrackColor = accent,
-                                    uncheckedThumbColor = TextSecondary,
-                                    uncheckedTrackColor = BgElevated,
-                                    uncheckedBorderColor = BorderSubtle
-                                )
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // ── 3. Symmetrical Action Buttons (48dp height) ────────
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (isExistingRule) {
-                        Surface(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onDelete(rule.packageName)
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = AccentRedDim,
-                            border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.45f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.DeleteOutline,
-                                    contentDescription = null,
-                                    tint = AccentRed,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "Hapus",
-                                    color = AccentRed,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp
-                                )
-                            }
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text("Overlay Game (HUD)", color = cs.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                        Text("Tampilkan FPS, suhu & daya saat bermain", color = cs.onSurfaceVariant, fontSize = 11.5.sp)
+                    }
+                    Switch(
+                        checked = autoHud,
+                        onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            autoHud = it
                         }
-                    } else {
-                        Surface(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onDismiss()
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = BgElevated,
-                            border = BorderStroke(0.6.dp, BorderSubtle),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
-                            ) {
-                                Text(
-                                    text = "Batal",
-                                    color = TextSecondary,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp
-                                )
-                            }
+                    )
+                }
+            }
+
+            // 5. Collapsible Advanced Options (real supported GPU Boost override)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = cs.surfaceContainerLow,
+                border = BorderStroke(0.6.dp, cs.outlineVariant.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 40.dp)
+                            .clickable { showAdvanced = !showAdvanced },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Lanjutan (Opsional)", color = cs.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                            Text("Override boost GPU khusus aplikasi ini", color = cs.onSurfaceVariant, fontSize = 11.5.sp)
                         }
+                        Icon(
+                            imageVector = if (showAdvanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = null,
+                            tint = cs.onSurfaceVariant
+                        )
                     }
 
-                    Surface(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            val updated = rule.copy(
-                                targetProfile = targetProf,
-                                targetRefreshRate = targetHz,
-                                autoFloatingHud = autoHud,
-                                enabled = isRuleEnabled
-                            )
-                            onSave(updated)
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = accent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.42f)),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
+                    AnimatedVisibility(visible = showAdvanced) {
+                        Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Boost GPU (Opsi Hardware)", color = cs.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            val boostOpts = listOf(null to "Bawaan", 0 to "Off", 1 to "Low", 2 to "High")
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                boostOpts.forEach { (lvl, label) ->
+                                    val isSel = gpuBoostLevel == lvl
+                                    Surface(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            gpuBoostLevel = lvl
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isSel) cs.primaryContainer.copy(alpha = 0.65f) else cs.surfaceContainerLowest,
+                                        border = BorderStroke(
+                                            if (isSel) 1.dp else 0.6.dp,
+                                            if (isSel) cs.primary.copy(alpha = 0.5f) else cs.outlineVariant.copy(alpha = 0.35f)
+                                        ),
+                                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                            Text(
+                                                text = label,
+                                                color = if (isSel) cs.primary else cs.onSurfaceVariant,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             Text(
-                                text = "Simpan",
-                                color = accent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                text = "Proteksi daya saat gaming (Auto-Bypass / Auto-Limit) berlaku global dan diatur di Baterai & Pengisian.",
+                                color = cs.onSurfaceVariant,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp
                             )
                         }
                     }
                 }
             }
         }
+
+        Spacer(Modifier.height(14.dp))
+
+        // Symmetrical 48dp Bottom Actions
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (isExistingRule) {
+                OutlinedButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        showDeleteConfirm = true
+                    },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
+                    border = BorderStroke(0.9.dp, cs.error.copy(alpha = 0.45f)),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Hapus", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                }
+            } else {
+                OutlinedButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Text("Batal", fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                }
+            }
+
+            Button(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSave(
+                        rule.copy(
+                            targetProfile = targetProf,
+                            targetRefreshRate = targetHz,
+                            autoFloatingHud = autoHud,
+                            enabled = isRuleEnabled,
+                            gpuBoostLevel = gpuBoostLevel
+                        )
+                    )
+                },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+            ) {
+                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Simpan", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
     }
 
     if (showExtremeWarning) {
-        AlertDialog(
-            onDismissRequest = { showExtremeWarning = false },
-            containerColor = BgModalSheet,
-            title = {
-                Text(
-                    text = "Peringatan Mode Ekstrem",
-                    color = SemanticDanger,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
+        LynxConfirmDialog(
+            title = "Peringatan Mode Ekstrem",
+            message = "Mode Ekstrem mengunci frekuensi maksimum CPU/GPU dan melonggarkan batas termal. Disarankan memakai pendingin eksternal agar baterai dan SoC tetap aman.",
+            confirmLabel = "Tetap Pilih",
+            icon = Icons.Rounded.LocalFireDepartment,
+            isDestructive = true,
+            onConfirm = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                targetProf = "extreme"
+                showExtremeWarning = false
             },
-            text = {
-                Text(
-                    text = "Mode Ekstrem mengunci frekuensi maksimum CPU/GPU dan melonggarkan batas termal. Disarankan memakai pendingin eksternal (phone cooler) agar baterai dan SoC tetap aman.",
-                    color = TextSecondary,
-                    fontSize = 13.sp
-                )
+            onDismiss = { showExtremeWarning = false }
+        )
+    }
+
+    if (showDeleteConfirm) {
+        LynxConfirmDialog(
+            title = "Hapus aturan ${rule.appName}?",
+            message = "Pengaturan profil per-aplikasi ini akan dihapus dari daftar otomasi.",
+            confirmLabel = "Hapus",
+            icon = Icons.Rounded.DeleteOutline,
+            isDestructive = true,
+            onConfirm = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                showDeleteConfirm = false
+                onDelete(rule.packageName)
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        targetProf = "extreme"
-                        showExtremeWarning = false
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Tetap Pilih", color = SemanticDanger, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showExtremeWarning = false },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Batal", color = TextSecondary)
-                }
-            }
+            onDismiss = { showDeleteConfirm = false }
         )
     }
 }

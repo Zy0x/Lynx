@@ -1,3 +1,18 @@
+# Lynx [Otomasi Aplikasi Redesign & Single-Source Gaming Power Guard] 7.0.0-RC649 / Companion v3.4.287
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.287` (`versionCode: 20261733`)
+
+### Perombakan Tab `Otomasi Aplikasi` & Sheet Aturan (Sesuai Pratinjau HTML 1:1)
+- **Single Source of Truth `Proteksi Daya Gaming (2 Lapis)`**:
+  - Memindahkan kontrol penuh **Lapis 1 (Auto-Bypass)** dan **Lapis 2 (Auto-Limit Adaptif 1.5–1.7A / Kustom Flat 800–3000 mA)** dari `Otomasi Aplikasi` ke **`Tuning → Baterai & Pengisian → Proteksi & Isolasi Pengisian`** (`BatteryProtectionCard`).
+  - Mengganti kartu penuh di `Otomasi Aplikasi` dengan 1 baris pintasan ringkas berstatus live (`Bypass 5V` / `Adaptif 1.5–1.7A` / `Flat X mA` / `Mati`) yang langsung membuka `Baterai & Pengisian`.
+- **Perbaikan Bug & Alur Aman `Aturan Aplikasi`**:
+  - Mengubah default game baru pada `AddAppRuleDialog` menjadi aman (**`Performa` · `Bawaan Hz` · `HUD nonaktif`**), bukan lagi diam-diam `extreme` + `120 Hz` + HUD aktif.
+  - Membatasi pil siklus 1-tap pada `AppRuleBentoCard` menjadi **`Hemat ↔ Seimbang ↔ Performa`** (memilih `Ekstrem` wajib lewat sheet + konfirmasi bahaya termal), menambahkan badge live **`Sedang Aktif`**, banner peringatan saat layanan otomasi mati, serta mode **`Pilih Banyak`** untuk ubah profil massal atomik (`batchSetAppRuleProfile`).
+- **Sheet M3 `Tambah/Ubah Aturan`, Profil Kustom, Deteksi Konflik & `Urungkan`**:
+  - Memigrasikan `AddAppRuleDialog` dan `EditAppRuleDialog` ke `LynxModalBottomSheet` adaptif mode Gelap/Terang dengan judul dinamis **`Tambah Aturan`** vs **`Ubah Aturan`**, aksi cepat **`Buka Aplikasi`** & **`Info Aplikasi`**, opsi collapsible **`Lanjutan (Opsional)`** untuk override **`Boost GPU`** (`AppProfileRule.gpuBoostLevel` yang aktif diterapkan layanan), serta konfirmasi hapus + snackbar **`Urungkan`**.
+  - Menghapus `editingRule!!` di `MainDashboard`, meneruskan **`availableProfiles`** (sehingga profil kustom muncul!), dan menampilkan catatan konflik bila **`Driver Grafis Per-Aplikasi`** juga menyetel refresh rate paket yang sama.
+
 # Lynx [Profil Performa Audit Fixes & Modular ProfileGrid Split] 7.0.0-RC648 / Companion v3.4.285
 Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.285` (`versionCode: 20261731`)

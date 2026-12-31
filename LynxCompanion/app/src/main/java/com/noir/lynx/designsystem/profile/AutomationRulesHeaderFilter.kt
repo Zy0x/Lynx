@@ -42,6 +42,8 @@ fun AutomationSectionHeader(
     onClearAllClick: () -> Unit,
     viewModel: LynxViewModel,
     context: Context,
+    isMultiSelect: Boolean = false,
+    onToggleMultiSelect: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -225,6 +227,29 @@ fun AutomationSectionHeader(
                     )
 
                     if (uiState.appProfileRules.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = if (isMultiSelect) "Batal Pilih Banyak" else "Pilih Banyak",
+                                    color = TextPrimary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isMultiSelect) Icons.Default.Close else Icons.Default.Checklist,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                onOverflowMenuDismiss()
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onToggleMultiSelect()
+                            }
+                        )
                         HorizontalDivider(
                             color = BorderSubtle,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)

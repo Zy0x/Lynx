@@ -412,6 +412,7 @@ fun ProfilesSwipeableSubscreen(
     onAddAppClick: () -> Unit,
     onEditRuleClick: (AppProfileRule) -> Unit,
     onExtremeConfirmRequired: () -> Unit,
+    onOpenCharging: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val page0State = rememberLazyListState()
@@ -483,6 +484,7 @@ fun ProfilesSwipeableSubscreen(
                     onAddAppClick()
                 },
                 onEditRuleClick = { onEditRuleClick(it) },
+                onOpenCharging = onOpenCharging,
                 modifier = Modifier.fillMaxSize()
             )
         }

@@ -6,20 +6,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.data.AppProfileRule
@@ -33,8 +31,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * ProfilesAutomationScreen — Zen Minimalist Screen for App Automation.
- * Redesigned to eliminate AI cliches, dense cognitive clutter, and horizontal overlap.
- * Focuses on psychological calm, clear status visibility, and robust touch ergonomics.
+ * Global 2-layer charging protection lives centrally in Baterai & Pengisian;
+ * this screen stays focused on per-app rules, safe cycling, and batch updates.
  */
 @Composable
 fun ProfilesAutomationScreen(
@@ -43,13 +41,21 @@ fun ProfilesAutomationScreen(
     context: Context,
     onAddAppClick: () -> Unit,
     onEditRuleClick: (AppProfileRule) -> Unit,
+    onOpenCharging: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val cs = MaterialTheme.colorScheme
+    val sem = LocalLynxSemanticColors.current
     val haptic = LocalHapticFeedback.current
     var showClearAllDialog by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("all") } // "all", "game", "active"
+    var isMultiSelect by remember { mutableStateOf(false) }
+    var selectedPackages by remember { mutableStateOf(setOf<String>()) }
+
+    val isMasterServiceOn = uiState.isAppAutomationActive || com.noir.lynx.service.LynxAppAutomationService.isRunning
+    val activeGamePkg = com.noir.lynx.service.LynxAppAutomationService.activeGamePackage
 
     val filteredRules = remember(uiState.appProfileRules, searchQuery, selectedFilter) {
         val q = searchQuery.trim().lowercase()
@@ -78,6 +84,8 @@ fun ProfilesAutomationScreen(
             onConfirm = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 showClearAllDialog = false
+                isMultiSelect = false
+                selectedPackages = emptySet()
                 viewModel.clearAllAppProfileRules(context)
             },
             onDismiss = {
@@ -88,6 +96,9 @@ fun ProfilesAutomationScreen(
     }
 
     LaunchedEffect(uiState.appProfileRules) {
+        val existingPkgs = uiState.appProfileRules.map { it.packageName }.toSet()
+        selectedPackages = selectedPackages.intersect(existingPkgs)
+        if (existingPkgs.isEmpty()) isMultiSelect = false
         val pkgs = uiState.appProfileRules.take(20).map { it.packageName }
         AppIconLoader.preload(context, pkgs)
     }
@@ -96,154 +107,275 @@ fun ProfilesAutomationScreen(
     val scope = rememberCoroutineScope()
     var isPullRefreshing by remember { mutableStateOf(false) }
 
-    LynxPullToRefreshBox(
-        isRefreshing = isPullRefreshing,
-        onRefresh = {
-            if (isPullRefreshing) return@LynxPullToRefreshBox
-            isPullRefreshing = true
-            scope.launch {
-                try {
-                    withTimeoutOrNull(6_000L) {
-                        listOf(
-                            viewModel.refreshInstalledApps(forceRefresh = true),
-                            viewModel.refreshApplistPerf()
-                        ).joinAll()
+    Box(modifier = modifier.fillMaxSize()) {
+        LynxPullToRefreshBox(
+            isRefreshing = isPullRefreshing,
+            onRefresh = {
+                if (isPullRefreshing) return@LynxPullToRefreshBox
+                isPullRefreshing = true
+                scope.launch {
+                    try {
+                        withTimeoutOrNull(6_000L) {
+                            listOf(
+                                viewModel.refreshInstalledApps(forceRefresh = true),
+                                viewModel.refreshApplistPerf()
+                            ).joinAll()
+                        }
+                    } finally {
+                        isPullRefreshing = false
                     }
-                } finally {
-                    isPullRefreshing = false
                 }
-            }
-        },
-        enabled = !showClearAllDialog && !showOverflowMenu && !uiState.isAppRulesLoading,
-        modifier = modifier.fillMaxSize()
-    ) {
-    LazyColumn(
-        state = lazyListState,
-        flingBehavior = rememberFluidFlingBehavior(),
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item(key = "auto_top_spacer") {
-            Spacer(Modifier.height(2.dp))
-        }
+            },
+            enabled = !showClearAllDialog && !showOverflowMenu && !uiState.isAppRulesLoading,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            LazyColumn(
+                state = lazyListState,
+                flingBehavior = rememberFluidFlingBehavior(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item(key = "auto_top_spacer") {
+                    Spacer(Modifier.height(2.dp))
+                }
 
-        // 1. Zen Master Service Card
-        item(key = "auto_hero_service_card") {
-            AutomationHeroServiceCard(
-                uiState = uiState,
-                viewModel = viewModel,
-                context = context
-            )
-        }
+                // 1. Zen Master Service Card
+                item(key = "auto_hero_service_card") {
+                    AutomationHeroServiceCard(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        context = context
+                    )
+                }
 
-        // 1b. 2-Layer Gaming Power Protection Card
-        item(key = "auto_gaming_power_guard_card") {
-            AutomationGamingPowerGuardCard(
-                uiState = uiState,
-                viewModel = viewModel
-            )
-        }
-
-        // 2. Section Header: Aturan Aplikasi
-        item(key = "auto_section_header") {
-            AutomationSectionHeader(
-                uiState = uiState,
-                showOverflowMenu = showOverflowMenu,
-                onOpenOverflowMenu = { showOverflowMenu = true },
-                onOverflowMenuDismiss = { showOverflowMenu = false },
-                onAddAppClick = onAddAppClick,
-                onClearAllClick = { showClearAllDialog = true },
-                viewModel = viewModel,
-                context = context
-            )
-        }
-
-        // 3. Search & Filter Bar (Only if rules exist)
-        if (uiState.appProfileRules.isNotEmpty()) {
-            item(key = "auto_search_filter_bar") {
-                AutomationSearchFilterBar(
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = { searchQuery = it },
-                    selectedFilter = selectedFilter,
-                    onSelectFilter = { selectedFilter = it },
-                    totalCount = uiState.appProfileRules.size,
-                    gameCount = uiState.appProfileRules.count { it.isGame },
-                    activeCount = uiState.appProfileRules.count { it.enabled }
-                )
-            }
-        }
-
-        // 4. App Rules List or Empty State
-        if (uiState.appProfileRules.isEmpty()) {
-            if (uiState.isAppRulesLoading) {
-                item(key = "auto_loading_rules_card") {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = BgHeroSurface,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                // 1a. Contextual banner when master service is paused
+                if (!isMasterServiceOn && uiState.appProfileRules.isNotEmpty()) {
+                    item(key = "auto_service_off_banner") {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = sem.warn.copy(alpha = 0.12f),
+                            border = BorderStroke(0.7.dp, sem.warn.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = "Memuat aturan...",
-                                color = TextSecondary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PauseCircleOutline,
+                                    contentDescription = null,
+                                    tint = sem.warn,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Layanan otomasi sedang mati — seluruh aturan dijeda sementara.",
+                                    color = cs.onSurface,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 15.5.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.toggleAppAutomation(context, true)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.heightIn(min = 44.dp)
+                                ) {
+                                    Text(
+                                        text = "Aktifkan",
+                                        color = sem.warn,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            } else {
-                item(key = "auto_empty_rules_card") {
-                    AutomationEmptyRulesCard(
+
+                // 1b. Compact 1-row shortcut to global 2-Layer Gaming Power Protection in Baterai & Pengisian
+                item(key = "auto_gaming_power_guard_card") {
+                    AutomationGamingPowerGuardCard(
                         uiState = uiState,
                         viewModel = viewModel,
-                        context = context,
-                        onAddAppClick = onAddAppClick
+                        onOpenCharging = onOpenCharging
                     )
                 }
-            }
-        } else if (filteredRules.isEmpty()) {
-            item(key = "auto_empty_search_card") {
-                AutomationEmptySearchCard(
-                    onReset = {
-                        searchQuery = ""
-                        selectedFilter = "all"
+
+                // 2. Section Header: Aturan Aplikasi
+                item(key = "auto_section_header") {
+                    AutomationSectionHeader(
+                        uiState = uiState,
+                        showOverflowMenu = showOverflowMenu,
+                        onOpenOverflowMenu = { showOverflowMenu = true },
+                        onOverflowMenuDismiss = { showOverflowMenu = false },
+                        onAddAppClick = onAddAppClick,
+                        onClearAllClick = { showClearAllDialog = true },
+                        isMultiSelect = isMultiSelect,
+                        onToggleMultiSelect = {
+                            isMultiSelect = !isMultiSelect
+                            selectedPackages = emptySet()
+                        },
+                        viewModel = viewModel,
+                        context = context
+                    )
+                }
+
+                // 3. Search & Filter Bar (Only if rules exist)
+                if (uiState.appProfileRules.isNotEmpty()) {
+                    item(key = "auto_search_filter_bar") {
+                        AutomationSearchFilterBar(
+                            searchQuery = searchQuery,
+                            onSearchQueryChange = { searchQuery = it },
+                            selectedFilter = selectedFilter,
+                            onSelectFilter = { selectedFilter = it },
+                            totalCount = uiState.appProfileRules.size,
+                            gameCount = uiState.appProfileRules.count { it.isGame },
+                            activeCount = uiState.appProfileRules.count { it.enabled }
+                        )
                     }
-                )
-            }
-        } else {
-            items(
-                items = filteredRules,
-                key = { it.packageName },
-                contentType = { "app_rule_bento" }
-            ) { rule ->
-                AppRuleBentoCard(
-                    rule = rule,
-                    context = context,
-                    viewModel = viewModel,
-                    onEditRuleClick = onEditRuleClick
-                )
+                }
+
+                // 4. App Rules List or Empty State
+                if (uiState.appProfileRules.isEmpty()) {
+                    if (uiState.isAppRulesLoading) {
+                        item(key = "auto_loading_rules_card") {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = cs.surfaceContainer,
+                                border = BorderStroke(0.6.dp, cs.outlineVariant.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(20.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        color = cs.primary,
+                                        strokeWidth = 2.dp
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = "Memuat aturan...",
+                                        color = cs.onSurfaceVariant,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        item(key = "auto_empty_rules_card") {
+                            AutomationEmptyRulesCard(
+                                uiState = uiState,
+                                viewModel = viewModel,
+                                context = context,
+                                onAddAppClick = onAddAppClick
+                            )
+                        }
+                    }
+                } else if (filteredRules.isEmpty()) {
+                    item(key = "auto_empty_search_card") {
+                        AutomationEmptySearchCard(
+                            onReset = {
+                                searchQuery = ""
+                                selectedFilter = "all"
+                            }
+                        )
+                    }
+                } else {
+                    items(
+                        items = filteredRules,
+                        key = { it.packageName },
+                        contentType = { "app_rule_bento" }
+                    ) { rule ->
+                        val isLiveActive = isMasterServiceOn && rule.enabled &&
+                            activeGamePkg != null && activeGamePkg.equals(rule.packageName, ignoreCase = true)
+                        AppRuleBentoCard(
+                            rule = rule,
+                            context = context,
+                            viewModel = viewModel,
+                            onEditRuleClick = onEditRuleClick,
+                            isMasterServiceOn = isMasterServiceOn,
+                            isLiveActive = isLiveActive,
+                            multiSelectMode = isMultiSelect,
+                            isSelected = rule.packageName in selectedPackages,
+                            onToggleSelect = { pkg ->
+                                selectedPackages = if (pkg in selectedPackages) selectedPackages - pkg else selectedPackages + pkg
+                            }
+                        )
+                    }
+                }
+
+                // Bottom spacer (extra room when sticky batch bar is visible)
+                item(key = "auto_bottom_nav_spacer") {
+                    Spacer(modifier = Modifier.height(if (isMultiSelect) 84.dp else 24.dp).navigationBarsPadding())
+                }
             }
         }
 
-        // Bottom spacer for subscreen (dock hidden in subscreens)
-        item(key = "auto_bottom_nav_spacer") {
-            Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding())
+        // Sticky multi-select batch bar
+        if (isMultiSelect) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = cs.surfaceContainerHigh,
+                border = BorderStroke(0.9.dp, cs.primary.copy(alpha = 0.42f)),
+                tonalElevation = 4.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "${selectedPackages.size} dipilih",
+                        color = cs.onSurface,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            viewModel.batchSetAppRuleProfile(context, selectedPackages, "balance")
+                            isMultiSelect = false
+                            selectedPackages = emptySet()
+                        },
+                        enabled = selectedPackages.isNotEmpty(),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    ) {
+                        Text("Seimbang", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Button(
+                        onClick = {
+                            viewModel.batchSetAppRuleProfile(context, selectedPackages, "performance")
+                            isMultiSelect = false
+                            selectedPackages = emptySet()
+                        },
+                        enabled = selectedPackages.isNotEmpty(),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    ) {
+                        Text("Performa", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
         }
-    }
     }
 }
 
@@ -256,13 +388,15 @@ fun UnifiedAppAutomationCard(
     viewModel: LynxViewModel,
     context: Context,
     onAddAppClick: () -> Unit,
-    onEditRuleClick: (AppProfileRule) -> Unit
+    onEditRuleClick: (AppProfileRule) -> Unit,
+    onOpenCharging: () -> Unit = {}
 ) {
     ProfilesAutomationScreen(
         uiState = uiState,
         viewModel = viewModel,
         context = context,
         onAddAppClick = onAddAppClick,
-        onEditRuleClick = onEditRuleClick
+        onEditRuleClick = onEditRuleClick,
+        onOpenCharging = onOpenCharging
     )
 }
