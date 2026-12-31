@@ -53,7 +53,7 @@ internal fun ThermalHeroCard(uiState: LynxUiState) {
             Icons.Default.LocalFireDepartment
         )
         ThermalEngineMode.THERMAL_STABLE -> Triple(
-            "Thermal Stabil",
+            "Termal Stabil",
             "Menahan kurva frekuensi agar FPS stabil dan suhu tetap terkendali (Trip 52°C).",
             Icons.Default.Shield
         )

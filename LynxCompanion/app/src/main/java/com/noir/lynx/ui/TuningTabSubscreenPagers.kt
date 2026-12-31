@@ -389,7 +389,7 @@ fun BatterySwipeableSubscreen(
                 batteryInformationItems(uiState, viewModel)
                 item(key = "charging_lab_shortcut") {
                     LynxToolsShortcutCard(
-                        title = "Lab baterai, Doze & kalibrasi",
+                        title = "Lab Baterai, Doze & Kalibrasi",
                         subtitle = "Rekam pengisian, uji tidur dalam, dan reset statistik baterai terpusat di Alat.",
                         icon = Icons.Rounded.BatteryChargingFull,
                         onClick = onOpenBatteryLab,

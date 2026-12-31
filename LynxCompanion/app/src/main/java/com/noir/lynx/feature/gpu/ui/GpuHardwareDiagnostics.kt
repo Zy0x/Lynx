@@ -119,7 +119,7 @@ fun GpuSiliconIdentityCard(
 
     LynxCard(
         title = "Identitas Silikon & Driver",
-        subtitle = "Verifikasi ground truth kernel dan subsistem grafis",
+        subtitle = "Verifikasi langsung driver kernel dan grafis",
         icon = Icons.Default.Memory,
         accentColor = cardAccent,
         action = {
@@ -274,7 +274,7 @@ fun GpuSiliconIdentityCard(
             InfoSpecTile(
                 label = "ARSITEKTUR SOC",
                 value = caps.groundTruthSoc,
-                sub = "Backend ${caps.backend.displayName}",
+                sub = "Driver ${caps.backend.displayName}",
                 accentColor = TextPrimary,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
@@ -409,6 +409,7 @@ fun GpuSiliconIdentityCard(
                                             text = name,
                                             color = if (supported) TextPrimary else TextTertiary,
                                             fontSize = 11.sp,
+                                            lineHeight = 14.sp,
                                             fontWeight = if (supported) FontWeight.Medium else FontWeight.Normal,
                                             modifier = Modifier.weight(1f).padding(end = 4.dp)
                                         )

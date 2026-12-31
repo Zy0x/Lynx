@@ -174,7 +174,7 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     ),
     LynxAddonCatalogItem(
         id = "recorder",
-        title = "Perekam layar",
+        title = "Perekam Layar",
         subtitle = "Rekam gameplay 720p–Asli, audio game/mic & mode stealth",
         category = LynxAddonCategory.UTILITIES,
         icon = Icons.Default.Videocam,
@@ -182,7 +182,7 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     ),
     LynxAddonCatalogItem(
         id = "floating",
-        title = "Jendela apung & pintasan",
+        title = "Jendela Apung & Pintasan",
         subtitle = "Buka aplikasi di jendela virtual & atur daftar dock",
         category = LynxAddonCategory.UTILITIES,
         icon = Icons.Default.PictureInPicture,
@@ -218,8 +218,8 @@ internal fun addonDetailHeader(id: String?): Pair<String, String>? = when (id) {
     "awake_brightness" -> "Kunci Kecerahan & Tetap Menyala" to "Otomasi Layar Terjurnal Selama Sesi HUD"
     "cooldown_timer" -> "Timer Pengingat Cooldown" to "Kustomisasi Slot Preset & Tes Getar"
     "game_unlocker" -> "Game Unlocker & FPS Boost" to "Injeksi Zygisk 3-Tier & Buka Limit FPS Game"
-    "recorder" -> "Perekam layar" to "Kualitas, sumber audio & mode stealth"
-    "floating" -> "Jendela apung & pintasan" to "Mesin virtual, batas jendela & daftar dock"
+    "recorder" -> "Perekam Layar" to "Kualitas, Sumber Audio & Mode Stealth"
+    "floating" -> "Jendela Apung & Pintasan" to "Mesin Virtual, Batas Jendela & Daftar Dock"
     else -> null
 }
 
@@ -644,7 +644,7 @@ private fun AddonsCatalogView(
                             val awakeAny = prefs.awakeAutoSession || prefs.brightnessLockAutoSession
                             AddonCatalogDetailCard(
                                 item = item,
-                                badgeText = if (awakeAny) "Auto Saat Sesi Game" else "Manual Sesi • Uji Jurnal",
+                                badgeText = if (awakeAny) "Auto Saat Sesi Game" else "Manual Sesi",
                                 highlighted = awakeAny,
                                 isShortcut = false,
                                 onClick = { onOpenAddon("awake_brightness") }
@@ -652,7 +652,7 @@ private fun AddonsCatalogView(
                         }
                         "cooldown_timer" -> AddonCatalogDetailCard(
                             item = item,
-                            badgeText = prefs.timerPresetsSec.joinToString("·") { formatTimerPresetLabel(it) },
+                            badgeText = prefs.timerPresetsSec.joinToString(" · ") { formatTimerPresetLabel(it) },
                             highlighted = false,
                             isShortcut = false,
                             onClick = { onOpenAddon("cooldown_timer") }
@@ -703,11 +703,18 @@ private fun AddonsCatalogView(
                             )
                         }
                         "bypass_session" -> {
-                            val chipLabel = when (bypassStatus.capability) {
-                                HudCapability.READY -> if (bypassStatus.active) "Bypass Aktif" else "Siap (${bypassStatus.chipSummary.ifBlank { "Kernel" }})"
-                                HudCapability.NEEDS_ROOT -> "Perlu Root"
-                                HudCapability.CHECKING -> "Memeriksa..."
-                                HudCapability.UNSUPPORTED -> "Buka Pengisian Daya"
+                            val chgCaps = uiState?.chargingCapabilities
+                            val chipShort = bypassStatus.chipSummary
+                                .substringBefore(" (")
+                                .trim()
+                                .ifBlank { "Kernel" }
+                            val chipLabel = when {
+                                bypassStatus.active -> "Bypass Aktif"
+                                chgCaps != null && !chgCaps.hasDedicatedHwBypass -> "Lapis 2 · Buka Daya"
+                                bypassStatus.capability == HudCapability.READY -> "Siap · $chipShort"
+                                bypassStatus.capability == HudCapability.NEEDS_ROOT -> "Perlu Root"
+                                bypassStatus.capability == HudCapability.CHECKING -> "Memeriksa..."
+                                else -> "Buka Pengisian Daya"
                             }
                             AddonCatalogDetailCard(
                                 item = item,

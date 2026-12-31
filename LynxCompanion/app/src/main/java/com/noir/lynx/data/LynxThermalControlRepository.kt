@@ -282,7 +282,9 @@ internal object LynxThermalControlRepository {
         try {
             val lynxdPath = LynxRepository.getLynxdPath()
             if (LynxRepository.isLynxdAvailable()) {
-                val res = Shell.cmd("'$lynxdPath' thermal set-limit $tempC").exec()
+                val qLynxd = com.noir.lynx.core.shell.ShellEscape.quote(lynxdPath)
+                val safeTemp = tempC.coerceIn(35, 95)
+                val res = Shell.cmd("$qLynxd thermal set-limit $safeTemp").exec()
                 if (res.isSuccess) return@withContext true
             }
             val writes = mutableListOf<Pair<String, String>>()

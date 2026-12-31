@@ -1436,7 +1436,7 @@ internal fun AwakeAddonDetailContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Status Sistem Saat Ini & Uji Jurnal",
+                    text = "Status Sistem & Uji Layar Menyala",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface
@@ -1482,7 +1482,7 @@ internal fun AwakeAddonDetailContent(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
                 ) {
                     Text(
-                        text = if (testCountdownSec > 0) "Menguji Tetap Menyala • ${testCountdownSec}d..." else "Uji Jurnal Tetap Menyala (3 Detik)",
+                        text = if (testCountdownSec > 0) "Menguji Tetap Menyala • ${testCountdownSec}d..." else "Uji Layar Menyala (3 Detik)",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )

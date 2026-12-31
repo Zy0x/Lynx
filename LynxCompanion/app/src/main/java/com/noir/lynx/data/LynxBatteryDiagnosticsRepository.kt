@@ -29,7 +29,8 @@ object LynxBatteryDiagnosticsRepository {
 
             if (out.startsWith("vdd_levels:")) {
                 val path = out.substringAfter("vdd_levels:")
-                val catRes = Shell.cmd("cat $path 2>/dev/null").exec()
+                val qPath = com.noir.lynx.core.shell.ShellEscape.quote(path)
+            val catRes = Shell.cmd("cat $qPath 2>/dev/null").exec()
                 val entries = mutableListOf<VoltageEntry>()
                 for (line in catRes.out) {
                     val parts = line.trim().split(Regex("\\s+"))
@@ -76,7 +77,9 @@ object LynxBatteryDiagnosticsRepository {
             }
 
             if (node != null) {
-                val res = Shell.cmd("echo '$offsetMv' > '$node' 2>/dev/null").exec()
+                val qNode = com.noir.lynx.core.shell.ShellEscape.quote(node)
+                val qOff = com.noir.lynx.core.shell.ShellEscape.quote(offsetMv.toString())
+                val res = Shell.cmd("printf '%s\\n' $qOff > $qNode 2>/dev/null").exec()
                 res.isSuccess
             } else {
                 Log.w(TAG, "applyVoltageOffset ignored: node is unsupported")

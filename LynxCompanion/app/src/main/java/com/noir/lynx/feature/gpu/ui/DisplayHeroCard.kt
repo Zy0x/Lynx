@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,12 +45,18 @@ fun DisplayHeroCard(
         label = "display_hero_accent"
     )
 
-    val profileTitle = if (isAuto) "Dinamis Auto" else "${curHz}Hz Terkunci"
+    val minSupportedHz = uiState.supportedRefreshRates.minOrNull() ?: curHz
     val maxSupportedHz = uiState.supportedRefreshRates.maxOrNull() ?: curHz.coerceAtLeast(60)
-    val displaySubtitle = if (isAuto) {
-        "Dinamis Otomatis (60Hz – ${maxSupportedHz}Hz) • Adaptif Sentuh"
-    } else {
-        "Refresh Rate Terkunci • ${curHz}Hz Konsisten"
+    val isSingleHzPanel = maxSupportedHz <= minSupportedHz
+    val profileTitle = when {
+        isSingleHzPanel -> "Panel Tetap ${curHz} Hz"
+        isAuto -> "Dinamis Auto"
+        else -> "${curHz} Hz Terkunci"
+    }
+    val displaySubtitle = when {
+        isSingleHzPanel -> "Panel Frekuensi Tunggal • ${curHz} Hz"
+        isAuto -> "Dinamis Otomatis (${minSupportedHz}–${maxSupportedHz} Hz) • Adaptif Sentuh"
+        else -> "Refresh Rate Terkunci • ${curHz} Hz Konsisten"
     }
 
     val resolutionLabel = when {
@@ -184,7 +191,11 @@ fun DisplayHeroCard(
                     Text("Mode Panel", color = colorScheme.onSurfaceVariant, fontSize = 11.sp)
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = if (isAuto) "Otomatis Adaptif" else "Terkunci Tetap",
+                        text = when {
+                            isSingleHzPanel -> "Tetap (${curHz} Hz)"
+                            isAuto -> "Otomatis Adaptif"
+                            else -> "Terkunci Tetap"
+                        },
                         color = colorScheme.onSurface,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -206,7 +217,7 @@ fun DisplayHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.CheckCircle,
+                            imageVector = if (dcDimming) Icons.Default.CheckCircle else Icons.Default.RemoveCircleOutline,
                             contentDescription = null,
                             tint = if (dcDimming) SemanticSafe else colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(13.dp)

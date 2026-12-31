@@ -504,7 +504,7 @@ private fun ThermalFlexibleTuningSection(
                         .padding(end = 8.dp)
                 ) {
                     Text(
-                        text = "Batas Suhu Thermal (Trip Point)",
+                        text = "Batas Suhu Termal (Trip Point)",
                         color = colorScheme.onSurface,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold

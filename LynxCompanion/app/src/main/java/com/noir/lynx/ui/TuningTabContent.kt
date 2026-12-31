@@ -245,6 +245,7 @@ fun TuningTabContent(
                                         placeholder = localizedUiText("Cari: BBR, KCAL, ZRAM, DNS, Unlocker..."),
                                         clearContentDescription = localizedUiText("Bersihkan"),
                                         containerColor = if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest,
+                                        autoFocus = true,
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                                     )
                                 }

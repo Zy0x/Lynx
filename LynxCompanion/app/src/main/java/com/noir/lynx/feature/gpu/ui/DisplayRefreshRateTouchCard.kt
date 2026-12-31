@@ -335,11 +335,10 @@ fun DisplayRefreshRateTouchCard(
                             .background(cardAccent)
                     )
                     Text(
-                        "PENURUN RESOLUSI GAME (BOOSTER FPS)",
+                        "Penurun Resolusi Game",
                         color = TextSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 if (isEsportsDownscaleActive) {

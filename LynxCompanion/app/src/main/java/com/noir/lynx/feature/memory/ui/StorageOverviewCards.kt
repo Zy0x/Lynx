@@ -240,7 +240,7 @@ internal fun StorageHeroCard(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "KESEHATAN FLASH (WEAR LEVEL)",
+                                    text = "KESEHATAN FLASH",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextSecondary,
@@ -260,7 +260,7 @@ internal fun StorageHeroCard(
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = TextSecondary,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }

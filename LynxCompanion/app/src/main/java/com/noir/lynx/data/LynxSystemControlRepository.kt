@@ -95,7 +95,8 @@ object LynxSystemControlRepository {
         try {
             val bin = resolveNetworkBinary()
             if (bin != null) {
-                val out = Shell.cmd("'$bin' network discover 2>/dev/null").exec().out.joinToString("\n").trim()
+                val qBin = ShellEscape.quote(bin)
+                val out = Shell.cmd("$qBin network discover 2>/dev/null").exec().out.joinToString("\n").trim()
                 val idx = out.indexOf('{')
                 if (idx >= 0) {
                     val obj = JSONObject(out.substring(idx))
@@ -315,7 +316,8 @@ object LynxSystemControlRepository {
             var lossPct = 0f
 
             if (includePing && bin != null) {
-                val probeOut = Shell.cmd("'$bin' network probe 2>/dev/null").exec().out.joinToString("\n").trim()
+                val qBin = ShellEscape.quote(bin)
+                val probeOut = Shell.cmd("$qBin network probe 2>/dev/null").exec().out.joinToString("\n").trim()
                 val idx = probeOut.indexOf('{')
                 if (idx >= 0) {
                     runCatching {
@@ -353,8 +355,9 @@ object LynxSystemControlRepository {
                 }
             }
 
-            if (routeIface.isNotBlank()) {
-                activeMtu = Shell.cmd("cat /sys/class/net/$routeIface/mtu 2>/dev/null").exec()
+            if (routeIface.isNotBlank() && Regex("^[A-Za-z0-9._-]+$").matches(routeIface)) {
+                val qIface = ShellEscape.quote("/sys/class/net/$routeIface/mtu")
+                activeMtu = Shell.cmd("cat $qIface 2>/dev/null").exec()
                     .out.firstOrNull()?.trim()?.toIntOrNull() ?: 1500
             }
 
@@ -743,7 +746,7 @@ object LynxSystemControlRepository {
             val isSpatialBoost = map["SPATIAL_PROP"] == "1"
             val svc = map["SVC"].orEmpty()
             val serverStatus = if (svc.equals("running", ignoreCase = true) || svc.isBlank()) {
-                "audioserver (Active)"
+                "audioserver (Aktif)"
             } else {
                 "audioserver ($svc)"
             }

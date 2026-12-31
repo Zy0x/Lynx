@@ -52,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -461,10 +464,17 @@ fun LynxCompactSearchBar(
     clearContentDescription: String = "Bersihkan",
     showSearchIcon: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    accentColor: Color = MaterialTheme.colorScheme.primary
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    autoFocus: Boolean = false
 ) {
     val cs = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(autoFocus) {
+        if (autoFocus) {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
     var focused by remember { mutableStateOf(false) }
     val borderColor = if (focused) accentColor else cs.outlineVariant.copy(alpha = 0.65f)
 
@@ -520,6 +530,7 @@ fun LynxCompactSearchBar(
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(focusRequester)
                         .onFocusChanged { focused = it.isFocused }
                         .semantics { contentDescription = placeholder }
                 )

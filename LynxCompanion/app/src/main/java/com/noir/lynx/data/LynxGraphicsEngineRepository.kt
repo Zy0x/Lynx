@@ -1181,7 +1181,8 @@ LYNX_UNLOCK_EOF
             val ok = persistPerAppGraphicsRules(current, context)
             val safePkg = rule.packageName.trim()
             if (ok && rule.autoRestartOnSave && Regex("^[A-Za-z0-9._-]+$").matches(safePkg)) {
-                Shell.cmd("am force-stop '$safePkg' 2>/dev/null").exec()
+                val qPkg = com.noir.lynx.core.shell.ShellEscape.quote(safePkg)
+                Shell.cmd("am force-stop $qPkg 2>/dev/null").exec()
             }
             ok
         } catch (_: Exception) {
@@ -1205,7 +1206,8 @@ LYNX_UNLOCK_EOF
             val bpStr = if (enabled) "0" else "1"
             val cmds = mutableListOf<String>()
             if (caps.isSfLatchSupported) {
-                cmds += "setprop debug.sf.latch_unsignaled $valStr"
+                // Never force latch_unsignaled=1 while auto_latch_unsignaled=1 (AGENTS.md §1.3 invariant)
+                cmds += "setprop debug.sf.latch_unsignaled 0"
                 cmds += "setprop debug.sf.auto_latch_unsignaled $valStr"
             }
             if (caps.isSfDisableBackpressureSupported) {
@@ -1235,11 +1237,12 @@ LYNX_UNLOCK_EOF
                 else -> ""
             }
             if (pkg.isBlank()) return@withContext false
-            val checkPkg = Shell.cmd("pm list packages $pkg 2>/dev/null").exec().out.any { it.contains(pkg) }
+            val qPkg = com.noir.lynx.core.shell.ShellEscape.quote(pkg)
+            val checkPkg = Shell.cmd("pm list packages $qPkg 2>/dev/null").exec().out.any { it.contains(pkg) }
             if (!checkPkg) return@withContext false
 
-            val cmd = if (disable) "pm disable-user --user 0 $pkg 2>/dev/null || pm suspend $pkg 2>/dev/null"
-                      else "pm enable $pkg 2>/dev/null || pm unsuspend $pkg 2>/dev/null"
+            val cmd = if (disable) "pm disable-user --user 0 $qPkg 2>/dev/null || pm suspend $qPkg 2>/dev/null"
+                      else "pm enable $qPkg 2>/dev/null || pm unsuspend $qPkg 2>/dev/null"
             Shell.cmd(cmd).exec().isSuccess
         } catch (e: Exception) { false }
     }
@@ -1350,12 +1353,11 @@ LYNX_UNLOCK_EOF
     suspend fun setGlBackpressure(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
         try {
             val lynxd = LynxRepository.getLynxdPath()
+            val qLynxd = com.noir.lynx.core.shell.ShellEscape.quote(lynxd)
             val arg = if (enabled) "1" else "0"
-            if (File(lynxd).exists()) {
-                val res = Shell.cmd("'$lynxd' devopts set gl_backpressure $arg").exec()
-                if (res.isSuccess && res.out.joinToString("\n").contains("\"ok\":true")) {
-                    return@withContext true
-                }
+            val res = Shell.cmd("if [ -x $qLynxd ]; then $qLynxd devopts set gl_backpressure $arg; fi").exec()
+            if (res.isSuccess && res.out.joinToString("\n").contains("\"ok\":true")) {
+                return@withContext true
             }
             Shell.cmd("setprop debug.sf.enable_gl_backpressure $arg").exec().isSuccess
         } catch (_: Exception) {

@@ -277,7 +277,7 @@ fun CpuTelemetryHeroCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Riwayat Beban (30 Detik)", fontSize = 11.sp, color = TextTertiary)
-                Text("Min $minVal% • Avg $avgVal% • Max $maxVal%", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = TextSecondary)
+                Text("Min $minVal% • Rata $avgVal% • Maks $maxVal%", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = TextSecondary)
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.8.dp)

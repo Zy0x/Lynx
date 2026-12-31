@@ -243,7 +243,7 @@ fun GpuStatusHeroCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Backend Render",
+                        text = "Mesin Render",
                         color = colorScheme.onSurfaceVariant,
                         fontSize = 11.sp
                     )

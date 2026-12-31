@@ -65,6 +65,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 import com.noir.lynx.ui.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DisplayTelemetryCard(
     caps: GraphicsCapabilities,
@@ -113,8 +114,9 @@ fun DisplayTelemetryCard(
 
                 Column(horizontalAlignment = Alignment.End) {
                     val primaryAccent = MaterialTheme.colorScheme.primary
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         val supportedFrequencies = if (caps.displayModes.isNotEmpty()) {
                             caps.displayModes.map { "${it.fps.toInt()}Hz" }.distinct()
@@ -147,7 +149,7 @@ fun DisplayTelemetryCard(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Mode Refresh Rate (Kontrol di Tab Tuning)",
+                        text = "Mode Refresh Rate (Kontrol di Tab Layar)",
                         color = TextTertiary,
                         fontSize = 11.sp
                     )
@@ -350,7 +352,7 @@ fun CompositorPipelineCard(
             InfoSpecTile(
                 label = "RENDERER KANVAS HWUI",
                 value = pipeline.skiaPipeline,
-                sub = if (pipeline.isVulkanCompositor) "Vulkan Backend Aktif" else "OpenGL ES Backend Aktif",
+                sub = if (pipeline.isVulkanCompositor) "Vulkan Aktif" else "OpenGL ES Aktif",
                 accentColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )

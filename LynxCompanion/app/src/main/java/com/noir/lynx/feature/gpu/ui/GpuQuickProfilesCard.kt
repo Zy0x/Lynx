@@ -53,7 +53,7 @@ fun GpuQuickProfilesCard(
             GpuQuickProfileMode(
                 id = "battery",
                 title = "Hemat",
-                description = "Membatasi clock GPU hingga 60% untuk menjaga suhu tetap sejuk dan menghemat daya.",
+                description = "Membatasi clock GPU hingga 65% untuk menjaga suhu tetap sejuk dan menghemat daya.",
                 icon = Icons.Default.BatteryChargingFull
             ),
             GpuQuickProfileMode(

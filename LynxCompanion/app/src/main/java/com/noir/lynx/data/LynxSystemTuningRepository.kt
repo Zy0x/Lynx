@@ -108,7 +108,8 @@ internal object LynxSystemTuningRepository {
             var needQueueHydration = false
 
             if (LynxRepository.isLynxdAvailable()) {
-                val lynxRes = Shell.cmd("'$LYNXD_PATH' io info 2>/dev/null").exec()
+                val qLynxd = com.noir.lynx.core.shell.ShellEscape.quote(LYNXD_PATH)
+                val lynxRes = Shell.cmd("$qLynxd io info 2>/dev/null").exec()
                 if (lynxRes.isSuccess && lynxRes.out.isNotEmpty()) {
                     val raw = lynxRes.out.joinToString("").trim()
                     if (raw.startsWith("{")) {
@@ -678,7 +679,8 @@ internal object LynxSystemTuningRepository {
         try {
             var verified = false
             if (LynxRepository.isLynxdAvailable()) {
-                val res = Shell.cmd("'$LYNXD_PATH' io mountx-override ${if (unlock) 1 else 0} 2>/dev/null").exec()
+                val qLynxd = com.noir.lynx.core.shell.ShellEscape.quote(LYNXD_PATH)
+                val res = Shell.cmd("$qLynxd io mountx-override ${if (unlock) 1 else 0} 2>/dev/null").exec()
                 val json = res.out.firstOrNull { it.trim().startsWith("{") }
                     ?.let { runCatching { JSONObject(it) }.getOrNull() }
                 if (json != null && json.optBoolean("ok", false)) {
@@ -1124,7 +1126,8 @@ internal object LynxSystemTuningRepository {
     suspend fun readZramCompAlgorithms(): Pair<String, List<String>> = withContext(Dispatchers.IO) {
         try {
             if (LynxRepository.isLynxdAvailable()) {
-                val res = Shell.cmd("'$LYNXD_PATH' memory zram-info 2>/dev/null").exec()
+                val qLynxd = com.noir.lynx.core.shell.ShellEscape.quote(LYNXD_PATH)
+                val res = Shell.cmd("$qLynxd memory zram-info 2>/dev/null").exec()
                 val rawJson = res.out.joinToString("").trim()
                 if (rawJson.startsWith("{")) {
                     val obj = JSONObject(rawJson)

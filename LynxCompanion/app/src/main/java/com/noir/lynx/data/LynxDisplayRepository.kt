@@ -55,8 +55,12 @@ internal object LynxDisplayRepository {
             // 0. If an ephemeral per-app or HUD lock override is active in /dev, Auto is temporarily paused
             val sessionOverride = try {
                 val f = java.io.File(SESSION_HZ_OVERRIDE_PATH)
-                if (f.canRead()) f.readText().trim().toIntOrNull()
-                else Shell.cmd("cat '$SESSION_HZ_OVERRIDE_PATH' 2>/dev/null").exec().out.firstOrNull()?.trim()?.toIntOrNull()
+                if (f.canRead()) {
+                    f.readText().trim().toIntOrNull()
+                } else {
+                    val qSessionHz = ShellEscape.quote(SESSION_HZ_OVERRIDE_PATH)
+                    Shell.cmd("cat $qSessionHz 2>/dev/null").exec().out.firstOrNull()?.trim()?.toIntOrNull()
+                }
             } catch (_: Exception) { null }
             if (sessionOverride != null && sessionOverride > 0) {
                 return@withContext false
@@ -302,22 +306,41 @@ internal object LynxDisplayRepository {
             var cont = 256
             var hue = 0
 
-            if (kcalDir.isNotEmpty() && Shell.cmd("[ -d '$kcalDir' ] && echo 1").exec().out.firstOrNull() == "1") {
-                kcalSupported = true
-                val en = Shell.cmd("cat $kcalDir/kcal_enable 2>/dev/null").exec().out.firstOrNull()?.trim()
-                kcalEnabled = en == "1"
-
-                val rgb = Shell.cmd("cat $kcalDir/kcal 2>/dev/null").exec().out.firstOrNull()?.trim() ?: ""
-                val rgbParts = rgb.split(Regex("\\s+"))
-                if (rgbParts.size >= 3) {
-                    r = rgbParts[0].toIntOrNull() ?: 256
-                    g = rgbParts[1].toIntOrNull() ?: 256
-                    b = rgbParts[2].toIntOrNull() ?: 256
+            if (kcalDir.isNotEmpty() && Regex("^/sys/[A-Za-z0-9._/-]+$").matches(kcalDir)) {
+                val qDir = com.noir.lynx.core.shell.ShellEscape.quote(kcalDir)
+                val probe = Shell.cmd(
+                    """
+                    if [ -d $qDir ]; then
+                        echo "OK:1"
+                        echo "EN:${'$'}(cat $qDir/kcal_enable 2>/dev/null)"
+                        echo "RGB:${'$'}(cat $qDir/kcal 2>/dev/null)"
+                        echo "SAT:${'$'}(cat $qDir/kcal_sat 2>/dev/null)"
+                        echo "VAL:${'$'}(cat $qDir/kcal_val 2>/dev/null)"
+                        echo "CONT:${'$'}(cat $qDir/kcal_cont 2>/dev/null)"
+                        echo "HUE:${'$'}(cat $qDir/kcal_hue 2>/dev/null)"
+                    fi
+                    """.trimIndent()
+                ).exec().out
+                if (probe.any { it.trim() == "OK:1" }) {
+                    kcalSupported = true
+                    probe.forEach { pLine ->
+                        when {
+                            pLine.startsWith("EN:") -> kcalEnabled = pLine.removePrefix("EN:").trim() == "1"
+                            pLine.startsWith("RGB:") -> {
+                                val rgbParts = pLine.removePrefix("RGB:").trim().split(Regex("\\s+"))
+                                if (rgbParts.size >= 3) {
+                                    r = rgbParts[0].toIntOrNull() ?: 256
+                                    g = rgbParts[1].toIntOrNull() ?: 256
+                                    b = rgbParts[2].toIntOrNull() ?: 256
+                                }
+                            }
+                            pLine.startsWith("SAT:") -> sat = pLine.removePrefix("SAT:").trim().toIntOrNull() ?: 256
+                            pLine.startsWith("VAL:") -> v = pLine.removePrefix("VAL:").trim().toIntOrNull() ?: 256
+                            pLine.startsWith("CONT:") -> cont = pLine.removePrefix("CONT:").trim().toIntOrNull() ?: 256
+                            pLine.startsWith("HUE:") -> hue = pLine.removePrefix("HUE:").trim().toIntOrNull() ?: 0
+                        }
+                    }
                 }
-                sat = Shell.cmd("cat $kcalDir/kcal_sat 2>/dev/null").exec().out.firstOrNull()?.toIntOrNull() ?: 256
-                v = Shell.cmd("cat $kcalDir/kcal_val 2>/dev/null").exec().out.firstOrNull()?.toIntOrNull() ?: 256
-                cont = Shell.cmd("cat $kcalDir/kcal_cont 2>/dev/null").exec().out.firstOrNull()?.toIntOrNull() ?: 256
-                hue = Shell.cmd("cat $kcalDir/kcal_hue 2>/dev/null").exec().out.firstOrNull()?.toIntOrNull() ?: 0
             }
 
             DisplayCalibrationInfo(
@@ -340,7 +363,8 @@ internal object LynxDisplayRepository {
     suspend fun setKcalParams(enabled: Boolean, r: Int, g: Int, b: Int, sat: Int, v: Int, cont: Int, hue: Int): Boolean = withContext(Dispatchers.IO) {
         try {
             val dir = "/sys/devices/platform/kcal_ctrl.0"
-            if (Shell.cmd("[ -d '$dir' ] && echo 1").exec().out.firstOrNull() != "1") return@withContext false
+            val qDir = com.noir.lynx.core.shell.ShellEscape.quote(dir)
+            if (Shell.cmd("[ -d $qDir ] && echo 1").exec().out.firstOrNull() != "1") return@withContext false
 
             val resetDe = if (enabled && (r != 256 || g != 256 || b != 256 || sat != 256 || v != 256 || cont != 256 || hue != 0)) {
                 "settings put secure display_engine_mode 0 2>/dev/null || true"

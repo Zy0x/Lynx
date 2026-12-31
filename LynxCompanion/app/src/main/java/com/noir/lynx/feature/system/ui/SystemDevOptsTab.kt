@@ -227,7 +227,7 @@ fun SystemDevOptsTabContent(
                     )
                     Text(
                         text = if (caps.supportsWindowBlurs) {
-                            "Dihormati skrip boot (service.sh & lynxd) tanpa menimpa pilihan Anda"
+                            "Tetap tersimpan saat restart tanpa ditimpa otomatis"
                         } else {
                             "SurfaceFlinger Window Blurs membutuhkan Android 12+ (API 31)"
                         },

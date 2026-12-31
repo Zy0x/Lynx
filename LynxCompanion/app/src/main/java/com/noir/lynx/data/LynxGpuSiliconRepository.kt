@@ -17,6 +17,7 @@ object LynxGpuSiliconRepository {
     private val _siliconState = MutableStateFlow(GpuSiliconInfo())
     val siliconState: StateFlow<GpuSiliconInfo> = _siliconState.asStateFlow()
 
+    private val benchmarkScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var benchmarkJob: Job? = null
 
     suspend fun refreshSiliconInfo() = withContext(Dispatchers.IO) {
@@ -98,7 +99,7 @@ object LynxGpuSiliconRepository {
         if (_siliconState.value.isStressBenchmarkRunning) return
 
         benchmarkJob?.cancel()
-        benchmarkJob = CoroutineScope(Dispatchers.IO).launch {
+        benchmarkJob = benchmarkScope.launch {
             _siliconState.update {
                 it.copy(
                     isStressBenchmarkRunning = true,
@@ -119,6 +120,7 @@ object LynxGpuSiliconRepository {
 
             val totalSteps = durationSec * 2 // check every 500ms
             for (step in 1..totalSteps) {
+                currentCoroutineContext().ensureActive()
                 delay(500)
                 val curClock = readCurrentGpuMhz()
                 val curTemp = readCurrentGpuTemp()

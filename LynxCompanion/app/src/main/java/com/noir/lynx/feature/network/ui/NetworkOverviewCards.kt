@@ -161,7 +161,7 @@ internal fun NetworkHeroCard(
                 ) {
                     if (isWifi) {
                         NetworkMetricTile(
-                            label = "Link Speed",
+                            label = "Kecepatan Tautan",
                             value = if (tele.linkSpeedMbps > 0) "${tele.linkSpeedMbps} Mbps" else "—",
                             sub = if (tele.maxLinkSpeedMbps > 0) "Maks ${tele.maxLinkSpeedMbps} Mbps" else "Wi-Fi Link",
                             valueColor = primary,

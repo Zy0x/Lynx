@@ -66,7 +66,7 @@ fun NetworkSubscreen(
         if (targetTab == null || targetTab == 2) {
             PrivateDnsCard(uiState = uiState, viewModel = viewModel)
             LynxToolsShortcutCard(
-                title = "Pemblokir domain (/etc/hosts)",
+                title = "Pemblokir Domain (/etc/hosts)",
                 subtitle = "Filter iklan lokal di perangkat — berbeda dari Private DNS (DoT port 853).",
                 icon = Icons.Rounded.Shield,
                 onClick = onOpenHostsManager

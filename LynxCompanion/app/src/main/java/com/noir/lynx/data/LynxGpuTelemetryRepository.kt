@@ -155,11 +155,26 @@ internal object LynxGpuTelemetryRepository {
         }
     }
 
+    private suspend fun computeBackendConfidence(
+        activeAdapter: com.noir.lynx.hardware.gpu.GpuBackendAdapter,
+        features: List<GpuHardwareFeature>
+    ): HardwareConfidence = try {
+        if (features.isNotEmpty()) {
+            val writableCount = features.count { it.accessState == FeatureAccessState.VERIFIED_WORKING }
+            val pct = (writableCount * 100) / features.size
+            val rating = if (writableCount > 0) ConfidenceRating.HIGH_CONFIDENCE else ConfidenceRating.READ_ONLY_LOCK
+            HardwareConfidence(100, pct, 95, rating)
+        } else {
+            activeAdapter.getConfidence()
+        }
+    } catch (_: Exception) { HardwareConfidence() }
+
     suspend fun readGpuInfo(): GpuInfo = withContext(Dispatchers.IO) {
         try {
             // Tier 0: lynxd Native Fast-Path (<1ms, single native binary call)
             val lynxdPath = LynxRepository.getLynxdPath()
-            val gpuRes = Shell.cmd("[ -x '$lynxdPath' ] && '$lynxdPath' gpu info 2>/dev/null").exec()
+            val qLynxd = com.noir.lynx.core.shell.ShellEscape.quote(lynxdPath)
+            val gpuRes = Shell.cmd("[ -x $qLynxd ] && $qLynxd gpu info 2>/dev/null").exec()
             if (gpuRes.isSuccess && gpuRes.out.isNotEmpty()) {
                 val raw = gpuRes.out.joinToString("\n").trim()
                 if (raw.startsWith("{")) {
@@ -222,16 +237,7 @@ internal object LynxGpuTelemetryRepository {
                                     lastFeatureScanMs = nowMs
                                     scanned
                                 } catch (_: Exception) { emptyList() }
-                            val backendConfidence = try {
-                                if (backendFeatures.isNotEmpty()) {
-                                    val writableCount = backendFeatures.count { it.accessState == FeatureAccessState.VERIFIED_WORKING }
-                                    val pct = (writableCount * 100) / backendFeatures.size
-                                    val rating = if (writableCount > 0) ConfidenceRating.HIGH_CONFIDENCE else ConfidenceRating.READ_ONLY_LOCK
-                                    HardwareConfidence(100, pct, 95, rating)
-                                } else {
-                                    activeAdapter.getConfidence()
-                                }
-                            } catch (_: Exception) { HardwareConfidence() }
+                            val backendConfidence = computeBackendConfidence(activeAdapter, backendFeatures)
 
                             // Quick probes for hardware flags
                             var busOn = false; var framePacing = false; var thrmBypass = false; var idleTimer = 64
@@ -642,16 +648,7 @@ internal object LynxGpuTelemetryRepository {
             // Query Universal Dynamic HAL Adapter
             val activeAdapter = GpuBackendManager.getActiveAdapter()
             val backendFeatures = try { activeAdapter.scanFeatures() } catch (_: Exception) { emptyList() }
-            val backendConfidence = try {
-                if (backendFeatures.isNotEmpty()) {
-                    val writableCount = backendFeatures.count { it.accessState == FeatureAccessState.VERIFIED_WORKING }
-                    val pct = (writableCount * 100) / backendFeatures.size
-                    val rating = if (writableCount > 0) ConfidenceRating.HIGH_CONFIDENCE else ConfidenceRating.READ_ONLY_LOCK
-                    HardwareConfidence(100, pct, 95, rating)
-                } else {
-                    activeAdapter.getConfidence()
-                }
-            } catch (_: Exception) { HardwareConfidence() }
+            val backendConfidence = computeBackendConfidence(activeAdapter, backendFeatures)
             val throttleReason = if (isThrottled) {
                 if (rawGpuTemp >= 65f) "Suhu Silicon GPU Melampaui Batas (${rawGpuTemp.toInt()}°C)"
                 else "DVFS Thermal Clamping Aktif"

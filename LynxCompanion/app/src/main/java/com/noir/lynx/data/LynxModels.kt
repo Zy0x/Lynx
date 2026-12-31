@@ -283,7 +283,7 @@ data class AudioTelemetryInfo(
     val isHiresResamplerActive: Boolean = false,
     val isCodecIdlePopGuardActive: Boolean = false,
     val isSpatializerBoostActive: Boolean = false,
-    val serverStatus: String = "audioserver (Active)",
+    val serverStatus: String = "audioserver (Aktif)",
     // Dynamic ROM / GSI / Vendor HAL discovery across all OEMs & SoCs
     val isPhhGsiDetected: Boolean = false,
     val hasPhhPropHandler: Boolean = false,

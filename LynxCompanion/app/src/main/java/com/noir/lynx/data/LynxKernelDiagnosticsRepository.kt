@@ -141,10 +141,15 @@ object LynxKernelDiagnosticsRepository {
                 else -> tr(english, "Toolchain standar", "Standard toolchain")
             }
 
-            val uptimeSeconds = runCatching {
-                val upStr = File("/proc/uptime").readText().trim().split(" ").firstOrNull() ?: "0"
+            val procUptimeSeconds = runCatching {
+                val upStr = File("/proc/uptime").readText().trim().split(Regex("\\s+")).firstOrNull() ?: "0"
                 upStr.toDoubleOrNull()?.toLong() ?: 0L
             }.getOrDefault(0L)
+            val uptimeSeconds = if (procUptimeSeconds > 0L) {
+                procUptimeSeconds
+            } else {
+                android.os.SystemClock.elapsedRealtime() / 1000L
+            }
 
             val uptimeFormatted = when {
                 uptimeSeconds >= 86400L -> {

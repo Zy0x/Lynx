@@ -363,41 +363,46 @@ fun BatteryProtectionCard(
 
             HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f), modifier = Modifier.padding(vertical = 4.dp))
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = "Proteksi Daya Saat Gaming (2 Lapis)",
-                        color = colorScheme.onSurface,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Text(
+                    text = "Proteksi Daya Saat Gaming (2 Lapis)",
+                    color = colorScheme.onSurface,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         text = "Otomatis aktif saat game berjalan & charger terhubung",
                         color = colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
+                        lineHeight = 14.sp,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
-                }
-                Surface(
-                    shape = CircleShape,
-                    color = gamingGuardColor.copy(alpha = 0.14f),
-                    border = BorderStroke(0.6.dp, gamingGuardColor.copy(alpha = 0.4f))
-                ) {
-                    Text(
-                        text = gamingGuardSummary,
-                        color = gamingGuardColor,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = gamingGuardColor.copy(alpha = 0.14f),
+                        border = BorderStroke(0.6.dp, gamingGuardColor.copy(alpha = 0.4f))
+                    ) {
+                        Text(
+                            text = gamingGuardSummary,
+                            color = gamingGuardColor,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
 

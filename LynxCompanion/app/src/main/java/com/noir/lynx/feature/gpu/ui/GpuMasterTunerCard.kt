@@ -118,7 +118,7 @@ fun GpuMasterTunerCard(
                     )
                 }
                 Text(
-                    text = "Min $minVal% • Avg $avgVal% • Max $maxVal%",
+                    text = "Min $minVal% • Rata $avgVal% • Maks $maxVal%",
                     fontSize = 11.sp,
                     color = colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium

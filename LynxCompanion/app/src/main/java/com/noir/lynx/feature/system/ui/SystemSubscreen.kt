@@ -542,7 +542,7 @@ fun GsiTrebleFrameworkCard(
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            text = "Pemilihan mode lengkap (speed-profile, speed, everything, reset) dan daftar per-aplikasi kini terpusat di Alat → Pemeliharaan sistem.",
+            text = "Pemilihan mode lengkap (speed-profile, speed, everything, reset) dan daftar per-aplikasi kini terpusat di Alat → Pemeliharaan Sistem.",
             color = TextSecondary,
             fontSize = 11.sp,
             lineHeight = 15.sp
@@ -1552,7 +1552,7 @@ fun KernelToolsTabContent(
 
     // 2. Pintasan ke Pemeliharaan Sistem (single source of truth di Alat)
     LynxToolsShortcutCard(
-        title = "Pemeliharaan sistem",
+        title = "Pemeliharaan Sistem",
         subtitle = "FSTRIM, rapikan RAM, restart audio/media, bersihkan log & reset parameter kernel.",
         icon = Icons.Default.Build,
         onClick = { onNavigateToTool(ToolsCategory.MAINTENANCE.id, null) }
@@ -1562,7 +1562,7 @@ fun KernelToolsTabContent(
 
     // 3. Pintasan ke Skrip & Proses (single source of truth di Alat)
     LynxToolsShortcutCard(
-        title = "Skrip root & proses",
+        title = "Skrip Root & Proses",
         subtitle = "Kelola skrip shell boot kustom, inspektor proses CPU & verifikasi node sysfs.",
         icon = Icons.Default.Code,
         onClick = { onOpenScriptsTab(0) }
@@ -1572,7 +1572,7 @@ fun KernelToolsTabContent(
 
     // 4. Pintasan ke Pusat Log & Diagnostik (single source of truth di Alat)
     LynxToolsShortcutCard(
-        title = "Pusat log & diagnostik",
+        title = "Pusat Log & Diagnostik",
         subtitle = "Catatan kernel (dmesg) real-time, crash/ANR, logcat & ekspor arsip .zip lengkap.",
         icon = Icons.Default.Terminal,
         onClick = { onNavigateToTool(ToolsCategory.LOG_CENTER.id, null) }

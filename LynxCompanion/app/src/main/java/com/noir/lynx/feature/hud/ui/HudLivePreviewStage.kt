@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.OpenWith
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.TouchApp
@@ -663,7 +664,7 @@ internal fun HudLivePreviewStage(
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         PreviewLabeledBtn(
                             label = "Jeda",
-                            icon = Icons.Rounded.Bedtime,
+                            icon = Icons.Rounded.Pause,
                             active = isIdle,
                             activeBg = Color(0x2978A5F5),
                             activeFg = Color(0xFFB8CDF7),
@@ -1029,7 +1030,7 @@ internal fun HudPreviewZoomModal(
                         )
                         PreviewLabeledBtn(
                             label = "Jeda",
-                            icon = Icons.Rounded.Bedtime,
+                            icon = Icons.Rounded.Pause,
                             active = isIdle,
                             activeBg = Color(0x2978A5F5),
                             activeFg = Color(0xFFB8CDF7),
@@ -1833,7 +1834,7 @@ private fun formatPreviewSizeLabel(
     targetScreenW: Int,
     compact: Boolean
 ): String {
-    if (!pinned) return if (compact) "Off" else "Disembunyikan"
+    if (!pinned) return if (compact) "OSD Mati" else "Disembunyikan"
     if (collapsed) return "Pratinjau dilipat"
     if (osdSize.width <= 0 || stageSize.width <= 0 || stageSize.height <= 0) return "—"
     val ratio = targetScreenW.toFloat() / stageSize.width.toFloat()

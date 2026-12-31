@@ -1,3 +1,37 @@
+# Lynx [Tuning Real-Device Visual Polish, Uptime & Bypass Truthfulness Fix] 7.0.0-RC649 / Companion v3.4.290
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.290` (`versionCode: 20261736`)
+
+### Perbaikan Hasil Audit Visual Nyata Seluruh Sub-Halaman `Tuning` (Redmi Note 7)
+- **Bug Data, Konsistensi Lintas Halaman & Keamanan Tampilan**:
+  - **Uptime Kernel (`Sistem & Kernel → Kernel`)**: menambahkan fallback `SystemClock.elapsedRealtime()` saat pembacaan langsung `/proc/uptime` dibatasi sistem sehingga tidak lagi tampil `0 menit 0 detik`.
+  - **Status Bypass Charging (`Ekstensi Game`)**: menyelaraskan badge pintasan `Bypass Charging In-Game` dengan deteksi aktual `chargingCapabilities.hasDedicatedHwBypass` (`"Lapis 2 · Buka Daya"` bila jalur bypass fisik tidak tersedia) serta merapikan nama chip agar tidak lagi memakai kurung ganda atau membungkus 2 baris.
+  - **Panel Layar Frekuensi Tunggal (`GPU & Layar → Layar`)**: menampilkan `"Panel Tetap 60 Hz"` secara jujur pada panel single-Hz (alih-alih `"Dinamis Auto (60Hz – 60Hz)"`) serta mengganti ikon centang di sebelah `"DC Dimming: Nonaktif"` dengan ikon netral.
+  - **Badge RAM Jaringan (`Wi-Fi & Jaringan → Kernel & TCP`)**: memformat angka `ramTotalMb` secara presisi (mis. `"3.6 GB RAM"`) alih-alih pemotongan bilangan bulat `"3 GB RAM"`.
+- **Perbaikan Ikon, Truncation, Fokus Pencarian & Keselarasan Bahasa/Title Case**:
+  - **`Overlay Game (HUD)`**: mengganti ikon bulan sabit ganda pada tombol **`Jeda`** menjadi ikon `Pause` agar berbeda dari preset **`Senja`**, dan memperjelas indikator ringkas `"Off"` menjadi `"OSD Mati"`.
+  - **`Ekstensi Game`**: menghapus frasa janggal `"Uji Jurnal"` (`"Manual Sesi"` / `"Uji Layar Menyala (3 Detik)"`) dan memberi spasi lega pada preset timer (`"30s · 1m · 2m · 3m"`).
+  - **`GPU & Layar` & `CPU Monitor`**: mempersingkat 3 subjudul akordeon GPU (`maxLines = 2`) agar bebas ellipsis, mengubah `"PENURUN RESOLUSI GAME (BOOSTER FPS)"` menjadi `"Penurun Resolusi Game"`, mengganti `"ground truth"` dengan `"driver kernel"`, merapikan `lineHeight` kartu kapabilitas Vulkan, dan menyeragamkan `"Avg"`/`"Max"` menjadi `"Rata"`/`"Maks"`.
+  - **`Termal`, `Baterai`, `Memori`, `Jaringan`, `Audio` & `Sistem`**: merapikan header **`Proteksi Daya Saat Gaming (2 Lapis)`** agar teks tidak terpotong di bawah pill, menghapus ellipsis kartu **`KESEHATAN FLASH`**, menyeragamkan istilah `"Termal"`, `"Kecepatan Tautan"`, `"Mati (Bawaan ISP)"`, `"Kustom"`, `"(Aktif)"`, serta Title Case kartu pintasan (`"Pemblokir Domain"`, `"Pemeliharaan Sistem"`, `"Skrip Root & Proses"`, `"Pusat Log & Diagnostik"`, `"Lab Baterai, Doze & Kalibrasi"`), dan menyederhanakan deskripsi Window Blurs di `Opsi Dev`.
+  - **Fokus Pencarian `Tuning`**: menambahkan opsi `autoFocus` pada `LynxCompactSearchBar` agar mengetuk ikon cari langsung memfokuskan kolom ketik.
+  - **Pembersihan Dead Code**: menghapus 5 berkas stub lama tanpa referensi di `feature/hud/ui/` (`EngineSubscreenCards.kt`, `EngineTabRow.kt`, `GameHudSubscreen.kt`, `HudAddinNavigation.kt`, `HudFeatureShowcase.kt` — `1.029` baris).
+
+# Lynx [Full Tuning Audit: Invariant Fix, Shell Hardening, Dead Code & Polish] 7.0.0-RC649 / Companion v3.4.289
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.289` (`versionCode: 20261735`)
+
+### Audit Total & Perbaikan Menyeluruh Seluruh Sub-Halaman `Tuning`
+- **Perbaikan Invarian SurfaceFlinger & Keamanan Resolusi (`GPU & Layar`)**:
+  - Memperbaiki `setSurfaceFlingerLatchUnsignaled` (`LynxGpuControlRepository`) dan `setSurfaceFlingerLatch` (`LynxGraphicsEngineRepository`) agar **tidak pernah memaksa `debug.sf.latch_unsignaled=1`** saat `debug.sf.auto_latch_unsignaled=1` (selaras dengan invarian produksi `AGENTS.md §1.3`).
+  - Memvalidasi `physW > 0`, `physH > 0`, `physDpi > 0`, dan `physW > targetW` sebelum mengubah `wm size` / `wm density` agar tidak terjadi pembagian nol atau penskalaan terbalik, serta mengembalikan `r1 && r2`.
+- **Hardening Kutipan Shell & Efisiensi IPC Lintas Subsistem (`GPU`, `Termal`, `Baterai`, `Memori`, `Jaringan`, `Sistem`)**:
+  - Menyeragamkan `ShellEscape.quote(...)` serta validasi path/interface/rentang angka pada `LynxDisplayRepository`, `LynxGpuTelemetryRepository`, `LynxGraphicsEngineRepository`, `LynxBatteryDiagnosticsRepository`, `LynxThermalControlRepository`, `LynxSystemControlRepository`, dan `LynxSystemTuningRepository`.
+  - Menggabungkan **7 panggilan `Shell.cmd` beruntun** pembacaan KCAL di `LynxDisplayRepository` menjadi **1 panggilan shell terpadu**, dan mengganti `File(lynxd).exists()` pada `LynxGraphicsEngineRepository` dengan `[ -x $qLynxd ]`.
+- **Bug, Lifecycle, Anti-Slop, Dead Code & Keselarasan Title Case**:
+  - Menyelaraskan teks profil `Hemat` GPU (`60%` → `65%` sesuai logika `maxAvail * 0.65`), memakai `SupervisorJob` + `ensureActive()` pada `LynxGpuSiliconRepository`, menyatukan perhitungan `computeBackendConfidence` di `LynxGpuTelemetryRepository`, membungkus pill Refresh Rate `DisplayTelemetryCard` dengan `FlowRow`, memperbaiki label `"Kontrol di Tab Layar"`, mengganti istilah `"Backend"` di UI GPU menjadi `"Mesin Render"` / `"Driver"`, serta menyeragamkan Title Case `"Perekam Layar"` dan `"Jendela Apung & Pintasan"` di `Ekstensi Game`.
+  - Mempersingkat subjudul pintasan `Proteksi Daya Gaming` di `Otomasi Aplikasi` menjadi `"Atur di Baterai & Pengisian"` (`maxLines = 2`) agar bebas terpotong di lebar `360 dp`.
+  - Menghapus file mati `GpuSessionAnalysisCards.kt` (`547` baris, `0` referensi di seluruh kode & test).
+
 # Lynx [CPU & Penjadwal UX Audit, MD3 Parity & SchedLoadBoost Relocation] 7.0.0-RC649 / Companion v3.4.288
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.288` (`versionCode: 20261734`)
@@ -10,13 +44,6 @@ Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 
 - **Keselarasan Desain Material 3 Gelap/Terang, Sheet & Sentuh**:
   - Mengganti dialog tooltip `AlertDialog` pada info penjadwal kernel menjadi **`LynxModalBottomSheet`**, menyatukan `TopProcessListCard` di Tab `Monitor` agar selaras dengan kartu hero (`surfaceContainerLow`, `18.dp`, `outlineVariant`, tombol expand `48.dp`), serta menaikkan target sentuh tombol banner rekomendasi ke `48.dp`.
   - Memigrasikan seluruh sisa token warna lawas (`BgSurfaceLowest`, `BgCard`, `BgElevated`, `BgModalSheet`, `BgHeroSurface`, `BorderGlass`, `BorderSubtle`, `AccentGreen/Orange/Red`) di `feature/cpu/ui/` (termasuk 6 dialog/sheet kluster & pemantau inti/proses) ke `MaterialTheme.colorScheme.*` dan token semantik Lynx, memakai `rememberSaveable` untuk state expand kluster/platform, dan menstandarkan `Switch` MD3.
-
-# Lynx [Otomasi Aplikasi Shortcut Polish] 7.0.0-RC649 / Companion v3.4.288
-Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
-> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.288` (`versionCode: 20261734`)
-
-### Pemolesan Teks Pintasan `Otomasi Aplikasi`
-- Mempersingkat subjudul pintasan `Proteksi Daya Gaming` di `AutomationGamingPowerGuardCard` dari `"Diatur terpusat di Baterai & Pengisian"` menjadi `"Atur di Baterai & Pengisian"` (`maxLines = 2`) agar tidak terpotong di layar lebar `360 dp`.
 
 # Lynx [Otomasi Aplikasi Redesign & Single-Source Gaming Power Guard] 7.0.0-RC649 / Companion v3.4.287
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*

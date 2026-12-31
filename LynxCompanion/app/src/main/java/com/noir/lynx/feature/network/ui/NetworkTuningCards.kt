@@ -345,7 +345,14 @@ internal fun KernelNetworkStackCard(
                 title = "Memori & Jalur Koneksi Lanjutan",
                 subtitle = "Pemerataan beban prosesor, kapasitas buffer & prioritas koneksi",
                 badge = if (engine.ramTierLabel.isNotBlank()) {
-                    { NetworkNeutralBadge(engine.ramTierLabel) }
+                    val ramTotalMb = uiState.telemetry?.ramTotalMb ?: 0
+                    val ramBadge = if (engine.ramTierLabel.endsWith("GB RAM") && ramTotalMb > 0) {
+                        val gb = String.format(Locale.US, "%.1f", ramTotalMb / 1024f).removeSuffix(".0")
+                        "$gb GB RAM"
+                    } else {
+                        engine.ramTierLabel
+                    }
+                    { NetworkNeutralBadge(ramBadge) }
                 } else null
             )
 
@@ -600,7 +607,7 @@ internal fun PrivateDnsCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(
-                    "off" to "Off (Bawaan ISP)",
+                    "off" to "Mati (Bawaan ISP)",
                     "opportunistic" to "Otomatis"
                 ).forEach { (modeKey, modeLabel) ->
                     val selected = uiState.privateDnsMode == modeKey
@@ -685,7 +692,7 @@ internal fun PrivateDnsCard(
                     ) {
                         Icon(Icons.Default.Dns, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
                         Text(
-                            text = "Katalog DNS (${PRIVATE_DNS_CATALOG.size} Server) & Custom",
+                            text = "Katalog DNS (${PRIVATE_DNS_CATALOG.size} Server) & Kustom",
                             color = primary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,

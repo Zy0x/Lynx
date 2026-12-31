@@ -105,10 +105,10 @@ fun AutomationGamingPowerGuardCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Diatur terpusat di Baterai & Pengisian",
+                    text = "Atur di Baterai & Pengisian",
                     color = cs.onSurfaceVariant,
                     fontSize = 11.5.sp,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

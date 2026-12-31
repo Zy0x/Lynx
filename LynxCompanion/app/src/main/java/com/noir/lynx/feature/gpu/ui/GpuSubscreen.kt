@@ -134,10 +134,10 @@ fun LazyListScope.tuningGpuCategoryItems(
             // ── 4. DRIVER HARDWARE KERNEL (ACCORDION) ──
             item(key = "gpu_accordion_kernel_hardware") {
                 val kernelSub = when {
-                    gpu.activeBackendName.isNotBlank() -> "${gpu.activeBackendName} • Preemption & Power Collapse"
-                    gpu.platform == "adreno" -> "Qualcomm Adreno KGSL • Preemption & Power Collapse"
-                    gpu.platform == "mali_ged" -> "MediaTek GED • DVFS & Frame Pacing"
-                    else -> "Akselerasi silikon SoC, preemption & power collapse"
+                    gpu.activeBackendName.isNotBlank() -> "${gpu.activeBackendName} • Preemption & Daya"
+                    gpu.platform == "adreno" -> "Adreno KGSL • Preemption & Daya"
+                    gpu.platform == "mali_ged" -> "MediaTek GED • DVFS & Pacing"
+                    else -> "Akselerasi silikon & preemption"
                 }
                 GpuCollapsibleSection(
                     title = "Driver Hardware Kernel",
@@ -177,7 +177,7 @@ fun LazyListScope.tuningGpuCategoryItems(
             item(key = "gpu_accordion_compositor_pipeline") {
                 GpuCollapsibleSection(
                     title = "Compositor & Pipeline HWUI",
-                    subtitle = "Mesin render Vulkan, buffer swapchain & shader cache",
+                    subtitle = "Vulkan, swapchain & cache shader",
                     accentColor = MaterialTheme.colorScheme.primary,
                     badge = "HWUI",
                     defaultExpanded = false
@@ -202,7 +202,7 @@ fun LazyListScope.tuningGpuCategoryItems(
                     )
                     com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
                         title = "Cache shader GPU",
-                        subtitle = "Bersihkan blob shader lama di Alat → Pemeliharaan sistem.",
+                        subtitle = "Bersihkan blob shader lama di Alat → Pemeliharaan Sistem.",
                         icon = Icons.Rounded.CleaningServices,
                         onClick = onOpenMaintenance
                     )
@@ -213,7 +213,7 @@ fun LazyListScope.tuningGpuCategoryItems(
             item(key = "gpu_accordion_per_app_hub") {
                 GpuCollapsibleSection(
                     title = "Driver Grafis Per-Aplikasi",
-                    subtitle = "Driver game AOSP, ANGLE Vulkan & kunci refresh rate",
+                    subtitle = "Driver game, ANGLE & kunci Hz",
                     accentColor = MaterialTheme.colorScheme.primary,
                     badge = "PER-APP",
                     defaultExpanded = false
@@ -500,7 +500,8 @@ fun GpuCollapsibleSection(
                             text = subtitle,
                             color = colorScheme.onSurfaceVariant,
                             fontSize = 11.sp,
-                            maxLines = 1,
+                            lineHeight = 14.sp,
+                            maxLines = 2,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }

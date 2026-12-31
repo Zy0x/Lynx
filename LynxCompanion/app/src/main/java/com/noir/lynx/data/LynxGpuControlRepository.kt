@@ -528,8 +528,9 @@ internal object LynxGpuControlRepository {
         try {
             val caps = com.noir.lynx.hardware.GraphicsPipelineProbe.detect()
             if (!caps.isSfLatchSupported) return@withContext false
-            val v = if (enabled) "1" else "0"
-            Shell.cmd("setprop debug.sf.latch_unsignaled $v; setprop debug.sf.auto_latch_unsignaled $v").exec().isSuccess
+            val autoV = if (enabled) "1" else "0"
+            // Never force latch_unsignaled=1 while auto_latch_unsignaled=1 (AGENTS.md §1.3 invariant)
+            Shell.cmd("setprop debug.sf.latch_unsignaled 0; setprop debug.sf.auto_latch_unsignaled $autoV").exec().isSuccess
         } catch (e: Exception) { false }
     }
 
@@ -748,30 +749,32 @@ internal object LynxGpuControlRepository {
                     r1 || r2
                 }
                 "720p_esports" -> {
-                    // Read physical size first to compute correct aspect-ratio scaled 720p
                     val (physical, _, physDpi) = readNativeResolution()
                     val parts = physical.split("x")
-                    val physW = parts.getOrNull(0)?.toIntOrNull() ?: 1080
-                    val physH = parts.getOrNull(1)?.toIntOrNull() ?: 2400
-                    // Maintain aspect ratio: scale down to 720p width
+                    val physW = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                    val physH = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                    if (physW <= 0 || physH <= 0 || physDpi <= 0) return@withContext false
                     val targetW = 720
-                    val targetH = ((physH.toFloat() / physW.toFloat()) * targetW).toInt()
-                    val targetDpi = ((physDpi.toFloat() / physW.toFloat()) * targetW).toInt().coerceAtLeast(200)
-                    val r1 = Shell.cmd("wm size ${targetW}x${targetH}").exec().isSuccess
-                    val r2 = Shell.cmd("wm density $targetDpi").exec().isSuccess
-                    r1 || r2
+                    if (physW <= targetW) return@withContext false
+                    val targetH = ((physH.toFloat() / physW.toFloat()) * targetW).toInt().coerceIn(720, 4096)
+                    val targetDpi = ((physDpi.toFloat() / physW.toFloat()) * targetW).toInt().coerceIn(200, 640)
+                    val r1 = Shell.cmd("wm size ${ShellEscape.quote("${targetW}x${targetH}")}").exec().isSuccess
+                    val r2 = Shell.cmd("wm density ${ShellEscape.quote(targetDpi.toString())}").exec().isSuccess
+                    r1 && r2
                 }
                 "900p_balanced" -> {
                     val (physical, _, physDpi) = readNativeResolution()
                     val parts = physical.split("x")
-                    val physW = parts.getOrNull(0)?.toIntOrNull() ?: 1080
-                    val physH = parts.getOrNull(1)?.toIntOrNull() ?: 2400
+                    val physW = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                    val physH = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                    if (physW <= 0 || physH <= 0 || physDpi <= 0) return@withContext false
                     val targetW = 900
-                    val targetH = ((physH.toFloat() / physW.toFloat()) * targetW).toInt()
-                    val targetDpi = ((physDpi.toFloat() / physW.toFloat()) * targetW).toInt().coerceAtLeast(230)
-                    val r1 = Shell.cmd("wm size ${targetW}x${targetH}").exec().isSuccess
-                    val r2 = Shell.cmd("wm density $targetDpi").exec().isSuccess
-                    r1 || r2
+                    if (physW <= targetW) return@withContext false
+                    val targetH = ((physH.toFloat() / physW.toFloat()) * targetW).toInt().coerceIn(900, 4096)
+                    val targetDpi = ((physDpi.toFloat() / physW.toFloat()) * targetW).toInt().coerceIn(230, 640)
+                    val r1 = Shell.cmd("wm size ${ShellEscape.quote("${targetW}x${targetH}")}").exec().isSuccess
+                    val r2 = Shell.cmd("wm density ${ShellEscape.quote(targetDpi.toString())}").exec().isSuccess
+                    r1 && r2
                 }
                 else -> false
             }
