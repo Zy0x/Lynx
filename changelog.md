@@ -1,3 +1,14 @@
+# Lynx [Tuning Hub Redesign: Unified M3 Grouped Rows Matching Alat & Setelan] 7.0.0-RC648 / Companion v3.4.282
+Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.282` (`versionCode: 20261728`)
+
+### Perombakan Hub `Tuning` (Selaras 100% dengan `Alat` & `Setelan`)
+- **Pola `SettingsGroupCard` + `SettingsInsetDivider` Terpadu**:
+  - Mengganti 11 kartu terpisah berborder + kotak ikon warna-warni + pil kapsul inkonsisten dengan 4 grup `SettingsGroupCard` berdivider tipis (`TuningHubRow`) yang identik secara ritme, ukuran ikon (`24.dp` netral / `36.dp` tonal mengikuti preferensi `Gaya ikon`), tipografi (`14.5.sp` / `12.sp`), dan latar mode terang/gelap dengan halaman `Alat` dan `Setelan`.
+  - Merapikan header Hub menjadi `"Tuning"` (`26.sp`, sejajar dengan `"Alat"` dan `"Pengaturan"`), menampilkan 2 baris bersih + 1 status teks polos di kanan sebelum chevron (`>`), menormalkan kapitalisasi (`"Seimbang"`, `"Westwood"`, `"BBR"`, `"Aktif"`, `"Stabil"`, `"Hyper"`), dan tetap menampilkan seluruh data live tanpa satu pun angka hilang.
+- **Pembersihan Komponen Usang**:
+  - Menghapus `resolveHubBadgeColors`, `HubCategoryCard`, dan `SubsystemCategoryCard` (beserta kondisi usang `"mmap dma"`) dari `LynxNavigationCards.kt`.
+
 # Lynx [Tuning Hub Parity: Search, Real Pull-To-Refresh, EN Aliases & Cleanup] 7.0.0-RC648 / Companion v3.4.281
 Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.281` (`versionCode: 20261727`)
