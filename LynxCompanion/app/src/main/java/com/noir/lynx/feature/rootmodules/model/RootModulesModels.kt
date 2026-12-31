@@ -94,32 +94,3 @@ data class ModuleBackupFileSummary(
     val sizeBytes: Long,
     val lastModifiedMs: Long
 )
-
-enum class RebootTarget(
-    val cmdArg: String,
-    val titleId: String,
-    val titleEn: String,
-    val subId: String,
-    val subEn: String
-) {
-    NORMAL(
-        "",
-        "Mulai ulang sistem", "Reboot system",
-        "Menerapkan perubahan modul yang tertunda.", "Applies pending module changes."
-    ),
-    RECOVERY(
-        "recovery",
-        "Mulai ulang ke Recovery", "Reboot to Recovery",
-        "Untuk cadangan, pasang ulang ROM, atau perbaikan darurat.", "For backups, ROM installs, or recovery fixes."
-    ),
-    BOOTLOADER(
-        "bootloader",
-        "Mulai ulang ke Bootloader", "Reboot to Bootloader",
-        "Mode antarmuka bootloader perangkat keras (fastboot klasik).", "Hardware bootloader interface (classic fastboot)."
-    ),
-    FASTBOOTD(
-        "fastboot",
-        "Mulai ulang ke Fastbootd (userspace)", "Reboot to Fastbootd (userspace)",
-        "Untuk mengelola partisi dinamis (system, vendor, product).", "For dynamic partitions (system, vendor, product)."
-    )
-}

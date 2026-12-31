@@ -76,7 +76,9 @@ import java.util.Locale
 fun DeviceInfoHubScreen(
     deviceInfoViewModel: DeviceInfoViewModel = viewModel(),
     initialTab: DeviceInfoTab? = null,
-    initialTabRequestKey: Int = 0
+    initialTabRequestKey: Int = 0,
+    onOpenTool: ((String) -> Unit)? = null,
+    onOpenHardwareTest: ((HardwareTestType) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -201,8 +203,14 @@ fun DeviceInfoHubScreen(
     val onToggleLiveSensorCb: (String) -> Unit = remember(deviceInfoViewModel, context) {
         { key -> deviceInfoViewModel.toggleLiveSensor(context, key) }
     }
-    val onLaunchTestCb: (HardwareTestType) -> Unit = remember {
-        { test -> activeHardwareTest = test }
+    val onLaunchTestCb: (HardwareTestType) -> Unit = remember(onOpenHardwareTest) {
+        { test ->
+            if (onOpenHardwareTest != null) {
+                onOpenHardwareTest(test)
+            } else {
+                activeHardwareTest = test
+            }
+        }
     }
     val onFetchPublicIpCb: () -> Unit = remember(deviceInfoViewModel) {
         { deviceInfoViewModel.fetchPublicIpOnDemand() }
@@ -550,13 +558,35 @@ fun DeviceInfoHubScreen(
                                     onOpenSheet = onOpenSheetCb,
                                     onCopied = notifyCopied
                                 )
-                                DeviceInfoTab.SYSTEM -> systemTabItems(
-                                    state = state,
-                                    context = context,
-                                    onRunPlayIntegrity = onRunIntegrityCb,
-                                    onOpenSheet = onOpenSheetCb,
-                                    onCopied = notifyCopied
-                                )
+                                DeviceInfoTab.SYSTEM -> {
+                                    systemTabItems(
+                                        state = state,
+                                        context = context,
+                                        onRunPlayIntegrity = onRunIntegrityCb,
+                                        onOpenSheet = onOpenSheetCb,
+                                        onCopied = notifyCopied
+                                    )
+                                    if (onOpenTool != null) {
+                                        item(key = "di_shortcut_props") {
+                                            com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                                                title = "Properti sistem (resetprop)",
+                                                subtitle = "Kelola, bandingkan, dan cadangkan properti sistem di Alat.",
+                                                icon = Icons.Default.Tune,
+                                                onClick = { onOpenTool(com.noir.lynx.feature.navigation.model.ToolsCategory.SYSTEM_PROPS.id) },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                        item(key = "di_shortcut_modules") {
+                                            com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                                                title = "Modul root",
+                                                subtitle = "Pasang, cek bentrok overlay, dan atur modul di Alat.",
+                                                icon = Icons.Default.Layers,
+                                                onClick = { onOpenTool(com.noir.lynx.feature.navigation.model.ToolsCategory.ROOT_MODULES.id) },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
                                 DeviceInfoTab.SOC_GPU -> socGpuTabItems(state, onOpenSheetCb, notifyCopied)
                                 DeviceInfoTab.MEMORY -> memoryTabItems(state, onOpenSheetCb, notifyCopied)
                                 DeviceInfoTab.PARTITIONS -> partitionsTabItems(
@@ -569,8 +599,34 @@ fun DeviceInfoHubScreen(
                                     onLaunchTest = onLaunchTestCb,
                                     onCopied = notifyCopied
                                 )
-                                DeviceInfoTab.BATTERY -> batteryTabItems(state, onOpenSheetCb, notifyCopied)
-                                DeviceInfoTab.DISPLAY_MEDIA -> displayMediaTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
+                                DeviceInfoTab.BATTERY -> {
+                                    batteryTabItems(state, onOpenSheetCb, notifyCopied)
+                                    if (onOpenTool != null) {
+                                        item(key = "di_shortcut_battery_lab") {
+                                            com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                                                title = "Lab baterai & daya",
+                                                subtitle = "Rekam pengisian, pantau kesehatan, uji Doze & wakelock di Alat.",
+                                                icon = Icons.Default.BatteryChargingFull,
+                                                onClick = { onOpenTool(com.noir.lynx.feature.navigation.model.ToolsCategory.BATTERY_LAB.id) },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                DeviceInfoTab.DISPLAY_MEDIA -> {
+                                    displayMediaTabItems(state, onOpenSheetCb, onLaunchTestCb, notifyCopied)
+                                    if (onOpenTool != null) {
+                                        item(key = "di_shortcut_codec") {
+                                            com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                                                title = "Video & codec (OMX / C2)",
+                                                subtitle = "Atur prioritas decoder perangkat keras dan pemulihan media di Alat.",
+                                                icon = Icons.Default.Movie,
+                                                onClick = { onOpenTool(com.noir.lynx.feature.navigation.model.ToolsCategory.MEDIA_CODEC.id) },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
                                 DeviceInfoTab.CAMERA_NET -> cameraNetTabItems(
                                     state = state,
                                     selectedSub = camNetSubTab,
@@ -581,18 +637,31 @@ fun DeviceInfoHubScreen(
                                     onCopied = notifyCopied
                                 )
                                 DeviceInfoTab.DRIVERS -> driversTabItems(state, onFetchPublicIpCb, onOpenSheetCb, notifyCopied, onSelectTabCb)
-                                DeviceInfoTab.APPS -> appsInspectorTabItems(
-                                    apps = state.installedApps,
-                                    globalQuery = state.searchQuery,
-                                    appSearchQuery = appSearchQuery,
-                                    onAppSearchChange = { appSearchQuery = it },
-                                    filterMode = appFilterMode,
-                                    onFilterChange = { appFilterMode = it },
-                                    sortMode = appSortMode,
-                                    onSortChange = { appSortMode = it },
-                                    onSelectApp = onSelectAppCb,
-                                    isLoadingApps = DeviceInfoTab.APPS in state.loadingTabs
-                                )
+                                DeviceInfoTab.APPS -> {
+                                    appsInspectorTabItems(
+                                        apps = state.installedApps,
+                                        globalQuery = state.searchQuery,
+                                        appSearchQuery = appSearchQuery,
+                                        onAppSearchChange = { appSearchQuery = it },
+                                        filterMode = appFilterMode,
+                                        onFilterChange = { appFilterMode = it },
+                                        sortMode = appSortMode,
+                                        onSortChange = { appSortMode = it },
+                                        onSelectApp = onSelectAppCb,
+                                        isLoadingApps = DeviceInfoTab.APPS in state.loadingTabs
+                                    )
+                                    if (onOpenTool != null) {
+                                        item(key = "di_shortcut_app_mgr") {
+                                            com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                                                title = "Manajer aplikasi",
+                                                subtitle = "Kelola default, startup, izin, aktivitas latar, beku & cadangan APK di Alat.",
+                                                icon = Icons.Default.Apps,
+                                                onClick = { onOpenTool(com.noir.lynx.feature.navigation.model.ToolsCategory.APP_MANAGER.id) },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                         }

@@ -1499,7 +1499,7 @@ object LogDiagnosticsRepository {
         val base = "Lynx_Logcat_${nowStampCompact()}_$modeTag"
         val existingNames = listSavedLogcatFilesInternal(context).map { it.name }.toMutableSet()
         // Also check fallback folder
-        val fbDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Lynx/Logs")
+        val fbDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Lynx/logs")
         fbDir.list()?.let { existingNames.addAll(it) }
         if ("$base.txt" !in existingNames) return "$base.txt"
         var seq = 2
@@ -1620,7 +1620,7 @@ object LogDiagnosticsRepository {
         if (saved.ok) {
             return Triple(saved.refPathOrUri, saved.isMediaStore, saved.usedFallback)
         }
-        val fallbackDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Lynx/Logs")
+        val fallbackDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Lynx/logs")
         if (!fallbackDir.exists()) fallbackDir.mkdirs()
         val dst = File(fallbackDir, desiredName)
         sourceFile.copyTo(dst, overwrite = true)
@@ -1641,7 +1641,7 @@ object LogDiagnosticsRepository {
         if (saved.ok) {
             return Triple(saved.refPathOrUri, saved.isMediaStore, saved.usedFallback)
         }
-        val fallbackDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Lynx/Logs")
+        val fallbackDir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Lynx/logs")
         if (!fallbackDir.exists()) fallbackDir.mkdirs()
         val dst = File(fallbackDir, desiredName)
         dst.writeBytes(contentBytes)
@@ -2201,24 +2201,11 @@ object LogDiagnosticsRepository {
 
             onProgress?.invoke(0.96f, totalSteps, totalSteps, if (english) "Saving archive…" else "Menyimpan arsip…")
             val dlResult = if (mirrorToDownloads) saveCopyToDownloads(context, zipFile) else null
-            val publicMirrored = if (dlResult == null && mirrorToDownloads) {
-                runCatching {
-                    val dirPath = "/storage/emulated/0/Lynx/Diagnostics"
-                    val pubPath = "$dirPath/${zipFile.name}"
-                    val res = Shell.cmd(
-                        "mkdir -p ${ShellEscape.quote(dirPath)} 2>/dev/null && " +
-                            "cp -f ${ShellEscape.quote(zipFile.absolutePath)} ${ShellEscape.quote(pubPath)} 2>/dev/null && " +
-                            "chmod 640 ${ShellEscape.quote(pubPath)} 2>/dev/null && echo OK"
-                    ).exec()
-                    if (res.out.any { it.trim() == "OK" }) "Lynx/Diagnostics/${zipFile.name}" else null
-                }.getOrNull()
-            } else null
-
-            val displayPath = dlResult?.first ?: publicMirrored ?: (
+            val displayPath = dlResult?.first ?: (
                 if (english) "App temporary storage/${zipFile.name}"
                 else "Penyimpanan sementara aplikasi/${zipFile.name}"
             )
-            val usedFallback = dlResult == null && mirrorToDownloads
+            val usedFallback = (dlResult == null && mirrorToDownloads) || (dlResult?.second == true)
             onProgress?.invoke(1.0f, totalSteps, totalSteps, if (english) "Done" else "Selesai")
 
             DiagnosticZipResult(

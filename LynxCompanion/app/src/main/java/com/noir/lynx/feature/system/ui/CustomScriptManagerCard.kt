@@ -35,12 +35,10 @@ import com.noir.lynx.designsystem.controls.LynxSwitch
 import androidx.compose.ui.text.style.TextOverflow
 
 private val SHELL_SNIPPETS = listOf(
-    "Drop Caches" to "sync\necho 3 > /proc/sys/vm/drop_caches",
-    "FSTRIM" to "fstrim -v /data\nfstrim -v /cache 2>/dev/null",
-    "RAM Compaction" to "echo 1 > /proc/sys/vm/compact_memory 2>/dev/null",
     "TCP FastOpen" to "echo 3 > /proc/sys/net/ipv4/tcp_fastopen",
     "Schedstats Mati" to "echo 0 > /proc/sys/kernel/sched_schedstats",
-    "Silent Printk" to "echo '0 0 0 0' > /proc/sys/kernel/printk"
+    "Silent Printk" to "echo '0 0 0 0' > /proc/sys/kernel/printk",
+    "Info Kernel" to "uname -a"
 )
 
 @Composable

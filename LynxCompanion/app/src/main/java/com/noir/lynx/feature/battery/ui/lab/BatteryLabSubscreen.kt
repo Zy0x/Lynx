@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
@@ -129,11 +130,14 @@ import com.noir.lynx.feature.settings.ui.settingsControlTrackColor
 import com.noir.lynx.feature.settings.ui.settingsSheetCardColor
 import com.noir.lynx.service.LynxBatteryLabService
 import com.noir.lynx.ui.LynxViewModel
+import com.noir.lynx.ui.calibrateBatteryStats
 import com.noir.lynx.ui.refreshBatteryDetails
 import com.noir.lynx.ui.refreshBatteryHealth
 import com.noir.lynx.ui.refreshWakelocks
+import com.noir.lynx.ui.restoreDozeTimer
 import com.noir.lynx.ui.toggleAggressiveDoze
 import com.noir.lynx.ui.toggleWakelockBlocked
+import com.noir.lynx.ui.triggerDozeDeepSleep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -1200,6 +1204,90 @@ fun BatteryLabSubscreen(
                             Switch(
                                 checked = wlInfo.aggressiveDozeEnabled,
                                 onCheckedChange = { viewModel.toggleAggressiveDoze(it) }
+                            )
+                        }
+                        SettingsInsetDivider(fullWidth = true)
+                        var showCalibConfirm by remember { mutableStateOf(false) }
+                        if (showCalibConfirm) {
+                            LynxConfirmDialog(
+                                title = L("Kalibrasi statistik baterai?", "Calibrate battery stats?"),
+                                message = L(
+                                    "Menghapus catatan statistik pemakaian baterai Android agar perkiraan kapasitas & persentase dihitung ulang. Aman digunakan dan tidak mengubah kesehatan fisik sel.",
+                                    "Clears Android battery usage stats so estimates recalculate cleanly. Safe and does not alter physical cell health."
+                                ),
+                                confirmLabel = L("Kalibrasi", "Calibrate"),
+                                dismissLabel = L("Batal", "Cancel"),
+                                icon = Icons.Rounded.RestartAlt,
+                                onConfirm = {
+                                    showCalibConfirm = false
+                                    viewModel.calibrateBatteryStats()
+                                },
+                                onDismiss = { showCalibConfirm = false }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 56.dp)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = L("Uji tidur dalam (Doze)", "Force deep sleep test"),
+                                    color = cs.onSurface,
+                                    fontSize = 13.8.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = L("Ukur konsumsi siaga tanpa menunggu timer", "Test standby drain without waiting for timers"),
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            androidx.compose.material3.TextButton(
+                                onClick = { viewModel.restoreDozeTimer() },
+                                modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                            ) {
+                                Text(L("Normal", "Reset"), fontSize = 12.sp)
+                            }
+                            androidx.compose.material3.FilledTonalButton(
+                                onClick = { viewModel.triggerDozeDeepSleep() },
+                                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(L("Uji", "Test"), fontSize = 12.sp)
+                            }
+                        }
+                        SettingsInsetDivider(fullWidth = true)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 56.dp)
+                                .clickable { showCalibConfirm = true }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = L("Kalibrasi statistik baterai", "Calibrate battery stats"),
+                                    color = cs.onSurface,
+                                    fontSize = 13.8.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = L("Reset catatan pemakaian baterai Android", "Reset Android battery usage statistics"),
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = cs.onSurfaceVariant.copy(alpha = 0.72f),
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                         SettingsInsetDivider(fullWidth = true)

@@ -236,6 +236,7 @@ fun SystemMaintenanceSubscreen(
     fun actionTitle(key: String): String = when (key) {
         "fstrim" -> L("Rapikan penyimpanan", "Trim storage")
         "clean_memory_and_cache" -> L("Rapikan memori", "Clean memory")
+        "clean_shader_cache" -> L("Bersihkan cache shader", "Rebuild shader cache")
         "restart_audioserver" -> L("Mulai ulang audio", "Restart audio")
         "restart_media" -> L("Mulai ulang media", "Restart media")
         "flush_logs" -> L("Bersihkan log sistem", "Clear system logs")
@@ -371,11 +372,24 @@ fun SystemMaintenanceSubscreen(
         activeActionKey = action
         activeActionStatus = L("Menyiapkan…", "Preparing…")
         scope.launch {
-            val (ok, msg) = LynxKernelDiagnosticsRepository.executeQuickMaintenance(
-                action = action,
-                english = en,
-                onStatus = { status -> scope.launch { if (activeActionKey == action) activeActionStatus = status } }
-            )
+            val (ok, msg) = if (action == "clean_shader_cache") {
+                val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.topjohnwu.superuser.Shell.cmd(
+                        "rm -rf /data/local/tmp/shader_cache/* 2>/dev/null",
+                        "rm -rf /data/system/graphics_driver/* 2>/dev/null",
+                        "find /data/data/ -name '*shader*' -type f -delete 2>/dev/null",
+                        "find /data/user_de/0/ -name '*shader*' -type f -delete 2>/dev/null"
+                    ).exec()
+                }
+                if (res.isSuccess) true to L("Cache shader GPU dibersihkan", "GPU shader cache cleared")
+                else false to L("Sebagian cache shader gagal dibersihkan", "Failed to clear some shader caches")
+            } else {
+                LynxKernelDiagnosticsRepository.executeQuickMaintenance(
+                    action = action,
+                    english = en,
+                    onStatus = { status -> scope.launch { if (activeActionKey == action) activeActionStatus = status } }
+                )
+            }
             busyMap[action] = false
             if (activeActionKey == action) {
                 activeActionKey = null
@@ -691,6 +705,32 @@ fun SystemMaintenanceSubscreen(
                         onClick = {
                             activeOverlay = MaintOverlay.ArtManager
                             if (artScan == null && !isScanningArt) refreshArtScan()
+                        }
+                    )
+                    SettingsInsetDivider(startPadding = 54.dp)
+                    MaintActionRow(
+                        icon = Icons.Rounded.CleaningServices,
+                        iconTint = cs.onSurfaceVariant,
+                        title = L("Cache shader GPU", "GPU shader cache"),
+                        subtitle = if (activeActionKey == "clean_shader_cache" && !activeActionStatus.isNullOrBlank()) {
+                            activeActionStatus.orEmpty()
+                        } else {
+                            L("Hapus blob shader lama setelah ganti renderer atau update", "Clear stale shader blobs after renderer changes or updates") + lastLabel("clean_shader_cache")
+                        },
+                        buttonLabel = L("Bersihkan", "Clear"),
+                        isBusy = busyMap["clean_shader_cache"] == true,
+                        isPrimaryTonal = false,
+                        onClick = {
+                            confirmSpec = MaintConfirm(
+                                action = "clean_shader_cache",
+                                title = L("Bersihkan cache shader GPU?", "Clear GPU shader cache?"),
+                                body = L(
+                                    "Cache shader lama di aplikasi dan driver grafis dihapus agar dikompilasi ulang secara bersih. Pembukaan awal game bisa sedikit lebih lama pada sesi pertama.",
+                                    "Stale shader caches in apps and graphics drivers are removed to rebuild cleanly. First game launch may take slightly longer."
+                                ),
+                                confirmLabel = L("Bersihkan", "Clear"),
+                                isDestructive = true
+                            )
                         }
                     )
                 }

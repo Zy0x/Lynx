@@ -307,8 +307,9 @@ fun BenchmarkLabSubscreen(
             isLoadingApps = true
             appsLoadFailed = false
             val loaded = runCatching {
-                LynxRepository.readInstalledAppInfos()
+                LynxAppCatalog.getApps(context, forceRefresh = false)
                     .filter { it.packageName != context.packageName }
+                    .map { AppInfo(packageName = it.packageName, label = it.label, isGame = it.isGame) }
                     .sortedWith(compareByDescending<AppInfo> { it.isGame }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.label })
             }
             loaded.onSuccess {

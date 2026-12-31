@@ -129,38 +129,6 @@ fun LynxViewModel.scanKernelCapabilities() {
 //  Action Commands
 // ----------------------------------------------------------------
 
-fun LynxViewModel.runMaintenance() {
-    viewModelScope.launch(Dispatchers.IO) {
-        _uiState.update { it.copy(maintenanceRunning = true) }
-        val result = LynxRepository.runMaintenance()
-        _uiState.update {
-            it.copy(
-                maintenanceRunning = false,
-                errorMessage = if (result.startsWith("Error")) result else null
-            )
-        }
-    }
-}
-
-fun LynxViewModel.exportBugReport() {
-    viewModelScope.launch(Dispatchers.IO) {
-        _uiState.update { it.copy(exportRunning = true) }
-        val result = LynxRepository.exportBugReport()
-        _uiState.update {
-            it.copy(
-                exportRunning = false,
-                errorMessage = if (result.startsWith("Error")) result else null
-            )
-        }
-    }
-}
-
-fun LynxViewModel.runCCleaner() {
-    viewModelScope.launch(Dispatchers.IO) {
-        LynxRepository.runCCleaner()
-    }
-}
-
 fun LynxViewModel.dismissError() {
     _uiState.update { it.copy(errorMessage = null) }
 }

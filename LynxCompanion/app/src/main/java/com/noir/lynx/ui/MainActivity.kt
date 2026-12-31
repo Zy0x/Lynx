@@ -103,11 +103,12 @@ import com.noir.lynx.feature.navigation.model.TuningCategory
  * Dual-Mode Root support: operates standalone on any rooted device,
  * and unlocks enhanced background features when the Lynx root module is present.
  *
- * 4-Tab Luxury Navigation:
- *   1. Dashboard (Hardware Gauges, CPU Clusters Matrix, Bento Telemetry, Quick Profiles)
- *   2. SoC Tuner (Dynamic CPU Clusters, Min/Max Frequency Sliders, Governors, Thermal Limits)
- *   3. Lynx Engine (ZRAM, Charging Bypass, Audio MMAP, Network BBR, OEM Neutralizer)
- *   4. Tools & Flasher (AnyKernel3 Flasher, Boot Backup/Restore, Storage TRIM, CCleaner)
+ * 5-Tab Navigation:
+ *   1. Dasbor (Live Gauges, Quick Actions, Profiles)
+ *   2. Tuning (Live Kernel & Subsystem Parameters)
+ *   3. Info Perangkat (Read-Only Hardware & App Inspector)
+ *   4. Alat (Centralized Tests, Lab, Maintenance, Root Utilities & Flasher)
+ *   5. Setelan (Theme, Language, App Config Backup & Diagnostics)
  */
 class MainActivity : ComponentActivity() {
 

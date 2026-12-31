@@ -1,3 +1,28 @@
+# Lynx [Tools Hub Centralization, Deduplication & Storage Unification] 7.0.0-RC648 / Companion v3.4.276
+Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.276` (`versionCode: 20261722`)
+
+### Sentralisasi Halaman Alat, Penghapusan Redundansi & Penyatuan Penyimpanan
+- **3 Sub-halaman Terpusat Baru di `Alat`**:
+  - **`Uji perangkat keras` (`HardwareTestsSubscreen`)**: Menyatukan seluruh 8 uji interaktif (`piksel mati`, `multi-sentuh`, `laju sentuh Hz`, `speaker & getar`, `mikrofon/earpiece/tombol`, `kompas & waterpass`, `satelit GNSS`, `kecepatan baca/tulis 32 MB`) dalam 1 pintu terstruktur; tautan dari `Info Perangkat` kini langsung membuka pengujian terkait di `Alat`.
+  - **`Uji jaringan & DNS` (`NetworkTestsSubscreen`)**: Menyatukan speedtest & bufferbloat, uji ping/jitter, dan benchmark latensi Private DNS lengkap dengan tautan silang pembeda ke `Pemblokir domain (/etc/hosts)`.
+  - **`Skrip & proses` (`ScriptsAndProcessesSubscreen`)**: Menyatukan pengelola skrip root kustom (tanpa snippet duplikat `drop_caches`/`fstrim`), inspektor proses CPU aktif, dan verifikasi node sysfs dalam 3 tab.
+- **Penghapusan Duplikasi Lintas Tab & Intra-Alat** *(tombol tap cepat `Clear RAM` / `Claim RAM` di `Dasbor` tetap dipertahankan utuh)*:
+  - `Tuning -> Sistem` mengganti kartu duplikat `KernelQuickMaintenanceCard`, `DmesgViewerCard`, tombol ART Dexopt, dan `DozePowerDiagnosticCard` menjadi pintasan 1-ketuk ke `Alat`.
+  - `Pemeliharaan sistem` menyerap pembersih **cache shader GPU** (menggantikan `GpuShaderRebuilderCard` di `Tuning -> GPU`).
+  - `Lab baterai & daya` menyerap **uji Doze paksa** dan **kalibrasi statistik baterai**; pemuatan ganda wakelock di `ToolsTabContent` dihapus.
+  - `HUD Lab` menghapus perintah `fstrim` inline di dalam game (aksi cepat pembersihan RAM tetap tersedia).
+  - `Flasher` dan `Modul root` kini berbagi satu komponen **`LynxRebootTargetSheet`** (`LynxRebootTarget`), dan `Flasher` menautkan reset parameter kernel ke `Pemeliharaan sistem`.
+  - `Info Perangkat` menambahkan tautan balik ke `Alat` (`Properti sistem`, `Modul root`, `Lab baterai & daya`, `Video & codec`, `Manajer aplikasi`).
+  - `BenchmarkLabSubscreen` diseragamkan memakai `LynxAppCatalog`.
+- **Penyatuan Jalur Penyimpanan (`LynxStoragePaths`)**:
+  - Cadangan `Setelan` dipindahkan ke `/sdcard/Lynx/backups/` (tetap membaca berkas lama di root `/sdcard/Lynx/` saat memulihkan).
+  - `FlasherManager.BACKUP_DIR` mengacu langsung ke `LynxStoragePaths`, dump `dmesg` dipindah ke `/sdcard/Lynx/logs/`, fallback non-kanonis `/storage/emulated/0/Lynx/Diagnostics/` dihapus, dan huruf besar `Lynx/Logs` dirapikan menjadi `Lynx/logs`.
+  - Guard pembersih `SystemMaintenanceToolsRepository` kini ikut melindungi `props`, `modules`, dan `hosts`.
+  - Teks UI `Setelan` dan `Pusat log` diselaraskan dari `Download/` ke `/sdcard/Lynx/logs/`.
+- **Lokalisasi & Pembersihan Kode Yatim**:
+  - Memindahkan label inline `Properti sistem`, `Modul root`, dan `Pemblokir domain` di `ToolsTabContent` ke `strings.xml` (ID & EN), serta menghapus kode mati terverifikasi (`LynxMaintenanceRepository`, `BenchmarkStudioDialog`, `LynxViewModelBenchmark`, `DmesgViewerCard`, `GpuShaderRebuilderCard`, `GpuSessionCards`, `TuningBentoCard`, `resolvePrimaryAbi` duplikat, `ToolsCategory.fromId`, alias `"preferences"`, `RebootTarget` duplikat) dan memperbarui komentar `"4-Tab"` menjadi `"5-Tab"`.
+
 # Lynx [Settings Light-Mode Contrast, Startup Subtitle & Warning Cleanup] 7.0.0-RC648 / Companion v3.4.275
 Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.275` (`versionCode: 20261721`)

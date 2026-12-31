@@ -157,13 +157,13 @@ import com.noir.lynx.feature.flasher.ImageValidationResult
 import com.noir.lynx.feature.flasher.PartitionBlockInfo
 import com.noir.lynx.feature.flasher.PartitionTarget
 import com.noir.lynx.feature.flasher.SavedBootBackup
+import com.noir.lynx.designsystem.controls.LynxRebootTarget
 import com.noir.lynx.feature.flasher.SlotAndAvbStatus
 import com.noir.lynx.feature.settings.ui.SettingsGroupCard
 import com.noir.lynx.feature.settings.ui.SettingsGroupLabel
 import com.noir.lynx.feature.settings.ui.SettingsInsetDivider
 import com.noir.lynx.feature.settings.ui.settingsControlTrackColor
 import com.noir.lynx.ui.LynxViewModel
-import com.noir.lynx.ui.resetKernelToStock
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -199,7 +199,8 @@ fun FlasherSubscreen(
     uiState: LynxUiState,
     viewModel: LynxViewModel,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    onOpenMaintenance: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
@@ -265,7 +266,6 @@ fun FlasherSubscreen(
     var backupToRestore by remember { mutableStateOf<SavedBootBackup?>(null) }
     var backupToDelete by remember { mutableStateOf<SavedBootBackup?>(null) }
     var pendingReboot by remember { mutableStateOf<FlasherRebootOption?>(null) }
-    var showResetStockConfirm by remember { mutableStateOf(false) }
 
     val flashLogScroll = rememberScrollState()
 
@@ -513,8 +513,7 @@ fun FlasherSubscreen(
         showBackupAllDialog ||
         backupToRestore != null ||
         backupToDelete != null ||
-        pendingReboot != null ||
-        showResetStockConfirm
+        pendingReboot != null
     val pullRefreshEnabled = !isFlashing &&
         !isBackingUpAll &&
         !isValidating &&
@@ -630,7 +629,9 @@ fun FlasherSubscreen(
                 }
             },
             onRebootClick = { option -> pendingReboot = option },
-            onRequestResetStock = { showResetStockConfirm = true },
+            onRequestResetStock = {
+                if (onOpenMaintenance != null) onOpenMaintenance()
+            },
             en = en
         )
     }
@@ -1530,32 +1531,17 @@ fun FlasherSubscreen(
             onConfirm = {
                 val mode = opt.mode
                 pendingReboot = null
-                if (!FlasherManager.rebootDevice(mode)) {
-                    notify(L("Gagal memulai ulang ke ${opt.title}", "Failed to reboot to ${opt.title}"))
+                val target = LynxRebootTarget.entries.firstOrNull { it.modeKey == mode } ?: LynxRebootTarget.NORMAL
+                scope.launch(Dispatchers.IO) {
+                    val ok = LynxRebootTarget.execute(target)
+                    if (!ok) {
+                        withContext(Dispatchers.Main) {
+                            notify(L("Gagal memulai ulang ke ${opt.title}", "Failed to reboot to ${opt.title}"))
+                        }
+                    }
                 }
             },
             onDismiss = { pendingReboot = null }
-        )
-    }
-
-    // ── Reset Kernel Tuning Confirmation Dialog ───────────────────────────────
-    if (showResetStockConfirm) {
-        LynxConfirmDialog(
-            title = L("Reset tuning ke bawaan?", "Reset tuning to stock?"),
-            message = L(
-                "Seluruh parameter CPU, GPU, thermal, dan I/O dikembalikan ke standar bawaan tanpa mengubah partisi flash.",
-                "CPU, GPU, thermal, and I/O tuning values return to stock defaults without touching flash partitions."
-            ),
-            confirmLabel = L("Reset", "Reset"),
-            dismissLabel = L("Batal", "Cancel"),
-            isDestructive = false,
-            accentColor = sem.safe,
-            icon = Icons.Rounded.RestartAlt,
-            onConfirm = {
-                viewModel.resetKernelToStock()
-                showResetStockConfirm = false
-            },
-            onDismiss = { showResetStockConfirm = false }
         )
     }
 }
@@ -2917,8 +2903,8 @@ private fun BackupAndRebootTabContent(
                 )
                 Text(
                     text = L(
-                        "Kembalikan parameter CPU, GPU, thermal & I/O tanpa mengubah partisi.",
-                        "Restore CPU, GPU, thermal & I/O defaults without changing partitions."
+                        "Buka di Pemeliharaan sistem · tanpa mengubah partisi",
+                        "Opens in System maintenance · partitions stay untouched"
                     ),
                     color = cs.onSurfaceVariant,
                     fontSize = 11.8.sp,

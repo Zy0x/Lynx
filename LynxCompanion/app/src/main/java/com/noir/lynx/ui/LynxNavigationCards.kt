@@ -56,7 +56,6 @@ import com.noir.lynx.designsystem.controls.*
 import com.noir.lynx.designsystem.tweak.*
 import com.noir.lynx.designsystem.profile.*
 import com.noir.lynx.feature.navigation.model.TuningCategory
-import com.noir.lynx.feature.navigation.model.ToolsCategory
 
 // ============================================================
 //  Live Hardware Telemetry Card — Luxury Bento-Box Layout
@@ -245,25 +244,6 @@ fun SubsystemCategoryCard(
         subtitle = category.subtitle,
         icon = category.icon,
         roleAccent = roleAccent,
-        badgeText = badgeText,
-        detailText1 = detailText1,
-        detailText2 = detailText2,
-        onClick = onClick,
-        modifier = modifier
-    )
-}
-
-@Composable
-fun TuningBentoCard(
-    category: TuningCategory,
-    badgeText: String,
-    detailText1: String,
-    detailText2: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    SubsystemCategoryCard(
-        category = category,
         badgeText = badgeText,
         detailText1 = detailText1,
         detailText2 = detailText2,

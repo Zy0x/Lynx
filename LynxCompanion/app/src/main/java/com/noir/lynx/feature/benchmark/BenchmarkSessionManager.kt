@@ -1013,7 +1013,7 @@ object BenchmarkSessionManager {
         } else false
     }
 
-    /** Exports complete 10-file `.zip` archive to `Download/Lynx_Frame_S<N>_<timestamp>.zip` with secret redaction. */
+    /** Exports complete 10-file `.zip` archive to `/sdcard/Lynx/reports/Lynx_Frame_S<N>_<timestamp>.zip` with secret redaction. */
     suspend fun exportSessionZip(context: Context, session: SavedBenchmarkSession): BenchmarkZipExportResult? = withContext(Dispatchers.IO) {
         runCatching {
             val english = AppLocale.isEnglish(context)

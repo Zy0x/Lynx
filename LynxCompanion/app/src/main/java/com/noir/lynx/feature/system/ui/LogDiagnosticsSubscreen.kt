@@ -1634,8 +1634,8 @@ fun LogDiagnosticsSubscreen(
                                 Text(
                                     bi(
                                         isEn,
-                                        "Catatan: disimpan di folder cadangan aplikasi karena Download publik dibatasi.",
-                                        "Note: saved to app storage fallback because public Downloads was unavailable."
+                                        "Catatan: disimpan di folder cadangan aplikasi karena /sdcard/Lynx/logs/ dibatasi.",
+                                        "Note: saved to app storage fallback because /sdcard/Lynx/logs/ was unavailable."
                                     ),
                                     color = sem.warn,
                                     fontSize = 11.sp
@@ -1685,8 +1685,8 @@ fun LogDiagnosticsSubscreen(
                     saveFallbackNotice = if (res.usedFallback) {
                         bi(
                             isEn,
-                            "Folder Download publik tidak dapat ditulis. Berkas disimpan ke penyimpanan cadangan aplikasi.",
-                            "Public Downloads was unavailable. Saved to app fallback storage."
+                            "Folder /sdcard/Lynx/logs/ tidak dapat ditulis. Berkas disimpan ke penyimpanan cadangan aplikasi.",
+                            "Public /sdcard/Lynx/logs/ was unavailable. Saved to app fallback storage."
                         )
                     } else null
                     toast(

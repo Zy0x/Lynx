@@ -119,10 +119,25 @@ fun MainDashboard(
     val subscreenFling = rememberFluidFlingBehavior()
 
     var selectedToolsCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingMaintOverlay by remember { mutableStateOf<String?>(null) }
+    var pendingMaintOverlayRequestKey by remember { mutableIntStateOf(0) }
+    var pendingHardwareTest by remember { mutableStateOf<com.noir.lynx.feature.deviceinfo.ui.HardwareTestType?>(null) }
+    var pendingHardwareTestRequestKey by remember { mutableIntStateOf(0) }
+    var pendingScriptsTab by remember { mutableIntStateOf(0) }
+    var pendingScriptsTabRequestKey by remember { mutableIntStateOf(0) }
     var deviceInfoInitialTab by remember { mutableStateOf<com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab?>(null) }
     var deviceInfoInitialTabRequestKey by remember { mutableIntStateOf(0) }
     val toolsHubFling = rememberFluidFlingBehavior()
     val toolsSubscreenFling = rememberFluidFlingBehavior()
+
+    val openTool: (String, String?) -> Unit = { toolId, maintOverlay ->
+        if (maintOverlay != null) {
+            pendingMaintOverlay = maintOverlay
+            pendingMaintOverlayRequestKey += 1
+        }
+        selectedToolsCategory = toolId
+        viewModel.switchTab(3)
+    }
 
     val isSubscreenOpen = (uiState.currentTab == 1 && uiState.selectedTuningCategory != null) ||
         (uiState.currentTab == 3 && selectedToolsCategory != null)
@@ -331,14 +346,28 @@ fun MainDashboard(
                     subscreenFling = subscreenFling,
                     onAddAppClick = { showAddAppDialog = true },
                     onEditRuleClick = { editingRule = it },
-                    onExtremeConfirmRequired = onExtremeConfirmRequired
+                    onExtremeConfirmRequired = onExtremeConfirmRequired,
+                    onNavigateToTool = openTool,
+                    onOpenScriptsTab = { tab ->
+                        pendingScriptsTab = tab
+                        pendingScriptsTabRequestKey += 1
+                        selectedToolsCategory = com.noir.lynx.feature.navigation.model.ToolsCategory.SCRIPTS_PROCESSES.id
+                        viewModel.switchTab(3)
+                    }
                 )
             }
 
             // ── TAB 2: DEVICE INFO HUB (FULL-DEPTH READ-ONLY INSPECTOR) ─
             2 -> DeviceInfoHubScreen(
                 initialTab = deviceInfoInitialTab,
-                initialTabRequestKey = deviceInfoInitialTabRequestKey
+                initialTabRequestKey = deviceInfoInitialTabRequestKey,
+                onOpenTool = { toolId -> openTool(toolId, null) },
+                onOpenHardwareTest = { testType ->
+                    pendingHardwareTest = testType
+                    pendingHardwareTestRequestKey += 1
+                    selectedToolsCategory = com.noir.lynx.feature.navigation.model.ToolsCategory.HARDWARE_TESTS.id
+                    viewModel.switchTab(3)
+                }
             )
 
             // ── TAB 3: TOOLS (CATEGORIZED TOOLS & LAB HUB) ─
@@ -363,6 +392,12 @@ fun MainDashboard(
                     toolsHubLazyState = toolsHubLazyState,
                     toolsHubFling = toolsHubFling,
                     toolsSubscreenFling = toolsSubscreenFling,
+                    initialMaintOverlay = pendingMaintOverlay,
+                    initialMaintOverlayRequestKey = pendingMaintOverlayRequestKey,
+                    initialHardwareTest = pendingHardwareTest,
+                    initialHardwareTestRequestKey = pendingHardwareTestRequestKey,
+                    initialScriptsTab = pendingScriptsTab,
+                    initialScriptsTabRequestKey = pendingScriptsTabRequestKey,
                     onNavigateToTuning = { targetCategory ->
                         viewModel.setSelectedTuningCategory(targetCategory)
                         viewModel.switchTab(1)

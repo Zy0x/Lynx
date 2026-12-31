@@ -634,13 +634,12 @@ object LynxKernelDiagnosticsRepository {
 
     suspend fun exportDmesgToFile(): String? = withContext(Dispatchers.IO) {
         try {
-            val debugDir = "/storage/emulated/0/Debug"
-            val qDebugDir = ShellEscape.quote(debugDir)
-            Shell.cmd("mkdir -p $qDebugDir 2>/dev/null").exec()
+            val targetDir = com.noir.lynx.core.storage.LynxStoragePaths.dir(com.noir.lynx.core.storage.LynxStoragePaths.SUB_LOGS)
+            val qDir = ShellEscape.quote(targetDir.absolutePath)
             val filename = "dmesg_dump_${System.currentTimeMillis()}.txt"
-            val targetPath = "$debugDir/$filename"
+            val targetPath = "${targetDir.absolutePath}/$filename"
             val qTarget = ShellEscape.quote(targetPath)
-            val res = Shell.cmd("dmesg > $qTarget 2>/dev/null && chmod 640 $qTarget").exec()
+            val res = Shell.cmd("mkdir -p $qDir 2>/dev/null && dmesg > $qTarget 2>/dev/null && chmod 640 $qTarget").exec()
             if (res.isSuccess) targetPath else null
         } catch (_: Exception) {
             null

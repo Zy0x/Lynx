@@ -109,6 +109,8 @@ import com.noir.lynx.designsystem.controls.LynxFullScreenOverlay
 import com.noir.lynx.designsystem.controls.LynxIndeterminateStrip
 import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
+import com.noir.lynx.designsystem.controls.LynxRebootTarget
+import com.noir.lynx.designsystem.controls.LynxRebootTargetSheet
 import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
@@ -116,7 +118,6 @@ import com.noir.lynx.feature.rootmodules.data.RootModulesRepository
 import com.noir.lynx.feature.rootmodules.model.ModuleBackupFileSummary
 import com.noir.lynx.feature.rootmodules.model.ModuleFileEntry
 import com.noir.lynx.feature.rootmodules.model.ModuleUpdateInfo
-import com.noir.lynx.feature.rootmodules.model.RebootTarget
 import com.noir.lynx.feature.rootmodules.model.RootHostInfo
 import com.noir.lynx.feature.rootmodules.model.RootHostKind
 import com.noir.lynx.feature.rootmodules.model.RootModuleEntry
@@ -202,7 +203,7 @@ fun RootModulesSubscreen(
 
     var confirmDisableSelf by remember { mutableStateOf<RootModuleEntry?>(null) }
     var confirmRemoveMod by remember { mutableStateOf<RootModuleEntry?>(null) }
-    var confirmRebootTarget by remember { mutableStateOf<RebootTarget?>(null) }
+    var confirmRebootTarget by remember { mutableStateOf<LynxRebootTarget?>(null) }
 
     fun reload(manual: Boolean = false) {
         scope.launch {
@@ -1395,30 +1396,14 @@ fun RootModulesSubscreen(
         }
     }
 
-    // Separated Reboot Options Sheet
+    // Shared Reboot Options Sheet (Single Source of Truth with Flasher)
     if (showRebootSheet) {
-        LynxModalBottomSheet(title = t("Opsi mulai ulang", "Reboot options"), onDismiss = { showRebootSheet = false }) {
-            Surface(shape = RoundedCornerShape(16.dp), color = settingsSheetCardColor()) {
-                Column {
-                    RebootTarget.entries.forEachIndexed { idx, target ->
-                        if (idx > 0) SettingsInsetDivider(startPadding = 14.dp)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                showRebootSheet = false
-                                confirmRebootTarget = target
-                            }.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(if (en) target.titleEn else target.titleId, fontSize = 13.4.sp, fontWeight = FontWeight.SemiBold)
-                                Text(if (en) target.subEn else target.subId, fontSize = 11.4.sp, color = cs.onSurfaceVariant)
-                            }
-                            Icon(Icons.Rounded.ChevronRight, null, tint = cs.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        }
+        LynxRebootTargetSheet(
+            en = en,
+            fastbootdSupported = true,
+            onSelect = { target -> confirmRebootTarget = target },
+            onDismiss = { showRebootSheet = false }
+        )
     }
 
     confirmDisableSelf?.let { m ->
@@ -1465,13 +1450,15 @@ fun RootModulesSubscreen(
     confirmRebootTarget?.let { target ->
         LynxConfirmDialog(
             title = if (en) target.titleEn else target.titleId,
-            message = t("Pastikan tidak ada proses penyimpanan aktif sebelum perangkat dimulai ulang.", "Ensure no file writes are active before rebooting."),
+            message = if (en) target.descEn else target.descId,
             confirmLabel = t("Mulai ulang", "Reboot"),
             dismissLabel = t("Batal", "Cancel"),
-            accentColor = sem.warn,
+            isDestructive = target.isWarning,
+            accentColor = target.accent(cs.primary, sem.warn),
+            icon = target.icon(),
             onConfirm = {
                 confirmRebootTarget = null
-                scope.launch { RootModulesRepository.rebootDevice(target) }
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { LynxRebootTarget.execute(target) }
             },
             onDismiss = { confirmRebootTarget = null }
         )

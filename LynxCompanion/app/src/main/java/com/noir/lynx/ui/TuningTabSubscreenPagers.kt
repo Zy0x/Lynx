@@ -7,6 +7,8 @@ import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -22,6 +24,7 @@ import com.noir.lynx.data.AppProfileRule
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxTabPager
+import com.noir.lynx.designsystem.controls.LynxToolsShortcutCard
 import com.noir.lynx.feature.audio.ui.AudioSubscreen
 import com.noir.lynx.feature.audio.ui.AudioTabRow
 import com.noir.lynx.feature.battery.ChargingScreenLifecycle
@@ -199,6 +202,7 @@ fun GpuSwipeableSubscreen(
     context: Context,
     subscreenFling: FlingBehavior,
     onOpenUnlockerAddon: () -> Unit = {},
+    onOpenMaintenance: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val page0State = rememberLazyListState()
@@ -278,7 +282,8 @@ fun GpuSwipeableSubscreen(
                 viewModel = viewModel,
                 context = context,
                 targetTab = page,
-                onOpenUnlockerAddon = onOpenUnlockerAddon
+                onOpenUnlockerAddon = onOpenUnlockerAddon,
+                onOpenMaintenance = onOpenMaintenance
             )
             item(key = "gpu_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
         }
@@ -291,6 +296,7 @@ fun BatterySwipeableSubscreen(
     uiState: LynxUiState,
     viewModel: LynxViewModel,
     subscreenFling: FlingBehavior,
+    onOpenBatteryLab: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val page0State = rememberLazyListState()
@@ -368,6 +374,15 @@ fun BatterySwipeableSubscreen(
                 }
             } else {
                 batteryInformationItems(uiState, viewModel)
+                item(key = "charging_lab_shortcut") {
+                    LynxToolsShortcutCard(
+                        title = "Lab baterai, Doze & kalibrasi",
+                        subtitle = "Rekam pengisian, uji tidur dalam, dan reset statistik baterai terpusat di Alat.",
+                        icon = Icons.Rounded.BatteryChargingFull,
+                        onClick = onOpenBatteryLab,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
             }
             item(key = "charging_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }
         }
@@ -463,6 +478,8 @@ fun NetworkSwipeableSubscreen(
     uiState: LynxUiState,
     viewModel: LynxViewModel,
     subscreenFling: FlingBehavior,
+    onOpenNetworkTests: () -> Unit = {},
+    onOpenHostsManager: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(Unit) {
@@ -527,7 +544,9 @@ fun NetworkSwipeableSubscreen(
                 NetworkSubscreen(
                     uiState = uiState,
                     viewModel = viewModel,
-                    targetTab = page
+                    targetTab = page,
+                    onOpenNetworkTests = onOpenNetworkTests,
+                    onOpenHostsManager = onOpenHostsManager
                 )
             }
             item(key = "net_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }

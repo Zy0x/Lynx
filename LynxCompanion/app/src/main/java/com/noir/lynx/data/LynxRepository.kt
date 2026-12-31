@@ -324,14 +324,6 @@ object LynxRepository {
     suspend fun verifyProfile(profile: String? = null): String = LynxAppStateRepository.verifyProfile(profile)
     suspend fun readProfileAuditJson(profile: String? = null): String? = LynxAppStateRepository.readProfileAuditJson(profile)
 
-    suspend fun runMaintenance(): String = LynxMaintenanceRepository.runMaintenance()
-
-    suspend fun exportBugReport(): String = LynxMaintenanceRepository.exportBugReport()
-
-    suspend fun runCCleaner(): String = LynxMaintenanceRepository.runCCleaner()
-
-    suspend fun getQuickStatus(): Map<String, String> = LynxMaintenanceRepository.getQuickStatus()
-
     // ----------------------------------------------------------------
     //  Lynx Kernel Manager: Telemetry & Dynamic Clusters (Dual-Mode)
     // ----------------------------------------------------------------

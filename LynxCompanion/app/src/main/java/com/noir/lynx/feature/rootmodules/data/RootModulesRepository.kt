@@ -13,7 +13,6 @@ import com.noir.lynx.feature.rootmodules.model.ModuleBackupFileSummary
 import com.noir.lynx.feature.rootmodules.model.ModuleFileEntry
 import com.noir.lynx.feature.rootmodules.model.ModuleOverlayConflict
 import com.noir.lynx.feature.rootmodules.model.ModuleUpdateInfo
-import com.noir.lynx.feature.rootmodules.model.RebootTarget
 import com.noir.lynx.feature.rootmodules.model.RootHostInfo
 import com.noir.lynx.feature.rootmodules.model.RootHostKind
 import com.noir.lynx.feature.rootmodules.model.RootModuleEntry
@@ -649,11 +648,5 @@ object RootModulesRepository {
             "text/plain",
             if (en) "Share module inventory" else "Bagikan daftar modul"
         )
-    }
-
-    suspend fun rebootDevice(target: RebootTarget): Boolean = withContext(Dispatchers.IO) {
-        if (Shell.isAppGrantedRoot() == false) return@withContext false
-        val cmd = if (target.cmdArg.isEmpty()) "svc power reboot || reboot" else "svc power reboot ${target.cmdArg} || reboot ${target.cmdArg}"
-        Shell.cmd(cmd).exec().isSuccess
     }
 }

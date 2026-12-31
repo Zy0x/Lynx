@@ -42,6 +42,8 @@ import com.noir.lynx.designsystem.card.LynxCard
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.controls.LynxSearchField
+import com.noir.lynx.designsystem.controls.LynxToolsShortcutCard
+import com.noir.lynx.feature.navigation.model.ToolsCategory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.noir.lynx.designsystem.controls.LynxSegmentedTabRow
@@ -89,6 +91,8 @@ fun SystemSubscreen(
     uiState: LynxUiState,
     viewModel: LynxViewModel,
     targetTab: Int = 0,
+    onNavigateToTool: (String, String?) -> Unit = { _, _ -> },
+    onOpenScriptsTab: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -96,9 +100,18 @@ fun SystemSubscreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         when (targetTab) {
-            0 -> SystemGsiTabContent(uiState = uiState, viewModel = viewModel)
+            0 -> SystemGsiTabContent(
+                uiState = uiState,
+                viewModel = viewModel,
+                onNavigateToTool = onNavigateToTool
+            )
             1 -> DeepSysfsTabContent(uiState = uiState, viewModel = viewModel)
-            2 -> KernelToolsTabContent(uiState = uiState, viewModel = viewModel)
+            2 -> KernelToolsTabContent(
+                uiState = uiState,
+                viewModel = viewModel,
+                onNavigateToTool = onNavigateToTool,
+                onOpenScriptsTab = onOpenScriptsTab
+            )
             else -> SystemDevOptsTabContent(uiState = uiState, viewModel = viewModel)
         }
     }
@@ -112,7 +125,8 @@ fun SystemSubscreen(
 @Composable
 fun SystemGsiTabContent(
     uiState: LynxUiState,
-    viewModel: LynxViewModel
+    viewModel: LynxViewModel,
+    onNavigateToTool: (String, String?) -> Unit = { _, _ -> }
 ) {
     var showPermissiveWarningDialog by remember { mutableStateOf(false) }
 
@@ -130,19 +144,21 @@ fun SystemGsiTabContent(
         onShowWarningDialog = { showPermissiveWarningDialog = true }
     )
 
-    // 3. Kompatibilitas Android GSI & Treble (QEMU Mainkeys, Speed-Profile Dexopt, Pintasan Opsi Dev)
+    // 3. Kompatibilitas Android GSI & Treble (QEMU Mainkeys, pintasan ART & Opsi Dev)
     GsiTrebleFrameworkCard(
         uiState = uiState,
         onSetForceShowNavbar = { viewModel.setForceShowNavbar(it) },
-        onRunDexopt = { viewModel.runArtSpeedProfileDexopt() },
+        onRunDexopt = { onNavigateToTool(ToolsCategory.MAINTENANCE.id, "art_manager") },
         onClearDexoptOutput = { viewModel.clearDexoptOutput() },
         onOpenDevOptsTab = { viewModel.selectSystemTab(3) }
     )
 
-    // 4. Diagnostik Daya & Doze Subsystem (Uji Doze Deep Sleep)
-    DozePowerDiagnosticCard(
-        onTriggerDoze = { viewModel.triggerDozeDeepSleep() },
-        onUnforceDoze = { viewModel.restoreDozeTimer() }
+    // 4. Pintasan ke Lab Baterai (Uji Doze Deep Sleep terpusat di Alat)
+    LynxToolsShortcutCard(
+        title = "Uji tidur dalam (Doze)",
+        subtitle = "Pengujian siaga & konsumsi layar mati dipusatkan di Alat → Lab baterai & daya.",
+        icon = Icons.Default.BatteryChargingFull,
+        onClick = { onNavigateToTool(ToolsCategory.BATTERY_LAB.id, null) }
     )
 
     // Modal Peringatan Cyberpunk Beralih ke Permissive
@@ -517,16 +533,16 @@ fun GsiTrebleFrameworkCard(
             modifier = Modifier.padding(vertical = 10.dp)
         )
 
-        // Kompilasi ART Speed-Profile Instan
+        // Pintasan ke Kompilasi ART Lengkap di Halaman Alat (Single Source of Truth)
         Text(
-            text = "Kompilasi ART / Dexopt Cepat (Speed-Profile)",
+            text = "Kompilasi Aplikasi (ART / Dexopt)",
             color = TextPrimary,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            text = "Mengompilasi bytecode aplikasi ke native code secara offline. Mempercepat pembukaan aplikasi dan melenyapkan micro-stutter saat baru berganti ROM.",
+            text = "Pemilihan mode lengkap (speed-profile, speed, everything, reset) dan daftar per-aplikasi kini terpusat di Alat → Pemeliharaan sistem.",
             color = TextSecondary,
             fontSize = 11.sp,
             lineHeight = 15.sp
@@ -536,29 +552,20 @@ fun GsiTrebleFrameworkCard(
 
         Button(
             onClick = onRunDexopt,
-            enabled = !uiState.isDexoptRunning,
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = primary.copy(alpha = 0.14f),
-                contentColor = primary,
-                disabledContainerColor = BgSurfaceLowest,
-                disabledContentColor = TextTertiary
+                contentColor = primary
             ),
-            border = BorderStroke(0.8.dp, if (!uiState.isDexoptRunning) primary.copy(alpha = 0.35f) else BorderSubtle),
+            border = BorderStroke(0.8.dp, primary.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            if (uiState.isDexoptRunning) {
-                CircularProgressIndicator(color = primary, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Sedang Mengompilasi Bytecode Aplikasi...", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-            } else {
-                Icon(Icons.Default.Bolt, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Jalankan Kompilasi ART Dexopt", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-            }
+            Icon(Icons.Default.Bolt, null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Buka Kompilasi ART di Alat", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
         }
 
         uiState.lastDexoptOutput?.let { out ->
@@ -1526,7 +1533,9 @@ fun DeepSysfsTabContent(
 @Composable
 fun KernelToolsTabContent(
     uiState: LynxUiState,
-    viewModel: LynxViewModel
+    viewModel: LynxViewModel,
+    onNavigateToTool: (String, String?) -> Unit = { _, _ -> },
+    onOpenScriptsTab: (Int) -> Unit = {}
 ) {
     // 1. Hero Identitas Kernel & Status Crash
     KernelIdentityHeroCard(
@@ -1536,29 +1545,32 @@ fun KernelToolsTabContent(
 
     Spacer(Modifier.height(10.dp))
 
-    // 2. Utilitas Pemeliharaan 1-Sentuh
-    KernelQuickMaintenanceCard(
-        uiState = uiState,
-        onAction = { viewModel.runQuickMaintenance(it) }
+    // 2. Pintasan ke Pemeliharaan Sistem (single source of truth di Alat)
+    LynxToolsShortcutCard(
+        title = "Pemeliharaan sistem",
+        subtitle = "FSTRIM, rapikan RAM, restart audio/media, bersihkan log & reset parameter kernel.",
+        icon = Icons.Default.Build,
+        onClick = { onNavigateToTool(ToolsCategory.MAINTENANCE.id, null) }
     )
 
     Spacer(Modifier.height(10.dp))
 
-    // 3. Pengelola Skrip Shell & Boot Kustom
-    CustomScriptManagerCard(
-        scripts = uiState.customScripts,
-        onExecute = { viewModel.executeCustomScript(it) },
-        onSave = { viewModel.saveCustomScript(it) },
-        onDelete = { viewModel.deleteCustomScript(it) }
+    // 3. Pintasan ke Skrip & Proses (single source of truth di Alat)
+    LynxToolsShortcutCard(
+        title = "Skrip root & proses",
+        subtitle = "Kelola skrip shell boot kustom, inspektor proses CPU & verifikasi node sysfs.",
+        icon = Icons.Default.Code,
+        onClick = { onOpenScriptsTab(0) }
     )
 
     Spacer(Modifier.height(10.dp))
 
-    // 4. Penampil Log dmesg Ring Buffer
-    DmesgViewerCard(
-        dmesgState = uiState.dmesgState,
-        onLoadLogs = { viewModel.loadDmesgLog(it) },
-        onExport = { viewModel.exportDmesgLog() }
+    // 4. Pintasan ke Pusat Log & Diagnostik (single source of truth di Alat)
+    LynxToolsShortcutCard(
+        title = "Pusat log & diagnostik",
+        subtitle = "Catatan kernel (dmesg) real-time, crash/ANR, logcat & ekspor arsip .zip lengkap.",
+        icon = Icons.Default.Terminal,
+        onClick = { onNavigateToTool(ToolsCategory.LOG_CENTER.id, null) }
     )
 }
 
@@ -2134,6 +2146,8 @@ fun SystemSwipeableSubscreen(
     uiState: LynxUiState,
     viewModel: LynxViewModel,
     subscreenFling: FlingBehavior,
+    onNavigateToTool: (String, String?) -> Unit = { _, _ -> },
+    onOpenScriptsTab: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val page0State = rememberLazyListState()
@@ -2194,7 +2208,9 @@ fun SystemSwipeableSubscreen(
                 SystemSubscreen(
                     uiState = uiState,
                     viewModel = viewModel,
-                    targetTab = page
+                    targetTab = page,
+                    onNavigateToTool = onNavigateToTool,
+                    onOpenScriptsTab = onOpenScriptsTab
                 )
             }
             item(key = "system_p${page}_bottom") { Spacer(modifier = Modifier.height(24.dp).navigationBarsPadding()) }

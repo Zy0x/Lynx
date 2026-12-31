@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
@@ -49,7 +50,8 @@ fun LazyListScope.tuningGpuCategoryItems(
     viewModel: LynxViewModel,
     context: Context,
     targetTab: Int = uiState.selectedGpuTab,
-    onOpenUnlockerAddon: () -> Unit = {}
+    onOpenUnlockerAddon: () -> Unit = {},
+    onOpenMaintenance: () -> Unit = {}
 ) {
     val state = uiState.state
     val gpu = uiState.gpuInfo
@@ -206,7 +208,12 @@ fun LazyListScope.tuningGpuCategoryItems(
                         onSetHwuiHintManager = { enabled -> viewModel.setHwuiHintManager(enabled) },
                         onSetHwuiSkipEmptyDamage = { enabled -> viewModel.setHwuiSkipEmptyDamage(enabled) }
                     )
-                    GpuShaderRebuilderCard(wrapInCard = false)
+                    com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                        title = "Cache shader GPU",
+                        subtitle = "Bersihkan blob shader lama di Alat → Pemeliharaan sistem.",
+                        icon = Icons.Rounded.CleaningServices,
+                        onClick = onOpenMaintenance
+                    )
                 }
             }
 

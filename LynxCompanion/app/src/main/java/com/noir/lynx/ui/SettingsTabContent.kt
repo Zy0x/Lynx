@@ -204,7 +204,7 @@ fun SettingsTabContent(
             val out = Shell.cmd(
                 "echo \"MOD:$(grep '^version=' /data/adb/modules/Lynx/module.prop 2>/dev/null | head -n 1 | cut -d= -f2-)\"; " +
                     "echo \"DT:$(tr -d '\\0' < /proc/device-tree/compatible 2>/dev/null | tr '[:upper:]' '[:lower:]')\"; " +
-                    "echo \"BK:$([ -s /sdcard/Lynx/lynx_config_backup.json ] && echo 1 || echo 0)\""
+                    "echo \"BK:$([ -s /sdcard/Lynx/backups/lynx_config_backup.json ] || [ -s /sdcard/Lynx/lynx_config_backup.json ] && echo 1 || echo 0)\""
             ).exec().out
 
             var mod = ""
@@ -764,13 +764,13 @@ fun SettingsTabContent(
                     coroutineScope.launch {
                         val ok = withContext(Dispatchers.IO) {
                             val res = Shell.cmd(
-                                "mkdir -p /sdcard/Lynx 2>/dev/null; " +
+                                "mkdir -p /sdcard/Lynx/backups 2>/dev/null; " +
                                     "src_cfg=''; " +
                                     "if [ -s /data/adb/modules/Lynx/config.json ]; then src_cfg='/data/adb/modules/Lynx/config.json'; " +
                                     "elif [ -s /data/adb/lynx/config.json ]; then src_cfg='/data/adb/lynx/config.json'; fi; " +
                                     "if [ -n \"\$src_cfg\" ]; then " +
-                                    "cp -f \"\$src_cfg\" /sdcard/Lynx/lynx_config_backup.json && " +
-                                    "([ -s /data/adb/lynx/app_rules.json ] && cp -f /data/adb/lynx/app_rules.json /sdcard/Lynx/lynx_app_rules_backup.json || true) && " +
+                                    "cp -f \"\$src_cfg\" /sdcard/Lynx/backups/lynx_config_backup.json && " +
+                                    "([ -s /data/adb/lynx/app_rules.json ] && cp -f /data/adb/lynx/app_rules.json /sdcard/Lynx/backups/lynx_app_rules_backup.json || true) && " +
                                     "echo OK; fi"
                             ).exec().out
                             res.any { it.trim() == "OK" }
@@ -899,10 +899,16 @@ fun SettingsTabContent(
                                             resolveBinSnippet +
                                                 "dst_cfg='/data/adb/lynx/config.json'; " +
                                                 "[ -d /data/adb/modules/Lynx ] && dst_cfg='/data/adb/modules/Lynx/config.json'; " +
-                                                "if [ -s /sdcard/Lynx/lynx_config_backup.json ]; then " +
+                                                "bk_cfg=''; " +
+                                                "if [ -s /sdcard/Lynx/backups/lynx_config_backup.json ]; then bk_cfg='/sdcard/Lynx/backups/lynx_config_backup.json'; " +
+                                                "elif [ -s /sdcard/Lynx/lynx_config_backup.json ]; then bk_cfg='/sdcard/Lynx/lynx_config_backup.json'; fi; " +
+                                                "bk_rules=''; " +
+                                                "if [ -s /sdcard/Lynx/backups/lynx_app_rules_backup.json ]; then bk_rules='/sdcard/Lynx/backups/lynx_app_rules_backup.json'; " +
+                                                "elif [ -s /sdcard/Lynx/lynx_app_rules_backup.json ]; then bk_rules='/sdcard/Lynx/lynx_app_rules_backup.json'; fi; " +
+                                                "if [ -n \"\$bk_cfg\" ]; then " +
                                                 "mkdir -p \"\$(dirname \"\$dst_cfg\")\" 2>/dev/null; " +
-                                                "cp -f /sdcard/Lynx/lynx_config_backup.json \"\$dst_cfg\" && chmod 644 \"\$dst_cfg\" && " +
-                                                "([ -s /sdcard/Lynx/lynx_app_rules_backup.json ] && cp -f /sdcard/Lynx/lynx_app_rules_backup.json /data/adb/lynx/app_rules.json || true) && " +
+                                                "cp -f \"\$bk_cfg\" \"\$dst_cfg\" && chmod 644 \"\$dst_cfg\" && " +
+                                                "([ -n \"\$bk_rules\" ] && cp -f \"\$bk_rules\" /data/adb/lynx/app_rules.json || true) && " +
                                                 "if [ -x \"\$lynxd_bin\" ]; then \"\$lynxd_bin\" profile apply balance --silent >/dev/null 2>&1 && echo OK; else echo OK; fi; fi"
                                         ).exec()
                                         res.isSuccess && res.out.any { it.trim() == "OK" }

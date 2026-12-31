@@ -164,40 +164,6 @@ internal fun HudLab(
                     )
                 }
             }
-
-            Spacer(Modifier.height(2.dp))
-
-            // 3. Optimasi Storage & I/O Flush (FSTRIM)
-            var isTrimming by remember { mutableStateOf(false) }
-            var trimDoneText by remember { mutableStateOf<String?>(null) }
-            val coroutineScope = rememberCoroutineScope()
-
-            HudSection(
-                title = "STORAGE & I/O FLUSH",
-                badge = if (isTrimming) "TRIMMING..." else if (trimDoneText != null) "✓ OPTIMAL" else null,
-                accentColor = Color(0xFF00E5FF),
-                info = "Storage I/O Flush:\n\n• Menjalankan TRIM pada partisi NAND /data untuk menghapus residu blok.\n• Mencegah micro-stutter saat game me-load asset tekstur besar secara streaming."
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HudAction(
-                        label = if (isTrimming) "⚡ Memproses FSTRIM /data..." else if (trimDoneText != null) "✓ $trimDoneText" else "⚡ Optimalkan Storage (FSTRIM)",
-                        enabled = !isTrimming && !action.busy,
-                        onClick = {
-                            coroutineScope.launch {
-                                isTrimming = true
-                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    com.topjohnwu.superuser.Shell.cmd("fstrim -v /data 2>/dev/null; sync").exec()
-                                }
-                                isTrimming = false
-                                trimDoneText = "Storage Berhasil Di-TRIM"
-                                kotlinx.coroutines.delay(2500)
-                                trimDoneText = null
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
         }
     }
 }

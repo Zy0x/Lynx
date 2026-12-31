@@ -1667,7 +1667,7 @@ internal fun ReportBugSheetContent(
         )
     }
 
-    // Fallback channels: GitHub Issues (auto-prepares ZIP in Download/ + explicit manual attach steps) & Telegram Chat
+    // Fallback channels: GitHub Issues (auto-prepares ZIP in /sdcard/Lynx/logs/ + explicit manual attach steps) & Telegram Chat
     OutlinedButton(
         onClick = {
             val validation = LynxFeedbackClient.validateInput(title, description)

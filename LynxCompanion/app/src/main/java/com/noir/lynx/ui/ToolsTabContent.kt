@@ -1,7 +1,5 @@
 package com.noir.lynx.ui
 
-import android.content.Intent
-import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -32,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,10 +37,13 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
@@ -80,7 +80,6 @@ import com.noir.lynx.R
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
-import com.noir.lynx.designsystem.controls.LynxSubscreenTopBar
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.designsystem.theme.LocalLynxThemeDark
 import com.noir.lynx.feature.appmanager.ui.AppManagerSubscreen
@@ -89,15 +88,18 @@ import com.noir.lynx.feature.battery.ui.lab.BatteryLabSubscreen
 import com.noir.lynx.feature.benchmark.BenchmarkSessionManager
 import com.noir.lynx.feature.benchmark.ui.BenchmarkLabSubscreen
 import com.noir.lynx.feature.benchmark.ui.SystemMaintenanceSubscreen
+import com.noir.lynx.feature.deviceinfo.ui.HardwareTestType
 import com.noir.lynx.feature.flasher.ui.FlasherSubscreen
 import com.noir.lynx.feature.hosts.ui.HostsManagerSubscreen
+import com.noir.lynx.feature.hwtests.ui.HardwareTestsSubscreen
 import com.noir.lynx.feature.navigation.model.ToolsCategory
+import com.noir.lynx.feature.network.ui.NetworkTestsSubscreen
 import com.noir.lynx.feature.rootmodules.ui.RootModulesSubscreen
+import com.noir.lynx.feature.scripts.ui.ScriptsAndProcessesSubscreen
 import com.noir.lynx.feature.settings.ui.SettingsGroupCard
 import com.noir.lynx.feature.settings.ui.SettingsGroupLabel
 import com.noir.lynx.feature.settings.ui.SettingsInsetDivider
 import com.noir.lynx.feature.sysprops.ui.SystemPropsSubscreen
-import com.noir.lynx.service.LynxFloatingHudService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -116,6 +118,12 @@ fun ToolsTabContent(
     toolsHubLazyState: androidx.compose.foundation.lazy.LazyListState,
     toolsHubFling: FlingBehavior,
     toolsSubscreenFling: FlingBehavior,
+    initialMaintOverlay: String? = null,
+    initialMaintOverlayRequestKey: Int = 0,
+    initialHardwareTest: HardwareTestType? = null,
+    initialHardwareTestRequestKey: Int = 0,
+    initialScriptsTab: Int = 0,
+    initialScriptsTabRequestKey: Int = 0,
     onNavigateToTuning: (String) -> Unit = {},
     onNavigateToAppInspector: () -> Unit = {}
 ) {
@@ -131,15 +139,15 @@ fun ToolsTabContent(
     val benchLiveState by BenchmarkSessionManager.liveState.collectAsState()
     val benchSavedSessions by BenchmarkSessionManager.savedSessions.collectAsState()
 
+    LaunchedEffect(initialMaintOverlay, initialMaintOverlayRequestKey) {
+        if (initialMaintOverlayRequestKey > 0) {
+            pendingMaintOverlay = initialMaintOverlay
+        }
+    }
+
     LaunchedEffect(Unit) {
         BatteryLabSessionManager.loadSessions(context)
         BenchmarkSessionManager.loadSessions(context)
-    }
-
-    LaunchedEffect(selectedCategory) {
-        if (selectedCategory == ToolsCategory.BATTERY_LAB.id && uiState.wakelocks.isEmpty() && uiState.topWakelocks.isEmpty()) {
-            viewModel.loadWakelocksData()
-        }
     }
 
     AnimatedContent(
@@ -332,6 +340,28 @@ fun ToolsTabContent(
                                 tone = if (isFrameRec) ToolsIconTone.ERR else ToolsIconTone.NORMAL,
                                 onClick = { onSelectedCategoryChange(ToolsCategory.BENCHMARK.id) }
                             )
+                            SettingsInsetDivider(startPadding = dividerPad)
+                            ToolsHubRow(
+                                title = stringResource(R.string.tools_hub_hw_tests_title),
+                                subtitle = stringResource(R.string.tools_hub_hw_tests_sub),
+                                icon = Icons.Rounded.GraphicEq,
+                                trailingText = stringResource(R.string.tools_hub_val_8tests),
+                                trailingColor = cs.onSurfaceVariant,
+                                isTonal = isTonalIcons,
+                                tone = ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.HARDWARE_TESTS.id) }
+                            )
+                            SettingsInsetDivider(startPadding = dividerPad)
+                            ToolsHubRow(
+                                title = stringResource(R.string.tools_hub_net_tests_title),
+                                subtitle = stringResource(R.string.tools_hub_net_tests_sub),
+                                icon = Icons.Rounded.NetworkCheck,
+                                trailingText = stringResource(R.string.tools_hub_val_ready),
+                                trailingColor = cs.onSurfaceVariant,
+                                isTonal = isTonalIcons,
+                                tone = ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.NETWORK_TESTS.id) }
+                            )
                         }
                     }
 
@@ -419,13 +449,12 @@ fun ToolsTabContent(
                                 tone = ToolsIconTone.NORMAL,
                                 onClick = { onSelectedCategoryChange(ToolsCategory.APP_MANAGER.id) }
                             )
-                            val isEn = AppLocale.isEnglish(context)
                             SettingsInsetDivider(startPadding = dividerPad)
                             ToolsHubRow(
-                                title = if (isEn) "System properties" else "Properti sistem",
-                                subtitle = if (isEn) "Inspect & resetprop backups" else "Inspeksi & cadangan resetprop",
+                                title = stringResource(R.string.tools_hub_props_title),
+                                subtitle = stringResource(R.string.tools_hub_props_sub),
                                 icon = Icons.Rounded.Tune,
-                                trailingText = if (isEn) "Read-only" else "Hanya baca",
+                                trailingText = stringResource(R.string.tools_hub_val_readonly),
                                 trailingColor = cs.onSurfaceVariant,
                                 isTonal = isTonalIcons,
                                 tone = ToolsIconTone.NORMAL,
@@ -433,10 +462,10 @@ fun ToolsTabContent(
                             )
                             SettingsInsetDivider(startPadding = dividerPad)
                             ToolsHubRow(
-                                title = if (isEn) "Root modules" else "Modul root",
-                                subtitle = if (isEn) "Install, conflicts, boot order" else "Pasang, bentrok & urutan boot",
+                                title = stringResource(R.string.tools_hub_modules_title),
+                                subtitle = stringResource(R.string.tools_hub_modules_sub),
                                 icon = Icons.Rounded.Layers,
-                                trailingText = if (isEn) "Manage" else "Kelola",
+                                trailingText = stringResource(R.string.tools_hub_val_manage),
                                 trailingColor = cs.onSurfaceVariant,
                                 isTonal = isTonalIcons,
                                 tone = ToolsIconTone.NORMAL,
@@ -444,14 +473,25 @@ fun ToolsTabContent(
                             )
                             SettingsInsetDivider(startPadding = dividerPad)
                             ToolsHubRow(
-                                title = if (isEn) "Domain blocker" else "Pemblokir domain",
-                                subtitle = if (isEn) "Local hosts & blocklists" else "Berkas hosts & sumber daftar",
+                                title = stringResource(R.string.tools_hub_hosts_title),
+                                subtitle = stringResource(R.string.tools_hub_hosts_sub),
                                 icon = Icons.Rounded.Shield,
-                                trailingText = if (isEn) "Ready" else "Siap",
+                                trailingText = stringResource(R.string.tools_hub_val_ready),
                                 trailingColor = cs.onSurfaceVariant,
                                 isTonal = isTonalIcons,
                                 tone = ToolsIconTone.NORMAL,
                                 onClick = { onSelectedCategoryChange(ToolsCategory.HOSTS_MANAGER.id) }
+                            )
+                            SettingsInsetDivider(startPadding = dividerPad)
+                            ToolsHubRow(
+                                title = stringResource(R.string.tools_hub_scripts_title),
+                                subtitle = stringResource(R.string.tools_hub_scripts_sub),
+                                icon = Icons.Rounded.Code,
+                                trailingText = stringResource(R.string.tools_hub_val_ready),
+                                trailingColor = cs.onSurfaceVariant,
+                                isTonal = isTonalIcons,
+                                tone = ToolsIconTone.NORMAL,
+                                onClick = { onSelectedCategoryChange(ToolsCategory.SCRIPTS_PROCESSES.id) }
                             )
                         }
                     }
@@ -531,13 +571,37 @@ fun ToolsTabContent(
                 onBack = { onSelectedCategoryChange(null) },
                 onOpenRootModules = { onSelectedCategoryChange(ToolsCategory.ROOT_MODULES.id) }
             )
+        } else if (currentCategory == ToolsCategory.HARDWARE_TESTS.id) {
+            HardwareTestsSubscreen(
+                iconStyle = uiState.iconStyle,
+                initialTest = initialHardwareTest,
+                initialTestRequestKey = initialHardwareTestRequestKey,
+                onBack = { onSelectedCategoryChange(null) }
+            )
+        } else if (currentCategory == ToolsCategory.NETWORK_TESTS.id) {
+            NetworkTestsSubscreen(
+                uiState = uiState,
+                viewModel = viewModel,
+                iconStyle = uiState.iconStyle,
+                onBack = { onSelectedCategoryChange(null) },
+                onOpenHostsManager = { onSelectedCategoryChange(ToolsCategory.HOSTS_MANAGER.id) },
+                onOpenNetworkTuning = { onNavigateToTuning("network") }
+            )
+        } else if (currentCategory == ToolsCategory.SCRIPTS_PROCESSES.id) {
+            ScriptsAndProcessesSubscreen(
+                uiState = uiState,
+                viewModel = viewModel,
+                initialTab = initialScriptsTab,
+                initialTabRequestKey = initialScriptsTabRequestKey,
+                onBack = { onSelectedCategoryChange(null) }
+            )
         } else if (currentCategory == ToolsCategory.LOG_CENTER.id) {
             com.noir.lynx.feature.system.ui.LogDiagnosticsSubscreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 onBack = { onSelectedCategoryChange(null) }
             )
-        } else if (currentCategory == ToolsCategory.MEDIA_CODEC.id || currentCategory == "preferences") {
+        } else if (currentCategory == ToolsCategory.MEDIA_CODEC.id) {
             com.noir.lynx.feature.media.ui.MediaCodecSubscreen(
                 onBack = { onSelectedCategoryChange(null) }
             )
@@ -545,14 +609,16 @@ fun ToolsTabContent(
             FlasherSubscreen(
                 uiState = uiState,
                 viewModel = viewModel,
-                onBack = { onSelectedCategoryChange(null) }
+                onBack = { onSelectedCategoryChange(null) },
+                onOpenMaintenance = {
+                    pendingMaintOverlay = null
+                    onSelectedCategoryChange(ToolsCategory.MAINTENANCE.id)
+                }
             )
         } else {
-            FlasherSubscreen(
-                uiState = uiState,
-                viewModel = viewModel,
-                onBack = { onSelectedCategoryChange(null) }
-            )
+            LaunchedEffect(currentCategory) {
+                onSelectedCategoryChange(null)
+            }
         }
     }
 }

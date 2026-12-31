@@ -124,6 +124,8 @@ fun TuningTabContent(
     onAddAppClick: () -> Unit,
     onEditRuleClick: (AppProfileRule) -> Unit,
     onExtremeConfirmRequired: () -> Unit = {},
+    onNavigateToTool: (String, String?) -> Unit = { _, _ -> },
+    onOpenScriptsTab: (Int) -> Unit = {}
 ) {
     val state = uiState.state
     val context = LocalContext.current
@@ -546,12 +548,18 @@ fun TuningTabContent(
                                             activeAddonId = "game_unlocker"
                                             onSelectedCategoryChange("addons")
                                         },
+                                        onOpenMaintenance = {
+                                            onNavigateToTool(com.noir.lynx.feature.navigation.model.ToolsCategory.MAINTENANCE.id, null)
+                                        },
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )
                                     "charging" -> BatterySwipeableSubscreen(
                                         uiState = uiState,
                                         viewModel = viewModel,
                                         subscreenFling = subscreenFling,
+                                        onOpenBatteryLab = {
+                                            onNavigateToTool(com.noir.lynx.feature.navigation.model.ToolsCategory.BATTERY_LAB.id, null)
+                                        },
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )
                                     "profiles" -> ProfilesSwipeableSubscreen(
@@ -568,6 +576,12 @@ fun TuningTabContent(
                                         uiState = uiState,
                                         viewModel = viewModel,
                                         subscreenFling = subscreenFling,
+                                        onOpenNetworkTests = {
+                                            onNavigateToTool(com.noir.lynx.feature.navigation.model.ToolsCategory.NETWORK_TESTS.id, null)
+                                        },
+                                        onOpenHostsManager = {
+                                            onNavigateToTool(com.noir.lynx.feature.navigation.model.ToolsCategory.HOSTS_MANAGER.id, null)
+                                        },
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )
                                     "thermal" -> ThermalSwipeableSubscreen(
@@ -592,6 +606,8 @@ fun TuningTabContent(
                                         uiState = uiState,
                                         viewModel = viewModel,
                                         subscreenFling = subscreenFling,
+                                        onNavigateToTool = onNavigateToTool,
+                                        onOpenScriptsTab = onOpenScriptsTab,
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )
                                     "hud" -> HudSwipeableSubscreen(

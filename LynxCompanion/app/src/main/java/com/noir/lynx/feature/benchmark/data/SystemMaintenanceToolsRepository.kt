@@ -334,7 +334,8 @@ object SystemMaintenanceToolsRepository {
         if (lower.startsWith("/storage/emulated/0/lynx/")) {
             val rel = lower.removePrefix("/storage/emulated/0/lynx/")
             val topDir = rel.substringBefore('/')
-            if (rel.contains('/') && topDir in setOf("backups", "defaults", "apps", "reports", "logs", "scenes")) {
+            val protectedSet = com.noir.lynx.core.storage.LynxStoragePaths.PROTECTED_CLEANER_SUBFOLDERS + "scenes"
+            if (rel.contains('/') && topDir in protectedSet) {
                 return false
             }
             if (lower.endsWith(".log") || lower.endsWith(".old") || lower.endsWith(".bak")) return true
@@ -997,8 +998,8 @@ object SystemMaintenanceToolsRepository {
                     rp=${'$'}(realpath "${'$'}p" 2>/dev/null)
                     case "${'$'}rp" in
                       /data/adb/lynx/*.json|/data/adb/lynx/*.JSON) rp_ok=0 ;;
-                      /storage/emulated/0/Lynx/backups/*|/storage/emulated/0/Lynx/defaults/*|/storage/emulated/0/Lynx/apps/*|/storage/emulated/0/Lynx/reports/*|/storage/emulated/0/Lynx/logs/*|/storage/emulated/0/Lynx/scenes/*) rp_ok=0 ;;
-                      /data/media/0/Lynx/backups/*|/data/media/0/Lynx/defaults/*|/data/media/0/Lynx/apps/*|/data/media/0/Lynx/reports/*|/data/media/0/Lynx/logs/*|/data/media/0/Lynx/scenes/*) rp_ok=0 ;;
+                      /storage/emulated/0/Lynx/backups/*|/storage/emulated/0/Lynx/defaults/*|/storage/emulated/0/Lynx/apps/*|/storage/emulated/0/Lynx/reports/*|/storage/emulated/0/Lynx/logs/*|/storage/emulated/0/Lynx/props/*|/storage/emulated/0/Lynx/modules/*|/storage/emulated/0/Lynx/hosts/*|/storage/emulated/0/Lynx/scenes/*) rp_ok=0 ;;
+                      /data/media/0/Lynx/backups/*|/data/media/0/Lynx/defaults/*|/data/media/0/Lynx/apps/*|/data/media/0/Lynx/reports/*|/data/media/0/Lynx/logs/*|/data/media/0/Lynx/props/*|/data/media/0/Lynx/modules/*|/data/media/0/Lynx/hosts/*|/data/media/0/Lynx/scenes/*) rp_ok=0 ;;
                       /data/tombstones/*|/data/anr/*|/data/local/tmp/*|/data/adb/modules/Lynx/logs/*|/data/adb/lynx/*|/storage/emulated/*/DCIM/.thumbnails/*|/storage/emulated/*/Download/*|/storage/emulated/0/Debug/*|/storage/emulated/0/Lynx/*) ;;
                       /data/media/*/DCIM/.thumbnails/*|/data/media/*/Download/*|/data/media/0/Debug/*|/data/media/0/Lynx/*) ;;
                       *) rp_ok=0 ;;
@@ -1137,18 +1138,6 @@ object SystemMaintenanceToolsRepository {
             sizes[path] = sz
         }
         return sizes
-    }
-
-    private fun resolvePrimaryAbi(ai: ApplicationInfo): String {
-        val libAbi = ai.nativeLibraryDir?.substringAfterLast('/', "").orEmpty()
-        if (libAbi in setOf("arm64", "arm", "x86_64", "x86")) return libAbi
-        val reflected = runCatching {
-            val field = ApplicationInfo::class.java.getDeclaredField("primaryCpuAbi")
-            field.isAccessible = true
-            field.get(ai) as? String
-        }.getOrNull().orEmpty()
-        if (reflected.isNotBlank()) return reflected
-        return Build.SUPPORTED_ABIS.firstOrNull().orEmpty().ifBlank { "arm64-v8a" }
     }
 
     suspend fun scanArtPackages(

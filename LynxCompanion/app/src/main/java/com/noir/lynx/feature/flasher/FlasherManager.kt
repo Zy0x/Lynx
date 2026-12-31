@@ -7,6 +7,7 @@ import android.os.BatteryManager
 import android.os.StatFs
 import android.util.Log
 import com.noir.lynx.core.shell.ShellEscape
+import com.noir.lynx.core.storage.LynxStoragePaths
 import com.noir.lynx.data.LynxSystemControlRepository
 import com.topjohnwu.superuser.Shell
 import java.io.File
@@ -25,7 +26,7 @@ import kotlinx.coroutines.withContext
  */
 object FlasherManager {
     private const val TAG = "LynxFlasherManager"
-    const val BACKUP_DIR = "/sdcard/Lynx/backups"
+    const val BACKUP_DIR = "${LynxStoragePaths.DISPLAY_ROOT}/${LynxStoragePaths.SUB_BACKUPS}"
 
     private val SHA256_REGEX = Regex("^[0-9a-fA-F]{64}$")
     private val SAFE_IDENTIFIER_REGEX = Regex("^[a-zA-Z0-9_]+$")
