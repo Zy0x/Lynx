@@ -54,7 +54,7 @@ fun SchedutilCustomRateDialog(
     val primaryAccent = MaterialTheme.colorScheme.primary
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = BgModalSheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(20.dp),
         title = {
             Row(
@@ -126,14 +126,14 @@ fun SchedutilCustomRateDialog(
                             Text(
                                 text = if (!isUpValid && upText.isNotEmpty()) "Batas aman: 0 s/d 50.000 µs" else "0 µs = akselerasi instan tanpa jeda",
                                 fontSize = 11.sp,
-                                color = if (!isUpValid && upText.isNotEmpty()) AccentRed else TextSecondary
+                                color = if (!isUpValid && upText.isNotEmpty()) SemanticDanger else TextSecondary
                             )
                         },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = primaryAccent,
-                            unfocusedBorderColor = BorderGlass,
-                            focusedContainerColor = BgSurfaceLowest,
-                            unfocusedContainerColor = BgSurfaceLowest,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary
                         ),
@@ -156,8 +156,8 @@ fun SchedutilCustomRateDialog(
                                 rowChips.forEach { (presetVal, chipLabel) ->
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (upVal == presetVal) primaryAccent.copy(alpha = 0.12f) else BgCard,
-                                        border = BorderStroke(0.8.dp, if (upVal == presetVal) primaryAccent.copy(alpha = 0.40f) else BorderSubtle),
+                                        color = if (upVal == presetVal) primaryAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest,
+                                        border = BorderStroke(0.8.dp, if (upVal == presetVal) primaryAccent.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 44.dp)
@@ -182,7 +182,7 @@ fun SchedutilCustomRateDialog(
                     }
                 }
 
-                HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.8.dp)
 
                 // ── 2. Down Rate Limit (µs) ──
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -208,9 +208,9 @@ fun SchedutilCustomRateDialog(
                         },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = primaryAccent,
-                            unfocusedBorderColor = BorderGlass,
-                            focusedContainerColor = BgSurfaceLowest,
-                            unfocusedContainerColor = BgSurfaceLowest,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary
                         ),
@@ -233,8 +233,8 @@ fun SchedutilCustomRateDialog(
                                 rowChips.forEach { (presetVal, chipLabel) ->
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (downVal == presetVal) primaryAccent.copy(alpha = 0.12f) else BgCard,
-                                        border = BorderStroke(0.8.dp, if (downVal == presetVal) primaryAccent.copy(alpha = 0.40f) else BorderSubtle),
+                                        color = if (downVal == presetVal) primaryAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest,
+                                        border = BorderStroke(0.8.dp, if (downVal == presetVal) primaryAccent.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 44.dp)
@@ -273,7 +273,7 @@ fun SchedutilCustomRateDialog(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = primaryAccent,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    disabledContainerColor = BgElevated,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     disabledContentColor = TextTertiary
                 ),
                 shape = RoundedCornerShape(10.dp),

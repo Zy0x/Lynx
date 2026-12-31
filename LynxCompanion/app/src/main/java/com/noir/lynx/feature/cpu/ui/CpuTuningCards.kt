@@ -34,6 +34,7 @@ fun CpuMasterProfileCard(
     uiState: LynxUiState,
     onApplyProfile: (String) -> Unit,
     onResetOverride: (() -> Unit)? = null,
+    showLocalBadge: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -65,18 +66,18 @@ fun CpuMasterProfileCard(
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.2.sp
                 )
-                if (uiState.isCpuModified || isGlobalAuto) {
+                if ((showLocalBadge && uiState.isCpuModified) || isGlobalAuto) {
                     Surface(
                         shape = CircleShape,
-                        color = if (uiState.isCpuModified) {
+                        color = if (showLocalBadge && uiState.isCpuModified) {
                             MaterialTheme.colorScheme.secondaryContainer
                         } else {
                             MaterialTheme.colorScheme.primaryContainer
                         }
                     ) {
                         Text(
-                            text = if (uiState.isCpuModified) "Penyesuaian Lokal" else "Otomatis",
-                            color = if (uiState.isCpuModified) {
+                            text = if (showLocalBadge && uiState.isCpuModified) "Penyesuaian Lokal" else "Otomatis",
+                            color = if (showLocalBadge && uiState.isCpuModified) {
                                 MaterialTheme.colorScheme.onSecondaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onPrimaryContainer
@@ -287,30 +288,24 @@ fun CpuClusterSectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Text(
+            text = "Kluster Prosesor",
+            color = TextSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.2.sp
+        )
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Text(
-                text = "Kluster Prosesor",
+                text = "$clusterCount Kluster · Lanjutan",
                 color = TextSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.2.sp
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
             )
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Text(
-                    text = "$clusterCount Kluster • Zona Lanjutan",
-                    color = TextSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                )
-            }
         }
     }
 }
@@ -367,10 +362,12 @@ fun CpuUnifiedPerformanceCard(
     var showDeveloperDrawer by remember { mutableStateOf(false) }
     var localSwitchInfo by remember { mutableStateOf<SwitchTweakInfo?>(null) }
 
+    val hasOverrideBanner = uiState.state.profileOverrides.containsKey(com.noir.lynx.profiles.ProfileDomain.CPU)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CpuMasterProfileCard(
             uiState = uiState,
-            onApplyProfile = onApplyProfile
+            onApplyProfile = onApplyProfile,
+            showLocalBadge = !hasOverrideBanner
         )
 
         CpuClusterSectionHeader(clusterCount = clusters.size)
@@ -390,6 +387,34 @@ fun CpuUnifiedPerformanceCard(
                     onLockToggle = onLockToggle,
                     onApplyGovernorPreset = onApplyGovernorPreset,
                     onSetCustomRateLimits = onSetCustomRateLimits
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 0.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Respons & Bus Platform",
+                color = TextSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.2.sp
+            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Text(
+                    text = "Lanjutan",
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
         }

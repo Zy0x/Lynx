@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,7 +61,7 @@ fun PlatformHardwareEngineCard(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    var isExpanded by remember { mutableStateOf(false) }
+    var isExpanded by rememberSaveable { mutableStateOf(false) }
     var localSwitchInfo by remember { mutableStateOf<SwitchTweakInfo?>(null) }
     val primaryAccent = MaterialTheme.colorScheme.primary
     val handleSwitchInfo: (SwitchTweakInfo) -> Unit = { info ->
@@ -71,9 +72,9 @@ fun PlatformHardwareEngineCard(
     val isQcom = !isMtk && (schedInfo.isQcomBoostSupported || schedInfo.isQcomDevfreqBusSupported)
 
     val platformLabel = when {
-        isQcom -> "Snapdragon HAL"
-        isMtk -> "MediaTek HAL"
-        else -> "Silicon Engine"
+        isQcom -> "Snapdragon"
+        isMtk -> "MediaTek"
+        else -> "Kernel Standar"
     }
 
     val rotationAngle by animateFloatAsState(
@@ -207,7 +208,7 @@ fun PlatformHardwareEngineCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(BgSurfaceLowest, RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(12.dp))
                                     .border(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
                                     .padding(4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -243,13 +244,8 @@ fun PlatformHardwareEngineCard(
                         }
                     }
 
-                    // ── Sub-section 1.5: Sched Load Boost & Capacity Inversion Guard ──
-                    if (schedInfo.isSchedLoadBoostSupported || isQcom) {
-                        CpuSchedLoadBoostCard(
-                            schedInfo = schedInfo,
-                            onSetSchedLoadBoost = onSetSchedLoadBoost
-                        )
-                    }
+                    // Sched Load Boost dipindahkan ke Tab Sistem (Penjadwal Tugas & Respons)
+                    // agar seluruh kontrol penjadwal berada dalam satu tempat.
 
                     // ── Sub-section 2: Memory Bus & Interconnect (CCI + DRAM / Devfreq) ──
                     if (isMtk || isQcom) {
@@ -380,7 +376,7 @@ fun PlatformHardwareEngineCard(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(BgSurfaceLowest, RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(12.dp))
                                         .border(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
                                         .padding(5.dp),
                                     verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -483,7 +479,7 @@ fun PlatformHardwareEngineCard(
 
                     if (isMtk || isQcom) {
                         HorizontalDivider(
-                            color = BorderGlass.copy(alpha = 0.6f),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                             thickness = 0.6.dp,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
@@ -554,7 +550,7 @@ fun PlatformHardwareEngineCard(
                         )
 
                         HorizontalDivider(
-                            color = BorderGlass.copy(alpha = 0.6f),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                             thickness = 0.6.dp,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
@@ -562,9 +558,9 @@ fun PlatformHardwareEngineCard(
                         LynxSwitch(
                             label = "Sinkronisasi Thermal Policy Hardware",
                             subLabel = if (isMtk) {
-                                "Izinkan PPM, EARA Thermal & FPSGO memangkas clock saat suhu tinggi"
+                                "Kontrol CPU (PPM/EARA/FPSGO). Mode suhu global diatur di Termal & Pendinginan"
                             } else {
-                                "Izinkan MSM Thermal & Core Control memangkas clock saat suhu tinggi"
+                                "Kontrol CPU (MSM Thermal & Core Control). Mode suhu global diatur di Termal & Pendinginan"
                             },
                             checked = schedInfo.ppmThermalThrottlingEnabled,
                             onCheckedChange = { enabled -> onPpmPolicyChange(4, enabled) },
@@ -595,7 +591,7 @@ fun PlatformHardwareEngineCard(
                     }
 
                     HorizontalDivider(
-                        color = BorderGlass.copy(alpha = 0.6f),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                         thickness = 0.6.dp,
                         modifier = Modifier.padding(vertical = 4.dp)
                     )

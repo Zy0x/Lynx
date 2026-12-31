@@ -120,7 +120,7 @@ fun TunableEditDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = BgModalSheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(20.dp),
         titleContentColor = TextPrimary,
         title = {
@@ -155,7 +155,7 @@ fun TunableEditDialog(
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = clusterAccent,
-                        unfocusedBorderColor = BorderGlass,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary
                     )
@@ -205,8 +205,8 @@ fun TunableEditDialog(
                                     Surface(
                                         onClick = { editValueText = valStr },
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isSelected) clusterAccent.copy(alpha = 0.12f) else BgElevated,
-                                        border = BorderStroke(0.9.dp, if (isSelected) clusterAccent.copy(alpha = 0.42f) else BorderSubtle),
+                                        color = if (isSelected) clusterAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest,
+                                        border = BorderStroke(0.9.dp, if (isSelected) clusterAccent.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 44.dp)

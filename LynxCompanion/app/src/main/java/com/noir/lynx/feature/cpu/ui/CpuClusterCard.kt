@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,7 +53,7 @@ fun CompactClusterRow(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    var isExpanded by remember { mutableStateOf(defaultExpanded) }
+    var isExpanded by rememberSaveable(cluster.id) { mutableStateOf(defaultExpanded) }
 
     val clusterCores = remember(cpuCores, cluster) {
         cpuCores.filter { cluster.containsCore(it.coreId) }
@@ -69,9 +70,11 @@ fun CompactClusterRow(
     val isPerfCluster = cluster.id > 0
     val clusterTitle = when {
         isPrimeCluster -> "Kluster Prime"
-        isMidCluster -> "Kluster $PERFORMA_LABEL Mid"
+        isMidCluster -> "Kluster Menengah"
         isPerfCluster -> "Kluster $PERFORMA_LABEL"
-        else -> "Kluster Efisiensi"
+        cluster.role.contains("Little", ignoreCase = true) || cluster.role.contains("Eff", ignoreCase = true) || cluster.id == 0 -> "Kluster Efisiensi"
+        cluster.role.isNotBlank() -> "Kluster ${cluster.role}"
+        else -> "Kluster ${cluster.id}"
     }
     val minMhz = (cluster.curMin / 1000).toInt()
     val maxMhz = (cluster.curMax / 1000).toInt()
@@ -79,15 +82,15 @@ fun CompactClusterRow(
     val maxGhzStr = String.format(Locale.US, "%.2f", maxMhz / 1000f)
 
     val govDisplayName = when (cluster.curGov.lowercase()) {
-        "schedutil" -> "Seimbang"
-        "walt" -> "WALT Seimbang"
-        "sugov_ext" -> "Adaptif Lanjutan"
-        "energy_step" -> "Bertahap Hemat"
-        "interactive" -> "Interaktif"
-        "ondemand" -> "Sesuai Beban"
-        "conservative" -> "Konservatif"
-        "performance" -> "Maksimal"
-        "powersave" -> "Hemat Daya"
+        "schedutil" -> "Seimbang (schedutil)"
+        "walt" -> "WALT (walt)"
+        "sugov_ext" -> "Adaptif (sugov_ext)"
+        "energy_step" -> "Bertahap (energy_step)"
+        "interactive" -> "Interaktif (interactive)"
+        "ondemand" -> "Sesuai Beban (ondemand)"
+        "conservative" -> "Konservatif (conservative)"
+        "performance" -> "Maksimal (performance)"
+        "powersave" -> "Hemat Daya (powersave)"
         else -> cluster.curGov
     }
 
@@ -171,7 +174,7 @@ fun CompactClusterRow(
                         }
                         val coreCount = cluster.cpus.split(Regex("\\s+")).filter { it.isNotBlank() }.size
                         Text(
-                            text = "$coreCount Inti • $minGhzStr–$maxGhzStr GHz • $govDisplayName",
+                            text = "$coreCount Inti • $minGhzStr–$maxGhzStr GHz • ${govDisplayName.substringBefore(" (")}",
                             fontSize = 11.5.sp,
                             color = TextSecondary,
                             maxLines = 1,
@@ -452,7 +455,7 @@ fun CompactClusterRow(
                                     }
                                     Column {
                                         Text(
-                                            text = govDisplayName,
+                                            text = govDisplayName.substringBefore(" ("),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = TextPrimary,

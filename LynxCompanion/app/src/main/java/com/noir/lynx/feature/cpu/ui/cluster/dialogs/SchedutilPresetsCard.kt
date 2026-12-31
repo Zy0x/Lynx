@@ -53,8 +53,8 @@ fun SchedutilPresetsCard(
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = BgElevated,
-        border = BorderStroke(1.dp, BorderGlass),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(12.dp)) {
@@ -81,8 +81,8 @@ fun SchedutilPresetsCard(
                 }
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = BgCard,
-                    border = BorderStroke(0.6.dp, BorderSubtle)
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -166,8 +166,8 @@ fun SchedutilPresetsCard(
                                     .weight(1f)
                                     .heightIn(min = 52.dp),
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (isCurrentPreset) cardColor.copy(alpha = 0.12f) else BgCard,
-                                border = BorderStroke(0.9.dp, if (isCurrentPreset) cardColor.copy(alpha = 0.42f) else BorderSubtle)
+                                color = if (isCurrentPreset) cardColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(0.9.dp, if (isCurrentPreset) cardColor.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 Column(
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -225,8 +225,8 @@ fun SchedutilPresetsCard(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.5.dp, BorderSubtle)
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

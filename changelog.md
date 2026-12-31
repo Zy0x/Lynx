@@ -1,3 +1,23 @@
+# Lynx [CPU & Penjadwal UX Audit, MD3 Parity & SchedLoadBoost Relocation] 7.0.0-RC649 / Companion v3.4.288
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.288` (`versionCode: 20261734`)
+
+### Perbaikan Audit Menyeluruh `CPU & Penjadwal` (Tetap Fleksibel untuk Power User)
+- **Kejelasan Kontrol, Anti-Redundansi & Dukungan Multi-Kluster**:
+  - Memindahkan kartu **`SchedLoadBoost`** dari `PlatformHardwareEngineCard` (Tab `Performa`) ke **`CpuSchedulerAccordion`** (Tab `Sistem`) dan menampilkannya **hanya saat kernel benar-benar mendukung** (`schedInfo.isSchedLoadBoostSupported`), sekaligus menyelaraskan label preset (`Performa Penuh / Responsif / Seimbang / Hemat Daya`).
+  - Menyembunyikan pil ganda **`Penyesuaian Lokal`** pada `CpuMasterProfileCard` ketika banner override sudah tampil (`showLocalBadge`), serta memperjelas label `iowait_boost_enable` di Tab `Sistem` menjadi **`Akselerasi I/O Storage (Semua Kluster)`** agar jelas berbeda dari tuning per-kluster di **`Performa → Parameter`**.
+  - Memperbaiki label 3-kluster (`Prime / Menengah / Big / Efisiensi`) di `CpuClusterCard` dan `CpuTopologyAndVerification`, menampilkan nama governor ramah pengguna berdampingan dengan nama asli kernel (`Seimbang (schedutil)`, `WALT (walt)`, dll.), mengganti keterangan hardcoded `C1–C7` menjadi dinamis (`C1–C${cores.size - 1}`), serta memperjelas cakupan **`Sinkronisasi Thermal Policy Hardware`** (khusus CPU vs global).
+- **Keselarasan Desain Material 3 Gelap/Terang, Sheet & Sentuh**:
+  - Mengganti dialog tooltip `AlertDialog` pada info penjadwal kernel menjadi **`LynxModalBottomSheet`**, menyatukan `TopProcessListCard` di Tab `Monitor` agar selaras dengan kartu hero (`surfaceContainerLow`, `18.dp`, `outlineVariant`, tombol expand `48.dp`), serta menaikkan target sentuh tombol banner rekomendasi ke `48.dp`.
+  - Memigrasikan seluruh sisa token warna lawas (`BgSurfaceLowest`, `BgCard`, `BgElevated`, `BgModalSheet`, `BgHeroSurface`, `BorderGlass`, `BorderSubtle`, `AccentGreen/Orange/Red`) di `feature/cpu/ui/` (termasuk 6 dialog/sheet kluster & pemantau inti/proses) ke `MaterialTheme.colorScheme.*` dan token semantik Lynx, memakai `rememberSaveable` untuk state expand kluster/platform, dan menstandarkan `Switch` MD3.
+
+# Lynx [Otomasi Aplikasi Shortcut Polish] 7.0.0-RC649 / Companion v3.4.288
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.288` (`versionCode: 20261734`)
+
+### Pemolesan Teks Pintasan `Otomasi Aplikasi`
+- Mempersingkat subjudul pintasan `Proteksi Daya Gaming` di `AutomationGamingPowerGuardCard` dari `"Diatur terpusat di Baterai & Pengisian"` menjadi `"Atur di Baterai & Pengisian"` (`maxLines = 2`) agar tidak terpotong di layar lebar `360 dp`.
+
 # Lynx [Otomasi Aplikasi Redesign & Single-Source Gaming Power Guard] 7.0.0-RC649 / Companion v3.4.287
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.287` (`versionCode: 20261733`)

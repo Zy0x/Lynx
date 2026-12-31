@@ -81,8 +81,8 @@ fun GovernorPickerBottomSheet(
                         onDismiss()
                     },
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) clusterAccent.copy(alpha = 0.12f) else BgCard,
-                    border = BorderStroke(0.9.dp, if (isSelected) clusterAccent.copy(alpha = 0.42f) else BorderSubtle),
+                    color = if (isSelected) clusterAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.9.dp, if (isSelected) clusterAccent.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 52.dp)
@@ -103,8 +103,8 @@ fun GovernorPickerBottomSheet(
                                 Spacer(Modifier.width(8.dp))
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = BgElevated,
-                                    border = BorderStroke(0.5.dp, BorderSubtle)
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                                 ) {
                                     Text(
                                         text = tag,

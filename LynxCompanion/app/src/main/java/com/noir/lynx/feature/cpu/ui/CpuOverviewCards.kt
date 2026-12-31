@@ -314,7 +314,7 @@ private fun CpuHeroPrimaryStatCell(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = BgSurfaceLowest,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
         modifier = modifier
     ) {
@@ -437,7 +437,7 @@ fun CpuSmartRecommendationBanner(
                     onClick = onApplyRecommendation,
                     shape = CircleShape,
                     color = primaryContainer,
-                    modifier = Modifier.heightIn(min = 44.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Box(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -454,7 +454,7 @@ fun CpuSmartRecommendationBanner(
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 ) {

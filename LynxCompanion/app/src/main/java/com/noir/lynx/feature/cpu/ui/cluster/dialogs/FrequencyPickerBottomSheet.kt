@@ -73,16 +73,16 @@ fun FrequencyPickerBottomSheet(
                             },
                             shape = RoundedCornerShape(12.dp),
                             color = when {
-                                isSelected -> clusterAccent.copy(alpha = 0.12f)
+                                isSelected -> clusterAccent.copy(alpha = 0.14f)
                                 isAutoAdjust -> SemanticWarn.copy(alpha = 0.12f)
-                                else -> BgCard
+                                else -> MaterialTheme.colorScheme.surfaceContainerLowest
                             },
                             border = BorderStroke(
                                 0.9.dp,
                                 when {
-                                    isSelected -> clusterAccent.copy(alpha = 0.42f)
+                                    isSelected -> clusterAccent.copy(alpha = 0.45f)
                                     isAutoAdjust -> SemanticWarn.copy(alpha = 0.38f)
-                                    else -> BorderSubtle
+                                    else -> MaterialTheme.colorScheme.outlineVariant
                                 }
                             ),
                             modifier = Modifier
@@ -105,14 +105,14 @@ fun FrequencyPickerBottomSheet(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = when {
                                             isSelected -> clusterAccent
-                                            isAutoAdjust -> AccentOrange
+                                            isAutoAdjust -> SemanticWarn
                                             else -> TextPrimary
                                         }
                                     )
                                     Text(
                                         text = "$mhz MHz",
                                         fontSize = 11.sp,
-                                        color = if (isAutoAdjust) AccentOrange.copy(alpha = 0.8f) else TextSecondary
+                                        color = if (isAutoAdjust) SemanticWarn.copy(alpha = 0.85f) else TextSecondary
                                     )
                                 }
                                 if (isSelected) {
@@ -125,7 +125,7 @@ fun FrequencyPickerBottomSheet(
                                 } else if (isAutoAdjust) {
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
-                                        color = AccentOrange.copy(alpha = 0.2f)
+                                        color = SemanticWarn.copy(alpha = 0.2f)
                                     ) {
                                         Text(
                                             text = if (isMinPicker) {
@@ -135,7 +135,7 @@ fun FrequencyPickerBottomSheet(
                                             },
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = AccentOrange,
+                                            color = SemanticWarn,
                                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                                         )
                                     }

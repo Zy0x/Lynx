@@ -35,7 +35,7 @@ import com.noir.lynx.designsystem.theme.*
 /**
  * CpuSchedLoadBoostCard — Task Capacity Bias & Anti-Capacity Inversion Controller.
  * Manages /sys/devices/system/cpu/cpu[0-7]/sched_load_boost to bias heavy threads towards Big clusters.
- * Mobile-first & touch-first (>=48dp), OLED Cyberpunk dark aesthetic.
+ * Mobile-first & touch-first (>=48dp), theme-adaptive Material Design 3 styling.
  */
 @Composable
 fun CpuSchedLoadBoostCard(
@@ -58,8 +58,8 @@ fun CpuSchedLoadBoostCard(
     }
 
     val presetLabel = when (detectedPreset) {
-        "anti_inversion" -> "Fokus Kinerja"
-        "performance" -> "Prioritas Big"
+        "anti_inversion" -> "Performa Penuh"
+        "performance" -> "Responsif"
         "battery" -> "Hemat Daya"
         "balanced" -> "Seimbang"
         else -> "Kustom"
@@ -133,8 +133,8 @@ fun CpuSchedLoadBoostCard(
 
             // 2x2 Tactile Bias Pills (>= 48dp touch targets)
             val biasOptions = listOf(
-                Tuple4("anti_inversion", "Fokus Kinerja", "Inti Big Instan", primaryAccent, -10, 20),
-                Tuple4("performance", "Respons Cepat", "Prioritas Big", primaryAccent, -6, 15),
+                Tuple4("anti_inversion", "Performa Penuh", "Inti Big Instan", primaryAccent, -10, 20),
+                Tuple4("performance", "Responsif", "Prioritas Big", primaryAccent, -6, 15),
                 Tuple4("balanced", "Seimbang", "Otomatis Sistem", primaryAccent, 0, 0),
                 Tuple4("battery", "Hemat Daya", "Utamakan Efisien", primaryAccent, -6, -6)
             )
@@ -142,7 +142,7 @@ fun CpuSchedLoadBoostCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(BgSurfaceLowest, RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(12.dp))
                     .border(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
                     .padding(5.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -280,7 +280,7 @@ fun SchedLoadBoostCustomDialog(
     val primaryAccent = MaterialTheme.colorScheme.primary
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = BgModalSheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(20.dp),
         title = {
             Text(

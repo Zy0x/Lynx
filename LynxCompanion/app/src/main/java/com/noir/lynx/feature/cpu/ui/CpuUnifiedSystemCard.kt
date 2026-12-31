@@ -159,6 +159,7 @@ fun CpuUnifiedSystemCard(
     onCstateAwareChange: (Boolean) -> Unit = {},
     onEnergyAwareChange: (Boolean) -> Unit = {},
     onIowaitBoostChange: (Boolean) -> Unit = {},
+    onSetSchedLoadBoost: (Int, Int) -> Unit = { _, _ -> },
     onResetSection: (Pair<String, String>) -> Unit,
     onResetToStandardProfile: () -> Unit = {},
     onApplyUnifiedPreset: ((String) -> Unit)? = null,
@@ -224,6 +225,7 @@ fun CpuUnifiedSystemCard(
             onCstateAwareChange = onCstateAwareChange,
             onEnergyAwareChange = onEnergyAwareChange,
             onIowaitBoostChange = onIowaitBoostChange,
+            onSetSchedLoadBoost = onSetSchedLoadBoost,
             onShowTooltip = { activeTooltip = it },
             onResetSection = { onResetSection("scheduler" to "Penjadwal Tugas") }
         )
@@ -252,20 +254,22 @@ fun CpuUnifiedSystemCard(
     }
 
     activeTooltip?.let { tooltip ->
-        AlertDialog(
-            onDismissRequest = { activeTooltip = null },
-            containerColor = BgModalSheet,
-            title = { Text("Informasi Kernel Hardware", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary) },
-            text = { Text(tooltip, fontSize = 12.5.sp, color = TextSecondary, lineHeight = 18.sp) },
-            confirmButton = {
-                TextButton(
-                    onClick = { activeTooltip = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Tutup", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                }
+        com.noir.lynx.designsystem.controls.LynxModalBottomSheet(
+            title = "Informasi Penjadwal Kernel",
+            subtitle = "Node aktif dan penjelasan fungsi",
+            onDismiss = { activeTooltip = null },
+            scrollableBody = true
+        ) {
+            Text(tooltip, fontSize = 12.5.sp, color = TextSecondary, lineHeight = 18.sp)
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { activeTooltip = null },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Mengerti", fontWeight = FontWeight.SemiBold)
             }
-        )
+        }
     }
 
     if (showCStateSheet) {

@@ -1,62 +1,25 @@
 package com.noir.lynx.feature.cpu.ui
-import com.noir.lynx.feature.cpu.ui.CompactClusterRow
 
-import com.noir.lynx.designsystem.theme.*
-import com.noir.lynx.designsystem.card.*
-import com.noir.lynx.designsystem.controls.*
-import com.noir.lynx.designsystem.tweak.*
-import com.noir.lynx.designsystem.profile.*
-
-import java.util.Locale
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas as AndroidCanvas
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import com.noir.lynx.core.locale.LynxText as Text
-import com.noir.lynx.designsystem.controls.SafeSlider as Slider
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.noir.lynx.data.*
+import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.data.CpuClusterInfo
+import com.noir.lynx.data.CpuIdleInfo
+import com.noir.lynx.data.CpuSetsInfo
 import com.noir.lynx.designsystem.controls.LynxModalBottomSheet
-
-import com.noir.lynx.ui.*
+import com.noir.lynx.designsystem.theme.TextPrimary
+import com.noir.lynx.designsystem.theme.TextSecondary
+import com.noir.lynx.designsystem.theme.TextTertiary
 
 @Composable
 fun CpuIdleCStatesGranularSheet(
@@ -87,8 +50,8 @@ fun CpuIdleCStatesGranularSheet(
             if (cpuIdle.states.isEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box(modifier = Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
@@ -107,8 +70,8 @@ fun CpuIdleCStatesGranularSheet(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.8.dp, if (isAllowed) BorderGlass else BorderSubtle),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(0.8.dp, if (isAllowed) primaryAccent.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -179,13 +142,7 @@ fun CpuIdleCStatesGranularSheet(
                                 checked = isAllowed,
                                 onCheckedChange = { allowed ->
                                     onToggleCStateDisabled(state.index, !allowed)
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = primaryAccent,
-                                    checkedTrackColor = primaryAccent.copy(alpha = 0.35f),
-                                    uncheckedThumbColor = TextTertiary,
-                                    uncheckedTrackColor = BgElevated
-                                )
+                                }
                             )
                         }
                     }
@@ -196,8 +153,8 @@ fun CpuIdleCStatesGranularSheet(
             if (cpuIdle.isArmPllSupported) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -209,14 +166,14 @@ fun CpuIdleCStatesGranularSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
-                                text = "ARM PLL Hardware Power-Down",
+                                text = "ARM PLL Power-Down (Tidur Dalam)",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "Matikan PLL clock generator saat seluruh core dalam kluster berada di status idle.",
+                                text = "Matikan generator clock kluster saat seluruh inti sedang idle untuk hemat daya siaga.",
                                 fontSize = 11.5.sp,
                                 color = TextSecondary,
                                 lineHeight = 15.5.sp
@@ -225,13 +182,7 @@ fun CpuIdleCStatesGranularSheet(
 
                         Switch(
                             checked = cpuIdle.armPllMode,
-                            onCheckedChange = onArmPllModeChange,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = primaryAccent,
-                                checkedTrackColor = primaryAccent.copy(alpha = 0.35f),
-                                uncheckedThumbColor = TextTertiary,
-                                uncheckedTrackColor = BgElevated
-                            )
+                            onCheckedChange = onArmPllModeChange
                         )
                     }
                 }
@@ -243,12 +194,12 @@ fun CpuIdleCStatesGranularSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = BgSurfaceLowest,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = TextPrimary
                 ),
-                border = BorderStroke(1.dp, BorderSubtle)
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Text("Tutup Kustomisasi", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -310,8 +261,8 @@ fun CpuSetsManualMatrixSheet(
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -333,9 +284,9 @@ fun CpuSetsManualMatrixSheet(
                                 modifier = Modifier.weight(1f).padding(end = 8.dp)
                             )
                             Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = BgElevated,
-                                border = BorderStroke(0.6.dp, BorderSubtle)
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 Text(
                                     text = "Core: ${assignedString.ifBlank { "0" }}",
@@ -367,10 +318,10 @@ fun CpuSetsManualMatrixSheet(
                                             .weight(1f)
                                             .defaultMinSize(minHeight = 48.dp),
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (isAssigned) groupAccent.copy(alpha = 0.12f) else BgElevated,
+                                        color = if (isAssigned) groupAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                         border = BorderStroke(
-                                            width = if (isAssigned) 0.9.dp else 0.8.dp,
-                                            color = if (isAssigned) groupAccent.copy(alpha = 0.42f) else BorderSubtle
+                                            width = if (isAssigned) 0.9.dp else 0.7.dp,
+                                            color = if (isAssigned) groupAccent.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant
                                         )
                                     ) {
                                         Column(
@@ -404,12 +355,12 @@ fun CpuSetsManualMatrixSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = BgSurfaceLowest,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = TextPrimary
                 ),
-                border = BorderStroke(1.dp, BorderSubtle)
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Text("Selesai & Tutup", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             }

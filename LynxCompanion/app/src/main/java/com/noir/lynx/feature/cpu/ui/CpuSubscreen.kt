@@ -124,10 +124,11 @@ fun CpuSubscreen(
                     onToggleCpuSetCore = { group, coreId -> viewModel.toggleCpuSetCore(group, coreId, context) },
                     onSetCpuSetApplyOnBoot = { enabled -> viewModel.setCpuSetApplyOnBoot(enabled, context) },
                     onApplyCpuIdlePreset = { preset -> viewModel.applyCpuIdlePreset(preset, context) },
-                    onSetCoreParkingMode = { mode -> viewModel.setCoreParkingMode(mode, uiState.cpuCores.size.coerceAtLeast(8), context) },
+                    onSetCoreParkingMode = { mode -> viewModel.setCoreParkingMode(mode, uiState.cpuCores.size.takeIf { it > 0 } ?: 8, context) },
                     onToggleCStateDisabled = { stateIndex, disabled -> viewModel.setCpuIdleStateDisabled(stateIndex, disabled, context) },
                     onArmPllModeChange = { enabled -> viewModel.setArmPllMode(enabled) },
                     onSetIdleApplyOnBoot = { enabled -> viewModel.setCpuIdleApplyOnBoot(enabled, context) },
+                    onSetSchedLoadBoost = { lit, big -> viewModel.setSchedLoadBoost(lit, big, context) },
                     onUclampChange = { min, max ->
                         viewModel.setSchedulerTunable("uclamp_min", min.toLong(), context)
                         viewModel.setSchedulerTunable("uclamp_max", max.toLong(), context)
@@ -317,11 +318,13 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
             }
 
             item(key = "cpu_master_profile_card") {
+                val hasOverrideBanner = uiState.state.profileOverrides.containsKey(com.noir.lynx.profiles.ProfileDomain.CPU)
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     CpuMasterProfileCard(
                         uiState = uiState,
                         onApplyProfile = { profile -> viewModel.applyComprehensiveCpuProfile(profile, context) },
-                        onResetOverride = null
+                        onResetOverride = null,
+                        showLocalBadge = !hasOverrideBanner
                     )
                 }
             }
@@ -370,7 +373,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Kontrol Silikon & Platform",
+                        text = "Respons & Bus Platform",
                         color = TextSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -381,7 +384,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         Text(
-                            text = "Pengguna Lanjutan",
+                            text = "Lanjutan",
                             color = TextSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
@@ -483,23 +486,29 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                         onCstateAwareChange = { en -> viewModel.setSchedulerTunable("sched_cstate_aware", if (en) 1L else 0L, context) },
                         onEnergyAwareChange = { en -> viewModel.setSchedulerTunable("sched_energy_aware", if (en) 1L else 0L, context) },
                         onIowaitBoostChange = { en -> viewModel.setSchedulerTunable("iowait_boost_enable", if (en) 1L else 0L, context) },
+                        onSetSchedLoadBoost = { lit, big -> viewModel.setSchedLoadBoost(lit, big, context) },
                         onShowTooltip = { activeTooltip = it },
                         onResetSection = { pendingReset = true }
                     )
                 }
 
                 activeTooltip?.let { tipText ->
-                    AlertDialog(
-                        onDismissRequest = { activeTooltip = null },
-                        containerColor = BgModalSheet,
-                        title = { Text("Informasi Kernel Hardware", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary) },
-                        text = { Text(tipText, fontSize = 12.5.sp, color = TextSecondary, lineHeight = 18.sp) },
-                        confirmButton = {
-                            TextButton(onClick = { activeTooltip = null }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text("Tutup", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                            }
+                    com.noir.lynx.designsystem.controls.LynxModalBottomSheet(
+                        title = "Informasi Penjadwal Kernel",
+                        subtitle = "Node aktif dan penjelasan fungsi",
+                        onDismiss = { activeTooltip = null },
+                        scrollableBody = true
+                    ) {
+                        Text(tipText, fontSize = 12.5.sp, color = TextSecondary, lineHeight = 18.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = { activeTooltip = null },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("Mengerti", fontWeight = FontWeight.SemiBold)
                         }
-                    )
+                    }
                 }
 
                 if (pendingReset) {
@@ -529,7 +538,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                         onToggleExpanded = { expandedIdle = !expandedIdle },
                         cpuIdle = uiState.cpuIdle,
                         onApplyIdlePreset = { preset -> viewModel.applyCpuIdlePreset(preset, context) },
-                        onSetCoreParkingMode = { mode -> viewModel.setCoreParkingMode(mode, uiState.cpuCores.size.coerceAtLeast(8), context) },
+                        onSetCoreParkingMode = { mode -> viewModel.setCoreParkingMode(mode, uiState.cpuCores.size.takeIf { it > 0 } ?: 8, context) },
                         onOpenCStateSheet = { showCStateSheet = true },
                         onArmPllModeChange = { enabled -> viewModel.setArmPllMode(enabled) },
                         onSetIdleApplyOnBoot = { enabled -> viewModel.setCpuIdleApplyOnBoot(enabled, context) },

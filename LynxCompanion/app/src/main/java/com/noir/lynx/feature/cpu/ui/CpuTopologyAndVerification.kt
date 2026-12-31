@@ -105,8 +105,8 @@ fun CpuTopologySpecCard(
                     // Chipset & Vendor
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
@@ -133,8 +133,8 @@ fun CpuTopologySpecCard(
                     // Core Topology & ISA
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
@@ -163,8 +163,8 @@ fun CpuTopologySpecCard(
                     // Interconnect & Memory Bus
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
@@ -196,8 +196,8 @@ fun CpuTopologySpecCard(
                     // Driver CPUFreq & Idle
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
@@ -231,8 +231,12 @@ fun CpuTopologySpecCard(
                     val minMhz = freqs.minOrNull() ?: 0
                     val maxMhz = freqs.maxOrNull() ?: 0
                     val count = freqs.size
-                    val isPerfCluster = cluster.id > 0
-                    val clusterColor = primaryAccent
+                    val clusterRoleLabel = when {
+                        cluster.role.contains("Prime", true) -> "Prime"
+                        cluster.role.contains("Mid", true) -> "Mid"
+                        cluster.role.contains("Big", true) || cluster.role.contains("Perf", true) || cluster.id > 0 -> "Big"
+                        else -> "Little"
+                    }
                     val isExpanded = expandedClusters[cluster.id] ?: true
                     val rotAngle by animateFloatAsState(targetValue = if (isExpanded) 180f else 0f, label = "rot")
 
@@ -250,8 +254,8 @@ fun CpuTopologySpecCard(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.6.dp, BorderSubtle),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
@@ -273,11 +277,11 @@ fun CpuTopologySpecCard(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = BgElevated,
-                                        border = BorderStroke(0.5.dp, BorderSubtle)
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                                     ) {
                                         Text(
-                                            text = if (isPerfCluster) "Big" else "Little",
+                                            text = clusterRoleLabel,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = TextSecondary,
@@ -317,7 +321,7 @@ fun CpuTopologySpecCard(
                                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    HorizontalDivider(color = BorderSubtle, thickness = 0.6.dp)
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.6.dp)
 
                                     // Capacity & Telemetry Summary
                                     if (detail != null) {
@@ -351,9 +355,9 @@ fun CpuTopologySpecCard(
                                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     detail.topResidencies.take(3).forEach { item ->
                                                         Surface(
-                                                            shape = RoundedCornerShape(6.dp),
-                                                            color = BgHeroSurface,
-                                                            border = BorderStroke(0.5.dp, BorderSubtle),
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
                                                             modifier = Modifier.weight(1f)
                                                         ) {
                                                             Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {

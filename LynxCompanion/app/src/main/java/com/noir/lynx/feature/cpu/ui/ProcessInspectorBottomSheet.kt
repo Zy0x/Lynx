@@ -127,11 +127,11 @@ fun ProcessInspectorBottomSheet(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (detail.isSystemCritical) SemanticWarn.copy(alpha = 0.12f) else BgElevated,
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (detail.isSystemCritical) SemanticWarn.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(
                         0.8.dp,
-                        if (detail.isSystemCritical) SemanticWarn.copy(alpha = 0.38f) else BorderSubtle
+                        if (detail.isSystemCritical) SemanticWarn.copy(alpha = 0.38f) else MaterialTheme.colorScheme.outlineVariant
                     )
                 ) {
                     Text(
@@ -150,9 +150,9 @@ fun ProcessInspectorBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
@@ -167,9 +167,9 @@ fun ProcessInspectorBottomSheet(
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
@@ -195,9 +195,9 @@ fun ProcessInspectorBottomSheet(
                     else -> "Standar"
                 }
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
@@ -212,9 +212,9 @@ fun ProcessInspectorBottomSheet(
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.8.dp, BorderSubtle),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
@@ -232,9 +232,9 @@ fun ProcessInspectorBottomSheet(
 
             // 1. CPU Priority Control (Renice across all threads in /proc/<pid>/task/*)
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = BgSurfaceLowest,
-                border = BorderStroke(0.8.dp, BorderSubtle),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -255,7 +255,7 @@ fun ProcessInspectorBottomSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgElevated, RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(10.dp))
                             .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -310,9 +310,9 @@ fun ProcessInspectorBottomSheet(
 
             // 2. CPU Core Cluster Affinity (Taskset across all threads in /proc/<pid>/task/*)
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = BgSurfaceLowest,
-                border = BorderStroke(0.8.dp, BorderSubtle),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -368,7 +368,7 @@ fun ProcessInspectorBottomSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgElevated, RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(10.dp))
                             .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -446,9 +446,9 @@ fun ProcessInspectorBottomSheet(
             ) {
                 if (detail.isSystemCritical) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.8.dp, BorderSubtle),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -481,10 +481,10 @@ fun ProcessInspectorBottomSheet(
                             .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (confirmKill) AccentRed else AccentRed.copy(alpha = 0.14f),
-                            contentColor = if (confirmKill) LocalLynxSemanticColors.current.onDanger else AccentRed
+                            containerColor = if (confirmKill) SemanticDanger else SemanticDanger.copy(alpha = 0.14f),
+                            contentColor = if (confirmKill) LocalLynxSemanticColors.current.onDanger else SemanticDanger
                         ),
-                        border = BorderStroke(0.8.dp, AccentRed.copy(alpha = 0.5f))
+                        border = BorderStroke(0.8.dp, SemanticDanger.copy(alpha = 0.5f))
                     ) {
                         Text(
                             text = if (confirmKill) "Konfirmasi Hentikan" else "Hentikan Proses",
@@ -499,12 +499,12 @@ fun ProcessInspectorBottomSheet(
                     modifier = Modifier
                         .weight(0.75f)
                         .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = BgSurfaceLowest,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = TextPrimary
                     ),
-                    border = BorderStroke(0.8.dp, BorderSubtle)
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Text("Tutup", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }

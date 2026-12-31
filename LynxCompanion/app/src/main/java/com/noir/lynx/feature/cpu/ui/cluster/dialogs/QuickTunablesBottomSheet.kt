@@ -115,7 +115,7 @@ fun QuickTunablesBottomSheet(
             onDismiss = { showResetTunablesConfirm = false },
             dismissLabel = stringResource(R.string.action_cancel),
             icon = Icons.Default.RestartAlt,
-            accentColor = AccentOrange
+            accentColor = SemanticWarn
         )
     }
 
@@ -136,8 +136,8 @@ fun QuickTunablesBottomSheet(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = BgElevated,
-                    border = BorderStroke(0.6.dp, BorderSubtle)
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Text(
                         text = stringResource(R.string.cpu_cluster_params_count, tunables.size),
@@ -191,8 +191,8 @@ fun QuickTunablesBottomSheet(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = BgCard,
-                            border = BorderStroke(1.dp, BorderSubtle),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -244,11 +244,7 @@ fun QuickTunablesBottomSheet(
                                             checked = tunable.currentValue == "1",
                                             onCheckedChange = { isChecked ->
                                                 onTunableChange(cluster.id, cluster.curGov, tunable.key, if (isChecked) "1" else "0")
-                                            },
-                                            colors = SwitchDefaults.colors(
-                                                checkedThumbColor = clusterAccent,
-                                                checkedTrackColor = clusterAccent.copy(alpha = 0.4f)
-                                            )
+                                            }
                                         )
                                     } else {
                                         Surface(

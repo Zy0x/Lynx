@@ -52,6 +52,7 @@ fun CpuSchedulerAccordion(
     onCstateAwareChange: (Boolean) -> Unit = {},
     onEnergyAwareChange: (Boolean) -> Unit = {},
     onIowaitBoostChange: (Boolean) -> Unit = {},
+    onSetSchedLoadBoost: (Int, Int) -> Unit = { _, _ -> },
     onShowTooltip: (String) -> Unit,
     onResetSection: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -61,9 +62,9 @@ fun CpuSchedulerAccordion(
     val schedRot by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "schedRot")
     val currentVal = uclampMin.toInt().coerceIn(0, 100)
     val (activeZoneIndex, activeZoneLabel, activeColor, activeDescription) = when {
-        currentVal <= 15 -> Tuple4Ui(0, "Santai", SemanticSafe, "Efisiensi baterai maksimal. Frekuensi naik bertahap sesuai beban aplikasi.")
-        currentVal <= 40 -> Tuple4Ui(1, "Normal", primaryAccent, "Respons sentuhan halus dan animasi stabil tanpa membebani daya.")
-        currentVal <= 75 -> Tuple4Ui(2, "Sigap", secondaryAccent, "Frekuensi melonjak lebih cepat saat interaksi aktif untuk menjaga FPS.")
+        currentVal <= 15 -> Tuple4Ui(0, "Hemat", SemanticSafe, "Efisiensi baterai maksimal. Frekuensi naik bertahap sesuai beban aplikasi.")
+        currentVal <= 40 -> Tuple4Ui(1, "Seimbang", primaryAccent, "Respons sentuhan halus dan animasi stabil tanpa membebani daya.")
+        currentVal <= 75 -> Tuple4Ui(2, "Responsif", secondaryAccent, "Frekuensi melonjak lebih cepat saat interaksi aktif untuk menjaga FPS.")
         else -> Tuple4Ui(3, "Instan", SemanticWarn, "Kapasitas tugas dipatok tinggi sejak awal agar beban berat bebas jeda.")
     }
 
@@ -225,9 +226,9 @@ fun CpuSchedulerAccordion(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Santai", fontSize = 11.sp, color = if (activeZoneIndex == 0) SemanticSafe else TextSecondary)
-                            Text("Normal", fontSize = 11.sp, color = if (activeZoneIndex == 1) primaryAccent else TextSecondary)
-                            Text("Sigap", fontSize = 11.sp, color = if (activeZoneIndex == 2) secondaryAccent else TextSecondary)
+                            Text("Hemat", fontSize = 11.sp, color = if (activeZoneIndex == 0) SemanticSafe else TextSecondary)
+                            Text("Seimbang", fontSize = 11.sp, color = if (activeZoneIndex == 1) primaryAccent else TextSecondary)
+                            Text("Responsif", fontSize = 11.sp, color = if (activeZoneIndex == 2) secondaryAccent else TextSecondary)
                             Text("Instan", fontSize = 11.sp, color = if (activeZoneIndex == 3) SemanticWarn else TextSecondary)
                         }
 
@@ -290,11 +291,19 @@ fun CpuSchedulerAccordion(
                         )
                     }
 
+                    if (schedInfo.isSchedLoadBoostSupported) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.6.dp)
+                        CpuSchedLoadBoostCard(
+                            schedInfo = schedInfo,
+                            onSetSchedLoadBoost = onSetSchedLoadBoost
+                        )
+                    }
+
                     if (schedInfo.isIowaitBoostSupported) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.6.dp)
                         LynxSwitch(
-                            label = "Akselerasi Saat Menunggu Storage",
-                            subLabel = "Naikkan clock seketika ketika membaca data agar loading lebih cepat",
+                            label = "Akselerasi I/O Storage (Semua Kluster)",
+                            subLabel = "Naikkan clock saat membaca data (atur per-kluster lewat tab Performa → Parameter)",
                             checked = schedInfo.iowaitBoostEnabled,
                             onCheckedChange = onIowaitBoostChange
                         )

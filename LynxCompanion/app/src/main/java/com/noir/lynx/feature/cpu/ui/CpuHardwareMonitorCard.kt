@@ -97,10 +97,10 @@ fun CpuTelemetryHeroCard(
     val peakMhz = uiState.clusters.map { it.curMax / 1000 }.maxOrNull() ?: 0
 
     val (loadCategoryLabel, loadCategoryColor) = when {
-        curLoad <= 25 -> Pair("Beban Ringan", AccentGreen)
+        curLoad <= 25 -> Pair("Beban Ringan", SemanticSafe)
         curLoad <= 65 -> Pair("Beban Optimal", primaryAccent)
-        curLoad <= 85 -> Pair("Beban Tinggi", AccentOrange)
-        else -> Pair("Beban Puncak", AccentRed)
+        curLoad <= 85 -> Pair("Beban Tinggi", SemanticWarn)
+        else -> Pair("Beban Puncak", SemanticDanger)
     }
     val waveformColor by animateColorAsState(
         targetValue = loadCategoryColor,
@@ -184,7 +184,7 @@ fun CpuTelemetryHeroCard(
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = BgSurfaceLowest,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                 ) {
                     Column(
@@ -213,7 +213,7 @@ fun CpuTelemetryHeroCard(
                 }
             }
 
-            val gridColor = BorderSubtle
+            val gridColor = MaterialTheme.colorScheme.outlineVariant
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -280,7 +280,7 @@ fun CpuTelemetryHeroCard(
                 Text("Min $minVal% • Avg $avgVal% • Max $maxVal%", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = TextSecondary)
             }
 
-            HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.8.dp)
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
@@ -294,7 +294,11 @@ fun CpuTelemetryHeroCard(
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
                     )
-                    Text("Ketuk C1–C7 untuk atur inti", fontSize = 11.5.sp, color = TextSecondary)
+                    Text(
+                        text = if (cores.size > 1) "Ketuk C1–C${cores.size - 1} untuk atur inti" else "Core 0 selalu aktif",
+                        fontSize = 11.5.sp,
+                        color = TextSecondary
+                    )
                 }
                 val hasPrime = uiState.clusters.any { it.role.contains("Prime", true) }
                 val hasMid = uiState.clusters.any { it.role.contains("Mid", true) }
@@ -338,7 +342,7 @@ fun CpuTelemetryHeroCard(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = BgSurfaceLowest,
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
                             border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                             modifier = Modifier
                                 .weight(1f)
@@ -407,7 +411,7 @@ fun CpuTelemetryHeroCard(
                                         .fillMaxWidth()
                                         .height(3.dp)
                                         .clip(RoundedCornerShape(1.5.dp))
-                                        .background(BgElevated)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                 ) {
                                     if (core.isOnline) {
                                         Box(
@@ -456,14 +460,14 @@ fun CpuTelemetryHeroCard(
             },
             onDismiss = { pendingHotplugCore = null },
             icon = if (willTurnOff) Icons.Default.PowerSettingsNew else Icons.Default.Bolt,
-            accentColor = if (willTurnOff) AccentOrange else AccentGreen
+            accentColor = if (willTurnOff) SemanticWarn else SemanticSafe
         )
     }
 
     if (showCore0Notice) {
         AlertDialog(
             onDismissRequest = { showCore0Notice = false },
-            containerColor = BgModalSheet,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = RoundedCornerShape(20.dp),
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {

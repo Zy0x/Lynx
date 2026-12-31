@@ -97,8 +97,8 @@ fun ProcessIcon(
             modifier = modifier
                 .size(34.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(BgCard)
-                .border(0.6.dp, BorderSubtle, RoundedCornerShape(8.dp)),
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(0.6.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -136,9 +136,9 @@ fun TopProcessListCard(
     val displayedProcs = if (isExpanded) activeProcs.take(15) else activeProcs.take(5)
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = BgHeroSurface,
-        border = BorderStroke(0.8.dp, Brush.verticalGradient(listOf(BorderGlass, BorderSubtle))),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -150,42 +150,41 @@ fun TopProcessListCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = primaryAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.5.dp, primaryAccent.copy(alpha = 0.35f)),
-                        modifier = Modifier.size(34.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Terminal, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("Proses CPU Aktif", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                        Text("Aplikasi dan thread dengan beban tertinggi", fontSize = 11.sp, color = TextSecondary)
+                        Text("Proses CPU Aktif", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Text("Aplikasi dan thread dengan beban tertinggi", fontSize = 11.5.sp, color = TextSecondary)
                     }
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.5.dp, BorderSubtle)
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Text(
                         text = "${activeProcs.size} Thread",
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = TextSecondary,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
 
             if (activeProcs.isEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.6.dp, BorderSubtle),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth().height(60.dp)
                 ) {
                     Row(
@@ -193,7 +192,7 @@ fun TopProcessListCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = AccentGreen, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = SemanticSafe, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Seluruh thread CPU dalam batas normal", fontSize = 11.5.sp, color = TextSecondary)
                     }
@@ -220,15 +219,15 @@ fun TopProcessListCard(
 
                         val loadNormalized = (p.cpuPercent / 100f).coerceIn(0.04f, 1f)
                         val loadColor = when {
-                            p.cpuPercent >= 50f -> AccentRed
-                            p.cpuPercent >= 15f -> AccentOrange
+                            p.cpuPercent >= 50f -> SemanticDanger
+                            p.cpuPercent >= 15f -> SemanticWarn
                             else -> primaryAccent
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = BgSurfaceLowest,
-                            border = BorderStroke(0.6.dp, BorderSubtle),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 52.dp)
@@ -286,7 +285,7 @@ fun TopProcessListCard(
                                                 .width(48.dp)
                                                 .height(3.dp)
                                                 .clip(RoundedCornerShape(1.5.dp))
-                                                .background(BgCard)
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                         ) {
                                             Box(
                                                 modifier = Modifier
@@ -315,10 +314,10 @@ fun TopProcessListCard(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 isExpanded = !isExpanded
                             },
-                            shape = RoundedCornerShape(10.dp),
-                            color = BgSurfaceLowest,
-                            border = BorderStroke(0.6.dp, BorderSubtle),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(vertical = 10.dp),
