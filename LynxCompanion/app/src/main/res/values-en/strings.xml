@@ -34,6 +34,7 @@
     <string name="profile_name_performance" formatted="false">Performance</string>
     <string name="profile_name_extreme" formatted="false">Extreme</string>
     <string name="profile_name_powersave" formatted="false">Power Saver</string>
+    <string name="tile_profile_auto" formatted="false">Adaptive Auto</string>
     <string name="tile_profile_performance" formatted="false">High Performance</string>
     <string name="tile_profile_extreme" formatted="false">Maximum Clock / Unrestricted</string>
     <string name="tile_profile_powersave" formatted="false">Battery Saver</string>

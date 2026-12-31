@@ -90,6 +90,7 @@ fun ProfilesCategoryTabRow(
  * - Master Automation & Cooldown Configuration Card
  * - Virtualized App Profile Rule Items (with one-tap profile cycle pill)
  */
+@OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.tuningProfilesCategoryItems(
     uiState: LynxUiState,
     viewModel: LynxViewModel,
@@ -103,9 +104,9 @@ fun LazyListScope.tuningProfilesCategoryItems(
 
     when (targetTab) {
         0 -> {
-            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // =================================================================
             // TAB 0: PROFILE
-            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // =================================================================
 
             // ── 1. Compact Active Status Hero Card (MD3 Cohesive) ───────
             item(key = "tab0_hero_active_card") {
@@ -160,16 +161,16 @@ fun LazyListScope.tuningProfilesCategoryItems(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            // Top Row: Compact Status & Badges
-                            Row(
+                            // Top Row: Compact Status & Badges (wraps gracefully on 360dp widths)
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.weight(1f, fill = false)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Surface(
@@ -197,42 +198,37 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                     )
                                 }
 
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    if (isAutoRunning) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = SemanticSafe.copy(alpha = 0.12f),
-                                            border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.35f))
-                                        ) {
-                                            Text(
-                                                text = "Otomasi Aktif",
-                                                color = SemanticSafe,
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
-                                            )
-                                        }
+                                if (isAutoRunning) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = SemanticSafe.copy(alpha = 0.12f),
+                                        border = BorderStroke(0.6.dp, SemanticSafe.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            text = "Otomasi Aktif",
+                                            color = SemanticSafe,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
+                                        )
                                     }
-                                    if (hasAnyOverrides) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = SemanticWarn.copy(alpha = 0.12f),
-                                            border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.35f))
-                                        ) {
-                                            Text(
-                                                text = if (activeGameName != null) "Mengunci: $activeGameName" else "Override Aktif",
-                                                color = SemanticWarn,
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
-                                            )
-                                        }
+                                }
+                                if (hasAnyOverrides) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = SemanticWarn.copy(alpha = 0.12f),
+                                        border = BorderStroke(0.6.dp, SemanticWarn.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            text = if (activeGameName != null) "Mengunci: $activeGameName" else "Override Aktif",
+                                            color = SemanticWarn,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
+                                        )
                                     }
                                 }
                             }
@@ -296,15 +292,24 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    val cpuGov = uiState.clusters.firstOrNull()?.curGov
-                                        ?.ifBlank { "Schedutil" }
-                                        ?.replaceFirstChar { it.uppercase() } ?: "Schedutil"
-                                    val gpuPreset = when (uiState.kernelProfileCatalog.find(activeProfileId)?.domainProfiles?.get(ProfileDomain.GPU)?.lowercase()) {
+                                    val distinctGovs = uiState.clusters
+                                        .mapNotNull { it.curGov.trim().takeIf(String::isNotEmpty) }
+                                        .distinctBy { it.lowercase() }
+                                    val cpuGov = when {
+                                        distinctGovs.isEmpty() -> "Schedutil"
+                                        distinctGovs.size == 1 -> distinctGovs.first().replaceFirstChar { it.uppercase() }
+                                        else -> "Campuran"
+                                    }
+                                    val gpuOverrideRaw = state.profileOverrides[ProfileDomain.GPU]
+                                    val gpuDomainRaw = gpuOverrideRaw
+                                        ?: uiState.kernelProfileCatalog.find(activeProfileId)?.domainProfiles?.get(ProfileDomain.GPU)
+                                    val gpuPreset = when (gpuDomainRaw?.lowercase()?.trim()) {
                                         "battery", "powersave" -> "Hemat"
                                         "esports", "performance" -> "Esports"
                                         "extreme" -> "Maksimal"
                                         "balanced", "balance" -> "Seimbang"
-                                        else -> if (state.profileOverrides.containsKey(ProfileDomain.GPU)) "Kustom" else "Seimbang"
+                                        null, "" -> "Seimbang"
+                                        else -> "Kustom"
                                     }
                                     val thermalLabel = when (state.thermal.mode.lowercase().trim()) {
                                         "extreme", "bypass" -> "Bypass"
@@ -404,7 +409,7 @@ fun LazyListScope.tuningProfilesCategoryItems(
                                         shape = CircleShape,
                                         color = SemanticWarn.copy(alpha = 0.12f),
                                         border = BorderStroke(0.8.dp, SemanticWarn.copy(alpha = 0.35f)),
-                                        modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -496,7 +501,7 @@ fun LazyListScope.tuningProfilesCategoryItems(
                 }
             }
 
-            // â”€â”€ 3. Profile Catalog Grid (Direct First-Class Bento) â”€â”€
+            // ── 3. Profile Catalog Grid (Direct First-Class Bento) ──
             item(key = "tab0_profiles_catalog_card") {
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     ProfileGrid(
@@ -504,6 +509,7 @@ fun LazyListScope.tuningProfilesCategoryItems(
                         currentProfile = state.activeProfile,
                         hasOverrides = state.profileOverrides.isNotEmpty(),
                         gpuPlatform = uiState.gpuInfo.platform,
+                        supportedRefreshRates = uiState.supportedRefreshRates,
                         state = state,
                         onProfileSelected = { id, clearOverrides ->
                             viewModel.selectKernelPerformanceProfile(id, context, clearOverrides)
@@ -527,9 +533,9 @@ fun LazyListScope.tuningProfilesCategoryItems(
         }
 
         1 -> {
-            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // =================================================================
             // TAB 1: OTOMASI APLIKASI
-            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // =================================================================
             // Tab 1 is rendered via dedicated full-height ProfilesAutomationScreen
             // in parent containers (TuningTabContent and TuningProfilesCategory)
             // for unconstrained 120 FPS fluid scrolling and Bento card layout.

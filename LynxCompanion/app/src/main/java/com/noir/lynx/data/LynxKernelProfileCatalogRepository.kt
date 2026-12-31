@@ -1,6 +1,7 @@
 package com.noir.lynx.data
 
 import android.util.Log
+import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.profiles.KernelPerformanceProfile
 import com.noir.lynx.profiles.KernelProfileCatalog
 import com.topjohnwu.superuser.Shell
@@ -22,8 +23,16 @@ internal object LynxKernelProfileCatalogRepository {
         val path = catalogPath()
         val localPath = standaloneCatalogPath()
         val raw = readText(path).ifBlank { readText(localPath) }
-        if (raw.isNotBlank() && path != localPath && !File(path).exists()) {
-            LynxRepository.writeTextToFileSafely(path, raw, "660")
+        if (raw.isNotBlank() && path != localPath) {
+            val qPath = ShellEscape.quote(path)
+            val existsInPrimary = if (path.startsWith("/data/adb/")) {
+                Shell.cmd("[ -s $qPath ]").exec().isSuccess
+            } else {
+                File(path).let { it.exists() && it.length() > 0L }
+            }
+            if (!existsInPrimary) {
+                LynxRepository.writeTextToFileSafely(path, raw, "660")
+            }
         }
         val (catalog, migrated) = KernelProfileCatalog.parseWithMigration(raw)
         if (migrated) {
@@ -49,7 +58,10 @@ internal object LynxKernelProfileCatalogRepository {
     private suspend fun readText(path: String): String = try {
         val file = File(path)
         if (file.canRead()) file.readText(Charsets.UTF_8)
-        else Shell.cmd("cat '$path' 2>/dev/null").exec().out.joinToString("\n")
+        else {
+            val qPath = ShellEscape.quote(path)
+            Shell.cmd("cat $qPath 2>/dev/null").exec().out.joinToString("\n")
+        }
     } catch (_: Exception) { "" }
 
     suspend fun save(

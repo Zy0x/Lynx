@@ -27,8 +27,9 @@ import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxPullToRefreshBox
 import com.noir.lynx.designsystem.theme.*
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * ProfilesAutomationScreen — Zen Minimalist Screen for App Automation.
@@ -102,10 +103,12 @@ fun ProfilesAutomationScreen(
             isPullRefreshing = true
             scope.launch {
                 try {
-                    com.noir.lynx.core.apps.LynxAppCatalog.getApps(context, forceRefresh = true)
-                    viewModel.refreshInstalledApps()
-                    viewModel.refreshApplistPerf()
-                    delay(300L)
+                    withTimeoutOrNull(6_000L) {
+                        listOf(
+                            viewModel.refreshInstalledApps(forceRefresh = true),
+                            viewModel.refreshApplistPerf()
+                        ).joinAll()
+                    }
                 } finally {
                     isPullRefreshing = false
                 }

@@ -1275,11 +1275,14 @@ fun LynxViewModel.removeAppFromPerf(pkg: String) {
     }
 }
 
-fun LynxViewModel.refreshInstalledApps() {
-    viewModelScope.launch(Dispatchers.IO) {
+fun LynxViewModel.refreshInstalledApps(forceRefresh: Boolean = false): kotlinx.coroutines.Job {
+    return viewModelScope.launch(Dispatchers.IO) {
         try {
-            val apps = LynxRepository.readInstalledApps()
+            if (forceRefresh) {
+                com.noir.lynx.core.apps.LynxAppCatalog.getApps(com.noir.lynx.LynxApp.instance, forceRefresh = true)
+            }
             val appList = LynxRepository.readInstalledAppInfos()
+            val apps = appList.map { it.packageName }.sorted()
             _uiState.update { it.copy(installedApps = apps, installedAppList = appList) }
         } catch (_: Exception) {}
     }

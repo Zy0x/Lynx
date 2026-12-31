@@ -34,6 +34,7 @@
     <string name="profile_name_performance">Performa</string>
     <string name="profile_name_extreme">Ekstrem</string>
     <string name="profile_name_powersave">Hemat Daya</string>
+    <string name="tile_profile_auto">Adaptif Otomatis</string>
     <string name="tile_profile_performance">Performa Tinggi</string>
     <string name="tile_profile_extreme">Clock Maksimum / Tanpa Batas</string>
     <string name="tile_profile_powersave">Hemat Baterai</string>

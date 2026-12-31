@@ -1,10 +1,16 @@
 package com.noir.lynx.feature.settings.ui
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -64,6 +70,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -442,6 +452,32 @@ internal fun FeedbackSheetContent(
     onToggleDualMorph: (Boolean) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var hasOverlayPerm by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    var hasNotifPerm by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotifPerm = granted || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasOverlayPerm = Settings.canDrawOverlays(context)
+                hasNotifPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = settingsSheetCardColor(),
@@ -499,6 +535,28 @@ internal fun FeedbackSheetContent(
                 }
             }
         }
+    }
+
+    if (ModeFeedbackCatalog.isOverlayStyle(activeStyle) && !hasOverlayPerm) {
+        Spacer(Modifier.height(10.dp))
+        com.noir.lynx.designsystem.profile.FeedbackPermissionBanner(
+            message = "Izin 'Tampil di Atas Aplikasi Lain' diperlukan agar pil melayang tampil saat berpindah profil.",
+            actionLabel = "Izinkan",
+            onAction = {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:${context.packageName}")
+                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                runCatching { context.startActivity(intent) }
+            }
+        )
+    } else if (activeStyle == ModeFeedbackCatalog.STYLE_STATUS_BAR && !hasNotifPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Spacer(Modifier.height(10.dp))
+        com.noir.lynx.designsystem.profile.FeedbackPermissionBanner(
+            message = "Izin notifikasi Android 13+ diperlukan agar notifikasi bilah status dapat ditampilkan.",
+            actionLabel = "Izinkan",
+            onAction = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        )
     }
 }
 

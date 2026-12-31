@@ -1,3 +1,22 @@
+# Lynx [Profil Performa Audit Fixes & Modular ProfileGrid Split] 7.0.0-RC648 / Companion v3.4.285
+Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.285` (`versionCode: 20261731`)
+
+### Perbaikan Audit Menyeluruh Sub-Halaman `Profil Performa`
+- **Refresh Nyata, Akurasi Data & Hardening Shell**:
+  - Menghapus double-scan katalog aplikasi dan `delay(300L)` buatan pada pull-to-refresh `ProfilesAutomationScreen` dengan memperbarui `refreshInstalledApps(forceRefresh: Boolean): Job` agar memindai sekali lalu ditunggu nyata via `joinAll()`.
+  - Memperbaiki pita ringkasan hero `Profil Performa` agar menampilkan governor CPU `"Campuran"` saat kluster big/LITTLE berbeda serta menampilkan preset override GPU aktif secara langsung (bukan nilai statis katalog).
+  - Menyeragamkan `ShellEscape.quote(...)` di `LynxAppProfileRulesRepository` & `LynxKernelProfileCatalogRepository`, dan mengganti pemeriksaan `File(path).exists()` pada path root-only `/data/adb/...` dengan `[ -s $qPath ]` via shell root.
+  - Menangani profil `"auto"` secara eksplisit pada `LynxProfileTileService` (menampilkan `Otomatis (AI)` / `Adaptif Otomatis`, tanpa melompat diam-diam ke `extreme`).
+- **Aksesibilitas, Lifecycle Izin & Responsivitas Layar Sempit**:
+  - Menambahkan observer `ON_RESUME` pada `ProfilesFeedbackBottomSheet` dan `FeedbackSheetContent` (`SettingsSheets`) agar status izin overlay/notifikasi langsung segar saat kembali dari Pengaturan Android; berbagi komponen `FeedbackPermissionBanner`.
+  - Mengubah baris atas hero `Profil Performa` menjadi `FlowRow` agar badge `Otomasi Aktif` dan `Mengunci: <game>` terbungkus rapi di layar `360 dp`.
+  - Menaikkan target sentuh pil `Reset` override (`36.dp` → `48.dp`) dan tombol menu kartu profil (`44.dp` → `48.dp`).
+  - Mengganti tag statis `"60 Hz Target"` pada `powersave` menjadi `${minPanelHz} Hz Target` mengikuti `supportedRefreshRates` perangkat.
+- **Modularisasi & Kebersihan Kode**:
+  - Memecah monolit `ProfileGrid.kt` (`2.267` baris) menjadi 3 file terfokus: `ProfileGrid.kt` (`295` baris), `ProfileCatalogCard.kt` (`495` baris), dan `ProfileEditorDialog.kt` (`1.607` baris) tanpa mengubah perilaku maupun invarian default `100`.
+  - Mengganti warna hex hardcoded di `AutomationGamingPowerGuardCard` menjadi token tema `colorScheme.tertiary`, serta membersihkan 4 baris komentar mojibake di `TuningProfilesCategory.kt`.
+
 # Lynx [Title Case Parity & Deep Tuning Sub-Page Search] 7.0.0-RC648 / Companion v3.4.284
 Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.284` (`versionCode: 20261730`)

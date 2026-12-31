@@ -2,6 +2,7 @@ package com.noir.lynx.data
 
 import com.noir.lynx.LynxApp
 import android.util.Log
+import com.noir.lynx.core.shell.ShellEscape
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,17 +44,19 @@ internal object LynxAppProfileRulesRepository {
             } else ""
 
             if (raw.isBlank() || !raw.startsWith("[") || !raw.endsWith("]")) {
-                val res = Shell.cmd("cat '$path' 2>/dev/null").exec()
+                val qPath = ShellEscape.quote(path)
+                val res = Shell.cmd("cat $qPath 2>/dev/null").exec()
                 raw = res.out.joinToString("\n").trim()
             }
 
-            if ((!raw.startsWith("[") || !raw.endsWith("]")) && Shell.cmd("[ -f '$LEGACY_APP_RULES_PATH' ]").exec().isSuccess) {
+            val qLegacyPath = ShellEscape.quote(LEGACY_APP_RULES_PATH)
+            if ((!raw.startsWith("[") || !raw.endsWith("]")) && Shell.cmd("[ -f $qLegacyPath ]").exec().isSuccess) {
                 val legacyFile = File(LEGACY_APP_RULES_PATH)
                 raw = if (legacyFile.canRead()) {
                     try { legacyFile.readText().trim() } catch (_: Exception) { "" }
                 } else ""
                 if (raw.isBlank() || !raw.startsWith("[")) {
-                    val res = Shell.cmd("cat '$LEGACY_APP_RULES_PATH' 2>/dev/null").exec()
+                    val res = Shell.cmd("cat $qLegacyPath 2>/dev/null").exec()
                     raw = res.out.joinToString("\n").trim()
                 }
             }
@@ -183,7 +186,8 @@ internal object LynxAppProfileRulesRepository {
                 chmod 644 /data/adb/lynx/reload_rules /data/adb/lynx/rules_version /data/adb/modules/Lynx/core/reload_rules 2>/dev/null
             """.trimIndent()
             Shell.cmd(script).exec()
-            if (Shell.cmd("[ -d '/storage/emulated/0/Lynx' ]").exec().isSuccess) {
+            val qLegacyDir = ShellEscape.quote("/storage/emulated/0/Lynx")
+            if (Shell.cmd("[ -d $qLegacyDir ]").exec().isSuccess) {
                 LynxRepository.writeTextToFileSafely(LEGACY_APP_RULES_PATH, jsonStr, "644")
                 LynxRepository.writeTextToFileSafely(LEGACY_APPLIST_PERF_PATH, lines, "644")
             }
@@ -319,14 +323,16 @@ internal object LynxAppProfileRulesRepository {
 
     suspend fun readApplistPerf(): List<String> = withContext(Dispatchers.IO) {
         try {
+            val qLynxd = ShellEscape.quote(LYNXD_PATH)
             if (LynxRepository.isModuleInstalled()) {
-                val lynxRes = Shell.cmd("if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' applist list 2>/dev/null; fi").exec()
+                val lynxRes = Shell.cmd("if [ -x $qLynxd ]; then $qLynxd applist list 2>/dev/null; fi").exec()
                 if (lynxRes.isSuccess && lynxRes.out.isNotEmpty()) {
                     return@withContext lynxRes.out.map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("#") }.distinct()
                 }
             }
             val path = LynxRepository.getApplistPerfPathForFeature()
-            val r = Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; [ -f '$path' ] && cat '$path' 2>/dev/null").exec()
+            val qPath = ShellEscape.quote(path)
+            val r = Shell.cmd("mkdir -p /data/adb/lynx 2>/dev/null; [ -f $qPath ] && cat $qPath 2>/dev/null").exec()
             r.out.map { it.trim() }
                 .filter { it.isNotBlank() && !it.startsWith("#") }
                 .distinct()
@@ -339,15 +345,18 @@ internal object LynxAppProfileRulesRepository {
         try {
             val safe = pkg.trim().replace(Regex("[^a-zA-Z0-9._]"), "")
             if (safe.isBlank()) return@withContext false
+            val qSafe = ShellEscape.quote(safe)
+            val qLynxd = ShellEscape.quote(LYNXD_PATH)
             if (LynxRepository.isModuleInstalled()) {
-                val cmd = "if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' applist add '$safe' && echo ok; fi"
+                val cmd = "if [ -x $qLynxd ]; then $qLynxd applist add $qSafe && echo ok; fi"
                 val res = Shell.cmd(cmd).exec()
                 if (res.out.any { it.contains("ok") || it.contains("Successfully") || it.contains("already") }) return@withContext true
             }
             val path = LynxRepository.getApplistPerfPathForFeature()
+            val qPath = ShellEscape.quote(path)
             val script = """
                 mkdir -p /data/adb/lynx 2>/dev/null
-                (grep -qx '$safe' '$path' 2>/dev/null || echo '$safe' >> '$path') && echo ok
+                (grep -qxF $qSafe $qPath 2>/dev/null || printf '%s\n' $qSafe >> $qPath) && echo ok
             """.trimIndent()
             Shell.cmd(script).exec().out.any { it.trim() == "ok" }
         } catch (e: Exception) { false }
@@ -357,15 +366,19 @@ internal object LynxAppProfileRulesRepository {
         try {
             val safe = pkg.trim().replace(Regex("[^a-zA-Z0-9._]"), "")
             if (safe.isBlank()) return@withContext false
+            val qSafe = ShellEscape.quote(safe)
+            val qLynxd = ShellEscape.quote(LYNXD_PATH)
             if (LynxRepository.isModuleInstalled()) {
-                val cmd = "if [ -x '$LYNXD_PATH' ]; then '$LYNXD_PATH' applist remove '$safe' && echo ok; fi"
+                val cmd = "if [ -x $qLynxd ]; then $qLynxd applist remove $qSafe && echo ok; fi"
                 val res = Shell.cmd(cmd).exec()
                 if (res.out.any { it.contains("ok") || it.contains("Successfully") || it.contains("not found") }) return@withContext true
             }
             val path = LynxRepository.getApplistPerfPathForFeature()
+            val qPath = ShellEscape.quote(path)
+            val qTmp = ShellEscape.quote("${path}.tmp")
             val script = """
-                if [ -f '$path' ]; then
-                    grep -vFx '$safe' '$path' > '${path}.tmp' && mv '${path}.tmp' '$path' && echo ok
+                if [ -f $qPath ]; then
+                    grep -vFx $qSafe $qPath > $qTmp && mv $qTmp $qPath && echo ok
                 else
                     echo ok
                 fi

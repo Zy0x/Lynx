@@ -37,6 +37,7 @@ class LynxProfileTileService : TileService() {
         scope.launch(Dispatchers.IO) {
             val state = LynxRepository.readState()
             val nextProfile = when (state.activeProfile.lowercase()) {
+                "auto" -> "balance"
                 "balance", "dormant" -> "performance"
                 "performance" -> "powersave"
                 // Never jump silently into unrestricted 'extreme' from QS Tile without disclaimer confirmation
@@ -77,6 +78,7 @@ class LynxProfileTileService : TileService() {
             launch(Dispatchers.Main) {
                 tile.state = if (profile == "dormant") Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
                 val profileName = AppLocale.getString(this@LynxProfileTileService, when (profile) {
+                    "auto" -> R.string.profile_name_auto
                     "performance" -> R.string.profile_name_performance
                     "extreme" -> R.string.profile_name_extreme
                     "powersave" -> R.string.profile_name_powersave
@@ -85,6 +87,7 @@ class LynxProfileTileService : TileService() {
                 tile.label = AppLocale.getString(this@LynxProfileTileService, R.string.tile_profile_label_format, profileName)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     tile.subtitle = AppLocale.getString(this@LynxProfileTileService, when (profile) {
+                        "auto" -> R.string.tile_profile_auto
                         "performance" -> R.string.tile_profile_performance
                         "extreme" -> R.string.tile_profile_extreme
                         "powersave" -> R.string.tile_profile_powersave

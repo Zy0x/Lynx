@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -68,8 +67,7 @@ fun AutomationGamingPowerGuardCard(
     val customMa = chg.gameLimitCurrentMa.coerceIn(0, 3000)
     val isManualFlat = customMa > 0
 
-    val isDarkSurface = colorScheme.surface.luminance() < 0.5f
-    val bypassAccent = if (isDarkSurface) Color(0xFFC084FC) else Color(0xFF7E22CE)
+    val bypassAccent = colorScheme.tertiary
     val primaryAccent = colorScheme.primary
     val tertiaryAccent = colorScheme.tertiary
 
