@@ -30,6 +30,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Haptic feedback on profile switches -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Device credential / biometric prompt for revealing sensitive device identifiers -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Floating Game HUD Overlay -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

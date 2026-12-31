@@ -576,7 +576,7 @@ data class DeviceInfoUiState(
     val selectedTab: DeviceInfoTab = DeviceInfoTab.IDENTITY,
     val searchQuery: String = "",
     val isSearchOpen: Boolean = false,
-    val privacyShield: Boolean = false,
+    val privacyShield: Boolean = true,
     val loadingTabs: Set<DeviceInfoTab> = emptySet(),
     val loadedTabs: Set<DeviceInfoTab> = emptySet(),
     val sectionStatuses: Map<DeviceInfoTab, SectionLoadStatus> = emptyMap(),

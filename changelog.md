@@ -1,3 +1,17 @@
+# Lynx [Device Credential Guard & Default-On Privacy Shield] 7.0.0-RC648 / Companion v3.4.279
+Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.279` (`versionCode: 20261725`)
+
+### Pengaman Kunci Layar / Biometrik & Kunci Privasi Aktif Default
+- **`DeviceCredentialGuard` (Zero-Dependency, API 26–35)**:
+  - Menambahkan helper `core/security/DeviceCredentialGuard.kt` memakai `android.hardware.biometrics.BiometricPrompt` (`BIOMETRIC_STRONG | BIOMETRIC_WEAK | DEVICE_CREDENTIAL` pada API 30+, `setDeviceCredentialAllowed(true)` pada API 29) dan fallback `KeyguardManager.createConfirmDeviceCredentialIntent` pada API 26–28, beserta izin normal `USE_BIOMETRIC`.
+  - Menangani perangkat tanpa kunci layar (`isDeviceSecure == false`) lewat dialog konfirmasi aman agar pengguna tidak terkunci permanen.
+- **Kunci Privasi Aktif Default, Auto-Relock & `FLAG_SECURE`**:
+  - Mengubah default `DeviceInfoUiState.privacyShield` menjadi **`true`** sehingga ID perangkat sensitif (`IMEI`, `IMSI`, `ICCID`, `Serial`, `GSF ID`, `Widevine ID`, `MAC`, detail modul/keybox) tersensor sejak awal di tab maupun di `M3DetailBottomSheet`.
+  - Mengetuk ikon perisai, baris ID sensitif (`LocalPrivacyUnlockRequester`), atau mengaktifkan `Sertakan Data Sensitif` di `Ekspor laporan perangkat` kini meminta verifikasi kunci sandi/biometrik (sesi buka kunci berlaku hingga `60 detik` atau `ON_STOP`).
+  - Mengunci kembali secara otomatis saat aplikasi masuk latar belakang (`ON_STOP`, tidak terpicu saat rotasi layar atau saat dialog autentikasi sedang tampil) dan mereset opsi `Sertakan Data Sensitif` saat lembar ekspor ditutup.
+  - Mengaktifkan `WindowManager.LayoutParams.FLAG_SECURE` selama data sensitif sedang terbuka untuk mencegah tangkapan layar dan pratinjau *Recent Apps*.
+
 # Lynx [Device Report Naming, Storage Toast Fix & HW Test Polish] 7.0.0-RC648 / Companion v3.4.278
 Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.278` (`versionCode: 20261724`)

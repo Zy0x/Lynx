@@ -209,6 +209,8 @@ fun M3SectionHeader(
  * - Non-interactive rows omit tap ripple so users clearly see which rows can be tapped.
  * - Sensitive fields are masked/blurred by default; tap once to reveal, tap again to hide.
  */
+val LocalPrivacyUnlockRequester = staticCompositionLocalOf<(() -> Unit)?> { null }
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun M3AtomicSpecRow(
@@ -227,6 +229,7 @@ fun M3AtomicSpecRow(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val unlockRequester = LocalPrivacyUnlockRequester.current
     val safeVal = value.ifBlank { "—" }
     val isSensitiveValue = sensitive && safeVal != "—"
     var revealed by remember(label, globalPrivacyShield) { mutableStateOf(false) }
@@ -259,7 +262,11 @@ fun M3AtomicSpecRow(
                     if (isSensitiveValue) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (globalPrivacyShield) {
-                            onCopied(localizeUiText(context, "Nonaktifkan Kunci Privasi (ikon perisai) untuk melihat"))
+                            if (unlockRequester != null) {
+                                unlockRequester()
+                            } else {
+                                onCopied(localizeUiText(context, "Nonaktifkan Kunci Privasi (ikon perisai) untuk melihat"))
+                            }
                         } else {
                             revealed = !revealed
                         }
@@ -549,9 +556,12 @@ fun M3DrillDownRow(
 fun M3DetailBottomSheet(
     payload: DetailSheetPayload,
     onDismiss: () -> Unit,
-    onCopied: (String) -> Unit
+    onCopied: (String) -> Unit,
+    globalPrivacyShield: Boolean = true,
+    onRequestUnlock: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val unlockRequester = onRequestUnlock ?: LocalPrivacyUnlockRequester.current
     var query by remember(payload) { mutableStateOf("") }
     val filtered = remember(payload, query) {
         if (query.isBlank()) payload.items
@@ -660,6 +670,8 @@ fun M3DetailBottomSheet(
                             "AMAN", "NORMAL", "DIIZINKAN", "OK" -> if (isDark) semantic.safe else semantic.onSafeContainer
                             else -> MaterialTheme.colorScheme.primary
                         }
+                        val isItemSensitive = item.sensitive || SENSITIVE_LABEL_REGEX.containsMatchIn(item.label)
+                        val isItemMasked = isItemSensitive && globalPrivacyShield && item.value.isNotBlank()
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -667,17 +679,30 @@ fun M3DetailBottomSheet(
                                 .background(MaterialTheme.colorScheme.surfaceContainer, rowShape)
                                 .combinedClickable(
                                     interactionSource = rowInteraction,
-                                    indication = null,
-                                    onClick = {},
+                                    indication = if (isItemMasked) LocalIndication.current else null,
+                                    onClick = {
+                                        if (isItemMasked) {
+                                            sheetHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            if (unlockRequester != null) {
+                                                unlockRequester()
+                                            } else {
+                                                onCopied(localizeUiText(context, "Verifikasi kunci layar untuk melihat data sensitif"))
+                                            }
+                                        }
+                                    },
                                     onLongClick = {
                                         sheetHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        copyToClipboard(
-                                            context = context,
-                                            label = item.label,
-                                            value = item.value.ifBlank { item.label },
-                                            onCopied = onCopied,
-                                            sensitive = SENSITIVE_LABEL_REGEX.containsMatchIn(item.label)
-                                        )
+                                        if (isItemMasked) {
+                                            onCopied(localizeUiText(context, "Buka Kunci Privasi dulu sebelum menyalin data sensitif"))
+                                        } else {
+                                            copyToClipboard(
+                                                context = context,
+                                                label = item.label,
+                                                value = item.value.ifBlank { item.label },
+                                                onCopied = onCopied,
+                                                sensitive = isItemSensitive
+                                            )
+                                        }
                                     }
                                 )
                         ) {
@@ -703,7 +728,7 @@ fun M3DetailBottomSheet(
                                     )
                                     if (item.tag.isNotBlank()) {
                                         Text(
-                                            text = item.tag,
+                                            text = if (isItemSensitive && globalPrivacyShield) localizeUiText(context, "Terkunci") else item.tag,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = tagColor
@@ -712,10 +737,10 @@ fun M3DetailBottomSheet(
                                 }
                                 if (item.value.isNotBlank()) {
                                     Text(
-                                        text = item.value,
+                                        text = if (isItemMasked) "••••••••••••" else item.value,
                                         fontSize = 12.sp,
                                         lineHeight = 17.sp,
-                                        fontFamily = if (item.mono) FontFamily.Monospace else FontFamily.Default,
+                                        fontFamily = if (item.mono || isItemMasked) FontFamily.Monospace else FontFamily.Default,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         softWrap = true
                                     )

@@ -1,6 +1,7 @@
 package com.noir.lynx.feature.deviceinfo.ui
 
 import android.content.ClipData
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +54,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.noir.lynx.core.apps.LynxAppCatalog
 import com.noir.lynx.core.locale.AppLocale
+import com.noir.lynx.core.security.CredentialAuthResult
+import com.noir.lynx.core.security.DeviceCredentialGuard.findActivity
+import com.noir.lynx.core.security.rememberDeviceCredentialRequester
 import com.noir.lynx.designsystem.controls.LocalLynxPagerSwipeGuard
 import com.noir.lynx.designsystem.controls.LynxCompactSearchBar
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
@@ -106,8 +111,9 @@ fun DeviceInfoHubScreen(
     var appSortMode by rememberSaveable { mutableIntStateOf(0) }
     var showExportSheet by rememberSaveable { mutableStateOf(false) }
     var showSensitiveConfirm by remember { mutableStateOf(false) }
+    var noCredentialDialogAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var exportAsJson by rememberSaveable { mutableStateOf(false) }
-    var exportIncludeSensitive by rememberSaveable { mutableStateOf(false) }
+    var exportIncludeSensitive by remember { mutableStateOf(false) }
     var exportIncludeApps by rememberSaveable { mutableStateOf(false) }
     var exportIncludeKernelDump by rememberSaveable { mutableStateOf(true) }
     var exportForceRefreshTick by remember { mutableIntStateOf(0) }
@@ -168,11 +174,86 @@ fun DeviceInfoHubScreen(
         }
     }
 
-    // Stop live MEMS sensor cleanly on ON_STOP and disposal
-    DisposableEffect(lifecycleOwner) {
+    val notifyCopied: (String) -> Unit = remember(snackbarHost, scope) {
+        { msg ->
+            scope.launch {
+                snackbarHost?.currentSnackbarData?.dismiss()
+                snackbarHost?.showSnackbar(localizeUiText(context, msg), duration = SnackbarDuration.Short)
+            }
+        }
+    }
+
+    val credentialRequester = rememberDeviceCredentialRequester()
+    val requestShieldUnlock: () -> Unit = remember(credentialRequester, deviceInfoViewModel, notifyCopied, context) {
+        {
+            if (deviceInfoViewModel.uiState.value.privacyShield) {
+                credentialRequester.request(
+                    title = localizeUiText(context, "Buka Kunci Privasi"),
+                    subtitle = localizeUiText(context, "Verifikasi kunci layar untuk melihat ID perangkat sensitif")
+                ) { outcome ->
+                    when (outcome.result) {
+                        CredentialAuthResult.SUCCESS -> {
+                            deviceInfoViewModel.unlockPrivacyShield()
+                            notifyCopied("Kunci Privasi nonaktif — otomatis terkunci saat keluar aplikasi")
+                        }
+                        CredentialAuthResult.NO_DEVICE_CREDENTIAL -> {
+                            noCredentialDialogAction = {
+                                deviceInfoViewModel.unlockPrivacyShield()
+                                notifyCopied("Kunci Privasi nonaktif — otomatis terkunci saat keluar aplikasi")
+                            }
+                        }
+                        CredentialAuthResult.CANCELLED -> Unit
+                        CredentialAuthResult.ERROR -> {
+                            notifyCopied(outcome.message ?: "Verifikasi kunci layar gagal.")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val requestSensitiveExportUnlock: () -> Unit = remember(credentialRequester, deviceInfoViewModel, notifyCopied, context) {
+        {
+            if (!deviceInfoViewModel.uiState.value.privacyShield && deviceInfoViewModel.isUnlockSessionFresh()) {
+                exportIncludeSensitive = true
+            } else {
+                credentialRequester.request(
+                    title = localizeUiText(context, "Ekspor Data Sensitif"),
+                    subtitle = localizeUiText(context, "Verifikasi kunci layar untuk menyertakan ID asli tanpa sensor")
+                ) { outcome ->
+                    when (outcome.result) {
+                        CredentialAuthResult.SUCCESS -> {
+                            deviceInfoViewModel.recordSensitiveAuthSuccess()
+                            exportIncludeSensitive = true
+                        }
+                        CredentialAuthResult.NO_DEVICE_CREDENTIAL -> {
+                            noCredentialDialogAction = {
+                                exportIncludeSensitive = true
+                            }
+                        }
+                        CredentialAuthResult.CANCELLED -> {
+                            exportIncludeSensitive = false
+                        }
+                        CredentialAuthResult.ERROR -> {
+                            exportIncludeSensitive = false
+                            notifyCopied(outcome.message ?: "Verifikasi kunci layar gagal.")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Stop live MEMS sensor & auto-relock sensitive data cleanly on ON_STOP (unless rotating or auth prompt is active)
+    DisposableEffect(lifecycleOwner, context, credentialRequester) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 deviceInfoViewModel.stopLiveSensor()
+                val changingConfig = context.findActivity()?.isChangingConfigurations == true
+                if (!changingConfig && !credentialRequester.isPromptInFlight()) {
+                    deviceInfoViewModel.lockPrivacyShield()
+                    exportIncludeSensitive = false
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -182,11 +263,22 @@ fun DeviceInfoHubScreen(
         }
     }
 
-    val notifyCopied: (String) -> Unit = remember(snackbarHost, scope) {
-        { msg ->
-            scope.launch {
-                snackbarHost?.currentSnackbarData?.dismiss()
-                snackbarHost?.showSnackbar(localizeUiText(context, msg), duration = SnackbarDuration.Short)
+    // Block screenshots & Recents thumbnail while sensitive identifiers or unredacted export are visible
+    val sensitiveVisible = !state.privacyShield || (showExportSheet && exportIncludeSensitive)
+    val hostView = LocalView.current
+    val hostWindow = remember(hostView, context) { context.findActivity()?.window }
+    val originallySecure = remember(hostWindow) {
+        hostWindow?.let { (it.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0 } ?: false
+    }
+    DisposableEffect(hostWindow, sensitiveVisible, originallySecure) {
+        if (sensitiveVisible) {
+            hostWindow?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else if (!originallySecure) {
+            hostWindow?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose {
+            if (!originallySecure) {
+                hostWindow?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
         }
     }
@@ -216,6 +308,7 @@ fun DeviceInfoHubScreen(
     val activeTab = tabs[pagerState.settledPage]
     val activeTabRefreshing = activeTab in state.loadingTabs
 
+    CompositionLocalProvider(LocalPrivacyUnlockRequester provides requestShieldUnlock) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -259,9 +352,13 @@ fun DeviceInfoHubScreen(
                 }
                 IconButton(
                     onClick = {
-                        val next = !state.privacyShield
-                        deviceInfoViewModel.togglePrivacyShield()
-                        notifyCopied(if (next) "Kunci Privasi aktif — data pribadi disembunyikan & tap-to-reveal dikunci" else "Kunci Privasi nonaktif — ketuk baris sensitif untuk membuka")
+                        if (state.privacyShield) {
+                            requestShieldUnlock()
+                        } else {
+                            deviceInfoViewModel.lockPrivacyShield()
+                            exportIncludeSensitive = false
+                            notifyCopied("Kunci Privasi aktif — data pribadi kembali disembunyikan")
+                        }
                     },
                     modifier = Modifier.size(48.dp)
                 ) {
@@ -339,7 +436,7 @@ fun DeviceInfoHubScreen(
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
-                        text = "Kunci Privasi aktif — data pribadi disembunyikan & tap-to-reveal dikunci",
+                        text = "Kunci Privasi aktif — ketuk perisai atau baris ID untuk verifikasi kunci layar",
                         fontSize = 11.5.sp,
                         lineHeight = 15.sp,
                         fontWeight = FontWeight.Medium,
@@ -538,6 +635,7 @@ fun DeviceInfoHubScreen(
                             },
                             enabled = !showExportSheet &&
                                 !showSensitiveConfirm &&
+            noCredentialDialogAction == null &&
                                 state.activeSheet == null &&
                                 !state.isAppDetailLoading &&
                                 state.activeAppDetail == null,
@@ -768,6 +866,7 @@ fun DeviceInfoHubScreen(
         }
     }
     }
+    }
 
     // ── App Inspector Deep Detail Sheet ──
     state.activeAppDetail?.let { detail ->
@@ -784,7 +883,25 @@ fun DeviceInfoHubScreen(
         M3DetailBottomSheet(
             payload = payload,
             onDismiss = { deviceInfoViewModel.closeSheet() },
-            onCopied = notifyCopied
+            onCopied = notifyCopied,
+            globalPrivacyShield = state.privacyShield,
+            onRequestUnlock = requestShieldUnlock
+        )
+    }
+
+    // ── Fallback dialog when device has no PIN/pattern/biometric configured ──
+    noCredentialDialogAction?.let { pendingAction ->
+        LynxConfirmDialog(
+            title = "Kunci layar belum diatur",
+            message = "Perangkat ini belum memiliki PIN, pola, sandi, atau biometrik. Tetap buka data sensitif untuk sesi ini?",
+            confirmLabel = "Buka",
+            dismissLabel = "Batal",
+            isDestructive = true,
+            onConfirm = {
+                noCredentialDialogAction = null
+                pendingAction()
+            },
+            onDismiss = { noCredentialDialogAction = null }
         )
     }
 
@@ -793,12 +910,12 @@ fun DeviceInfoHubScreen(
         LynxConfirmDialog(
             title = "Sertakan Data Sensitif?",
             message = "Mode ini menyertakan IMEI, IMSI, ICCID, Serial, MAC, IP Publik, detail Key Attestation, dan daftar modul root aktif. Hanya gunakan untuk cadangan pribadi — jangan dibagikan ke publik.",
-            confirmLabel = "Ya, Sertakan",
+            confirmLabel = "Verifikasi & Sertakan",
             dismissLabel = "Batal",
             isDestructive = true,
             onConfirm = {
-                exportIncludeSensitive = true
                 showSensitiveConfirm = false
+                requestSensitiveExportUnlock()
             },
             onDismiss = { showSensitiveConfirm = false }
         )
@@ -837,6 +954,7 @@ fun DeviceInfoHubScreen(
             onDismissRequest = {
                 if (isBusy) deviceInfoViewModel.cancelExportPreparation()
                 exportForceRefreshTick = 0
+                exportIncludeSensitive = false
                 showExportSheet = false
             },
             sheetState = exportSheetState,
@@ -1101,7 +1219,10 @@ fun DeviceInfoHubScreen(
                                 notifyCopied,
                                 sensitive = report.includeSensitive
                             )
-                            if (ok) showExportSheet = false
+                            if (ok) {
+                                exportIncludeSensitive = false
+                                showExportSheet = false
+                            }
                         },
                         shape = CircleShape
                     ) {
@@ -1146,6 +1267,7 @@ fun DeviceInfoHubScreen(
                                             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
                                         context.startActivity(android.content.Intent.createChooser(sendIntent, "Bagikan Laporan Perangkat"))
+                                        exportIncludeSensitive = false
                                         showExportSheet = false
                                     }.onFailure {
                                         notifyCopied("Gagal berbagi file: ${it.message ?: it.javaClass.simpleName}")
@@ -1194,6 +1316,7 @@ fun DeviceInfoHubScreen(
                                 res.onSuccess { (path, usedFallback) ->
                                     val prefix = if (usedFallback) "Tersimpan (folder privat app): " else "Tersimpan: "
                                     notifyCopied("$prefix$path")
+                                    exportIncludeSensitive = false
                                     showExportSheet = false
                                 }.onFailure {
                                     notifyCopied("Gagal menyimpan file: ${it.message ?: it.javaClass.simpleName}")

@@ -57,6 +57,8 @@ class DeviceInfoViewModel : ViewModel() {
     private var appDetailJob: Job? = null
     private var exportJob: Job? = null
     private var lastExportEnglish: Boolean = false
+    @Volatile
+    private var sensitiveUnlockedAtMs: Long = 0L
     private val tabJobs = ConcurrentHashMap<DeviceInfoTab, Job>()
     private val tabGenerations = ConcurrentHashMap<DeviceInfoTab, Long>()
     private val rootShellMutex = Mutex()
@@ -460,8 +462,28 @@ class DeviceInfoViewModel : ViewModel() {
         }
     }
 
+    fun unlockPrivacyShield(nowMs: Long = System.currentTimeMillis()) {
+        sensitiveUnlockedAtMs = nowMs
+        _uiState.update { it.copy(privacyShield = false) }
+    }
+
+    fun lockPrivacyShield() {
+        sensitiveUnlockedAtMs = 0L
+        _uiState.update { if (it.privacyShield) it else it.copy(privacyShield = true) }
+    }
+
+    fun recordSensitiveAuthSuccess(nowMs: Long = System.currentTimeMillis()) {
+        sensitiveUnlockedAtMs = nowMs
+    }
+
+    fun isUnlockSessionFresh(nowMs: Long = System.currentTimeMillis()): Boolean =
+        com.noir.lynx.core.security.DeviceCredentialGuard.isUnlockSessionFresh(
+            unlockedAtMs = sensitiveUnlockedAtMs,
+            nowMs = nowMs
+        )
+
     fun togglePrivacyShield() {
-        _uiState.update { it.copy(privacyShield = !it.privacyShield) }
+        if (_uiState.value.privacyShield) unlockPrivacyShield() else lockPrivacyShield()
     }
 
     fun openSheet(payload: DetailSheetPayload) {
