@@ -1,3 +1,16 @@
+# Lynx [Title Case Parity & Deep Tuning Sub-Page Search] 7.0.0-RC648 / Companion v3.4.284
+Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.284` (`versionCode: 20261730`)
+
+### Keselarasan Kapitalisasi Title Case & Pencarian Mendalam `Tuning`
+- **Penyeragaman Title Case `Alat`, `Pengaturan` & Label Grup `Tuning`**:
+  - Mengubah seluruh label grup, judul baris, judul sheet, dan tab yang sebelumnya memakai *sentence case* pada `tools_hub_*`, `settings_v2_*`, serta `bat_lab_tab_health` di ketiga file bahasa (`values`, `values-id`, `values-en`) menjadi **Title Case** selaras dengan `Tuning` (tetap menjaga akronim teknis seperti `HUD`, `DNS`, `RAM`, `OMX`, `SELinux`, `PID`, `ADB`).
+  - Menyeragamkan 4 label grup Hub `Tuning` (`Otomasi & Overlay`, `Komputasi & Grafis`, `Daya & Suhu`, `Memori, Jaringan & Sistem`).
+- **Pencarian Mendalam Lintas Sub-Halaman & Sub-Tab `Tuning` (`TuningSearchIndex`)**:
+  - Menambahkan indeks pencarian `TuningSearchIndex` yang mencakup seluruh 11 kategori utama, semua sub-tab (Profil, CPU, GPU, Termal, Baterai, Memori, Jaringan, Audio, Sistem), 13 ekstensi game, serta kontrol/fitur inti di dalam masing-masing sub-halaman (mis. `BBR`, `Private DNS`, `KCAL`, `CPUIdle`, `Joyose`, `Auto-Cut`, `MGLRU`, `MMAP`, `Game Unlocker`, `Opsi Dev`).
+  - Mengetuk hasil pencarian di bagian `Fitur & Sub-Halaman` langsung melompat ke sub-halaman, sub-tab, atau detail ekstensi terkait (dan membuka lembar notifikasi untuk `Gaya Notifikasi & Umpan Balik`).
+  - Menambahkan unit test `TuningSearchIndexTest` untuk memvalidasi ID kategori, rentang sub-tab, ID ekstensi, dan ketepatan kueri multi-token.
+
 # Lynx [Tuning Hub Card Inset Parity & Live Label Polish] 7.0.0-RC648 / Companion v3.4.283
 Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.283` (`versionCode: 20261729`)

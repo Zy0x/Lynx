@@ -102,6 +102,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.noir.lynx.feature.network.ui.*
 import com.noir.lynx.feature.system.ui.*
 import com.noir.lynx.feature.navigation.model.TuningCategory
+import com.noir.lynx.feature.navigation.model.TuningSearchEntry
+import com.noir.lynx.feature.navigation.model.TuningSearchIndex
 import com.noir.lynx.feature.settings.ui.SettingsGroupCard
 import com.noir.lynx.feature.settings.ui.SettingsGroupLabel
 import com.noir.lynx.feature.settings.ui.SettingsInsetDivider
@@ -187,7 +189,12 @@ fun TuningTabContent(
                             val showGrpCompute = showCpu || showGpu
                             val showGrpPower = showThermal || showCharging
                             val showGrpSys = showMemory || showNetwork || showAudio || showSystem
-                            val anyHubMatch = showGrpAuto || showGrpCompute || showGrpPower || showGrpSys
+                            val trimmedQuery = hubSearchQuery.trim()
+                            val deepSearchMatches = remember(trimmedQuery) {
+                                if (trimmedQuery.isEmpty()) emptyList()
+                                else TuningSearchIndex.search(trimmedQuery, limit = 20)
+                            }
+                            val anyHubMatch = showGrpAuto || showGrpCompute || showGrpPower || showGrpSys || deepSearchMatches.isNotEmpty()
                             val cs = MaterialTheme.colorScheme
                             val isDark = LocalLynxThemeDark.current
                             val sem = LocalLynxSemanticColors.current
@@ -235,7 +242,7 @@ fun TuningTabContent(
                                     LynxCompactSearchBar(
                                         value = hubSearchQuery,
                                         onValueChange = { hubSearchQuery = it },
-                                        placeholder = localizedUiText("Cari: CPU, ZRAM, GPU, termal, DNS..."),
+                                        placeholder = localizedUiText("Cari: BBR, KCAL, ZRAM, DNS, Unlocker..."),
                                         clearContentDescription = localizedUiText("Bersihkan"),
                                         containerColor = if (isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest,
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -324,7 +331,7 @@ fun TuningTabContent(
                                                 )
                                                 val isExtremeProfile = state.activeProfile.equals("extreme", ignoreCase = true)
 
-                                                SettingsGroupLabel("Otomasi & overlay")
+                                                SettingsGroupLabel("Otomasi & Overlay")
                                                 SettingsGroupCard {
                                                     var needDiv = false
                                                     if (showProfiles) {
@@ -377,7 +384,7 @@ fun TuningTabContent(
                                                 val onlineCores = uiState.cpuCores.count { it.isOnline }
                                                 val totalCores = uiState.cpuCores.size
                                                 val gpuMhz = uiState.gpuInfo.curFreqMhz
-                                                SettingsGroupLabel("Komputasi & grafis")
+                                                SettingsGroupLabel("Komputasi & Grafis")
                                                 SettingsGroupCard {
                                                     var needDiv = false
                                                     if (showCpu) {
@@ -460,7 +467,7 @@ fun TuningTabContent(
                                                     .replace("Sejuk ~1.0A", "Sejuk")
                                                 val isChgSafe = chgVal.startsWith("Bypass") || chgVal.startsWith("Auto-Cut")
 
-                                                SettingsGroupLabel("Daya & suhu")
+                                                SettingsGroupLabel("Daya & Suhu")
                                                 SettingsGroupCard {
                                                     var needDiv = false
                                                     if (showThermal) {
@@ -554,7 +561,7 @@ fun TuningTabContent(
                                                     else -> "GSI & Opsi Dev"
                                                 }
 
-                                                SettingsGroupLabel("Memori, jaringan & sistem")
+                                                SettingsGroupLabel("Memori, Jaringan & Sistem")
                                                 SettingsGroupCard {
                                                     var needDiv = false
                                                     if (showMemory) {
@@ -612,6 +619,42 @@ fun TuningTabContent(
                                                             isTonal = isTonalIcons,
                                                             tone = TuningIconTone.NORMAL,
                                                             onClick = { onSelectedCategoryChange("system") }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if (deepSearchMatches.isNotEmpty()) {
+                                            item(key = "hub_grp_deep_results") {
+                                                SettingsGroupLabel("Fitur & Sub-Halaman")
+                                                SettingsGroupCard {
+                                                    deepSearchMatches.forEachIndexed { idx, entry ->
+                                                        if (idx > 0) SettingsInsetDivider(startPadding = dividerPad)
+                                                        val entryIcon = TuningCategory.fromId(entry.categoryId)?.icon ?: Icons.Default.Tune
+                                                        TuningHubRow(
+                                                            title = entry.title,
+                                                            subtitle = entry.breadcrumb,
+                                                            icon = entryIcon,
+                                                            trailingText = "",
+                                                            trailingColor = cs.onSurfaceVariant,
+                                                            isTonal = isTonalIcons,
+                                                            tone = TuningIconTone.NORMAL,
+                                                            onClick = {
+                                                                if (entry.id == "prof_feedback") {
+                                                                    onSelectedCategoryChange("profiles")
+                                                                    showProfilesFeedbackSheet = true
+                                                                } else {
+                                                                    openTuningSearchEntry(
+                                                                        entry = entry,
+                                                                        viewModel = viewModel,
+                                                                        onSelectAddon = { activeAddonId = it },
+                                                                        onSelectedCategoryChange = onSelectedCategoryChange
+                                                                    )
+                                                                }
+                                                                hubSearchQuery = ""
+                                                                isHubSearchOpen = false
+                                                            }
                                                         )
                                                     }
                                                 }
@@ -831,6 +874,29 @@ fun TuningTabContent(
     }
 }
 
+private fun openTuningSearchEntry(
+    entry: TuningSearchEntry,
+    viewModel: LynxViewModel,
+    onSelectAddon: (String?) -> Unit,
+    onSelectedCategoryChange: (String?) -> Unit
+) {
+    entry.subTabIndex?.let { tab ->
+        when (entry.categoryId) {
+            "profiles" -> viewModel.selectProfileTab(tab)
+            "cpu" -> viewModel.selectCpuTab(tab)
+            "gpu" -> viewModel.selectGpuTab(tab)
+            "thermal" -> viewModel.selectThermalTab(tab)
+            "charging" -> viewModel.setBatterySubTab(tab)
+            "memory" -> viewModel.setSelectedMemoryTab(tab)
+            "network" -> viewModel.selectNetworkTab(tab)
+            "audio" -> viewModel.selectAudioTab(tab)
+            "system" -> viewModel.setSelectedSystemTab(tab)
+        }
+    }
+    onSelectAddon(if (entry.categoryId == "addons") entry.addonId else null)
+    onSelectedCategoryChange(entry.categoryId)
+}
+
 private enum class TuningIconTone { NORMAL, OK, WARN }
 
 private fun formatTuningHubTitleCase(raw: String): String {
@@ -935,15 +1001,17 @@ private fun TuningHubRow(
             )
         }
 
-        Text(
-            text = trailingText,
-            color = trailingColor,
-            fontSize = 12.sp,
-            fontWeight = if (trailingColor == cs.onSurfaceVariant) FontWeight.Medium else FontWeight.SemiBold,
-            fontFamily = if (trailingMono) FontFamily.Monospace else FontFamily.Default,
-            maxLines = 1,
-            softWrap = false
-        )
+        if (trailingText.isNotEmpty()) {
+            Text(
+                text = trailingText,
+                color = trailingColor,
+                fontSize = 12.sp,
+                fontWeight = if (trailingColor == cs.onSurfaceVariant) FontWeight.Medium else FontWeight.SemiBold,
+                fontFamily = if (trailingMono) FontFamily.Monospace else FontFamily.Default,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
