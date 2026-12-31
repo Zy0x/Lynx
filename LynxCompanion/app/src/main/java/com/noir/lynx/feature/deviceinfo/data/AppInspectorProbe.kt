@@ -1,7 +1,6 @@
 package com.noir.lynx.feature.deviceinfo.data
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -16,6 +15,7 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
 
 /**
@@ -26,6 +26,8 @@ import java.util.zip.ZipFile
  */
 object AppInspectorProbe {
 
+    private val installerCache = ConcurrentHashMap<String, Pair<Long, String>>()
+
     suspend fun loadAllApps(context: Context): List<AppEntrySummary> {
         val pm = context.packageManager
         val coreApps = try {
@@ -35,34 +37,31 @@ object AppInspectorProbe {
         } catch (_: Exception) {
             return emptyList()
         }
-        return coreApps.map { core ->
-            val ai = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getApplicationInfo(core.packageName, PackageManager.ApplicationInfoFlags.of(0L))
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getApplicationInfo(core.packageName, 0)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
-            val isDbg = ai != null && (ai.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-            val minSdk = if (ai != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) ai.minSdkVersion else 0
+        val activePkgs = HashSet<String>(coreApps.size)
+        val entries = coreApps.map { core ->
+            activePkgs.add(core.packageName)
+            val isDbg = core.isDebuggable
+            val minSdk = core.minSdk
 
-            val baseInstaller = try {
-                val src = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    pm.getInstallSourceInfo(core.packageName).installingPackageName
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getInstallerPackageName(core.packageName)
+            val cached = installerCache[core.packageName]
+            val baseInstaller = if (cached != null && cached.first == core.lastUpdateTime) {
+                cached.second
+            } else {
+                val resolved = try {
+                    val src = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        pm.getInstallSourceInfo(core.packageName).installingPackageName
+                    } else {
+                        @Suppress("DEPRECATION")
+                        pm.getInstallerPackageName(core.packageName)
+                    }
+                    mapInstallerLabel(src, core.isSystem)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (core.isSystem) "Pre-installed" else "Sideload"
                 }
-                mapInstallerLabel(src, core.isSystem)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (core.isSystem) "Pre-installed" else "Sideload"
+                installerCache[core.packageName] = core.lastUpdateTime to resolved
+                resolved
             }
             val installer = if (isDbg) "$baseInstaller · DEBUGGABLE" else baseInstaller
 
@@ -84,7 +83,9 @@ object AppInspectorProbe {
                 firstInstallTime = core.firstInstallTime,
                 lastUpdateTime = core.lastUpdateTime
             )
-        }.sortedBy { it.appName.lowercase(Locale.US) }
+        }
+        installerCache.keys.retainAll(activePkgs)
+        return entries.sortedBy { it.appName.lowercase(Locale.US) }
     }
 
     fun loadAppDetail(context: Context, summary: AppEntrySummary): AppDetailPayload {

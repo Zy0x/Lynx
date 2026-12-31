@@ -17,6 +17,7 @@ import android.location.GnssStatus
 import android.location.LocationManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -265,6 +266,24 @@ fun DeadPixelTestDialog(onDismiss: () -> Unit) {
     }
 }
 
+@Composable
+private fun KeepScreenOnInDialog() {
+    val view = LocalView.current
+    val context = LocalContext.current
+    DisposableEffect(view, context) {
+        val targetWindow = (view.parent as? DialogWindowProvider)?.window ?: context.findActivity()?.window
+        val wasKeepOn = targetWindow?.let {
+            (it.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0
+        } ?: false
+        targetWindow?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            if (!wasKeepOn) {
+                targetWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MultiTouchTestDialog(onDismiss: () -> Unit) {
@@ -296,6 +315,7 @@ fun MultiTouchTestDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        KeepScreenOnInDialog()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -460,6 +480,15 @@ fun HapticAudioTestSheet(onDismiss: () -> Unit) {
         onDispose {
             playJob?.cancel()
             runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+
+    val isHapticFg = rememberIsResumedForeground()
+    LaunchedEffect(isHapticFg) {
+        if (!isHapticFg) {
+            playJob?.cancel()
+            playJob = null
+            playingChannel = null
         }
     }
 
@@ -702,6 +731,16 @@ fun StorageSpeedTestSheet(onDismiss: () -> Unit) {
     var writeMbps by remember { mutableStateOf("—") }
     var readMbps by remember { mutableStateOf("—") }
     var interpretation by remember { mutableStateOf("") }
+
+    val isStorageFg = rememberIsResumedForeground()
+    LaunchedEffect(isStorageFg) {
+        if (!isStorageFg && running) {
+            benchJob?.cancel()
+            benchJob = null
+            running = false
+            phase = "Pengujian dihentikan karena aplikasi masuk latar belakang."
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose { benchJob?.cancel() }
@@ -1185,6 +1224,7 @@ fun TouchSamplingRateDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        KeepScreenOnInDialog()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -2080,9 +2120,22 @@ private suspend fun playEarpieceTone(context: Context) {
     val prevMode = am?.mode ?: AudioManager.MODE_NORMAL
     @Suppress("DEPRECATION")
     val prevSpeaker = am?.isSpeakerphoneOn ?: false
+    val voiceAttrs = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+    var focusReq: AudioFocusRequest? = null
     var track: AudioTrack? = null
     try {
         if (am != null) {
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+                .setAudioAttributes(voiceAttrs)
+                .setAcceptsDelayedFocusGain(false)
+                .setOnAudioFocusChangeListener { }
+                .build()
+            if (am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                focusReq = req
+            }
             am.mode = AudioManager.MODE_IN_COMMUNICATION
             @Suppress("DEPRECATION")
             am.isSpeakerphoneOn = false
@@ -2090,12 +2143,7 @@ private suspend fun playEarpieceTone(context: Context) {
         val minBuf = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(pcm.size * 2)
         track = withContext(Dispatchers.IO) {
             AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
+                .setAudioAttributes(voiceAttrs)
                 .setAudioFormat(
                     AudioFormat.Builder()
                         .setSampleRate(sampleRate)
@@ -2128,6 +2176,7 @@ private suspend fun playEarpieceTone(context: Context) {
                 @Suppress("DEPRECATION")
                 am.isSpeakerphoneOn = prevSpeaker
                 am.mode = prevMode
+                focusReq?.let { am.abandonAudioFocusRequest(it) }
             }
         }
     }

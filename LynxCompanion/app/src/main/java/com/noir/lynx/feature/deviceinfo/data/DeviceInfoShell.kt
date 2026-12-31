@@ -192,39 +192,6 @@ object DeviceInfoShell {
         return execLines("head -c $MAX_DIRECT_READ_BYTES $q 2>/dev/null")
     }
 
-    /**
-     * Reads the first readable non-empty file among [paths] in at most ONE shell call.
-     * Returns (path, content) or ("" to "").
-     */
-    fun readFirstExisting(paths: List<String>): Pair<String, String> {
-        if (paths.isEmpty()) return "" to ""
-        val fallbackPaths = ArrayList<String>(paths.size)
-        for (p in paths) {
-            val f = File(p)
-            if (f.exists() && f.canRead()) {
-                try {
-                    val txt = readFileCapped(f).replace('\u0000', ' ').trim()
-                    if (txt.isNotEmpty()) return p to txt
-                    continue
-                } catch (_: Throwable) {
-                    // Unreadable directly despite stat; include in root fallback.
-                }
-            }
-            fallbackPaths.add(p)
-        }
-        if (fallbackPaths.isEmpty()) return "" to ""
-        val cmd = buildString {
-            append("for p in ")
-            fallbackPaths.forEach { append(shellQuote(it)).append(' ') }
-            append("; do if [ -r \"\$p\" ]; then v=\$(head -c ")
-            append(MAX_DIRECT_READ_BYTES)
-            append(" \"\$p\" 2>/dev/null | tr '\\0' ' '); if [ -n \"\$v\" ]; then printf '%s|%s\\n' \"\$p\" \"\$v\"; break; fi; fi; done")
-        }
-        val hit = execLines(cmd).joinToString("\n").trim()
-        val sep = hit.indexOf('|')
-        return if (sep > 0) hit.substring(0, sep) to hit.substring(sep + 1).trim() else "" to ""
-    }
-
     private val missingPropCache = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     fun getProp(key: String): String {

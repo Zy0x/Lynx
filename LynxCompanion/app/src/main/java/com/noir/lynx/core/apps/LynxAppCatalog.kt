@@ -47,7 +47,9 @@ data class CoreAppInfo(
     val apkSizeBytes: Long,
     val isCoreProtected: Boolean,
     val uid: Int,
-    val category: Int
+    val category: Int,
+    val minSdk: Int = 0,
+    val isDebuggable: Boolean = false
 )
 
 /**
@@ -454,6 +456,8 @@ object LynxAppCatalog {
             total
         }.getOrDefault(0L)
         val abi = resolvePrimaryAbi(appInfo)
+        val minSdk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) appInfo.minSdkVersion else 0
+        val isDebuggable = (appInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
         return CoreAppInfo(
             packageName = pkgName,
@@ -474,7 +478,9 @@ object LynxAppCatalog {
             apkSizeBytes = apkSizeBytes,
             isCoreProtected = isCoreProtected,
             uid = appInfo.uid,
-            category = category
+            category = category,
+            minSdk = minSdk,
+            isDebuggable = isDebuggable
         )
     }
 

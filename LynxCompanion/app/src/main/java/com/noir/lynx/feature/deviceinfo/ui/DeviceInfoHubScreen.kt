@@ -1125,7 +1125,7 @@ fun DeviceInfoHubScreen(
                                         exportDir.listFiles()?.forEach { f ->
                                             if (System.currentTimeMillis() - f.lastModified() > 300_000L) f.delete()
                                         }
-                                        val outFile = java.io.File(exportDir, "device_passport_${tag}_$ts.$ext")
+                                        val outFile = java.io.File(exportDir, "device_report_${tag}_$ts.$ext")
                                         outFile.writeText(report.content)
                                         val uri = androidx.core.content.FileProvider.getUriForFile(
                                             context,
@@ -1140,12 +1140,12 @@ fun DeviceInfoHubScreen(
                                     runCatching {
                                         val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                             type = mime
-                                            putExtra(android.content.Intent.EXTRA_SUBJECT, "Lynx Device Passport (${state.identity.model})")
+                                            putExtra(android.content.Intent.EXTRA_SUBJECT, "Lynx Device Report (${state.identity.model})")
                                             putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                                            clipData = ClipData.newRawUri("Device Passport", uri)
+                                            clipData = ClipData.newRawUri("Device Report", uri)
                                             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
-                                        context.startActivity(android.content.Intent.createChooser(sendIntent, "Bagikan File Paspor Perangkat"))
+                                        context.startActivity(android.content.Intent.createChooser(sendIntent, "Bagikan Laporan Perangkat"))
                                         showExportSheet = false
                                     }.onFailure {
                                         notifyCopied("Gagal berbagi file: ${it.message ?: it.javaClass.simpleName}")
@@ -1176,14 +1176,14 @@ fun DeviceInfoHubScreen(
                                             val res = com.noir.lynx.core.storage.LynxStoragePaths.writeStream(
                                                 context = context,
                                                 subFolder = com.noir.lynx.core.storage.LynxStoragePaths.SUB_LOGS,
-                                                fileName = "device_passport_${tag}_$ts.$ext",
+                                                fileName = "device_report_${tag}_$ts.$ext",
                                                 mimeType = if (report.asJson) "application/json" else "text/markdown"
                                             ) { out ->
                                                 out.write(report.content.toByteArray(Charsets.UTF_8))
                                             }
                                             if (res.ok) res.displayPath to res.usedFallback else error("save failed")
                                         }.getOrElse {
-                                            val fallback = java.io.File(context.getExternalFilesDir(null) ?: context.cacheDir, "device_passport_${tag}_$ts.$ext")
+                                            val fallback = java.io.File(context.getExternalFilesDir(null) ?: context.cacheDir, "device_report_${tag}_$ts.$ext")
                                             fallback.writeText(report.content)
                                             fallback.absolutePath to true
                                         }

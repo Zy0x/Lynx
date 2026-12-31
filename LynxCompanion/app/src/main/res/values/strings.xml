@@ -10,7 +10,7 @@
     <string name="toast_overlay_permission_required">Izin Tampilkan di Atas Aplikasi Lain diperlukan</string>
     <string name="toast_path_copied">Path disalin: %1$s</string>
     <string name="toast_driver_path_copied">Path driver disalin ke clipboard</string>
-    <string name="toast_session_exported">Sesi diekspor ke Download/Lynx/</string>
+    <string name="toast_session_exported">Sesi diekspor ke /sdcard/Lynx/reports/</string>
     <string name="toast_session_analyzing">Menganalisis sesi perekaman…</string>
     <string name="toast_recording_started">Perekaman dimulai. Buka game/aplikasi Anda.</string>
     <string name="tile_hud_overlay_active">Overlay Aktif</string>
@@ -6094,15 +6094,15 @@
     <string name="i18n_d_daa5cfa7bcbb">Privacy Shield aktif</string>
     <string name="i18n_d_d2254792649b">Privacy Shield nonaktif</string>
     <string name="i18n_d_d3b0f269cb0e">Cari spek: Vulkan, f2fs, I2C, PMIC, OPP...</string>
-    <string name="i18n_d_27aa120be2a7">Ekspor Paspor Perangkat</string>
+    <string name="i18n_d_27aa120be2a7">Ekspor Laporan Perangkat</string>
     <string name="i18n_d_f65c118ebd70" formatted="false">Lengkap %d tab · %d baris · %.1f KB</string>
     <string name="i18n_d_e552c709b3b3">Aktif — IMEI, IMSI, ICCID, Serial, MAC, IP &amp; SSID asli disertakan. Jangan dibagikan ke publik.</string>
     <string name="i18n_d_00fa2284a829">Aman (Disensor) — IMEI, IMSI, Serial, MAC, IP &amp; SSID otomatis disamarkan.</string>
     <string name="i18n_d_9fc43d74956b">Nonaktif — hanya ringkasan spesifikasi perangkat</string>
     <string name="i18n_d_2764bec7d678">Semua paket, versi, target SDK &amp; ukuran APK masuk laporan</string>
     <string name="i18n_d_c01f8680e52e">Hanya ringkasan jumlah aplikasi (lebih ringkas untuk dibagikan)</string>
-    <string name="i18n_d_b95e17928b40">Paspor Perangkat</string>
-    <string name="i18n_d_3724c49155b2">Bagikan File Paspor Perangkat</string>
+    <string name="i18n_d_b95e17928b40">Laporan Perangkat</string>
+    <string name="i18n_d_3724c49155b2">Bagikan Laporan Perangkat</string>
     <string name="i18n_d_8c78abc73d3d">Bagikan File</string>
     <string name="i18n_d_7ed9140da4c3" formatted="false">\n\n... (Pratinjau 16 KB pertama — tombol Salin/Simpan mengekspor 100% isi penuh)</string>
     <string name="i18n_d_482446d1ad19">Konflik terdeteksi: </string>

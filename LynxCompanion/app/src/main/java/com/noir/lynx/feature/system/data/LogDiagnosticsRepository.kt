@@ -1875,7 +1875,7 @@ object LogDiagnosticsRepository {
         return candidate
     }
 
-    private fun saveCopyToDownloads(context: Context, sourceZip: File): Pair<String, Boolean>? {
+    private fun saveCopyToLynxLogs(context: Context, sourceZip: File): Pair<String, Boolean>? {
         val saved = LynxStoragePaths.copyFile(
             context = context,
             sourceFile = sourceZip,
@@ -2200,7 +2200,7 @@ object LogDiagnosticsRepository {
             }
 
             onProgress?.invoke(0.96f, totalSteps, totalSteps, if (english) "Saving archive…" else "Menyimpan arsip…")
-            val dlResult = if (mirrorToDownloads) saveCopyToDownloads(context, zipFile) else null
+            val dlResult = if (mirrorToDownloads) saveCopyToLynxLogs(context, zipFile) else null
             val displayPath = dlResult?.first ?: (
                 if (english) "App temporary storage/${zipFile.name}"
                 else "Penyimpanan sementara aplikasi/${zipFile.name}"

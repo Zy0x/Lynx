@@ -183,7 +183,7 @@ object DeviceInfoExporter {
 
         return JSONObject().apply {
             put("meta", JSONObject().apply {
-                put("generator", "Lynx Device Passport (Full 10-Tab Audit)")
+                put("generator", "Lynx Device Report (Full 10-Tab Audit)")
                 put("schemaVersion", SCHEMA_VERSION)
                 put("exportedAt", ts)
                 put("language", if (opt.english) "en" else "id")
@@ -732,7 +732,7 @@ object DeviceInfoExporter {
             append('\n')
         }
 
-        appendLine(t("# Lynx Device Passport (Audit Lengkap 10-Tab)", "# Lynx Device Passport (Full 10-Tab Audit)"))
+        appendLine(t("# Lynx Laporan Perangkat (Audit Lengkap 10-Tab)", "# Lynx Device Report (Full 10-Tab Audit)"))
         val modeLbl = if (opt.includeSensitive) t("DISERTAKAN (LENGKAP)", "INCLUDED (FULL)") else t("DISENSOR (AMAN)", "REDACTED (SAFE)")
         appendLine("> ${t("Diekspor", "Exported")}: ${code(ts)} · ${t("Skema", "Schema")}: `v$SCHEMA_VERSION` · ${t("Data Sensitif", "Sensitive Data")}: **$modeLbl**")
         if (warnings.isNotEmpty()) {

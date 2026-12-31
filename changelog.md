@@ -1,3 +1,20 @@
+# Lynx [Device Report Naming, Storage Toast Fix & HW Test Polish] 7.0.0-RC648 / Companion v3.4.278
+Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.278` (`versionCode: 20261724`)
+
+### Konsistensi Penamaan, Path Ekspor & Penguatan Lifecycle Uji Hardware
+- **Path & Penamaan Ekspor**:
+  - Memperbaiki string `toast_session_exported` di `values/`, `values-id/`, dan `values-en/` dari `Download/Lynx/` ke `/sdcard/Lynx/reports/` agar selaras dengan lokasi penyimpanan aktual `SessionStore`.
+  - Menyelaraskan teks pengguna & nama file `DeviceInfoHubScreen`, `DeviceInfoExporter`, dan resource lokalisasi dari `Paspor Perangkat` / `Device Passport` menjadi `Laporan Perangkat` / `Device Report` (`device_report_*.md/.json`).
+  - Mengganti nama helper internal `saveCopyToDownloads` pada `LogDiagnosticsRepository` menjadi `saveCopyToLynxLogs`.
+- **Optimasi Probe Aplikasi & Pembersihan Helper**:
+  - Menambahkan `minSdk` & `isDebuggable` pada `CoreAppInfo` (`LynxAppCatalog`) sehingga `AppInspectorProbe.loadAllApps()` tidak lagi memanggil `getApplicationInfo()` per aplikasi secara duplikat; menambahkan cache `installerSource` tervalidasi `lastUpdateTime` untuk mengurangi Binder IPC berulang.
+  - Menghapus helper mati `DeviceInfoShell.readFirstExisting()`.
+- **Lifecycle & Audio Focus Uji Perangkat Keras (`HardwareTestsModal`)**:
+  - Menambahkan `FLAG_KEEP_SCREEN_ON` (dipulihkan saat keluar) melalui helper `KeepScreenOnInDialog()` pada `MultiTouchTestDialog` dan `TouchSamplingRateDialog`.
+  - Menghentikan pemutaran audio/getar (`HapticAudioTestSheet`) dan uji tulis/baca penyimpanan (`StorageSpeedTestSheet`) saat aplikasi masuk latar belakang (`ON_STOP`).
+  - Meminta & melepas `AudioFocusRequest` (`AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE`) pada `playEarpieceTone` agar uji earpiece tidak bertabrakan dengan pemutar media lain.
+
 # Lynx [Device Info Audit: Smart Export Redaction, HW Test Lifecycle & Polish] 7.0.0-RC648 / Companion v3.4.277
 Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.277` (`versionCode: 20261723`)

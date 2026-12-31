@@ -4303,6 +4303,7 @@ private fun putLegacyUiChunk5(target: MutableMap<String, Int>) {
     target["Hanya ringkasan jumlah aplikasi (lebih ringkas untuk dibagikan)"] = R.string.i18n_d_c01f8680e52e
     target["Paspor Perangkat"] = R.string.i18n_d_b95e17928b40
     target["Bagikan File Paspor Perangkat"] = R.string.i18n_d_3724c49155b2
+    target["Bagikan Laporan Perangkat"] = R.string.i18n_d_3724c49155b2
     target["Bagikan File"] = R.string.i18n_d_8c78abc73d3d
     target["\n\n... (Pratinjau 16 KB pertama — tombol Salin/Simpan mengekspor 100% isi penuh)"] = R.string.i18n_d_7ed9140da4c3
     target["Konflik terdeteksi: "] = R.string.i18n_d_482446d1ad19
