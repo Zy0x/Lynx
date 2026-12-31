@@ -655,8 +655,8 @@ object KeyAttestationProbe {
         }.joinToString(", ").ifBlank {
             if (isRooted) "Root aktif (tanpa modul hook dikenal)" else "Tidak ada root/modul aktif terdeteksi"
         }
-        forensicItems += DetailSheetItem("Ekosistem Root & Modul Aktif", rootStack, "Env")
-        forensicItems += DetailSheetItem("Diagnosis Akar Masalah", diagnosis, "Info")
+        forensicItems += DetailSheetItem("Ekosistem Root & Modul Aktif", rootStack, "Env", sensitive = true)
+        forensicItems += DetailSheetItem("Diagnosis Akar Masalah", diagnosis, "Info", sensitive = true)
 
         return PlayIntegrityReport(
             isChecked = true,

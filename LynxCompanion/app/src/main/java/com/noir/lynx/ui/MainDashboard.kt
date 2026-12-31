@@ -362,6 +362,10 @@ fun MainDashboard(
                 initialTab = deviceInfoInitialTab,
                 initialTabRequestKey = deviceInfoInitialTabRequestKey,
                 onOpenTool = { toolId -> openTool(toolId, null) },
+                onOpenTuning = { categoryId ->
+                    viewModel.setSelectedTuningCategory(categoryId)
+                    viewModel.switchTab(1)
+                },
                 onOpenHardwareTest = { testType ->
                     pendingHardwareTest = testType
                     pendingHardwareTestRequestKey += 1
@@ -396,6 +400,7 @@ fun MainDashboard(
                     initialMaintOverlayRequestKey = pendingMaintOverlayRequestKey,
                     initialHardwareTest = pendingHardwareTest,
                     initialHardwareTestRequestKey = pendingHardwareTestRequestKey,
+                    onInitialHardwareTestConsumed = { pendingHardwareTest = null },
                     initialScriptsTab = pendingScriptsTab,
                     initialScriptsTabRequestKey = pendingScriptsTabRequestKey,
                     onNavigateToTuning = { targetCategory ->

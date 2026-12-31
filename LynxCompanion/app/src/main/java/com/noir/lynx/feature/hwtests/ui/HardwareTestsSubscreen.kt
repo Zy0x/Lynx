@@ -77,6 +77,7 @@ fun HardwareTestsSubscreen(
     iconStyle: String,
     initialTest: HardwareTestType? = null,
     initialTestRequestKey: Int = 0,
+    onInitialTestConsumed: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -94,6 +95,7 @@ fun HardwareTestsSubscreen(
     LaunchedEffect(initialTest, initialTestRequestKey) {
         if (initialTest != null) {
             activeTest = initialTest
+            onInitialTestConsumed()
         }
     }
 

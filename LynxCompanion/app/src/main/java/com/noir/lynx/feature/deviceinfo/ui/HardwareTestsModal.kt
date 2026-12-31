@@ -135,6 +135,26 @@ private fun currentDisplayRotation(context: Context): Int {
 }
 
 @Composable
+private fun rememberIsResumedForeground(): Boolean {
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var resumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> resumed = true
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> resumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return resumed
+}
+
+@Composable
 fun DeadPixelTestDialog(onDismiss: () -> Unit) {
     val swatches = remember {
         listOf(
@@ -163,7 +183,11 @@ fun DeadPixelTestDialog(onDismiss: () -> Unit) {
                 (it.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0
             } ?: false
             targetWindow?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val insetsController = targetWindow?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+            insetsController?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            insetsController?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             onDispose {
+                insetsController?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
                 if (!wasKeepOn) {
                     targetWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
@@ -582,7 +606,11 @@ private fun triggerVibration(context: Context, pattern: LongArray) {
         } else {
             @Suppress("DEPRECATION")
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        } ?: return
+        }
+        if (vib == null || !vib.hasVibrator()) {
+            android.widget.Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Motor getar tidak tersedia di perangkat ini."), android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             vib.vibrate(VibrationEffect.createWaveform(pattern, -1))
         } else {
@@ -787,6 +815,14 @@ fun StorageSpeedTestSheet(onDismiss: () -> Unit) {
                         onClick = {
                             running = true
                             writeMbps = "..."
+                            val freeBytes = runCatching { context.cacheDir.usableSpace }.getOrDefault(0L)
+                            if (freeBytes in 1L until 64L * 1024L * 1024L) {
+                                writeMbps = "—"
+                                readMbps = "—"
+                                running = false
+                                phase = "Ruang cache tidak cukup (butuh minimal 64 MB bebas)."
+                                return@Button
+                            }
                             readMbps = "..."
                             interpretation = ""
                             phase = "Menyiapkan 32 MB pola data acak & menulis (fsync) ke flash internal..."
@@ -840,6 +876,8 @@ fun StorageSpeedTestSheet(onDismiss: () -> Unit) {
                                     }
                                 } catch (e: Throwable) {
                                     withContext(Dispatchers.Main) {
+                                        if (writeMbps == "...") writeMbps = "—"
+                                        if (readMbps == "...") readMbps = "—"
                                         phase = "Gagal uji storage: ${e.message ?: e.javaClass.simpleName}"
                                     }
                                 } finally {
@@ -909,18 +947,19 @@ fun GnssSatelliteTestSheet(onDismiss: () -> Unit) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    DisposableEffect(hasLocPerm, isGpsEnabled) {
+    val isFg = rememberIsResumedForeground()
+    DisposableEffect(hasLocPerm, isGpsEnabled, isFg) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-        if (!hasLocPerm || lm == null) {
+        if (!hasLocPerm || lm == null || !isFg) {
             onDispose { }
         } else {
             val gnssEnabled = runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
             isGpsEnabled = gnssEnabled
             if (!gnssEnabled) {
                 statusText = "GPS/Lokasi perangkat sedang nonaktif. Aktifkan Lokasi untuk memindai satelit."
-            } else {
-                statusText = "Menunggu sinyal satelit GNSS (uji di dekat jendela / luar ruangan)..."
+                return@DisposableEffect onDispose { }
             }
+            statusText = "Menunggu sinyal satelit GNSS (uji di dekat jendela / luar ruangan)..."
             val cb = object : GnssStatus.Callback() {
                 override fun onStarted() {
                     statusText = "Receiver GNSS aktif — memindai satelit..."
@@ -1309,7 +1348,11 @@ fun CompassLevelTestSheet(onDismiss: () -> Unit) {
         if (isIndonesian) arrayOf("U", "T", "S", "B") else arrayOf("N", "E", "S", "W")
     }
 
-    DisposableEffect(Unit) {
+    val isCompassFg = rememberIsResumedForeground()
+    DisposableEffect(isCompassFg) {
+        if (!isCompassFg) {
+            return@DisposableEffect onDispose { }
+        }
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val rotVec = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         val acc = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -1714,8 +1757,18 @@ fun MicEarpieceKeysTestSheet(onDismiss: () -> Unit) {
         runCatching { focusRequester.requestFocus() }
     }
 
-    LaunchedEffect(micRunning, hasMicPerm) {
-        if (!micRunning || !hasMicPerm) {
+    val isMicFg = rememberIsResumedForeground()
+    LaunchedEffect(isMicFg) {
+        if (!isMicFg) {
+            micRunning = false
+            earpieceJob?.cancel()
+            earpieceJob = null
+            earpiecePlaying = false
+        }
+    }
+
+    LaunchedEffect(micRunning, hasMicPerm, isMicFg) {
+        if (!micRunning || !hasMicPerm || !isMicFg) {
             micLevel = 0f
             return@LaunchedEffect
         }

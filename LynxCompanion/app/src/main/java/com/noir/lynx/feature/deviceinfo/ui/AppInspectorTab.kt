@@ -440,6 +440,7 @@ fun AppDetailBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .fillMaxHeight(0.86f)
         ) {
             // Header with App Icon + Quick Actions

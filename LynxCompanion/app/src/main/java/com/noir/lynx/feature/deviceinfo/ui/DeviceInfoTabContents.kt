@@ -1087,7 +1087,7 @@ internal fun LazyListScope.identityTabItems(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     HealthSummaryTile(
-                        title = "Umur memori",
+                        title = "Umur penyimpanan",
                         value = if (eolVal.isNotBlank()) eolVal else "Memindai...",
                         isLoading = eolVal.isBlank(),
                         badge = eolBadge,
@@ -1202,14 +1202,14 @@ internal fun LazyListScope.identityTabItems(
                 ) {
                     CompactBentoTile(
                         icon = Icons.Default.CameraAlt,
-                        title = "Kamera",
+                        title = "Kamera & Sensor",
                         shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 6.dp),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         onClick = { onSelectTab(DeviceInfoTab.CAMERA_NET) }
                     )
                     CompactBentoTile(
                         icon = Icons.Default.Router,
-                        title = "Jaringan",
+                        title = "Jaringan & HW",
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         onClick = { onSelectTab(DeviceInfoTab.DRIVERS) }
@@ -2309,16 +2309,17 @@ internal fun LazyListScope.partitionsTabItems(
         onCopied = onCopied
     ) || emitted
 
-    // Quick Speed Test
+    // Quick Speed Test (opens in Alat -> Uji perangkat keras)
     emitted = renderDrillGroup(
         keyPrefix = "sto_bench",
         sectionTitle = "Uji Kecepatan Penyimpanan",
+        sectionHint = "Membuka pengujian di Alat → Uji perangkat keras.",
         itemsList = listOf(
             DrillItemSpec(
                 key = "sto_speed_test",
-                title = "Storage Quick Speed Test (32 MB)",
-                subtitle = "Uji Sequential Write & Read dengan interpretasi kelas eMMC / UFS (bisa dibatalkan)",
-                trailingText = "Uji",
+                title = "Kecepatan baca & tulis (32 MB)",
+                subtitle = "Uji baca & tulis berurutan eMMC / UFS · buka di Alat",
+                trailingText = "Alat",
                 searchKeywords = "speed test benchmark read write ufs emmc",
                 onClick = { onLaunchTest(HardwareTestType.STORAGE_BENCH) }
             )
@@ -2853,54 +2854,54 @@ internal fun LazyListScope.displayMediaTabItems(
         query = state.searchQuery
     ) || emitted
 
-    // Physical Hardware Test Hub (Layar / Sentuh / Audio / Haptic / Tombol Volume)
+    // Physical Hardware Test Hub (opens centralized suite in Alat -> Uji perangkat keras)
     val tests = listOf(
         DrillItemSpec(
             key = "disp_test_pixel",
-            title = "Dead Pixel & Keseragaman Warna",
-            subtitle = "Layar penuh RGB, Putih, Hitam OLED, Abu-abu 50% & Gradien",
-            trailingText = "Mulai",
+            title = "Piksel mati & warna",
+            subtitle = "Layar penuh RGB, putih, hitam OLED, abu-abu 50% & gradasi",
+            trailingText = "Alat",
             searchKeywords = "tes test dead pixel layar warna oled",
             onClick = { onLaunchTest(HardwareTestType.DEAD_PIXEL) }
         ),
         DrillItemSpec(
             key = "disp_test_touch",
-            title = "Multi-Touch Tester",
-            subtitle = "Uji jumlah jari simultan maksimal & koordinat sentuh real-time",
-            trailingText = "Mulai",
+            title = "Multi-sentuh",
+            subtitle = "Deteksi posisi & jumlah jari bersamaan",
+            trailingText = "Alat",
             searchKeywords = "tes test multi touch sentuh jari",
             onClick = { onLaunchTest(HardwareTestType.MULTI_TOUCH) }
         ),
         DrillItemSpec(
             key = "disp_test_touch_hz",
-            title = "Touch Sampling Rate Tester (Hz)",
-            subtitle = "Ukur kecepatan baca sentuhan layar (berbeda dari refresh rate tampilan)",
-            trailingText = "Mulai",
+            title = "Laju sentuh (Hz)",
+            subtitle = "Ukur respons sentuhan real-time & puncak",
+            trailingText = "Alat",
             searchKeywords = "tes test touch sampling rate hz sentuh",
             onClick = { onLaunchTest(HardwareTestType.TOUCH_RATE_HZ) }
         ),
         DrillItemSpec(
             key = "disp_test_haptic",
-            title = "Tes Haptic & Speaker Stereo",
-            subtitle = "Uji pola motor getar & nada 440 Hz kanal Kiri / Stereo / Kanan",
-            trailingText = "Mulai",
+            title = "Speaker & getar",
+            subtitle = "Nada stereo kiri/kanan & pola getaran",
+            trailingText = "Alat",
             searchKeywords = "tes test haptic getar speaker stereo audio",
             onClick = { onLaunchTest(HardwareTestType.HAPTIC_SPEAKER) }
         ),
         DrillItemSpec(
             key = "disp_test_mic_keys",
-            title = "Tes Mikrofon (dBFS), Earpiece & Tombol Volume",
-            subtitle = "Uji VU meter mikrofon (relatif), speaker telinga 660 Hz & tombol Vol+/Vol-",
-            trailingText = "Mulai",
+            title = "Mikrofon, earpiece & tombol",
+            subtitle = "Uji dBFS mikrofon, speaker atas & tombol volume",
+            trailingText = "Alat",
             searchKeywords = "tes test mic mikrofon earpiece tombol volume",
             onClick = { onLaunchTest(HardwareTestType.MIC_EARPIECE_KEYS) }
         )
     )
     emitted = renderDrillGroup(
         keyPrefix = "disp_hw_tests",
-        sectionTitle = "Hub Uji Fisik",
-        sectionBadge = "Interaktif",
-        sectionHint = "Alat uji mandiri untuk layar, sentuhan, speaker, mikrofon, getaran & tombol volume.",
+        sectionTitle = "Uji perangkat keras",
+        sectionBadge = "Alat",
+        sectionHint = "Membuka pengujian interaktif di Alat → Uji perangkat keras.",
         itemsList = tests,
         query = state.searchQuery
     ) || emitted
@@ -3038,21 +3039,22 @@ internal fun LazyListScope.cameraNetTabItems(
         emitted = renderDrillGroup(
             keyPrefix = "sens_tools",
             sectionTitle = "Orientasi & Lokasi GNSS",
-            sectionBadge = "Live",
+            sectionBadge = "Alat",
+            sectionHint = "Membuka pengujian di Alat → Uji perangkat keras.",
             itemsList = listOf(
                 DrillItemSpec(
                     key = "sens_compass_btn",
-                    title = "Kompas Digital & Waterpass",
-                    subtitle = "Dial kompas U/T/S/B & waterpass kemiringan dengan kalibrasi nol",
-                    trailingText = "Uji",
+                    title = "Kompas & waterpass",
+                    subtitle = "Arah mata angin & kalibrasi kemiringan nol · buka di Alat",
+                    trailingText = "Alat",
                     searchKeywords = "kompas compass waterpass inclinometer orientasi",
                     onClick = { onLaunchTest(HardwareTestType.COMPASS_LEVEL) }
                 ),
                 DrillItemSpec(
                     key = "sens_gnss_live_btn",
-                    title = "Uji Satelit GNSS / GPS Live",
-                    subtitle = "Pantau satelit terlihat, used-in-fix & kekuatan sinyal (dB-Hz)",
-                    trailingText = "Live",
+                    title = "Satelit GNSS",
+                    subtitle = "Jumlah satelit terlihat, terkunci & sinyal C/N0 · buka di Alat",
+                    trailingText = "Alat",
                     searchKeywords = "gnss gps satelit lokasi galileo glonass beidou",
                     onClick = { onLaunchTest(HardwareTestType.GNSS_SATELLITES) }
                 )

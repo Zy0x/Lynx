@@ -21,7 +21,8 @@ data class DetailSheetItem(
     val label: String,
     val value: String = "",
     val tag: String = "",
-    val mono: Boolean = false
+    val mono: Boolean = false,
+    val sensitive: Boolean = false
 )
 
 @Immutable

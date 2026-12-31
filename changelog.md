@@ -1,3 +1,22 @@
+# Lynx [Device Info Audit: Smart Export Redaction, HW Test Lifecycle & Polish] 7.0.0-RC648 / Companion v3.4.277
+Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.277` (`versionCode: 20261723`)
+
+### Keamanan Ekspor Cerdas, Perbaikan Lifecycle Uji Hardware & Polish Info Perangkat
+- **Redaksi Ekspor Cerdas (Bug Report vs Cadangan Lengkap)**:
+  - Mode standar (`Data sensitif` mati, `Data teknis kernel` hidup) tetap menyajikan diagnosis teknis yang berguna bagi pengembang (`Keybox`, `RootOfTrust`, `SecurityLevel`, status `CRL`) sembari menyensor serial sertifikat, Root CA, nama modul/hook, `androidboot.vbmeta.digest`, `oemProjectInfo`, MAC Bluetooth pada `inputDevices`, `modulePropOverrides`, serta pola MAC/IPv4/IPv6/IMEI/serial pada nilai dump kernel (`DetailSheetItem.sensitive` + `scrubSensitiveValue`).
+  - Memperluas filter `is_unsafe_node()` (case-insensitive) pada `KernelTuningDumpProbe`, menghapus pencocokan luas `persist.vendor.radio.*`, menerapkan filter node aman pada dump `power_supply`, dan membatasi batch probe dengan *wall-clock deadline* `14 detik` agar shell root `libsu` tidak macet.
+  - Mengubah opsi ekspor (`asJson`, `includeSensitive`, `includeApps`, `includeKernelTuningDump`) kini langsung menyusun ulang pratinjau dari data segar tanpa memindai ulang dari nol.
+- **Perbaikan `HardwareTestsModal` & `pendingHardwareTest`**:
+  - Mereset `pendingHardwareTest` setelah dibuka agar kunjungan ulang ke `Alat -> Uji perangkat keras` tidak memutar ulang pengujian lama.
+  - Menambahkan pembersihan `ON_STOP` untuk mikrofon, GNSS/GPS, dan sensor kompas saat aplikasi masuk latar belakang; mencegah pendaftaran GPS ketika Lokasi nonaktif; menambahkan guard ruang cache minimal `64 MB` & reset `"—"` saat gagal di uji penyimpanan; menyembunyikan bilah sistem di uji piksel mati; dan menambahkan umpan balik saat motor getar tidak tersedia.
+- **Akurasi Probe & Cache**:
+  - Menambahkan *negative cache* `20 detik` dan pembacaan dump bersama pada `DeviceInfoShell.getProp()`.
+  - Memperbaiki guard `SignalStrength.cellSignalStrengths` ke **API 29 (`Q`)**, sanitasi `cycle_count`/`healthPct` (`1..125%`), perluasan daftar gauge `power_supply`, jalur UFS `soc/*.ufshc`, validasi `bootdevice/type` MTK, heuristik `ibusIsMicro`, serta validasi `Content-Type` JSON & `instanceFollowRedirects = false` di `fetchPublicIpOnDemand`.
+- **Navigasi Balik, UI & Lokalisasi**:
+  - `Setelan`: merapikan wrap subtitle `Ekspor paket diagnostik` agar `/sdcard/Lynx/logs/` tampil utuh di baris kedua.
+  - `Info Perangkat`: menambahkan pintasan balik ke `Tuning`/`Alat` di Tab `SoC & GPU`, `RAM`, `Penyimpanan`, dan `Jaringan & HW`; menyelaraskan label uji Tab 5/7/8 (`Buka di Alat`); menghapus modal mati `activeHardwareTest` & `M3BentoQuickTile`; merapikan `"Umur penyimpanan"`, `"Kamera & Sensor"`, `"Jaringan & HW"`, `"Ekspor laporan perangkat"`, tombol `"Bagikan"` & inset ganda Export Sheet; memulihkan `", IMEI"` pada placeholder pencarian & menghentikan sensor live saat pencarian dibersihkan; serta mengaktifkan `LynxText` di `LynxToolsShortcutCard`.
+
 # Lynx [Tools Hub Centralization, Deduplication & Storage Unification] 7.0.0-RC648 / Companion v3.4.276
 Released on: 2026-12-31 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.276` (`versionCode: 20261722`)

@@ -8185,7 +8185,7 @@
     <string name="settings_v2_fb_morph_desc">Briefly show the active profile status in the Dashboard subtitle</string>
     <string name="settings_v2_row_export">Export diagnostic package</string>
     <string name="settings_v2_row_export_busy">Building archive...</string>
-    <string name="settings_v2_row_export_sub">System logs, crashes &amp; device info · saves to /sdcard/Lynx/logs/</string>
+    <string name="settings_v2_row_export_sub">System logs, crashes &amp; device info\nSaves to /sdcard/Lynx/logs/</string>
     <string name="settings_v2_export_share_chooser">Share Lynx diagnostic package</string>
     <string name="settings_v2_export_dest_hint">Destination: Download/</string>
     <string name="settings_v2_export_manual_upload_hint">The file saves to Download/ — if reporting on GitHub Issues or Telegram, attach it manually.</string>

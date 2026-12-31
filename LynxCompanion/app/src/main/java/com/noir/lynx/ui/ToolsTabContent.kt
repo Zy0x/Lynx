@@ -122,6 +122,7 @@ fun ToolsTabContent(
     initialMaintOverlayRequestKey: Int = 0,
     initialHardwareTest: HardwareTestType? = null,
     initialHardwareTestRequestKey: Int = 0,
+    onInitialHardwareTestConsumed: () -> Unit = {},
     initialScriptsTab: Int = 0,
     initialScriptsTabRequestKey: Int = 0,
     onNavigateToTuning: (String) -> Unit = {},
@@ -576,6 +577,7 @@ fun ToolsTabContent(
                 iconStyle = uiState.iconStyle,
                 initialTest = initialHardwareTest,
                 initialTestRequestKey = initialHardwareTestRequestKey,
+                onInitialTestConsumed = onInitialHardwareTestConsumed,
                 onBack = { onSelectedCategoryChange(null) }
             )
         } else if (currentCategory == ToolsCategory.NETWORK_TESTS.id) {

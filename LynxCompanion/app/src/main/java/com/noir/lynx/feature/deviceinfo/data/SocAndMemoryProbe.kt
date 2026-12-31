@@ -694,9 +694,9 @@ object SocAndMemoryProbe {
                 "mmc_ra" to "cat /sys/block/mmcblk0/queue/read_ahead_kb 2>/dev/null",
                 "mmc_life" to "cat /sys/block/mmcblk0/device/life_time 2>/dev/null",
                 "mmc_eol" to "cat /sys/block/mmcblk0/device/pre_eol_info 2>/dev/null",
-                "ufs_la" to "cat /sys/devices/platform/*/health_descriptor/life_time_estimation_a /sys/bus/platform/devices/*/health_descriptor/life_time_estimation_a 2>/dev/null | head -n 1",
-                "ufs_lb" to "cat /sys/devices/platform/*/health_descriptor/life_time_estimation_b /sys/bus/platform/devices/*/health_descriptor/life_time_estimation_b 2>/dev/null | head -n 1",
-                "ufs_eol" to "cat /sys/devices/platform/*/health_descriptor/eol_info /sys/bus/platform/devices/*/health_descriptor/eol_info 2>/dev/null | head -n 1",
+                "ufs_la" to "cat /sys/devices/platform/*/health_descriptor/life_time_estimation_a /sys/devices/platform/soc/*.ufshc/health_descriptor/life_time_estimation_a /sys/bus/platform/devices/*/health_descriptor/life_time_estimation_a 2>/dev/null | head -n 1",
+                "ufs_lb" to "cat /sys/devices/platform/*/health_descriptor/life_time_estimation_b /sys/devices/platform/soc/*.ufshc/health_descriptor/life_time_estimation_b /sys/bus/platform/devices/*/health_descriptor/life_time_estimation_b 2>/dev/null | head -n 1",
+                "ufs_eol" to "cat /sys/devices/platform/*/health_descriptor/eol_info /sys/devices/platform/soc/*.ufshc/health_descriptor/eol_info /sys/bus/platform/devices/*/health_descriptor/eol_info 2>/dev/null | head -n 1",
                 "scsi" to "cat /proc/scsi/scsi 2>/dev/null"
             )
         )
@@ -745,7 +745,7 @@ object SocAndMemoryProbe {
 
         val isUfs = !sdaIsUsb && (
             sdaLink.contains("ufshc") ||
-                bootDevType == "1" ||
+                (bootDevType == "1" && sdaModel.isNotBlank()) ||
                 (sdaModel.isNotBlank() && sdaLink.isNotBlank())
             )
         val flashInterface = when {

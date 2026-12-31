@@ -691,11 +691,11 @@ object HardwareAndMediaProbe {
             if (cap > 0) "${cap.roundToInt()} mAh" else "—"
         } catch (_: Throwable) { "—" }
 
-        // Single batched shell call for ALL /sys/class/power_supply/* nodes (no 35-attr truncation!)
+        // Single batched shell call for ALL /sys/class/power_supply/* nodes (filtered for safe non-sensitive reads)
         val psuRaw = DeviceInfoShell.execLines(
-            "for d in /sys/class/power_supply/*; do [ -d \"\$d\" ] || continue; echo \"PSU|\${d##*/}\"; for f in \"\$d\"/*; do [ -f \"\$f\" ] && [ -r \"\$f\" ] || continue; read -r v < \"\$f\" 2>/dev/null; [ -n \"\$v\" ] && echo \"ATTR|\${f##*/}|\$v\"; done; done 2>/dev/null"
+            "for d in /sys/class/power_supply/*; do [ -d \"\$d\" ] || continue; echo \"PSU|\${d##*/}\"; for f in \"\$d\"/*; do [ -f \"\$f\" ] && [ -r \"\$f\" ] || continue; bn=\$(printf '%s' \"\${f##*/}\" | tr '[:upper:]' '[:lower:]'); case \"\$bn\" in uevent|power|device|subsystem|of_node|*serial*|*mac*|*imei*|*uuid*|*token*|*secret*|*debug*|*calib*) continue ;; esac; v=\$(head -c 256 \"\$f\" 2>/dev/null | head -n 1); [ -n \"\$v\" ] && echo \"ATTR|\${f##*/}|\$v\"; done; done 2>/dev/null"
         )
-        val metricPsuNames = listOf("battery", "bms", "sec-battery", "fg", "main", "max170xx_battery", "cw2015-battery")
+        val metricPsuNames = listOf("battery", "bms", "sec-battery", "fg", "main", "max170xx_battery", "max77779fg", "cw2015-battery", "cw2217", "mtk-gauge", "mtk_battery", "qcom-battery", "bq27xxx-battery")
         val designByPsu = mutableMapOf<String, Long>()
         val fullByPsu = mutableMapOf<String, Long>()
         val cycleByPsu = mutableMapOf<String, String>()
@@ -735,13 +735,15 @@ object HardwareAndMediaProbe {
 
         val designRaw = metricPsuNames.firstNotNullOfOrNull { designByPsu[it] } ?: 0L
         val fullRaw = metricPsuNames.firstNotNullOfOrNull { fullByPsu[it] } ?: 0L
-        val cycleRaw = metricPsuNames.firstNotNullOfOrNull { cycleByPsu[it] }.orEmpty()
+        val rawCycle = metricPsuNames.firstNotNullOfOrNull { cycleByPsu[it] }.orEmpty().trim()
+        val cycleCountNum = rawCycle.toIntOrNull()?.takeIf { it >= 0 }
 
         val designMah = if (designRaw > 100_000) designRaw / 1000L else designRaw
         val fullMah = if (fullRaw > 100_000) fullRaw / 1000L else fullRaw
 
-        val healthPct = if (designMah > 0 && fullMah > 0) {
-            String.format(Locale.US, "%.1f%%", (fullMah * 100.0) / designMah)
+        val rawHealth = if (designMah > 0 && fullMah > 0) (fullMah * 100.0) / designMah else -1.0
+        val healthPct = if (rawHealth in 1.0..125.0) {
+            String.format(Locale.US, "%.1f%%", rawHealth)
         } else "—"
 
         val batExtras = DeepForensicsProbe.probeBatteryExtras()
@@ -761,7 +763,7 @@ object HardwareAndMediaProbe {
             powerProfileCapacity = ppMah,
             actualFullCapacity = if (fullMah > 0) "$fullMah mAh" else "Tidak diekspos kernel",
             estimatedHealthPct = healthPct,
-            cycleCount = if (cycleRaw.isNotBlank()) "$cycleRaw siklus" else "Tidak diekspos",
+            cycleCount = if (cycleCountNum != null) "$cycleCountNum siklus" else "Tidak diekspos",
             chargeSource = plugStr,
             powerSupplyNodes = psuNodes,
             livePowerWatts = wattsStr,
@@ -1083,12 +1085,17 @@ object HardwareAndMediaProbe {
         val simSummary = "$insertedSims/$modemSlots SIM Terpasang" +
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_EUICC)) " · eSIM Didukung" else ""
         val cellSignal = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val ss = tm?.signalStrength
-                val dbm = ss?.cellSignalStrengths?.firstOrNull()?.dbm
-                val lvl = ss?.level ?: -1
-                if (dbm != null && dbm in -140..-30) "$dbm dBm (Level $lvl/4)" else if (lvl >= 0) "Level $lvl/4" else "—"
-            } else "—"
+            val ss = tm?.signalStrength
+            val dbm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ss?.cellSignalStrengths?.firstOrNull()?.dbm
+            } else null
+            val lvl = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ss?.level ?: -1 else -1
+            when {
+                dbm != null && dbm in -140..-30 && lvl >= 0 -> "$dbm dBm (Level $lvl/4)"
+                dbm != null && dbm in -140..-30 -> "$dbm dBm"
+                lvl >= 0 -> "Level $lvl/4"
+                else -> "—"
+            }
         } catch (_: Throwable) { "—" }
 
         val btMgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager

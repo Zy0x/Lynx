@@ -750,11 +750,11 @@ class DeviceInfoViewModel : ViewModel() {
             allTabsReadyAndFresh &&
             dumpReadyAndFresh &&
             prevPrepared != null &&
-            prevPrepared.asJson != options.asJson &&
-            prevPrepared.includeSensitive == options.includeSensitive &&
-            prevPrepared.includeApps == options.includeApps &&
-            prevPrepared.includeKernelTuningDump == options.includeKernelTuningDump &&
-            lastExportEnglish == options.english
+            (prevPrepared.asJson != options.asJson ||
+                prevPrepared.includeSensitive != options.includeSensitive ||
+                prevPrepared.includeApps != options.includeApps ||
+                prevPrepared.includeKernelTuningDump != options.includeKernelTuningDump ||
+                lastExportEnglish != options.english)
 
         if (isFormatOnlyToggle) {
             val keptWarnings = prevExport.warnings
@@ -959,7 +959,9 @@ class DeviceInfoViewModel : ViewModel() {
                     completed += 1
                 } else {
                     _uiState.update { st ->
-                        st.copy(kernelDumpStatus = SectionLoadStatus.SKIPPED)
+                        st.copy(
+                            kernelDumpStatus = if (st.kernelTuningDump.isNotEmpty()) SectionLoadStatus.OK else SectionLoadStatus.SKIPPED
+                        )
                     }
                 }
 
@@ -970,7 +972,8 @@ class DeviceInfoViewModel : ViewModel() {
                 }
                 if (finalSnap.identity.publicIpInfo.isBlank() ||
                     finalSnap.identity.publicIpInfo.startsWith("Offline", ignoreCase = true) ||
-                    finalSnap.identity.publicIpInfo.startsWith("Gagal", ignoreCase = true)
+                    finalSnap.identity.publicIpInfo.startsWith("Gagal", ignoreCase = true) ||
+                    finalSnap.identity.publicIpInfo.startsWith("Failed", ignoreCase = true)
                 ) {
                     warnings += "IP Publik (WAN): belum dijalankan / offline (on-demand)"
                 }
@@ -1055,10 +1058,6 @@ class DeviceInfoViewModel : ViewModel() {
             generatedAtMs = System.currentTimeMillis(),
             warnings = warnings.toList()
         )
-    }
-
-    fun buildExportReport(options: DeviceExportOptions): String {
-        return DeviceInfoExporter.build(_uiState.value, options)
     }
 
     override fun onCleared() {

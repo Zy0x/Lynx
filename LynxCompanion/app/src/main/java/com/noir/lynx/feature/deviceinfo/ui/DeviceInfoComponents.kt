@@ -248,11 +248,13 @@ fun M3AtomicSpecRow(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer, shape)
             .semantics {
-                if (isMasked) contentDescription = "$label, disembunyikan"
+                if (isMasked) contentDescription = "$label, ${localizeUiText(context, "disembunyikan")}"
             }
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = if (isSensitiveValue) LocalIndication.current else null,
+                onClickLabel = if (isSensitiveValue) localizeUiText(context, if (isMasked) "Tampilkan" else "Sembunyikan") else null,
+                onLongClickLabel = localizeUiText(context, "Salin"),
                 onClick = {
                     if (isSensitiveValue) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -315,7 +317,7 @@ fun M3AtomicSpecRow(
                         if (isSensitiveValue) {
                             Icon(
                                 imageVector = if (isMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (isMasked) "Tampilkan" else "Sembunyikan",
+                                contentDescription = localizeUiText(context, if (isMasked) "Tampilkan" else "Sembunyikan"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -360,7 +362,7 @@ fun M3AtomicSpecRow(
                         if (isSensitiveValue) {
                             Icon(
                                 imageVector = if (isMasked) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (isMasked) "Tampilkan" else "Sembunyikan",
+                                contentDescription = localizeUiText(context, if (isMasked) "Tampilkan" else "Sembunyikan"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -538,53 +540,6 @@ fun M3DrillDownRow(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun M3BentoQuickTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    shape: Shape,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = modifier
-            .defaultMinSize(minHeight = 92.dp)
-            .clip(shape)
-            .clickable(onClick = onClick),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                softWrap = true
-            )
         }
     }
 }

@@ -225,10 +225,23 @@ object DeviceInfoShell {
         return if (sep > 0) hit.substring(0, sep) to hit.substring(sep + 1).trim() else "" to ""
     }
 
+    private val missingPropCache = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     fun getProp(key: String): String {
         val fast = SystemProbeCache.getProp(key).trim()
         if (fast.isNotEmpty()) return fast
-        return execSingle("getprop ${shellQuote(key)} 2>/dev/null")
+        val now = System.currentTimeMillis()
+        val cachedMissAt = missingPropCache[key]
+        if (cachedMissAt != null && now - cachedMissAt < 20_000L) return ""
+        val fromDump = SystemProbeCache.readAllPropsLines(force = false) { emptyList() }
+            .firstOrNull { it.startsWith("[$key]: [") }
+            ?.substringAfter("]: [")
+            ?.removeSuffix("]")
+            ?.trim()
+        if (!fromDump.isNullOrEmpty()) return fromDump
+        val res = execSingle("getprop ${shellQuote(key)} 2>/dev/null")
+        if (res.isEmpty()) missingPropCache[key] = now else missingPropCache.remove(key)
+        return res
     }
 
     fun formatBytes(bytes: Long): String {

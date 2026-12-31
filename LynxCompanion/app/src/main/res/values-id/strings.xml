@@ -8209,7 +8209,7 @@
     <string name="settings_v2_fb_morph_desc">Subjudul Dashboard ikut menampilkan status mode sejenak saat beralih</string>
     <string name="settings_v2_row_export">Ekspor paket diagnostik</string>
     <string name="settings_v2_row_export_busy">Membuat arsip...</string>
-    <string name="settings_v2_row_export_sub">Log sistem, crash &amp; info perangkat · simpan ke /sdcard/Lynx/logs/</string>
+    <string name="settings_v2_row_export_sub">Log sistem, crash &amp; info perangkat\nSimpan ke /sdcard/Lynx/logs/</string>
     <string name="settings_v2_export_share_chooser">Bagikan paket diagnostik Lynx</string>
     <string name="settings_v2_export_dest_hint">Tujuan: Download/</string>
     <string name="settings_v2_export_manual_upload_hint">File akan disimpan ke Download/ — jika melapor via GitHub Issues atau Telegram, lampirkan file tersebut secara manual.</string>

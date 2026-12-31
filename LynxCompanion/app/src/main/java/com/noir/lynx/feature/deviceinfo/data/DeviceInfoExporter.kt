@@ -2,6 +2,7 @@ package com.noir.lynx.feature.deviceinfo.data
 
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
 import com.noir.lynx.feature.deviceinfo.model.DeviceInfoUiState
+import com.noir.lynx.feature.deviceinfo.model.PlayIntegrityReport
 import com.noir.lynx.feature.deviceinfo.model.SectionLoadStatus
 import org.json.JSONArray
 import org.json.JSONObject
@@ -29,17 +30,47 @@ object DeviceInfoExporter {
     private const val REDACTED_EN = "[REDACTED]"
 
     private val SENSITIVE_CMDLINE_REGEX = Regex(
-        """\b(androidboot\.serialno|androidboot\.em\.did|androidboot\.chipid|androidboot\.wifimac|androidboot\.btmac|serialno|chipid|macaddr|btaddr|wifiaddr|imei|imsi|iccid)=([^\s]+)""",
+        """\b(androidboot\.serialno|androidboot\.boot_serialno|androidboot\.ap_serial|androidboot\.unique_id|androidboot\.em\.did|androidboot\.chipid|androidboot\.die_id|androidboot\.soc_id|androidboot\.wifimac|androidboot\.wifi_mac|androidboot\.btmac|androidboot\.bt_mac|androidboot\.ethaddr|androidboot\.vbmeta\.digest|androidboot\.vbmeta\.public_key_digest|androidboot\.imei\d*|androidboot\.imsi\d*|androidboot\.iccid\d*|androidboot\.meid\d*|androidboot\.barcode|serialno|boot_serialno|ap_serial|chip_?id|die_?id|soc_?id|unique_?id|macaddr|btaddr|wifiaddr|ethaddr|imei\d*|imsi\d*|iccid\d*|meid\d*|barcode|token|auth)=([^\s]+)""",
         RegexOption.IGNORE_CASE
     )
     private val SENSITIVE_KEY_REGEX = Regex(
-        """(serial|imei|imsi|iccid|mac|android_id|bssid|ssid|uuid|keybox|auth_token|private_key|attest_key|em\.did|chipid)""",
+        """(serial|imei|imsi|iccid|msisdn|meid|gsf|mac|android_id|bssid|ssid|uuid|keybox|auth_token|token|secret|private_key|public_key|attest_key|vbmeta|digest|em\.did|chip_?id|die_?id|soc_?id|unique_?id|barcode|qrcode|plmn|operator|ipv4|ipv6|dns|gateway|(_|^)ip_|(_|^)sn$)""",
         RegexOption.IGNORE_CASE
     )
     private val SENSITIVE_FORENSIC_LABEL_REGEX = Regex(
-        """(serial|sha-256|verified boot key|vbmeta|root ca|ekosistem root|modul|keybox|crl|diblokir)""",
+        """(serial|sha-256|verified boot key|vbmeta|root ca|ekosistem root|modul|keybox|crl|diblokir|diagnosis)""",
         RegexOption.IGNORE_CASE
     )
+    private val VALUE_MAC_REGEX = Regex("""\b([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\b""")
+    private val VALUE_IPV4_REGEX = Regex("""\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)(?:\d{1,3}\.){3}\d{1,3}\b""")
+    private val VALUE_IPV6_REGEX = Regex("""\b(?:[0-9a-fA-F]{1,4}:){2,7}[0-9a-fA-F]{1,4}\b""")
+    private val VALUE_IMEI_REGEX = Regex("""\b\d{15}\b""")
+    private val VALUE_SERIAL_KV_REGEX = Regex("""\b(serialno|boot_serialno|androidboot\.serialno|androidboot\.vbmeta\.digest)=([^\s,;]+)""", RegexOption.IGNORE_CASE)
+
+    private fun scrubSensitiveValue(raw: String, opt: DeviceExportOptions, redacted: String): String {
+        if (opt.includeSensitive || raw.isBlank() || raw == "—" || raw == redacted) return raw
+        var out = VALUE_SERIAL_KV_REGEX.replace(raw) { m -> "${m.groupValues[1]}=$redacted" }
+        out = VALUE_MAC_REGEX.replace(out, redacted)
+        out = VALUE_IPV4_REGEX.replace(out, redacted)
+        out = VALUE_IPV6_REGEX.replace(out, redacted)
+        out = VALUE_IMEI_REGEX.replace(out, redacted)
+        return out
+    }
+
+    private fun safeTechnicalDiagnosis(ig: PlayIntegrityReport, en: Boolean, redacted: String): String {
+        val parts = mutableListOf<String>()
+        parts += "Keybox=${ig.keyboxState} (${ig.keyboxLabel})"
+        parts += "RootOfTrust=${ig.rootOfTrustState} (${ig.rootOfTrustLabel}, locked=${ig.deviceLocked ?: "—"}, vb=${ig.verifiedBootState})"
+        parts += "SecurityLevel=${ig.securityLevel}"
+        parts += when {
+            ig.crlRevoked -> if (en) "CRL=REVOKED (serial $redacted)" else "CRL=DICABUT (serial $redacted)"
+            ig.crlStatus.contains("SUSPEND", ignoreCase = true) -> if (en) "CRL=SUSPENDED (serial $redacted)" else "CRL=DITANGGUHKAN (serial $redacted)"
+            ig.crlChecked -> "CRL=CLEAN"
+            else -> if (en) "CRL=UNCHECKED" else "CRL=BELUM DICEK"
+        }
+        parts += if (en) "Personal serial/CA/module details redacted" else "Detail serial/CA/modul pribadi disensor ($redacted)"
+        return parts.joinToString(" · ")
+    }
 
     private fun sanitizeInlineText(raw: String): String =
         raw.replace('\r', ' ').replace('\n', ' ').trim()
@@ -247,12 +278,15 @@ object DeviceInfoExporter {
                         put(
                             "diagnosis",
                             if (opt.includeSensitive) ig.diagnosis
-                            else if (opt.english) "Forensic summary hidden in safe mode ($redacted)."
-                            else "Ringkasan forensik disembunyikan pada mode aman ($redacted)."
+                            else safeTechnicalDiagnosis(ig, opt.english, redacted)
                         )
                         put("forensics", JSONArray().apply {
                             ig.forensicItems.forEach { fi ->
-                                val outVal = if (!opt.includeSensitive && SENSITIVE_FORENSIC_LABEL_REGEX.containsMatchIn(fi.label)) redacted else fi.value
+                                val outVal = if (!opt.includeSensitive && (fi.sensitive || SENSITIVE_FORENSIC_LABEL_REGEX.containsMatchIn(fi.label))) {
+                                    redacted
+                                } else {
+                                    scrubSensitiveValue(fi.value, opt, redacted)
+                                }
                                 put(JSONObject().put("label", fi.label).put("value", outVal).put("tag", fi.tag))
                             }
                         })
@@ -285,14 +319,10 @@ object DeviceInfoExporter {
                 put("kernelConfigHighlights", JSONArray().apply {
                     sy.kernelConfigItems.forEach { put(JSONObject().put("key", it.label).put("value", it.value)) }
                 })
+                put("modulePropOverridesCount", sy.modulePropOverrides.size)
                 put("modulePropOverrides", JSONArray().apply {
                     if (opt.includeSensitive) {
                         sy.modulePropOverrides.forEach { put(JSONObject().put("prop", it.label).put("value", it.value).put("module", it.tag)) }
-                    } else {
-                        sy.modulePropOverrides.forEach {
-                            val v = if (isSensitiveKv(it.label)) redacted else it.value
-                            put(JSONObject().put("prop", it.label).put("value", v).put("module", redacted))
-                        }
                     }
                 })
             })
@@ -601,7 +631,7 @@ object DeviceInfoExporter {
                     put("biometricDetail", dr.biometricDetail)
                     put("usbTypeCPort", dr.usbTypeCPortInfo)
                     put("externalPeripherals", dr.externalPeripherals)
-                    put("oemProjectInfo", dr.oemProjectInfo)
+                    put("oemProjectInfo", sens(dr.oemProjectInfo))
                     put("pmicChip", dr.pmicChip)
                     put("chargerChip", dr.chargerChip)
                     put("fuelGaugeChip", dr.fuelGaugeChip)
@@ -609,7 +639,7 @@ object DeviceInfoExporter {
                     put("i2cDevices", JSONArray().apply { dr.i2cDevices.forEach { put("${it.busAddress}: ${it.name} (${it.detail})") } })
                     put("spiDevices", JSONArray().apply { dr.spiDevices.forEach { put("${it.busAddress}: ${it.name} (${it.detail})") } })
                     put("iioDevices", JSONArray().apply { dr.iioDevices.forEach { put("${it.busAddress}: ${it.name} (${it.detail})") } })
-                    put("inputDevices", JSONArray().apply { dr.inputDevices.forEach { put("${it.name} (${it.detail})") } })
+                    put("inputDevices", JSONArray().apply { dr.inputDevices.forEach { put("${it.name} (${scrubSensitiveValue(it.detail, opt, redacted)})") } })
                     put("usbConnectedDevices", JSONArray().apply { dr.usbConnectedDevices.forEach { put("${it.name} (${it.detail})") } })
                     put("pcieSdioDevices", JSONArray().apply { dr.pcieSdioDevices.forEach { put("${it.busAddress}: ${it.name} (${it.detail})") } })
                     put("platformDriversCount", dr.platformDrivers.size)
@@ -657,7 +687,7 @@ object DeviceInfoExporter {
                             put("title", sec.title)
                             put("nodes", JSONArray().apply {
                                 sec.entries.forEach { e ->
-                                    val outVal = if (!opt.includeSensitive && isSensitiveKv(e.path)) redacted else e.value
+                                    val outVal = if (!opt.includeSensitive && isSensitiveKv(e.path)) redacted else scrubSensitiveValue(e.value, opt, redacted)
                                     put(JSONObject().put("path", e.path).put("mode", e.mode).put("value", outVal))
                                 }
                             })
@@ -819,12 +849,16 @@ object DeviceInfoExporter {
                 kv(
                     t("Diagnosis", "Diagnosis"),
                     if (opt.includeSensitive) ig.diagnosis
-                    else t("Ringkasan forensik disembunyikan pada mode aman ($redacted).", "Forensic summary hidden in safe mode ($redacted).")
+                    else safeTechnicalDiagnosis(ig, en, redacted)
                 )
                 if (ig.forensicItems.isNotEmpty()) {
                     appendLine(t("\n#### Detail Forensik Atestasi Kunci", "\n#### Key Attestation Forensic Details"))
                     ig.forensicItems.forEach { fi ->
-                        val outVal = if (!opt.includeSensitive && SENSITIVE_FORENSIC_LABEL_REGEX.containsMatchIn(fi.label)) redacted else fi.value
+                        val outVal = if (!opt.includeSensitive && (fi.sensitive || SENSITIVE_FORENSIC_LABEL_REGEX.containsMatchIn(fi.label))) {
+                            redacted
+                        } else {
+                            scrubSensitiveValue(fi.value, opt, redacted)
+                        }
                         kv(fi.label, outVal)
                     }
                 }
@@ -838,6 +872,7 @@ object DeviceInfoExporter {
                 kv("Verified Boot / DM-Verity", "${sy.verifiedBootState} · ${sy.dmVerityMode}")
                 kv(t("Digest VBMeta AVB", "AVB VBMeta Digest"), sens(sy.vbmetaDigest), mono = true)
                 kv("Bootloader & FRP", sy.bootloaderFrpStatus, mono = true)
+                kv(t("Lingkungan Root", "Root Environment"), if (opt.includeSensitive) sy.rootEnvironment else redacted)
                 kv(t("Audit Debugging", "Debugging Audit"), sy.debuggingRiskSummary)
                 kv(t("GKI / KMI & Ukuran Halaman", "GKI / KMI & Page Size"), "${sy.gkiKmiStatus} · ${sy.kernelPageSize}")
                 kv(t("Mitigasi Kernel", "Kernel Mitigations"), sy.kernelMitigations, mono = true)
@@ -851,11 +886,13 @@ object DeviceInfoExporter {
                 kv(t("Baris Perintah Kernel", "Kernel Command Line"), sanitizeCmdline(sy.kernelCmdline, opt, redacted), mono = true)
 
                 if (sy.modulePropOverrides.isNotEmpty()) {
-                    appendLine(t("\n### Override system.prop Modul Root (${sy.modulePropOverrides.size})", "\n### Root Module system.prop Overrides (${sy.modulePropOverrides.size})"))
-                    sy.modulePropOverrides.forEach {
-                        val v = if (!opt.includeSensitive && isSensitiveKv(it.label)) redacted else it.value
-                        val mod = if (opt.includeSensitive) it.tag else redacted
-                        appendLine("- ${code("[$mod]")} ${code("${it.label}=$v")}")
+                    if (opt.includeSensitive) {
+                        appendLine(t("\n### Override system.prop Modul Root (${sy.modulePropOverrides.size})", "\n### Root Module system.prop Overrides (${sy.modulePropOverrides.size})"))
+                        sy.modulePropOverrides.forEach {
+                            appendLine("- ${code("[${it.tag}]")} ${code("${it.label}=${it.value}")}")
+                        }
+                    } else {
+                        kv(t("Override system.prop Modul Root", "Root Module system.prop Overrides"), "${sy.modulePropOverrides.size} ($redacted)")
                     }
                 }
                 if (sy.kernelConfigItems.isNotEmpty()) {
@@ -1122,7 +1159,7 @@ object DeviceInfoExporter {
                 val yesNo = { v: Boolean -> if (v) t("Ya", "Yes") else t("Tidak", "No") }
                 kv("WLAN / BT / NFC / UWB / IR", "${dr.wlanBtChip} · NFC: ${dr.nfcChip} · UWB: ${yesNo(dr.hasUwb)} · IR: ${yesNo(dr.hasIrBlaster)}")
                 kv(t("HAL Keamanan & Biometrik", "Security HAL & Biometrics"), "${dr.securityHalSummary} · ${dr.biometricDetail}")
-                kv("USB-C & HID", "${dr.usbTypeCPortInfo} · ${dr.externalPeripherals} · OEM: ${dr.oemProjectInfo}")
+                kv("USB-C & HID", "${dr.usbTypeCPortInfo} · ${dr.externalPeripherals} · OEM: ${sens(dr.oemProjectInfo)}")
                 kv("PMIC & Sub-PMIC", dr.pmicChip)
                 kv("Charger / Charge Pump / PD", dr.chargerChip)
                 kv("Fuel Gauge & USB", "${dr.fuelGaugeChip} · ${dr.usbSummary}")
@@ -1141,7 +1178,7 @@ object DeviceInfoExporter {
                 }
                 if (dr.inputDevices.isNotEmpty()) {
                     appendLine(t("\n#### Perangkat Input (${dr.inputDevices.size})", "\n#### Input Devices (${dr.inputDevices.size})"))
-                    dr.inputDevices.forEach { appendLine("- **${sanitizeInlineText(it.name)}** — ${sanitizeInlineText(it.detail)}") }
+                    dr.inputDevices.forEach { appendLine("- **${sanitizeInlineText(it.name)}** — ${sanitizeInlineText(scrubSensitiveValue(it.detail, opt, redacted))}") }
                 }
                 if (dr.usbConnectedDevices.isNotEmpty()) {
                     appendLine(t("\n#### Perangkat USB Tersambung (${dr.usbConnectedDevices.size})", "\n#### Connected USB Devices (${dr.usbConnectedDevices.size})"))
@@ -1185,7 +1222,7 @@ object DeviceInfoExporter {
                 }
                 appendLine("\n### ${sanitizeInlineText(sec.title)} (${sec.entries.size})")
                 sec.entries.forEach { e ->
-                    val outVal = if (!opt.includeSensitive && isSensitiveKv(e.path)) redacted else e.value
+                    val outVal = if (!opt.includeSensitive && isSensitiveKv(e.path)) redacted else scrubSensitiveValue(e.value, opt, redacted)
                     appendLine("- ${code("[${e.mode}]")} ${code(e.path)} = ${code(outVal)}")
                 }
             }

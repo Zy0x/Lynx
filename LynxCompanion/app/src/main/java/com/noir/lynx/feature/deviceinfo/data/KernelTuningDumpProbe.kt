@@ -139,9 +139,10 @@ _ws_ifs=' $tab
 _sr_to='${caps.timeoutOne}'
 $toLowerFn
 is_unsafe_node() {
-  _bn="${'$'}{1##*/}"
+  _to_lower "${'$'}{1##*/}"
+  _bn="${'$'}_TL_VAL"
   case "${'$'}_bn" in
-    uevent|modalias|driver|subsystem|power|of_node|wakeup*|device|wait|reset|coredump|trace*|raw*|firmware*|kmsg*|event*|set_*|*_set|get_sspm_*|*_sspm*|*_write*|*_cmd*|*_trigger*|*_ctl*|*_test*|*_dump*|*snapshot*|*fifo*|*ring*|*efuse*|*otp*|*serial*|*mac*|*key*|*addr*|*ptr*|*reg*|*panic*|*crash*|*reboot*|*wdt*|*hang*|*calib*|*debug*)
+    uevent|modalias|driver|subsystem|power|of_node|wakeup*|device|wait|reset|coredump|trace*|raw*|firmware*|kmsg*|event*|set_*|*_set|get_sspm_*|*_sspm*|*_write*|*_cmd*|*_trigger*|*_ctl*|*_test*|*_dump*|*snapshot*|*fifo*|*ring*|*efuse*|*otp*|*serial*|*mac*|*imei*|*imsi*|*iccid*|*meid*|*bssid*|*ssid*|*uuid*|*chipid*|*chip_id*|*die_id*|*barcode*|*qrcode*|*_sn|*token*|*secret*|*key*|*addr*|*ptr*|*reg*|*panic*|*crash*|*reboot*|*wdt*|*hang*|*calib*|*debug*)
       return 0
       ;;
   esac
@@ -747,7 +748,7 @@ getprop 2>/dev/null | awk '
   BEGIN { c = 0; total = 0 }
   {
     l = tolower(${'$'}0)
-    if (l ~ /^\[(debug\.(sf|hwui|egl|gralloc|renderengine)\.|ro\.(surface_flinger|hwui|lmk|vendor\.(qti|mtk|perf|thermal|gpu|oplus|mi|tran)|charger|vulkan)\.|persist\.(sys\.(perf|lmk|ui|chg|sf|game|tran)|vendor\.(chg|thermal|perf|qti\.inputopts|mi\.|oplus\.|mtk_pe|radio)|device_config\.runtime_native|graphics\.)|vendor\.(perf\.|chg\.|thermal\.|audio\.)|dalvik\.vm\.|pm\.dexopt\.|ro\.iorapd\.|aaudio\.|init\.svc\..*(thermal|perf|power|fps|game|ged|ppm|charg))/) {
+    if (l ~ /^\[(debug\.(sf|hwui|egl|gralloc|renderengine)\.|ro\.(surface_flinger|hwui|lmk|vendor\.(qti|mtk|perf|thermal|gpu|oplus|mi|tran)|charger|vulkan)\.|persist\.(sys\.(perf|lmk|ui|chg|sf|game|tran)|vendor\.(chg|thermal|perf|qti\.inputopts|mi\.|oplus\.|mtk_pe)|device_config\.runtime_native|graphics\.)|vendor\.(perf\.|chg\.|thermal\.|audio\.)|dalvik\.vm\.|pm\.dexopt\.|ro\.iorapd\.|aaudio\.|init\.svc\..*(thermal|perf|power|fps|game|ged|ppm|charg))/) {
       total++
       if (c < 180) {
         s = ${'$'}0
@@ -894,7 +895,16 @@ for mod in /data/adb/modules/*; do
 done
 """.trimIndent()
 
-        val raw = DeviceInfoShell.execBatch(sections, timeoutSec = 6)
+        // Run in bounded batches with a hard wall-clock budget so libsu's single shell cannot stall for 2+ min.
+        val slowKeys = setOf("hyper_charge_deep", "adaptive_kernel_radar", "vendor_tuning_configs")
+        val fastSections = sections.filterKeys { it !in slowKeys }
+        val slowSections = sections.filterKeys { it in slowKeys }
+        val deadlineMs = System.currentTimeMillis() + 14_000L
+        val raw = mutableMapOf<String, List<String>>()
+        raw.putAll(DeviceInfoShell.execBatch(fastSections, timeoutSec = 3))
+        if (System.currentTimeMillis() < deadlineMs && slowSections.isNotEmpty()) {
+            raw.putAll(DeviceInfoShell.execBatch(slowSections, timeoutSec = 3))
+        }
 
         val meta = listOf(
             "kernel_build_caps" to "Kernel Build Capability Flags & Security LSM",

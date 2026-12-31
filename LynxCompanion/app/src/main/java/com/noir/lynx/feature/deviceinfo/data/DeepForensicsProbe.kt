@@ -242,12 +242,15 @@ object DeepForensicsProbe {
         return try {
             conn = (URL("https://ipinfo.io/json").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
+                instanceFollowRedirects = false
                 connectTimeout = 6000
                 readTimeout = 6000
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", "LynxCompanion/7.0")
             }
             if (conn.responseCode != 200) return "Gagal (HTTP ${conn.responseCode})"
+            val cType = conn.contentType.orEmpty()
+            if (cType.isNotBlank() && !cType.contains("json", ignoreCase = true)) return "Gagal (Tipe respons tidak valid)"
             if (conn.contentLengthLong > MAX_IPINFO_BYTES) return "Gagal (Respons > 64 KB)"
             val out = ByteArrayOutputStream()
             conn.inputStream.use { input ->
@@ -782,12 +785,11 @@ object DeepForensicsProbe {
 
         val bl = DeviceInfoShell.execBatch(
             mapOf(
-                "bl" to "for d in /sys/class/backlight/* /sys/class/leds/lcd-backlight /sys/class/leds/*backlight*; do [ -d \"\$d\" ] && [ -r \"\$d/brightness\" ] && echo \"\${d##*/}: \$(cat \$d/brightness 2>/dev/null) / \$(cat \$d/max_brightness 2>/dev/null)\" && break; done 2>/dev/null",
-                "hwc" to "getprop ro.hardware.hwcomposer 2>/dev/null"
+                "bl" to "for d in /sys/class/backlight/* /sys/class/leds/lcd-backlight /sys/class/leds/*backlight*; do [ -d \"\$d\" ] && [ -r \"\$d/brightness\" ] && echo \"\${d##*/}: \$(cat \$d/brightness 2>/dev/null) / \$(cat \$d/max_brightness 2>/dev/null)\" && break; done 2>/dev/null"
             )
         )
         val blStr = bl["bl"]?.firstOrNull()?.trim().orEmpty().ifBlank { "Dikontrol panel LCM" }
-        val hwcStr = bl["hwc"]?.firstOrNull()?.trim().orEmpty().ifBlank { "HWComposer Android" }
+        val hwcStr = DeviceInfoShell.getProp("ro.hardware.hwcomposer").ifBlank { "HWComposer Android" }
 
         return DisplayAudioExtrasBundle(blStr, hwcStr, audioLatStr, extraDrm, matrix)
     }
@@ -836,8 +838,9 @@ object DeepForensicsProbe {
         val ibusIsMicro = when {
             kotlin.math.abs(ibusRaw) > 20_000L -> true // >20 A impossible on USB -> definitely µA
             sameNode -> vbusIsMicro // match voltage_now unit on the exact same power_supply node
-            vbusPath.contains("/usb/") || ibusPath.contains("/usb/") -> true // standard USB power_supply ABI
-            else -> vbusIsMicro
+            ibusPath.contains("/usb/") || vbusPath.contains("/usb/") -> true // standard USB power_supply ABI
+            kotlin.math.abs(ibusRaw) in 1L..10_000L -> false // fallback range guard for mA-reporting charger nodes
+            else -> true
         }
         val ibusAmps = if (ibusIsMicro) ibusRaw / 1_000_000.0 else ibusRaw / 1000.0
         val vbusStr = if (vbusVolts >= 0.5) {

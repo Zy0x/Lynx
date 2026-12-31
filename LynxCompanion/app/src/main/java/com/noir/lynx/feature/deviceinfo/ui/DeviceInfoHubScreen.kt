@@ -78,6 +78,7 @@ fun DeviceInfoHubScreen(
     initialTab: DeviceInfoTab? = null,
     initialTabRequestKey: Int = 0,
     onOpenTool: ((String) -> Unit)? = null,
+    onOpenTuning: ((String) -> Unit)? = null,
     onOpenHardwareTest: ((HardwareTestType) -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -111,7 +112,6 @@ fun DeviceInfoHubScreen(
     var exportIncludeKernelDump by rememberSaveable { mutableStateOf(true) }
     var exportForceRefreshTick by remember { mutableIntStateOf(0) }
     var exportIoBusy by remember { mutableStateOf(false) }
-    var activeHardwareTest by remember { mutableStateOf<HardwareTestType?>(null) }
 
     // Initial load + silent background prefetch of all remaining hardware tabs (Play Integrity stays strictly on-demand!)
     LaunchedEffect(Unit) {
@@ -204,13 +204,7 @@ fun DeviceInfoHubScreen(
         { key -> deviceInfoViewModel.toggleLiveSensor(context, key) }
     }
     val onLaunchTestCb: (HardwareTestType) -> Unit = remember(onOpenHardwareTest) {
-        { test ->
-            if (onOpenHardwareTest != null) {
-                onOpenHardwareTest(test)
-            } else {
-                activeHardwareTest = test
-            }
-        }
+        { test -> onOpenHardwareTest?.invoke(test) }
     }
     val onFetchPublicIpCb: () -> Unit = remember(deviceInfoViewModel) {
         { deviceInfoViewModel.fetchPublicIpOnDemand() }
@@ -359,8 +353,13 @@ fun DeviceInfoHubScreen(
         AnimatedVisibility(visible = state.isSearchOpen || state.searchQuery.isNotBlank()) {
             LynxCompactSearchBar(
                 value = state.searchQuery,
-                onValueChange = { deviceInfoViewModel.setSearchQuery(it, context) },
-                placeholder = localizedUiText("Cari: baterai, layar, RAM, kamera, Wi-Fi..."),
+                onValueChange = { next ->
+                    if (next.isBlank() && state.searchQuery.isNotBlank() && activeTab != DeviceInfoTab.CAMERA_NET) {
+                        deviceInfoViewModel.stopLiveSensor()
+                    }
+                    deviceInfoViewModel.setSearchQuery(next, context)
+                },
+                placeholder = localizedUiText("Cari: baterai, layar, RAM, kamera, Wi-Fi, IMEI..."),
                 clearContentDescription = localizedUiText("Bersihkan"),
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -537,8 +536,7 @@ fun DeviceInfoHubScreen(
                             onRefresh = {
                                 deviceInfoViewModel.ensureTabLoaded(context, tab, force = true)
                             },
-                            enabled = activeHardwareTest == null &&
-                                !showExportSheet &&
+                            enabled = !showExportSheet &&
                                 !showSensitiveConfirm &&
                                 state.activeSheet == null &&
                                 !state.isAppDetailLoading &&
@@ -587,18 +585,69 @@ fun DeviceInfoHubScreen(
                                         }
                                     }
                                 }
-                                DeviceInfoTab.SOC_GPU -> socGpuTabItems(state, onOpenSheetCb, notifyCopied)
-                                DeviceInfoTab.MEMORY -> memoryTabItems(state, onOpenSheetCb, notifyCopied)
-                                DeviceInfoTab.PARTITIONS -> partitionsTabItems(
-                                    state = state,
-                                    selectedSub = partSubTab,
-                                    onSelectSub = { partSubTab = it },
-                                    physicalOnly = physicalMountsOnly,
-                                    onTogglePhysicalOnly = { physicalMountsOnly = !physicalMountsOnly },
-                                    onOpenSheet = onOpenSheetCb,
-                                    onLaunchTest = onLaunchTestCb,
-                                    onCopied = notifyCopied
-                                )
+                                DeviceInfoTab.SOC_GPU -> {
+                                    socGpuTabItems(state, onOpenSheetCb, notifyCopied)
+                                    if (onOpenTuning != null) {
+                                        item(key = "di_shortcut_cpu_tuning") {
+                                            com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                                                title = "CPU & Penjadwal",
+                                                subtitle = "Atur frekuensi kluster, governor & penjadwal tugas di Tuning.",
+                                                icon = Icons.Default.Memory,
+                                                badgeLabel = "Tuning",
+                                                onClick = { onOpenTuning("cpu") },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                        item(key = "di_shortcut_gpu_tuning") {
+                                            com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                                                title = "GPU & Layar",
+                                                subtitle = "Atur clock GPU, driver grafis & refresh rate di Tuning.",
+                                                icon = Icons.Default.SportsEsports,
+                                                badgeLabel = "Tuning",
+                                                onClick = { onOpenTuning("gpu") },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                DeviceInfoTab.MEMORY -> {
+                                    memoryTabItems(state, onOpenSheetCb, notifyCopied)
+                                    if (onOpenTuning != null) {
+                                        item(key = "di_shortcut_mem_tuning") {
+                                            com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                                                title = "Memori & Penyimpanan",
+                                                subtitle = "Atur ZRAM, swappiness, LMK & penjadwal I/O di Tuning.",
+                                                icon = Icons.Default.Storage,
+                                                badgeLabel = "Tuning",
+                                                onClick = { onOpenTuning("memory") },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                DeviceInfoTab.PARTITIONS -> {
+                                    partitionsTabItems(
+                                        state = state,
+                                        selectedSub = partSubTab,
+                                        onSelectSub = { partSubTab = it },
+                                        physicalOnly = physicalMountsOnly,
+                                        onTogglePhysicalOnly = { physicalMountsOnly = !physicalMountsOnly },
+                                        onOpenSheet = onOpenSheetCb,
+                                        onLaunchTest = onLaunchTestCb,
+                                        onCopied = notifyCopied
+                                    )
+                                    if (onOpenTool != null) {
+                                        item(key = "di_shortcut_maint") {
+                                            com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                                                title = "Pemeliharaan sistem",
+                                                subtitle = "Jalankan FSTRIM, bersihkan cache & berkas sementara di Alat.",
+                                                icon = Icons.Default.Build,
+                                                onClick = { onOpenTool(com.noir.lynx.feature.navigation.model.ToolsCategory.MAINTENANCE.id) },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
                                 DeviceInfoTab.BATTERY -> {
                                     batteryTabItems(state, onOpenSheetCb, notifyCopied)
                                     if (onOpenTool != null) {
@@ -636,7 +685,32 @@ fun DeviceInfoHubScreen(
                                     onLaunchTest = onLaunchTestCb,
                                     onCopied = notifyCopied
                                 )
-                                DeviceInfoTab.DRIVERS -> driversTabItems(state, onFetchPublicIpCb, onOpenSheetCb, notifyCopied, onSelectTabCb)
+                                DeviceInfoTab.DRIVERS -> {
+                                    driversTabItems(state, onFetchPublicIpCb, onOpenSheetCb, notifyCopied, onSelectTabCb)
+                                    if (onOpenTool != null) {
+                                        item(key = "di_shortcut_net_tests") {
+                                            com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                                                title = "Uji jaringan & DNS",
+                                                subtitle = "Speedtest, bufferbloat, ping/jitter & benchmark DNS di Alat.",
+                                                icon = Icons.Default.NetworkCheck,
+                                                onClick = { onOpenTool(com.noir.lynx.feature.navigation.model.ToolsCategory.NETWORK_TESTS.id) },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                    if (onOpenTuning != null) {
+                                        item(key = "di_shortcut_net_tuning") {
+                                            com.noir.lynx.designsystem.controls.LynxToolsShortcutCard(
+                                                title = "Wi-Fi & Jaringan",
+                                                subtitle = "Atur Wi-Fi CAM, TCP congestion & Private DNS di Tuning.",
+                                                icon = Icons.Default.Wifi,
+                                                badgeLabel = "Tuning",
+                                                onClick = { onOpenTuning("network") },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
                                 DeviceInfoTab.APPS -> {
                                     appsInspectorTabItems(
                                         apps = state.installedApps,
@@ -714,19 +788,6 @@ fun DeviceInfoHubScreen(
         )
     }
 
-    // ── Interactive Hardware Tests ──
-    when (activeHardwareTest) {
-        HardwareTestType.DEAD_PIXEL -> DeadPixelTestDialog(onDismiss = { activeHardwareTest = null })
-        HardwareTestType.MULTI_TOUCH -> MultiTouchTestDialog(onDismiss = { activeHardwareTest = null })
-        HardwareTestType.TOUCH_RATE_HZ -> TouchSamplingRateDialog(onDismiss = { activeHardwareTest = null })
-        HardwareTestType.HAPTIC_SPEAKER -> HapticAudioTestSheet(onDismiss = { activeHardwareTest = null })
-        HardwareTestType.MIC_EARPIECE_KEYS -> MicEarpieceKeysTestSheet(onDismiss = { activeHardwareTest = null })
-        HardwareTestType.COMPASS_LEVEL -> CompassLevelTestSheet(onDismiss = { activeHardwareTest = null })
-        HardwareTestType.STORAGE_BENCH -> StorageSpeedTestSheet(onDismiss = { activeHardwareTest = null })
-        HardwareTestType.GNSS_SATELLITES -> GnssSatelliteTestSheet(onDismiss = { activeHardwareTest = null })
-        null -> Unit
-    }
-
     // ── Confirm Sensitive Export Dialog ──
     if (showSensitiveConfirm) {
         LynxConfirmDialog(
@@ -797,7 +858,7 @@ fun DeviceInfoHubScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Ekspor Paspor Perangkat", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Ekspor laporan perangkat", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             text = when {
                                 prep.phase == ExportPhase.PROBING ->
@@ -1029,12 +1090,13 @@ fun DeviceInfoHubScreen(
                 ) {
                     FilledTonalButton(
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                         enabled = isReady,
                         onClick = {
                             val report = prepared ?: return@FilledTonalButton
                             val ok = copyToClipboard(
                                 context,
-                                "Paspor Perangkat",
+                                "Laporan Perangkat",
                                 report.content,
                                 notifyCopied,
                                 sensitive = report.includeSensitive
@@ -1047,6 +1109,7 @@ fun DeviceInfoHubScreen(
                     }
                     FilledTonalButton(
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                         enabled = isReady,
                         onClick = {
                             val report = prepared ?: return@FilledTonalButton
@@ -1094,10 +1157,11 @@ fun DeviceInfoHubScreen(
                         },
                         shape = CircleShape
                     ) {
-                        Text("Bagikan File", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Bagikan", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Button(
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                         enabled = isReady,
                         onClick = {
                             val report = prepared ?: return@Button
@@ -1158,7 +1222,7 @@ fun DeviceInfoHubScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(navBarBottom + 8.dp))
+                Spacer(Modifier.height(10.dp))
             }
         }
     }
