@@ -1,3 +1,16 @@
+# Lynx [Tuning Hub Card Inset Parity & Live Label Polish] 7.0.0-RC648 / Companion v3.4.283
+Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.283` (`versionCode: 20261729`)
+
+### Perbaikan Margin Kartu Hub `Tuning` & Label Cold-Start
+- **Margin Inset Horizontal `16.dp` Seragam dengan `Alat` & `Setelan`**:
+  - Menambahkan `contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)`, `verticalArrangement = Arrangement.spacedBy(0.dp)`, dan spacer bawah `126.dp + navigationBarsPadding()` pada `LazyColumn` Hub `Tuning` sehingga seluruh `SettingsGroupCard` tidak lagi menempel penuh ke tepi layar.
+  - Menghapus padding horizontal ganda pada `StandaloneModuleBanner` (`LynxComponents.kt`) dan menyamakan radius sudut menjadi `20.dp` agar tepi banner sejajar tepat dengan kartu grup di bawahnya.
+  - Menyelaraskan tinggi header `Tuning` (`top = 6.dp, bottom = 4.dp`) dengan header `Alat` dan `Pengaturan`.
+- **Label Cold-Start yang Lebih Rapi**:
+  - Menyembunyikan `"0 Hz"` pada baris `GPU & Layar` saat `displayRefreshRate <= 0`.
+  - Memetakan `activeGovernorPreset` mentah (`"balanced"`, `"performance"`, `"powersave"`, `"gaming"`, `"extreme"`, `"custom"`) ke label rapi bahasa Indonesia (`"Seimbang"`, `"Performa"`, `"Hemat Daya"`, `"Ekstrem"`, `"Kustom"`).
+
 # Lynx [Tuning Hub Redesign: Unified M3 Grouped Rows Matching Alat & Setelan] 7.0.0-RC648 / Companion v3.4.282
 Released on: 2027-01-01 *(Internal staging build — `lynxd` stays `7.0.0-RC648 rev=1340`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC648 rev=1340)` — V7 Locked | `LynxCompanion v3.4.282` (`versionCode: 20261728`)

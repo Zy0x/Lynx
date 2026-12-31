@@ -29,7 +29,7 @@ import com.noir.lynx.designsystem.theme.TextSecondary
 @Composable
 fun StandaloneModuleBanner(onInstallModule: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = LocalLynxSemanticColors.current.warnContainer.copy(alpha = 0.55f),
         border = BorderStroke(
             1.dp,
@@ -42,7 +42,7 @@ fun StandaloneModuleBanner(onInstallModule: () -> Unit) {
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(vertical = 6.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -203,7 +203,7 @@ fun TuningTabContent(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
+                                        .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -274,7 +274,8 @@ fun TuningTabContent(
                                         state = tuningHubLazyState,
                                         flingBehavior = tuningHubFling,
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 4.dp, bottom = 120.dp)
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(0.dp)
                                     ) {
                                         if (!uiState.isModuleInstalled) {
                                             item(key = "hub_standalone_banner") {
@@ -380,9 +381,10 @@ fun TuningTabContent(
                                                 SettingsGroupCard {
                                                     var needDiv = false
                                                     if (showCpu) {
+                                                        val govLabel = formatGovernorPresetLabel(uiState.activeGovernorPreset)
                                                         TuningHubRow(
                                                             title = TuningCategory.CPU.title,
-                                                            subtitle = "${uiState.clusters.size} kluster · ${uiState.activeGovernorPreset.ifBlank { "Schedutil" }}",
+                                                            subtitle = "${uiState.clusters.size} kluster · $govLabel",
                                                             icon = TuningCategory.CPU.icon,
                                                             trailingText = if (totalCores > 0) "$onlineCores/$totalCores inti" else "—",
                                                             trailingColor = cs.onSurfaceVariant,
@@ -395,9 +397,13 @@ fun TuningTabContent(
                                                     }
                                                     if (showGpu) {
                                                         if (needDiv) SettingsInsetDivider(startPadding = dividerPad)
+                                                        val gpuSub = buildString {
+                                                            append("Beban ${uiState.gpuInfo.gpuLoadPercent}%")
+                                                            if (uiState.displayRefreshRate > 0) append(" · ${uiState.displayRefreshRate} Hz")
+                                                        }
                                                         TuningHubRow(
                                                             title = TuningCategory.GPU.title,
-                                                            subtitle = "Beban ${uiState.gpuInfo.gpuLoadPercent}% · ${uiState.displayRefreshRate} Hz",
+                                                            subtitle = gpuSub,
                                                             icon = TuningCategory.GPU.icon,
                                                             trailingText = if (gpuMhz > 0) "$gpuMhz MHz" else "Dinamis",
                                                             trailingColor = cs.onSurfaceVariant,
@@ -613,7 +619,7 @@ fun TuningTabContent(
                                         }
 
                                         item(key = "hub_bottom_spacer") {
-                                            Spacer(modifier = Modifier.navigationBarsPadding())
+                                            Spacer(modifier = Modifier.height(126.dp).navigationBarsPadding())
                                         }
                                     }
                                 }
@@ -838,6 +844,18 @@ private fun formatTcpLabel(raw: String): String {
     return when (low) {
         "bbr", "bbr2", "bbr3", "htcp", "dctcp" -> low.uppercase(Locale.US)
         else -> formatTuningHubTitleCase(low)
+    }
+}
+
+private fun formatGovernorPresetLabel(raw: String): String {
+    return when (raw.trim().lowercase(Locale.US)) {
+        "" -> "Schedutil"
+        "balanced", "balance" -> "Seimbang"
+        "performance", "gaming" -> "Performa"
+        "powersave", "battery" -> "Hemat Daya"
+        "extreme" -> "Ekstrem"
+        "custom" -> "Kustom"
+        else -> formatTuningHubTitleCase(raw)
     }
 }
 
