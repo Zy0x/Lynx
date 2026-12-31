@@ -696,6 +696,95 @@ impl ZramController {
         did
     }
 
+    /// Determines the secondary cold-page recompression algorithm when dual-comp is supported.
+    pub(crate) fn desired_recomp_algo(
+        comp_algos_raw: &str,
+        current_recomp_raw: &str,
+    ) -> Option<&'static str> {
+        let cur = current_recomp_raw.trim();
+        if !cur.is_empty() && cur != "none" {
+            return None;
+        }
+        let primary = comp_algos_raw
+            .split_whitespace()
+            .find_map(|tok| tok.strip_prefix('[').and_then(|s| s.strip_suffix(']')))
+            .unwrap_or("")
+            .trim();
+        if primary.eq_ignore_ascii_case("zstd") {
+            return None;
+        }
+        let supports_zstd = comp_algos_raw.split_whitespace().any(|tok| {
+            let clean = tok.trim_matches(|c| c == '[' || c == ']');
+            clean.eq_ignore_ascii_case("zstd")
+        });
+        if supports_zstd {
+            Some("zstd")
+        } else {
+            None
+        }
+    }
+
+    /// Arms `recomp_algorithm` (`zstd`) when dual-compression sysfs is exposed and not yet configured.
+    pub fn ensure_recomp_algorithm() -> bool {
+        let recomp_algo = Path::new("/sys/block/zram0/recomp_algorithm");
+        let comp_algo = Path::new("/sys/block/zram0/comp_algorithm");
+        if !recomp_algo.exists() || !comp_algo.exists() {
+            return false;
+        }
+        let cur_recomp = std::fs::read_to_string(recomp_algo).unwrap_or_default();
+        let trimmed = cur_recomp.trim();
+        if !trimmed.is_empty() && trimmed != "none" {
+            return true;
+        }
+        let comp_raw = std::fs::read_to_string(comp_algo).unwrap_or_default();
+        let Some(target) = Self::desired_recomp_algo(&comp_raw, &cur_recomp) else {
+            return false;
+        };
+        SysfsWriter::write(recomp_algo, target, WriteMode::ForcePermission).is_ok()
+    }
+
+    /// Marks currently allocated ZRAM slots as idle candidates for the next cold-page sweep.
+    pub fn mark_idle_pages() -> bool {
+        let idle_path = Path::new("/sys/block/zram0/idle");
+        if !idle_path.exists() {
+            return false;
+        }
+        SysfsWriter::write(idle_path, "all", WriteMode::ForcePermission).is_ok()
+    }
+
+    /// Recompresses untouched cold (`idle`) and incompressible (`huge`) ZRAM pages with `zstd`
+    /// while leaving hot `lz4` pages zero-latency, then compacts zsmalloc pools.
+    pub fn recompress_cold_and_huge(min_cooldown_secs: u64) -> bool {
+        static LAST_COLD_RECOMP_SECS: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let recomp = Path::new("/sys/block/zram0/recompress");
+        let recomp_algo = Path::new("/sys/block/zram0/recomp_algorithm");
+        if !recomp.exists() || !recomp_algo.exists() {
+            return false;
+        }
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let last = LAST_COLD_RECOMP_SECS.load(std::sync::atomic::Ordering::Relaxed);
+        if last != 0 && now_secs.saturating_sub(last) < min_cooldown_secs {
+            return false;
+        }
+        if !Self::ensure_recomp_algorithm() {
+            return false;
+        }
+        let idle_ok = SysfsWriter::write(recomp, "type=idle", WriteMode::ForcePermission).is_ok();
+        let huge_ok = SysfsWriter::write(recomp, "type=huge", WriteMode::ForcePermission).is_ok();
+        if idle_ok || huge_ok {
+            let _ = Self::compact();
+            let _ = Self::mark_idle_pages();
+            LAST_COLD_RECOMP_SECS.store(now_secs, std::sync::atomic::Ordering::Relaxed);
+            true
+        } else {
+            false
+        }
+    }
+
     /// Compresses incompressible ZRAM huge pages in-place using Linux 6.2 ZRAM Dual-Comp (`zstd`)
     /// when idle (protected by a 300s cooldown to avoid CPU burn).
     pub fn recompress_huge() -> bool {
@@ -713,12 +802,11 @@ impl ZramController {
         if last != 0 && now_secs.saturating_sub(last) < 300 {
             return false;
         }
-        if let Ok(algos) = std::fs::read_to_string(recomp_algo) {
-            if !algos.contains("zstd") {
-                let _ = SysfsWriter::write(recomp_algo, "zstd", WriteMode::ForcePermission);
-            }
+        if !Self::ensure_recomp_algorithm() {
+            return false;
         }
         if SysfsWriter::write(recomp, "type=huge", WriteMode::ForcePermission).is_ok() {
+            let _ = Self::compact();
             LAST_RECOMP_SECS.store(now_secs, std::sync::atomic::Ordering::Relaxed);
             true
         } else {
@@ -730,6 +818,26 @@ impl ZramController {
 #[cfg(test)]
 mod tests {
     use super::ZramController;
+
+    #[test]
+    fn desired_recomp_algo_arms_zstd_only_when_appropriate() {
+        assert_eq!(
+            ZramController::desired_recomp_algo("lzo [lz4] lz4hc zstd\n", "none\n"),
+            Some("zstd")
+        );
+        assert_eq!(
+            ZramController::desired_recomp_algo("lzo [lz4] lz4hc zstd\n", "zstd\n"),
+            None
+        );
+        assert_eq!(
+            ZramController::desired_recomp_algo("lzo lz4 [zstd]\n", "none\n"),
+            None
+        );
+        assert_eq!(
+            ZramController::desired_recomp_algo("lzo [lz4] lz4hc\n", "none\n"),
+            None
+        );
+    }
 
     #[test]
     fn preferred_zram_algo_prioritizes_lz4_for_low_end_refault_cpus() {

@@ -462,6 +462,7 @@ impl DaemonRunner {
                             if ufs_cg.exists() {
                                 let _ = std::fs::write(ufs_cg, "1\n");
                             }
+                            Self::maybe_idle_zram_and_buddy_relief();
                         });
                     }
                     ScreenState::On => {
@@ -3338,7 +3339,79 @@ impl DaemonRunner {
                 crate::sysfs::WriteMode::Direct,
             );
         }
+        let _ = crate::subsystems::zram::ZramController::recompress_cold_and_huge(600);
         trimmed
+    }
+
+    /// Sums free contiguous blocks of order >= 4 in the `Normal` zone from `/proc/buddyinfo`.
+    pub(crate) fn normal_zone_high_order_blocks(buddyinfo: &str) -> Option<u64> {
+        for line in buddyinfo.lines() {
+            let tokens: Vec<&str> = line.split_whitespace().collect();
+            let Some(pos) = tokens.iter().position(|&t| t == "zone") else {
+                continue;
+            };
+            if tokens.get(pos + 1).copied() != Some("Normal") {
+                continue;
+            }
+            let counts = &tokens[pos + 2..];
+            if counts.len() <= 4 {
+                return Some(0);
+            }
+            let high_sum = counts[4..]
+                .iter()
+                .filter_map(|s| s.parse::<u64>().ok())
+                .sum();
+            return Some(high_sum);
+        }
+        None
+    }
+
+    /// Performs cooldown-guarded cold-page ZRAM recompression and gentle `Normal` zone
+    /// compaction strictly while the screen is off.
+    fn maybe_idle_zram_and_buddy_relief() {
+        static LAST_IDLE_BUDDY_COMPACT_SECS: AtomicU64 = AtomicU64::new(0);
+        let recompressed =
+            crate::subsystems::zram::ZramController::recompress_cold_and_huge(600);
+        let tier = crate::hardware::DeviceTier::cached_live();
+        if tier.is_emmc_primary || tier.is_low_end_ram {
+            if recompressed {
+                Logger::info("[ZRAM-DUAL] Recompressed idle/huge ZRAM pages with zstd during screen-off.");
+            }
+            return;
+        }
+        let now_secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let last = LAST_IDLE_BUDDY_COMPACT_SECS.load(Ordering::Relaxed);
+        let mut compacted = false;
+        if last == 0 || now_secs.saturating_sub(last) >= 1800 {
+            if let Ok(buddy) = std::fs::read_to_string("/proc/buddyinfo") {
+                if Self::normal_zone_high_order_blocks(&buddy)
+                    .map(|n| n < 4)
+                    .unwrap_or(false)
+                {
+                    let compact_node = std::path::Path::new("/proc/sys/vm/compact_memory");
+                    if compact_node.exists()
+                        && crate::sysfs::SysfsWriter::write(
+                            compact_node,
+                            "1",
+                            crate::sysfs::WriteMode::ForcePermission,
+                        )
+                        .is_ok()
+                    {
+                        LAST_IDLE_BUDDY_COMPACT_SECS.store(now_secs, Ordering::Relaxed);
+                        compacted = true;
+                    }
+                }
+            }
+        }
+        if recompressed || compacted {
+            Logger::info(format!(
+                "[IDLE-MEM] Screen-off relief: zram_recomp={}, buddy_compact={}.",
+                recompressed, compacted
+            ));
+        }
     }
 
     pub(crate) fn should_evict_heavy_bg_hogs_for_game(
@@ -4123,6 +4196,23 @@ mod tests {
         assert!(DaemonRunner::should_demote_from_top_app_cpuctl(2369, Some(5000), "org.lunaris.dolby", game));
         assert!(DaemonRunner::should_demote_from_top_app_cpuctl(3000, Some(5000), "com.miui.home", game));
         assert!(DaemonRunner::should_demote_from_top_app_cpuctl(3100, Some(5000), "com.random.utility", game));
+    }
+
+    #[test]
+    fn test_normal_zone_high_order_blocks_parsing() {
+        let fragmented = "\
+Node 0, zone    DMA32  28629  12991   4316   1672    482    169     22      5      0      0      0
+Node 0, zone   Normal  20691  13366   1610   1046      1      0      0      0      0      0      0
+";
+        assert_eq!(DaemonRunner::normal_zone_high_order_blocks(fragmented), Some(1));
+
+        let healthy = "\
+Node 0, zone    DMA32  100  100  100  100   50   20    5    1    0    0    0
+Node 0, zone   Normal  500  400  300  200   12    8    4    1    0    0    0
+";
+        assert_eq!(DaemonRunner::normal_zone_high_order_blocks(healthy), Some(25));
+
+        assert_eq!(DaemonRunner::normal_zone_high_order_blocks("Node 0, zone DMA32 1 2 3 4 5\n"), None);
     }
 }
 

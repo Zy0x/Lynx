@@ -1545,6 +1545,11 @@ fun KernelToolsTabContent(
 
     Spacer(Modifier.height(10.dp))
 
+    // 1b. Live Sol-Kernel Shield, Touch Watchdog & ZRAM Dual-Comp Hub
+    SolKernelTelemetryCard()
+
+    Spacer(Modifier.height(10.dp))
+
     // 2. Pintasan ke Pemeliharaan Sistem (single source of truth di Alat)
     LynxToolsShortcutCard(
         title = "Pemeliharaan sistem",

@@ -309,6 +309,21 @@ private fun TouchTelemetryBanner(
                     color = TextSecondary,
                     fontSize = 11.sp,
                 )
+                if (support.nvtHzAvg.isNotBlank() || support.nvtWatchdogPresent) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.touch_precision_live_wdt_line,
+                            support.nvtHzAvg.ifBlank { "-" },
+                            support.nvtDtUsAvg,
+                            support.nvtDtUsMax,
+                            support.nvtRecoveries,
+                            support.nvtStuckRel,
+                        ),
+                        color = if (support.nvtRecoveries == 0 && support.nvtStuckRel == 0) AccentGreen else AccentOrange,
+                        fontSize = 11.sp,
+                    )
+                }
             }
             if (edgeCustomEnabled || !support.nvtPresent) {
                 if (support.nvtPresent) Spacer(modifier = Modifier.height(3.dp))

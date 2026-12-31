@@ -85,7 +85,8 @@ object LynxTouchPrecisionRepository {
             gain=${'$'}(cat /proc/nvt_micro_gain 2>/dev/null | tr -dc '0-9')
             eg=${'$'}(cat /proc/nvt_edge_guard 2>/dev/null | tr -dc '0-9')
             spi=${'$'}(cat /proc/nvt_spi_speed 2>/dev/null | tr '\n' ' ')
-            stats=${'$'}(head -n 3 /proc/nvt_touch_stats 2>/dev/null | tr '\n' ' ')
+            stats=${'$'}(head -n 4 /proc/nvt_touch_stats 2>/dev/null | tr '\n' ' ')
+            wdt=${'$'}(cat /proc/nvt_fw_watchdog 2>/dev/null | tr '\n' ' ')
             fw=${'$'}(cat /proc/nvt_fw_version 2>/dev/null | tr -d '\n')
             ktch_dur=${'$'}(cat /proc/perfmgr/tchbst/kernel/tb_duration_ms 2>/dev/null | tr -dc '0-9')
             ktch_eas=${'$'}(cat /proc/perfmgr/tchbst/kernel/tb_eas_boost 2>/dev/null | tr -dc '0-9')
@@ -99,6 +100,7 @@ object LynxTouchPrecisionRepository {
             echo "EG=${'$'}eg"
             echo "SPI=${'$'}spi"
             echo "STATS=${'$'}stats"
+            echo "WDT=${'$'}wdt"
             echo "FW=${'$'}fw"
             echo "KDUR=${'$'}ktch_dur"
             echo "KEAS=${'$'}ktch_eas"
@@ -288,7 +290,22 @@ object LynxTouchPrecisionRepository {
         val spiHz = Regex("spi_hz=(\\d+)").find(spiRaw)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: spiDefault
         val spiReq = Regex("req=(\\d+)").find(spiRaw)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: spiHz
         val stats = kv["STATS"].orEmpty()
-        val dtLast = Regex("dt_us\\(last/min/max\\)=(\\d+)/").find(stats)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        val dtQuad = Regex("dt_us\\(last/avg/min/max\\)=(\\d+)/(\\d+)/\\d+/(\\d+)").find(stats)
+        val dtTri = if (dtQuad == null) Regex("dt_us\\(last/min/max\\)=(\\d+)/\\d+/(\\d+)").find(stats) else null
+        val dtLast = dtQuad?.groupValues?.getOrNull(1)?.toIntOrNull()
+            ?: dtTri?.groupValues?.getOrNull(1)?.toIntOrNull()
+            ?: 0
+        val dtAvg = dtQuad?.groupValues?.getOrNull(2)?.toIntOrNull() ?: 0
+        val dtMax = dtQuad?.groupValues?.getOrNull(3)?.toIntOrNull()
+            ?: dtTri?.groupValues?.getOrNull(2)?.toIntOrNull()
+            ?: 0
+        val hzAvg = Regex("hz_avg=([0-9]+(?:\\.[0-9]+)?)").find(stats)?.groupValues?.getOrNull(1).orEmpty()
+        val wdt = kv["WDT"].orEmpty().trim()
+        val wdtPresent = wdt.isNotBlank()
+        val wdtRecoveries = Regex("recoveries=(\\d+)").find(wdt)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        val wdtStuckRel = Regex("stuck_rel=(\\d+)").find(wdt)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        val wdtStaleRel = Regex("stale_rel=(\\d+)").find(wdt)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        val wdtFailCnt = Regex("fail_cnt=(\\d+)").find(wdt)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
         val spiErr = Regex("spi_err=(\\d+)").find(stats)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
         val csumErr = Regex("csum_err=(\\d+)").find(stats)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
         val frameCnt = Regex("frame=(\\d+)").find(stats)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
@@ -326,6 +343,14 @@ object LynxTouchPrecisionRepository {
             nvtSmoothLevel = smLvl,
             nvtFwVersion = fwVer,
             nvtDtUsLast = dtLast,
+            nvtDtUsAvg = dtAvg,
+            nvtDtUsMax = dtMax,
+            nvtHzAvg = hzAvg,
+            nvtWatchdogPresent = wdtPresent,
+            nvtRecoveries = wdtRecoveries,
+            nvtStuckRel = wdtStuckRel,
+            nvtStaleRel = wdtStaleRel,
+            nvtFailCnt = wdtFailCnt,
             nvtSpiErrors = spiErr,
             nvtCsumErrors = csumErr,
             nvtFrameCount = frameCnt,

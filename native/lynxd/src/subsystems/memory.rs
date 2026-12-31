@@ -432,6 +432,8 @@ impl MemoryController {
         Self::write_opt("/proc/sys/kernel/sched_schedstats", "0");
         Self::write_opt("/proc/sys/vm/compact_unevictable_allowed", "0");
         super::zram::ZramController::ensure_low_end_zram_tuned();
+        let _ = super::zram::ZramController::ensure_recomp_algorithm();
+        let _ = super::zram::ZramController::mark_idle_pages();
         let _ = super::zram::ZramController::ensure_writeback_backing_dev();
         Self::write_opt("/proc/sys/vm/watermark_boost_factor", "0");
         let max_maps = if mem.total_ram_mb <= 4500 { "524288" } else { "1048576" };
