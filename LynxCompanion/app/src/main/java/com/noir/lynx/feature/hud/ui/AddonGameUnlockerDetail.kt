@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.AppLocale
 import com.noir.lynx.data.AppInfo
+import com.noir.lynx.data.CustomUnlockPreset
+import com.noir.lynx.data.LynxCustomPresetCodec
 import com.noir.lynx.data.LynxGraphicsEngineRepository
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.data.PerAppGraphicsRule
@@ -364,6 +366,7 @@ internal fun GameUnlockerAddonDetailContent(
     var editingContext by remember { mutableStateOf<Pair<PerAppGraphicsRule, Boolean>?>(null) }
     var pendingDeleteRule by remember { mutableStateOf<PerAppGraphicsRule?>(null) }
     var showSpoofNotes by remember { mutableStateOf(false) }
+    var savedCustomPresets by remember { mutableStateOf<List<CustomUnlockPreset>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         viewModel.loadPerAppGraphicsRules(context)
@@ -374,6 +377,9 @@ internal fun GameUnlockerAddonDetailContent(
         engineHealth = health
         isUnlockerMasterEnabled = health.masterEnabled
         healthLoaded = true
+        savedCustomPresets = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            LynxCustomPresetCodec.loadLibrary(context)
+        }
     }
 
     val rules = uiState.perAppGraphicsRules
@@ -1019,6 +1025,30 @@ internal fun GameUnlockerAddonDetailContent(
             quickProfile = quickProfileByPkg[currentEdit.packageName],
             engineHealth = engineHealth,
             maxPanelHz = maxPanelHz,
+            savedCustomPresets = savedCustomPresets,
+            onSaveCustomPreset = { newPreset ->
+                val next = listOf(newPreset) + savedCustomPresets.filterNot { it.id == newPreset.id }
+                savedCustomPresets = next
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    LynxCustomPresetCodec.saveLibrary(context, next)
+                }
+            },
+            onRenameCustomPreset = { target, newLabel ->
+                val next = savedCustomPresets.map {
+                    if (it.id == target.id) it.copy(label = newLabel, updatedAtMs = System.currentTimeMillis()) else it
+                }
+                savedCustomPresets = next
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    LynxCustomPresetCodec.saveLibrary(context, next)
+                }
+            },
+            onDeleteCustomPreset = { target ->
+                val next = savedCustomPresets.filterNot { it.id == target.id }
+                savedCustomPresets = next
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    LynxCustomPresetCodec.saveLibrary(context, next)
+                }
+            },
             onDismiss = { editingContext = null },
             onRequestReset = if (isUnlockRuleActive(currentEdit)) {
                 {
@@ -1199,6 +1229,10 @@ private fun UnlockerRuleEditorDialog(
     quickProfile: PopularGameQuickProfile?,
     engineHealth: UnlockerEngineHealth,
     maxPanelHz: Int,
+    savedCustomPresets: List<CustomUnlockPreset>,
+    onSaveCustomPreset: (CustomUnlockPreset) -> Unit,
+    onRenameCustomPreset: (CustomUnlockPreset, String) -> Unit,
+    onDeleteCustomPreset: (CustomUnlockPreset) -> Unit,
     onDismiss: () -> Unit,
     onRequestReset: (() -> Unit)?,
     onSave: (PerAppGraphicsRule) -> Unit
@@ -1213,12 +1247,25 @@ private fun UnlockerRuleEditorDialog(
     var unlockGpuSpoof by remember { mutableStateOf(rule.unlockGpuSpoof) }
     var unlockGpuRendererOverride by remember { mutableStateOf(rule.unlockGpuRendererOverride) }
     var unlockMainProcessOnly by remember { mutableStateOf(rule.unlockMainProcessOnly) }
-    var customManufacturer by remember { mutableStateOf(rule.customManufacturer) }
-    var customBrand by remember { mutableStateOf(rule.customBrand) }
-    var customModel by remember { mutableStateOf(rule.customModel) }
-    var customDevice by remember { mutableStateOf(rule.customDevice) }
-    var customSocModel by remember { mutableStateOf(rule.customSocModel) }
-    var customGpuRenderer by remember { mutableStateOf(rule.customGpuRenderer) }
+    var customDraft by remember {
+        val (gv, gr) = LynxCustomPresetCodec.splitGpuSpec(rule.customGpuRenderer)
+        mutableStateOf(
+            CustomPresetDraft(
+                manufacturer = rule.customManufacturer,
+                brand = rule.customBrand,
+                model = rule.customModel,
+                device = rule.customDevice,
+                product = rule.customProduct,
+                board = rule.customBoard,
+                hardware = rule.customHardware,
+                socManufacturer = rule.customSocManufacturer,
+                socModel = rule.customSocModel,
+                fingerprint = rule.customFingerprint,
+                gpuVendor = gv,
+                gpuRenderer = gr
+            )
+        )
+    }
     var unlockOverlayFps by remember { mutableStateOf(rule.unlockOverlayFps) }
     var unlockDownscaleFactor by remember { mutableStateOf(rule.unlockDownscaleFactor.ifBlank { "off" }) }
     var autoRestartOnSave by remember { mutableStateOf(rule.autoRestartOnSave) }
@@ -1237,8 +1284,7 @@ private fun UnlockerRuleEditorDialog(
     // Never overwrite rule.targetRefreshRate here: display Hz is owned by HUD / App Automation.
     val candidateRule = remember(
         rule, selectedUnlockPreset, unlockDeepProps, unlockGpuSpoof,
-        unlockGpuRendererOverride, unlockMainProcessOnly, customManufacturer, customBrand,
-        customModel, customDevice, customSocModel, customGpuRenderer, unlockOverlayFps,
+        unlockGpuRendererOverride, unlockMainProcessOnly, customDraft, unlockOverlayFps,
         unlockDownscaleFactor, autoRestartOnSave
     ) {
         rule.copy(
@@ -1247,12 +1293,20 @@ private fun UnlockerRuleEditorDialog(
             unlockGpuSpoof = unlockGpuSpoof,
             unlockGpuRendererOverride = unlockGpuRendererOverride.trim(),
             unlockMainProcessOnly = unlockMainProcessOnly,
-            customManufacturer = customManufacturer.trim(),
-            customBrand = customBrand.trim(),
-            customModel = customModel.trim(),
-            customDevice = customDevice.trim(),
-            customSocModel = customSocModel.trim(),
-            customGpuRenderer = customGpuRenderer.trim(),
+            customManufacturer = LynxCustomPresetCodec.sanitizeField(customDraft.manufacturer),
+            customBrand = LynxCustomPresetCodec.sanitizeField(customDraft.brand),
+            customModel = LynxCustomPresetCodec.sanitizeField(customDraft.model),
+            customDevice = LynxCustomPresetCodec.sanitizeField(customDraft.device),
+            customProduct = LynxCustomPresetCodec.sanitizeField(customDraft.product),
+            customBoard = LynxCustomPresetCodec.sanitizeField(customDraft.board),
+            customHardware = LynxCustomPresetCodec.sanitizeField(customDraft.hardware),
+            customSocManufacturer = LynxCustomPresetCodec.sanitizeField(customDraft.socManufacturer),
+            customSocModel = LynxCustomPresetCodec.sanitizeField(customDraft.socModel),
+            customFingerprint = LynxCustomPresetCodec.sanitizeField(
+                customDraft.fingerprint,
+                LynxCustomPresetCodec.MAX_FINGERPRINT_LEN
+            ),
+            customGpuRenderer = customDraft.toGpuSpec(),
             unlockOverlayFps = unlockOverlayFps,
             unlockDownscaleFactor = unlockDownscaleFactor,
             autoRestartOnSave = autoRestartOnSave
@@ -1260,14 +1314,14 @@ private fun UnlockerRuleEditorDialog(
     }
 
     val hasChanges = candidateRule != rule
-    val isCustomInvalid = selectedUnlockPreset == "custom" && customModel.isBlank()
+    val isCustomInvalid = selectedUnlockPreset == "custom" && customDraft.model.isBlank()
 
     val spoofPresets = remember { LynxGraphicsEngineRepository.GAME_UNLOCK_PRESETS.filter { it.id != "none" } }
     val activePresetObj = spoofPresets.firstOrNull { it.id == selectedUnlockPreset }
-    val resolvedGpuSpec = remember(unlockGpuRendererOverride, customGpuRenderer, activePresetObj) {
+    val resolvedGpuSpec = remember(unlockGpuRendererOverride, customDraft, activePresetObj, selectedUnlockPreset) {
         when {
             unlockGpuRendererOverride.isNotBlank() -> unlockGpuRendererOverride
-            selectedUnlockPreset == "custom" -> customGpuRenderer
+            selectedUnlockPreset == "custom" -> customDraft.toGpuSpec()
             activePresetObj != null && activePresetObj.gpuRenderer.isNotBlank() ->
                 "${activePresetObj.gpuVendor}::${activePresetObj.gpuRenderer}"
             else -> ""
@@ -1391,7 +1445,7 @@ private fun UnlockerRuleEditorDialog(
                         Box {
                             val profileButtonText = when {
                                 activePresetObj == null -> tr(isEn, "Pilih profil...", "Select profile...")
-                                activePresetObj.id == "custom" -> customModel.ifBlank { tr(isEn, "Profil kustom", "Custom profile") }
+                                activePresetObj.id == "custom" -> customDraft.model.ifBlank { tr(isEn, "Profil kustom", "Custom profile") }
                                 else -> "${activePresetObj.label} · ${activePresetObj.model}"
                             }
                             OutlinedButton(
@@ -1422,6 +1476,40 @@ private fun UnlockerRuleEditorDialog(
                                 onDismissRequest = { presetMenuOpen = false },
                                 modifier = Modifier.heightIn(max = 320.dp)
                             ) {
+                                if (savedCustomPresets.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        enabled = false,
+                                        text = {
+                                            Text(
+                                                tr(isEn, "Profil tersimpan", "Saved presets"),
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colorScheme.primary
+                                            )
+                                        },
+                                        onClick = {}
+                                    )
+                                    savedCustomPresets.forEach { sp ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(sp.label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                                                    Text(
+                                                        listOf(sp.model, sp.socModel).filter { it.isNotBlank() }.joinToString(" · "),
+                                                        fontSize = 10.5.sp,
+                                                        color = colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            },
+                                            onClick = {
+                                                selectedUnlockPreset = "custom"
+                                                customDraft = CustomPresetDraft.fromPreset(sp)
+                                                presetMenuOpen = false
+                                            }
+                                        )
+                                    }
+                                    HorizontalDivider()
+                                }
                                 spoofPresets.forEach { preset ->
                                     val isPubgFail = isPubgPackage(rule.packageName) && preset.id in PUBG_UNVERIFIED_PRESETS
                                     DropdownMenuItem(
@@ -1456,61 +1544,16 @@ private fun UnlockerRuleEditorDialog(
                         }
 
                         if (selectedUnlockPreset == "custom") {
-                            Column(
-                                modifier = Modifier.padding(top = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = customModel,
-                                    onValueChange = { customModel = it },
-                                    label = { Text(tr(isEn, "Model Perangkat (wajib)", "Device Model (required)"), fontSize = 11.sp) },
-                                    isError = customModel.isBlank(),
-                                    supportingText = if (customModel.isBlank()) {
-                                        { Text(tr(isEn, "Isi Model Perangkat terlebih dahulu.", "Enter a device model first."), fontSize = 10.5.sp) }
-                                    } else null,
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    OutlinedTextField(
-                                        value = customManufacturer,
-                                        onValueChange = { customManufacturer = it },
-                                        label = { Text("Manufacturer", fontSize = 11.sp) },
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    OutlinedTextField(
-                                        value = customBrand,
-                                        onValueChange = { customBrand = it },
-                                        label = { Text("Brand", fontSize = 11.sp) },
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    OutlinedTextField(
-                                        value = customDevice,
-                                        onValueChange = { customDevice = it },
-                                        label = { Text("Device", fontSize = 11.sp) },
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    OutlinedTextField(
-                                        value = customSocModel,
-                                        onValueChange = { customSocModel = it },
-                                        label = { Text("SoC (SM8650)", fontSize = 11.sp) },
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                OutlinedTextField(
-                                    value = customGpuRenderer,
-                                    onValueChange = { customGpuRenderer = it },
-                                    label = { Text(tr(isEn, "GPU Renderer (opsional)", "GPU Renderer (optional)"), fontSize = 11.sp) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
+                            CustomPresetEditorSection(
+                                packageName = rule.packageName,
+                                draft = customDraft,
+                                savedPresets = savedCustomPresets,
+                                isEn = isEn,
+                                onDraftChange = { customDraft = it },
+                                onSavePreset = onSaveCustomPreset,
+                                onRenamePreset = onRenameCustomPreset,
+                                onDeletePreset = onDeleteCustomPreset
+                            )
                         }
                     }
 
@@ -1865,7 +1908,7 @@ private fun UnlockerRuleEditorDialog(
 }
 
 @Composable
-private fun <T> UnlockerSegmentedBar(
+internal fun <T> UnlockerSegmentedBar(
     options: List<Pair<T, String>>,
     selected: T,
     onSelect: (T) -> Unit,

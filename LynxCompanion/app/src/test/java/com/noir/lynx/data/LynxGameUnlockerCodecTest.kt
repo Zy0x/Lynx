@@ -259,4 +259,132 @@ class LynxGameUnlockerCodecTest {
         assertFalse(LynxGraphicsEngineRepository.ZYGISK_PROBE_SHELL.contains("ps -ef"))
         assertTrue(LynxGraphicsEngineRepository.ZYGISK_PROBE_SHELL.contains("/proc/[0-9]*/comm"))
     }
+
+    @Test
+    fun custom_preset_infers_soc_and_hardware_accurately_for_all_vendors() {
+        val mtkRule = PerAppGraphicsRule(
+            packageName = "com.tencent.ig",
+            fpsUnlockPreset = "custom",
+            unlockDeepProps = true,
+            unlockMainProcessOnly = true,
+            customBrand = "vivo",
+            customModel = "V2405A",
+            customSocModel = "MT6991"
+        )
+        val mtkCols = LynxGraphicsEngineRepository.formatUnlockerConfLine(mtkRule, null).split("|")
+        assertEquals(14, mtkCols.size)
+        assertEquals("mt6991", mtkCols[8]) // must NOT default to "qcom"
+        assertEquals("MediaTek", mtkCols[9])
+
+        val exynosRule = mtkRule.copy(customBrand = "samsung", customModel = "SM-S926B", customSocModel = "Exynos 2400")
+        val exynosCols = LynxGraphicsEngineRepository.formatUnlockerConfLine(exynosRule, null).split("|")
+        assertEquals("Samsung", exynosCols[9])
+        assertFalse(exynosCols[8] == "qcom")
+
+        val tensorRule = mtkRule.copy(customBrand = "google", customModel = "Pixel 9 Pro", customSocModel = "Tensor G4")
+        val tensorCols = LynxGraphicsEngineRepository.formatUnlockerConfLine(tensorRule, null).split("|")
+        assertEquals("Google", tensorCols[9])
+        assertFalse(tensorCols[8] == "qcom")
+
+        val qcomRule = mtkRule.copy(customBrand = "samsung", customModel = "SM-S928N", customSocModel = "SM8650")
+        val qcomCols = LynxGraphicsEngineRepository.formatUnlockerConfLine(qcomRule, null).split("|")
+        assertEquals("qcom", qcomCols[8])
+        assertEquals("Qualcomm", qcomCols[9])
+
+        assertTrue(LynxCustomPresetCodec.detectHardwareSocMismatch("MediaTek", "MT6991", "qcom"))
+        assertTrue(LynxCustomPresetCodec.detectHardwareSocMismatch("Qualcomm", "SM8650", "mt6991"))
+        assertFalse(LynxCustomPresetCodec.detectHardwareSocMismatch("MediaTek", "MT6991", "mt6991"))
+    }
+
+    @Test
+    fun custom_preset_roundtrips_all_14_columns_and_enforces_struct_caps() {
+        val longModel = "M".repeat(90)
+        val longFp = "brand/prod/dev:15/" + "A".repeat(220) + ":user/release-keys"
+        val rule = PerAppGraphicsRule(
+            packageName = "com.tencent.ig",
+            fpsUnlockPreset = "custom",
+            unlockDeepProps = true,
+            unlockGpuSpoof = true,
+            unlockMainProcessOnly = true,
+            customManufacturer = "samsung",
+            customBrand = "samsung",
+            customModel = longModel,
+            customDevice = "e3q",
+            customProduct = "e3qksx",
+            customBoard = "pineapple",
+            customHardware = "qcom",
+            customSocManufacturer = "Qualcomm",
+            customSocModel = "SM8650",
+            customFingerprint = longFp,
+            customGpuRenderer = "Adreno (TM) 750"
+        )
+        val encoded = LynxGraphicsEngineRepository.formatUnlockerConfLine(rule, null)
+        val cols = encoded.split("|")
+        assertEquals(14, cols.size)
+        assertEquals(LynxCustomPresetCodec.MAX_FIELD_LEN, cols[4].length)
+        assertEquals("e3q", cols[5])
+        assertEquals("e3qksx", cols[6])
+        assertEquals("pineapple", cols[7])
+        assertEquals("qcom", cols[8])
+        assertEquals("Qualcomm", cols[9])
+        assertEquals(LynxCustomPresetCodec.MAX_FINGERPRINT_LEN, cols[11].length)
+        assertEquals("Qualcomm::Adreno (TM) 750", cols[13])
+
+        val parsed = LynxGraphicsEngineRepository.parseUnlockerConfLineV3(encoded)!!
+        assertEquals("e3qksx", parsed.product)
+        assertEquals("pineapple", parsed.board)
+        assertEquals("qcom", parsed.hardware)
+        assertEquals("Qualcomm", parsed.socManufacturer)
+    }
+
+    @Test
+    fun custom_preset_import_export_validates_and_sanitizes_safely() {
+        val base = LynxCustomPresetCodec.fromBuiltInPreset(LynxGraphicsEngineRepository.findUnlockPreset("s24u")!!)
+            .copy(id = "usr_1001", label = "S24U Korea", model = "SM-S928N", product = "e3qksx")
+
+        // JSON export/import roundtrip
+        val jsonText = LynxCustomPresetCodec.exportAsJson(base)
+        val jsonRes = LynxCustomPresetCodec.parseImportedPayload(jsonText)
+        assertTrue(jsonRes is LynxCustomPresetCodec.ImportResult.Success)
+        val importedJson = (jsonRes as LynxCustomPresetCodec.ImportResult.Success).preset
+        assertEquals("SM-S928N", importedJson.model)
+        assertEquals("e3qksx", importedJson.product)
+        assertEquals("Qualcomm", importedJson.gpuVendor)
+        assertEquals("Adreno (TM) 750", importedJson.gpuRenderer)
+
+        // v3 conf-line export/import roundtrip
+        val confLine = LynxCustomPresetCodec.exportAsConfLine(base, "com.tencent.ig")
+        val confRes = LynxCustomPresetCodec.parseImportedPayload(confLine)
+        assertTrue(confRes is LynxCustomPresetCodec.ImportResult.Success)
+        val importedConf = (confRes as LynxCustomPresetCodec.ImportResult.Success).preset
+        assertEquals("SM-S928N", importedConf.model)
+        assertEquals("e3qksx", importedConf.product)
+        assertEquals("qcom", importedConf.hardware)
+
+        // Reject oversized, empty, malformed, and blank-model payloads
+        assertTrue(LynxCustomPresetCodec.parseImportedPayload("") is LynxCustomPresetCodec.ImportResult.Error)
+        assertTrue(LynxCustomPresetCodec.parseImportedPayload("x".repeat(5000)) is LynxCustomPresetCodec.ImportResult.Error)
+        assertTrue(LynxCustomPresetCodec.parseImportedPayload("{bad json") is LynxCustomPresetCodec.ImportResult.Error)
+        assertTrue(LynxCustomPresetCodec.parseImportedPayload("""{"brand":"samsung"}""") is LynxCustomPresetCodec.ImportResult.Error)
+        assertTrue(LynxCustomPresetCodec.parseImportedPayload("a|b|c") is LynxCustomPresetCodec.ImportResult.Error)
+
+        // Control chars / pipes / EOF marker sanitized safely
+        val dirty = LynxCustomPresetCodec.sanitizeField("SM\u0000|Test\nLYNX_UNLOCK_EOF")
+        assertFalse(dirty.contains("|"))
+        assertFalse(dirty.contains("\n"))
+        assertFalse(dirty.contains("\u0000"))
+        assertFalse(dirty.contains("LYNX_UNLOCK_EOF"))
+
+        // Library JSON encode/decode roundtrip
+        val encodedLib = LynxCustomPresetCodec.encodeLibrary(listOf(base))
+        val decodedLib = LynxCustomPresetCodec.decodeLibrary(encodedLib)
+        assertEquals(1, decodedLib.size)
+        assertEquals("S24U Korea", decodedLib[0].label)
+        assertEquals("SM-S928N", decodedLib[0].model)
+        assertEquals("e3qksx", decodedLib[0].product)
+
+        // GPU Vendor/Renderer split & join
+        assertEquals("ARM" to "Immortalis-G925 MC12", LynxCustomPresetCodec.splitGpuSpec("Immortalis-G925 MC12"))
+        assertEquals("Samsung::Xclipse 940", LynxCustomPresetCodec.joinGpuSpec("Samsung", "Xclipse 940"))
+    }
 }

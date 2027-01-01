@@ -64,7 +64,31 @@ data class PerAppGraphicsRule(
     val customModel: String = "",
     val customDevice: String = "",
     val customSocModel: String = "",
-    val customGpuRenderer: String = ""
+    val customGpuRenderer: String = "",
+    val customProduct: String = "",
+    val customBoard: String = "",
+    val customHardware: String = "",
+    val customSocManufacturer: String = "",
+    val customFingerprint: String = ""
+)
+
+@Immutable
+data class CustomUnlockPreset(
+    val id: String = "",
+    val label: String = "",
+    val manufacturer: String = "",
+    val brand: String = "",
+    val model: String = "",
+    val device: String = "",
+    val product: String = "",
+    val board: String = "",
+    val hardware: String = "",
+    val socManufacturer: String = "",
+    val socModel: String = "",
+    val fingerprint: String = "",
+    val gpuVendor: String = "",
+    val gpuRenderer: String = "",
+    val updatedAtMs: Long = 0L
 )
 
 @Immutable

@@ -708,40 +708,73 @@ internal object LynxGraphicsEngineRepository {
         val brand: String = "",
         val model: String = "",
         val device: String = "",
-        val socModel: String = ""
+        val product: String = "",
+        val board: String = "",
+        val hardware: String = "",
+        val socManufacturer: String = "",
+        val socModel: String = "",
+        val fingerprint: String = ""
     )
 
     fun findUnlockPreset(id: String): GameUnlockPreset? =
         GAME_UNLOCK_PRESETS.firstOrNull { it.id == id && it.id != "none" && it.id != "custom" }
 
-    private fun sanitizeConfField(raw: String): String =
-        raw.replace("|", "_").replace("\r", "").replace("\n", "").trim()
+    private fun sanitizeConfField(raw: String, maxLen: Int = LynxCustomPresetCodec.MAX_FIELD_LEN): String =
+        LynxCustomPresetCodec.sanitizeField(raw, maxLen)
 
     internal fun formatUnlockerConfLine(rule: PerAppGraphicsRule, preset: GameUnlockPreset?): String {
         val isCustom = rule.fpsUnlockPreset == "custom" || preset == null
-        val presetId = if (isCustom) "custom" else sanitizeConfField(preset.id)
-        val manufacturer = sanitizeConfField(if (isCustom) rule.customManufacturer.ifBlank { "ASUS" } else preset.manufacturer)
+        val presetId = if (isCustom) "custom" else sanitizeConfField(preset.id, 31)
+        val manufacturer = sanitizeConfField(
+            if (isCustom) rule.customManufacturer.ifBlank { rule.customBrand.ifBlank { "generic" } } else preset.manufacturer
+        )
         val brand = sanitizeConfField(if (isCustom) rule.customBrand.ifBlank { manufacturer } else preset.brand)
         val model = sanitizeConfField(if (isCustom) rule.customModel else preset.model)
         val device = sanitizeConfField(if (isCustom) rule.customDevice.ifBlank { model } else preset.device)
-        val product = sanitizeConfField(if (isCustom) device else preset.product)
-        val board = sanitizeConfField(if (isCustom) rule.customSocModel.ifBlank { "pineapple" } else preset.board)
-        val hardware = sanitizeConfField(if (isCustom) "qcom" else preset.hardware)
+        val product = sanitizeConfField(if (isCustom) rule.customProduct.ifBlank { device } else preset.product)
+        val socModel = sanitizeConfField(if (isCustom) rule.customSocModel else preset.socModel)
         val socManuf = sanitizeConfField(
             if (isCustom) {
-                val s = rule.customSocModel.lowercase()
-                if (s.startsWith("mt") || s.contains("dimensity")) "MediaTek" else "Qualcomm"
+                rule.customSocManufacturer.ifBlank {
+                    LynxCustomPresetCodec.inferSocManufacturer(socModel, rule.customBoard, rule.customHardware)
+                }
             } else {
                 preset.socManufacturer
             }
         )
-        val socModel = sanitizeConfField(if (isCustom) rule.customSocModel else preset.socModel)
+        val board = sanitizeConfField(
+            if (isCustom) {
+                rule.customBoard.ifBlank {
+                    socModel.ifBlank {
+                        when (socManuf) {
+                            "Qualcomm" -> "pineapple"
+                            "MediaTek" -> "mt6989"
+                            else -> ""
+                        }
+                    }
+                }
+            } else {
+                preset.board
+            }
+        )
+        val hardware = sanitizeConfField(
+            if (isCustom) {
+                rule.customHardware.ifBlank {
+                    LynxCustomPresetCodec.inferHardware(socManuf, socModel, board)
+                }
+            } else {
+                preset.hardware
+            }
+        )
         val fingerprint = sanitizeConfField(
             if (isCustom) {
-                "${brand.ifBlank { "generic" }}/${product.ifBlank { "device" }}/${device.ifBlank { "device" }}:14/UKQ1.230917.001/1:user/release-keys"
+                rule.customFingerprint.ifBlank {
+                    LynxCustomPresetCodec.buildDefaultFingerprint(brand, product, device)
+                }
             } else {
                 preset.fingerprint
-            }
+            },
+            LynxCustomPresetCodec.MAX_FINGERPRINT_LEN
         )
 
         var flags = 1 // FLAG_JAVA_BUILD
@@ -750,15 +783,16 @@ internal object LynxGraphicsEngineRepository {
         if (rule.unlockMainProcessOnly) flags = flags or 8
 
         val resolvedGpu = if (rule.unlockGpuSpoof) {
-            val overrideVal = sanitizeConfField(rule.unlockGpuRendererOverride)
-            val customGpu = sanitizeConfField(rule.customGpuRenderer)
+            val overrideVal = sanitizeConfField(rule.unlockGpuRendererOverride, LynxCustomPresetCodec.MAX_GPU_SPEC_LEN)
+            val customGpu = sanitizeConfField(rule.customGpuRenderer, LynxCustomPresetCodec.MAX_GPU_SPEC_LEN)
             when {
                 overrideVal.isNotBlank() -> overrideVal
-                customGpu.isNotBlank() -> customGpu
+                customGpu.isNotBlank() -> {
+                    val (v, r) = LynxCustomPresetCodec.splitGpuSpec(customGpu)
+                    LynxCustomPresetCodec.joinGpuSpec(v, r)
+                }
                 preset != null && preset.gpuRenderer.isNotBlank() -> {
-                    val v = sanitizeConfField(preset.gpuVendor)
-                    val r = sanitizeConfField(preset.gpuRenderer)
-                    if (v.isNotBlank()) "$v::$r" else r
+                    LynxCustomPresetCodec.joinGpuSpec(preset.gpuVendor, preset.gpuRenderer)
                 }
                 else -> ""
             }
@@ -767,7 +801,7 @@ internal object LynxGraphicsEngineRepository {
         }
 
         return listOf(
-            sanitizeConfField(rule.packageName),
+            sanitizeConfField(rule.packageName, 127),
             presetId,
             manufacturer,
             brand,
@@ -812,7 +846,12 @@ internal object LynxGraphicsEngineRepository {
             brand = parts.getOrNull(3)?.trim().orEmpty(),
             model = parts.getOrNull(4)?.trim().orEmpty(),
             device = parts.getOrNull(5)?.trim().orEmpty(),
-            socModel = parts.getOrNull(10)?.trim().orEmpty()
+            product = parts.getOrNull(6)?.trim().orEmpty(),
+            board = parts.getOrNull(7)?.trim().orEmpty(),
+            hardware = parts.getOrNull(8)?.trim().orEmpty(),
+            socManufacturer = parts.getOrNull(9)?.trim().orEmpty(),
+            socModel = parts.getOrNull(10)?.trim().orEmpty(),
+            fingerprint = parts.getOrNull(11)?.trim().orEmpty()
         )
     }
 
@@ -1124,6 +1163,11 @@ echo "ZYG_MAPS=${'$'}ZYG_MAPS"
             val savedCustomDevice = mutableMapOf<String, String>()
             val savedCustomSoc = mutableMapOf<String, String>()
             val savedCustomGpu = mutableMapOf<String, String>()
+            val savedCustomProduct = mutableMapOf<String, String>()
+            val savedCustomBoard = mutableMapOf<String, String>()
+            val savedCustomHardware = mutableMapOf<String, String>()
+            val savedCustomSocManuf = mutableMapOf<String, String>()
+            val savedCustomFingerprint = mutableMapOf<String, String>()
             val savedOverlayFps = mutableMapOf<String, Int>()
             val savedDownscale = mutableMapOf<String, String>()
             val savedAutoRestart = mutableMapOf<String, Boolean>()
@@ -1155,6 +1199,16 @@ echo "ZYG_MAPS=${'$'}ZYG_MAPS"
                             if (csc.isNotBlank()) savedCustomSoc[pkg] = csc
                             val cgp = obj.optString("customGpuRenderer", "").trim()
                             if (cgp.isNotBlank()) savedCustomGpu[pkg] = cgp
+                            val cpr = obj.optString("customProduct", "").trim()
+                            if (cpr.isNotBlank()) savedCustomProduct[pkg] = cpr
+                            val cbd = obj.optString("customBoard", "").trim()
+                            if (cbd.isNotBlank()) savedCustomBoard[pkg] = cbd
+                            val chw = obj.optString("customHardware", "").trim()
+                            if (chw.isNotBlank()) savedCustomHardware[pkg] = chw
+                            val csm = obj.optString("customSocManufacturer", "").trim()
+                            if (csm.isNotBlank()) savedCustomSocManuf[pkg] = csm
+                            val cfp = obj.optString("customFingerprint", "").trim()
+                            if (cfp.isNotBlank()) savedCustomFingerprint[pkg] = cfp
                             if (obj.has("unlockOverlayFps")) savedOverlayFps[pkg] = obj.optInt("unlockOverlayFps", 0)
                             val scale = obj.optString("unlockDownscaleFactor", "off").ifBlank { "off" }
                             savedDownscale[pkg] = scale
@@ -1183,6 +1237,11 @@ echo "ZYG_MAPS=${'$'}ZYG_MAPS"
                     if (!savedCustomDevice.containsKey(pkg) && parsed.device.isNotBlank()) savedCustomDevice[pkg] = parsed.device
                     if (!savedCustomSoc.containsKey(pkg) && parsed.socModel.isNotBlank()) savedCustomSoc[pkg] = parsed.socModel
                     if (!savedCustomGpu.containsKey(pkg) && parsed.gpuRenderer.isNotBlank()) savedCustomGpu[pkg] = parsed.gpuRenderer
+                    if (!savedCustomProduct.containsKey(pkg) && parsed.product.isNotBlank()) savedCustomProduct[pkg] = parsed.product
+                    if (!savedCustomBoard.containsKey(pkg) && parsed.board.isNotBlank()) savedCustomBoard[pkg] = parsed.board
+                    if (!savedCustomHardware.containsKey(pkg) && parsed.hardware.isNotBlank()) savedCustomHardware[pkg] = parsed.hardware
+                    if (!savedCustomSocManuf.containsKey(pkg) && parsed.socManufacturer.isNotBlank()) savedCustomSocManuf[pkg] = parsed.socManufacturer
+                    if (!savedCustomFingerprint.containsKey(pkg) && parsed.fingerprint.isNotBlank()) savedCustomFingerprint[pkg] = parsed.fingerprint
                 }
             }
 
@@ -1225,7 +1284,12 @@ echo "ZYG_MAPS=${'$'}ZYG_MAPS"
                     customModel = savedCustomModel[pkg] ?: "",
                     customDevice = savedCustomDevice[pkg] ?: "",
                     customSocModel = savedCustomSoc[pkg] ?: "",
-                    customGpuRenderer = savedCustomGpu[pkg] ?: ""
+                    customGpuRenderer = savedCustomGpu[pkg] ?: "",
+                    customProduct = savedCustomProduct[pkg] ?: "",
+                    customBoard = savedCustomBoard[pkg] ?: "",
+                    customHardware = savedCustomHardware[pkg] ?: "",
+                    customSocManufacturer = savedCustomSocManuf[pkg] ?: "",
+                    customFingerprint = savedCustomFingerprint[pkg] ?: ""
                 )
             }
         } catch (_: Exception) {
@@ -1343,6 +1407,11 @@ LYNX_UNLOCK_EOF
             obj.put("customDevice", r.customDevice)
             obj.put("customSocModel", r.customSocModel)
             obj.put("customGpuRenderer", r.customGpuRenderer)
+            obj.put("customProduct", r.customProduct)
+            obj.put("customBoard", r.customBoard)
+            obj.put("customHardware", r.customHardware)
+            obj.put("customSocManufacturer", r.customSocManufacturer)
+            obj.put("customFingerprint", r.customFingerprint)
             json.put(obj)
         }
         file.writeText(json.toString(2))
