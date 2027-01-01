@@ -470,6 +470,7 @@ internal fun HudOsdStudioScreen(
                 },
                 compactControls = false,
                 pinned = prefs.pinned,
+                isHudActive = uiState.isGameHudActive,
                 isPortrait = isPortrait,
                 onToggleOrientation = { isPortrait = !isPortrait },
                 selectedScene = selectedScene,
@@ -490,8 +491,10 @@ internal fun HudOsdStudioScreen(
                 onReenableAutoSlim = onReenableAutoSlim,
                 onExpandModal = { zoomModalOpen = true },
                 onEnterLiveMode = {
+                    // Transient live preview ONLY: never flip persistent store.pin(true).
+                    // osdLiveTestActive keeps the real overlay visible solely while inside Overlay Game (HUD)
+                    // and automatically closes on exit/pause unless the user explicitly enables Pin OSD.
                     liveMode = true
-                    if (!prefs.pinned) store.pin(true)
                 },
                 zoom = inlineZoom,
                 onZoomChanged = { inlineZoom = it },
@@ -604,7 +607,37 @@ internal fun HudOsdStudioScreen(
                             when (page) {
                                 0 -> StudioPresetTab(
                                     pinned = prefs.pinned,
-                                    onTogglePin = { store.pin(it) },
+                                    isHudActive = uiState.isGameHudActive,
+                                    onActivateHud = { viewModel.toggleGameHud(context, true) },
+                                    onTogglePin = { nextPin ->
+                                        if (nextPin && !uiState.isGameHudActive) {
+                                            store.pin(true)
+                                            viewModel.toggleGameHud(context, true)
+                                            scope.launch {
+                                                snackbarHostState.currentSnackbarData?.dismiss()
+                                                val res = snackbarHostState.showSnackbar(
+                                                    message = "Layanan HUD ikut diaktifkan agar Monitor FPS tampil.",
+                                                    actionLabel = "Batalkan",
+                                                    duration = SnackbarDuration.Short
+                                                )
+                                                if (res == SnackbarResult.ActionPerformed) {
+                                                    store.pin(false)
+                                                    viewModel.toggleGameHud(context, false)
+                                                }
+                                            }
+                                        } else {
+                                            store.pin(nextPin)
+                                            if (!nextPin && uiState.isGameHudActive) {
+                                                scope.launch {
+                                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                                    snackbarHostState.showSnackbar(
+                                                        message = "Monitor FPS disembunyikan · Sidebar tetap aktif.",
+                                                        duration = SnackbarDuration.Short
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
                                     config = effectiveCfg,
                                     customPresets = customPresets,
                                     activeCustomId = activeCustomPresetId,
@@ -846,12 +879,22 @@ internal fun HudOsdStudioScreen(
                                 tint = colorScheme.primary,
                                 modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = caretAngle }
                             )
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (uiState.isGameHudActive) Color(0xFF7DDA9B)
+                                        else colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                    )
+                            )
                             Text(
-                                text = if (uiState.isGameHudActive) "· Aktif" else "· Nonaktif",
+                                text = if (uiState.isGameHudActive) "Sidebar & OSD aktif" else "HUD mati",
                                 fontSize = 10.6.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = colorScheme.onSurfaceVariant,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -886,6 +929,7 @@ internal fun HudOsdStudioScreen(
                         if (liveMode) {
                             LiveModeDockedStrip(
                                 isHudActive = uiState.isGameHudActive,
+                                isPinned = prefs.pinned,
                                 clickThrough = effectiveCfg.clickThrough,
                                 onToggleClickThrough = { mutateConfig { it.copy(clickThrough = !it.clickThrough) } },
                                 onActivateHud = { viewModel.toggleGameHud(context, true) },
@@ -964,6 +1008,7 @@ internal fun HudOsdStudioScreen(
             HudPreviewZoomModal(
                 config = effectiveCfg,
                 pinned = prefs.pinned,
+                isHudActive = uiState.isGameHudActive,
                 isPortrait = isPortrait,
                 selectedScene = selectedScene,
                 posXFrac = curPosX,
@@ -995,6 +1040,7 @@ internal fun HudOsdStudioScreen(
 @Composable
 private fun LiveModeDockedStrip(
     isHudActive: Boolean,
+    isPinned: Boolean,
     clickThrough: Boolean,
     onToggleClickThrough: () -> Unit,
     onActivateHud: () -> Unit,
@@ -1031,7 +1077,11 @@ private fun LiveModeDockedStrip(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isHudActive) "Overlay nyata aktif" else "HUD belum aktif",
+                        text = when {
+                            !isHudActive -> "HUD belum aktif"
+                            isPinned -> "Monitor FPS permanen aktif"
+                            else -> "Uji sementara aktif"
+                        },
                         fontSize = if (isNarrow) 11.sp else 11.6.sp,
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface,
@@ -1041,8 +1091,10 @@ private fun LiveModeDockedStrip(
                     Text(
                         text = when {
                             !isHudActive -> "Aktifkan untuk uji nyata"
-                            clickThrough -> "Sentuhan tembus ke game"
-                            else -> "Siap digeser di layar"
+                            !isPinned && clickThrough -> "Tutup saat keluar · tembus sentuh"
+                            !isPinned -> "Tutup saat keluar · siap digeser"
+                            clickThrough -> "Tetap tampil · tembus sentuh"
+                            else -> "Tetap tampil · siap digeser"
                         },
                         fontSize = 9.8.sp,
                         color = colorScheme.onSurfaceVariant,
@@ -1236,6 +1288,8 @@ private fun StudioUnderlineTabBar(
 @Composable
 private fun StudioPresetTab(
     pinned: Boolean,
+    isHudActive: Boolean,
+    onActivateHud: () -> Unit,
     onTogglePin: (Boolean) -> Unit,
     config: HudOsdConfig,
     customPresets: List<com.noir.lynx.feature.hud.data.HudOsdCustomPreset>,
@@ -1263,46 +1317,166 @@ private fun StudioPresetTab(
         config.bypassCutout && config.bypassStatusBar &&
         config.metricOverridesJson.isBlank() && config.showUnits
 
+    val fpsActiveVisual = pinned && isHudActive
+    val fpsWaitingHud = pinned && !isHudActive
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AnimatedVisibility(visible = !isHudActive) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0x1FF9BD48),
+                border = BorderStroke(0.9.dp, Color(0x66F9BD48)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Layanan HUD sedang nonaktif",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFF9BD48)
+                        )
+                        Text(
+                            text = if (pinned) {
+                                "Monitor FPS sudah ditandai aktif — ketuk Aktifkan HUD agar langsung tampil."
+                            } else {
+                                "Aktifkan sakelar kanan atas agar Monitor FPS dan Sidebar muncul di game."
+                            },
+                            fontSize = 10.8.sp,
+                            color = colorScheme.onSurface.copy(alpha = 0.88f),
+                            lineHeight = 14.sp
+                        )
+                    }
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onActivateHud()
+                        },
+                        shape = CircleShape,
+                        color = Color(0xFFF9BD48),
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Aktifkan HUD",
+                                fontSize = 11.2.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF422C00),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = colorScheme.surfaceContainer,
-            border = BorderStroke(0.8.dp, if (pinned) colorScheme.primary.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.06f)),
+            border = BorderStroke(
+                0.8.dp,
+                when {
+                    fpsActiveVisual -> colorScheme.primary.copy(alpha = 0.45f)
+                    fpsWaitingHud -> Color(0x73F9BD48)
+                    else -> Color.White.copy(alpha = 0.06f)
+                }
+            ),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = pinned, role = Role.Switch, onValueChange = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onTogglePin(it)
-                    })
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(11.dp))
-                        .background(if (pinned) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = pinned, role = Role.Switch, onValueChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTogglePin(it)
+                        })
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(Icons.Rounded.PushPin, contentDescription = null, tint = if (pinned) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Pin Monitor OSD", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
-                    Text(if (pinned) "Tampil mengambang di atas game" else "Disembunyikan di layar", fontSize = 11.2.sp, color = colorScheme.onSurfaceVariant)
-                }
-                Switch(
-                    checked = pinned,
-                    onCheckedChange = null,
-                    colors = SwitchDefaults.colors(
-                        checkedTrackColor = colorScheme.primary,
-                        checkedThumbColor = colorScheme.onPrimary,
-                        uncheckedTrackColor = colorScheme.surfaceContainerHighest,
-                        uncheckedThumbColor = colorScheme.onSurfaceVariant,
-                        uncheckedBorderColor = colorScheme.outline
+                    Box(
+                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(11.dp))
+                            .background(if (fpsActiveVisual) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Rounded.PushPin,
+                            contentDescription = null,
+                            tint = if (fpsActiveVisual) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Tampilkan Monitor FPS (OSD)",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = when {
+                                isHudActive && pinned -> "Tampil mengambang di atas game · Sidebar ikut aktif"
+                                isHudActive -> "Kotak angka disembunyikan · Sidebar tetap bisa dipakai"
+                                pinned -> "Siap tampil begitu Layanan HUD diaktifkan"
+                                else -> "Hanya mengatur kotak angka FPS/suhu · Sidebar terpisah"
+                            },
+                            fontSize = 11.sp,
+                            color = colorScheme.onSurfaceVariant,
+                            lineHeight = 14.5.sp
+                        )
+                    }
+                    Switch(
+                        checked = pinned,
+                        onCheckedChange = null,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = colorScheme.primary,
+                            checkedThumbColor = colorScheme.onPrimary,
+                            uncheckedTrackColor = colorScheme.surfaceContainerHighest,
+                            uncheckedThumbColor = colorScheme.onSurfaceVariant,
+                            uncheckedBorderColor = colorScheme.outline
+                        )
                     )
-                )
+                }
+
+                if (!pinned || !isHudActive) {
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.7.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(13.5.dp)
+                        )
+                        Text(
+                            text = when {
+                                !isHudActive && pinned -> "Kotak FPS mengikuti sakelar utama Overlay Game (HUD) di kanan atas."
+                                !isHudActive -> "Menyalakan sakelar ini akan otomatis mengaktifkan Layanan HUD."
+                                else -> "Bisa dinyalakan atau disembunyikan kapan saja dari dalam Sidebar."
+                            },
+                            fontSize = 10.6.sp,
+                            color = colorScheme.onSurfaceVariant,
+                            lineHeight = 14.sp
+                        )
+                    }
+                }
             }
         }
 

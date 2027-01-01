@@ -1,3 +1,20 @@
+# Lynx [HUD Option A Clarity & Transient Live Preview Fix] 7.0.0-RC649 / Companion v3.4.295
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.295` (`versionCode: 20261741`)
+
+### Kejelasan Hubungan `Overlay Game (HUD)` vs `Tampilkan Monitor FPS (OSD)` (Opsi A)
+- **Header & Status Adaptif**: Memperjelas subteks sakelar utama di `Overlay Game (HUD)` menjadi **`Sidebar & OSD aktif`** / **`HUD mati`** (dengan titik indikator status), serta memperbarui label **`Pin Monitor OSD`** menjadi **`Tampilkan Monitor FPS (OSD)`** lengkap dengan keterangan adaptif yang menegaskan bahwa kotak angka FPS terpisah dari Sidebar & alat game.
+- **Alur Bebas Buntu Saat Layanan HUD Mati**:
+  - Menambahkan banner peringatan **`Layanan HUD sedang nonaktif`** dengan tombol 1-ketuk **`Aktifkan HUD`** di tab `Preset`.
+  - Saat pengguna menyalakan **`Tampilkan Monitor FPS (OSD)`** ketika layanan HUD masih mati, layanan HUD otomatis ikut diaktifkan dengan snackbar **`Batalkan`** untuk mengembalikan keduanya.
+  - Menyembunyikan kotak angka FPS saat HUD tetap aktif menampilkan konfirmasi `"Monitor FPS disembunyikan · Sidebar tetap aktif."`.
+- **Sinkronisasi Pratinjau**: Memperbarui teks pil non-blokir pratinjau (`"Layanan HUD mati · aktifkan agar tampil di game"` / `"Pratinjau · Monitor FPS belum tampil (tetap bisa digeser)"`), meredupkan indikator handle tepi saat HUD mati, dan memperbarui label status terlipat menjadi `"HUD Mati"` / `"OSD Mati"`.
+
+### Perbaikan Mode Uji `Live` Sementara (Auto-Close Saat Keluar)
+- **Menghapus Pin Permanen Saat Menekan `Live`**: Menghapus `store.pin(true)` di dalam `onEnterLiveMode` (`HudOsdStudioScreen.kt`) sehingga mode `Live` kini murni memanfaatkan flag sementara `osdLiveTestActive`.
+- **Tutup Otomatis di Luar `Overlay Game (HUD)`**: Overlay uji langsung hanya tampil selama pengguna berada di layar `Overlay Game (HUD)` dan langsung tertutup saat keluar, kembali ke `Pratinjau`, atau berpindah aplikasi (`ON_PAUSE`/`ON_STOP`/`onDispose`), kecuali pengguna memang menyalakan **`Tampilkan Monitor FPS (OSD)`**.
+- **Keterangan Jelas di `LiveModeDockedStrip`**: Memperbarui judul & subteks menjadi **`Uji sementara aktif`** / `"Tutup saat keluar · tembus sentuh/siap digeser"` saat belum di-pin, dan **`Monitor FPS permanen aktif`** saat sudah di-pin.
+
 # Lynx [Zygisk Deep Unlocker v3 Multi-Variant Detection Fix] 7.0.0-RC649 / Companion v3.4.294
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.294` (`versionCode: 20261740`)

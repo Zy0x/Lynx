@@ -174,6 +174,7 @@ internal fun HudLivePreviewStage(
     modifier: Modifier = Modifier,
     compactControls: Boolean = false,
     pinned: Boolean = true,
+    isHudActive: Boolean = true,
     isPortrait: Boolean = false,
     onToggleOrientation: (() -> Unit)? = null,
     selectedScene: HudSceneBackdrop = HudSceneBackdrop.TWILIGHT,
@@ -338,7 +339,11 @@ internal fun HudLivePreviewStage(
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Text(
-                    text = if (pinned) sizeShort.substringBefore(" · ") else "Off",
+                    text = when {
+                        !isHudActive -> "HUD Mati"
+                        pinned -> sizeShort.substringBefore(" · ")
+                        else -> "OSD Mati"
+                    },
                     fontSize = 11.5.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
@@ -483,6 +488,7 @@ internal fun HudLivePreviewStage(
             config = config,
             snapshot = activeSnapshot,
             pinned = pinned,
+            isHudActive = isHudActive,
             isResumed = isResumed,
             isIdle = isIdle,
             posXFrac = effFracX,
@@ -592,7 +598,7 @@ internal fun HudLivePreviewStage(
                             border = BorderStroke(0.9.dp, colorScheme.primary.copy(alpha = 0.45f)),
                             modifier = Modifier
                                 .height(44.dp)
-                                .semantics { contentDescription = "Buka mode uji langsung di layar" }
+                                .semantics { contentDescription = "Buka uji langsung sementara (tutup otomatis saat keluar)" }
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp),
@@ -744,7 +750,7 @@ internal fun HudLivePreviewStage(
                         modifier = Modifier
                             .widthIn(min = 82.dp)
                             .height(44.dp)
-                            .semantics { contentDescription = "Buka mode uji langsung di layar" }
+                            .semantics { contentDescription = "Buka uji langsung sementara (tutup otomatis saat keluar)" }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp),
@@ -828,6 +834,7 @@ internal fun HudLivePreviewStage(
 internal fun HudPreviewZoomModal(
     config: HudOsdConfig,
     pinned: Boolean,
+    isHudActive: Boolean = true,
     isPortrait: Boolean,
     selectedScene: HudSceneBackdrop,
     posXFrac: Float,
@@ -934,6 +941,7 @@ internal fun HudPreviewZoomModal(
                     config = config,
                     snapshot = activeSnapshot,
                     pinned = pinned,
+                    isHudActive = isHudActive,
                     isResumed = true,
                     isIdle = isIdle,
                     posXFrac = posXFrac,
@@ -1052,6 +1060,7 @@ private fun HudPreviewGameViewport(
     config: HudOsdConfig,
     snapshot: HudSnapshot,
     pinned: Boolean,
+    isHudActive: Boolean = true,
     isResumed: Boolean,
     isIdle: Boolean,
     posXFrac: Float,
@@ -1399,7 +1408,13 @@ private fun HudPreviewGameViewport(
             Box(
                 modifier = Modifier
                     .offset { IntOffset(posX, posY) }
-                    .graphicsLayer { alpha = if (pinned) 1f else 0.78f }
+                    .graphicsLayer {
+                        alpha = when {
+                            !isHudActive -> 0.72f
+                            pinned -> 1f
+                            else -> 0.78f
+                        }
+                    }
                     .onSizeChanged {
                         osdSize = it
                         onOsdSize(it)
@@ -1414,7 +1429,7 @@ private fun HudPreviewGameViewport(
                 )
             }
 
-            if (!pinned) {
+            if (!isHudActive || !pinned) {
                 Surface(
                     shape = CircleShape,
                     color = Color(0xD9121419),
@@ -1424,7 +1439,11 @@ private fun HudPreviewGameViewport(
                         .padding(top = if (isModal) 10.dp else 6.dp)
                 ) {
                     Text(
-                        text = "Pratinjau · OSD belum disematkan (tetap bisa digeser)",
+                        text = if (!isHudActive) {
+                            "Layanan HUD mati · aktifkan agar tampil di game"
+                        } else {
+                            "Pratinjau · Monitor FPS belum tampil (tetap bisa digeser)"
+                        },
                         fontSize = if (isModal) 10.5.sp else 9.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFFE6E1E5),
@@ -1488,7 +1507,7 @@ private fun HudPreviewGameViewport(
                     Box(
                         modifier = Modifier
                             .size(width = hW, height = hLen)
-                            .graphicsLayer { alpha = hAlpha }
+                            .graphicsLayer { alpha = if (isHudActive) hAlpha else (hAlpha * 0.28f) }
                             .clip(pillShape)
                             .background(hColor)
                             .then(if (highlightEdgeHandle) Modifier.border(1.2.dp, colorScheme.primary, pillShape) else Modifier)
