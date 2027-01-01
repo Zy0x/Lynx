@@ -96,17 +96,43 @@ private fun isGpuFamilyMismatch(physicalFamily: String, gpuSpec: String): Boolea
 
 private fun localizedGameNote(isEn: Boolean, quickProfile: PopularGameQuickProfile?): String {
     if (quickProfile == null) return ""
-    if (!isEn) return quickProfile.honestNote
     return when (quickProfile.packageName) {
-        "com.tencent.ig" -> "Verified live on 4.7.0: Smooth 120 FPS & HD 90 FPS (Tier 2). HDR still follows real GPU/CPU; moderate anti-cheat risk."
-        "com.pubg.krmobile", "com.rekoo.pubgm", "com.vng.pubgmobile" -> "Uses S24 Ultra profile (Tier 2). Moderate anti-cheat risk."
-        "com.mobile.legends" -> "Hook stability logged in RC579; 120/144 FPS menu not yet re-verified on the latest patch."
-        "com.activision.callofduty.shooter", "com.garena.game.codm" -> "Targets Ultra 120 FPS MP/BR (subject to CODM mode rules). Moderate anti-cheat risk."
-        "com.levelinfinite.sgameGlobal" -> "Targets iQOO 13 Ultra & high FPS profile (Tier 2). Watch thermals & anti-cheat risk."
-        "com.miHoYo.GenshinImpact" -> "Official Android cap is 60 FPS (120 FPS is iOS-only). Strict anti-cheat; consider Tier 1 Stealth."
-        "com.HoYoverse.hkrpgoversea" -> "Official Android cap is 60 FPS. Strict anti-cheat; consider Tier 1 Stealth."
-        "com.kurogame.wutheringwaves.global" -> "Official Android cap is 60 FPS (120 FPS on PC/select iOS). Watch thermals on mid-range SoCs."
-        "com.dts.freefiremax", "com.dts.freefireth" -> "Targets flagship Max graphics & High FPS profile."
+        "com.tencent.ig" -> tr(isEn, "4.7.0: 120 FPS Smooth · 90 FPS HD.", "4.7.0: 120 FPS Smooth · 90 FPS HD.")
+        "com.pubg.krmobile", "com.rekoo.pubgm", "com.vng.pubgmobile" -> tr(
+            isEn,
+            "Profil S24 Ultra · risiko sedang.",
+            "S24 Ultra profile · moderate risk."
+        )
+        "com.mobile.legends" -> tr(
+            isEn,
+            "Hook RC579 stabil; menu FPS belum diuji ulang.",
+            "RC579 hook stable; FPS menu unverified."
+        )
+        "com.activision.callofduty.shooter", "com.garena.game.codm" -> tr(
+            isEn,
+            "Target 120 FPS · risiko sedang.",
+            "Targets 120 FPS · moderate risk."
+        )
+        "com.levelinfinite.sgameGlobal" -> tr(
+            isEn,
+            "Profil iQOO 13 · risiko sedang.",
+            "iQOO 13 profile · moderate risk."
+        )
+        "com.miHoYo.GenshinImpact", "com.HoYoverse.hkrpgoversea" -> tr(
+            isEn,
+            "Batas resmi 60 FPS · anti-cheat ketat.",
+            "Official 60 FPS cap · strict anti-cheat."
+        )
+        "com.kurogame.wutheringwaves.global" -> tr(
+            isEn,
+            "Batas resmi 60 FPS di Android.",
+            "Official 60 FPS cap on Android."
+        )
+        "com.dts.freefiremax", "com.dts.freefireth" -> tr(
+            isEn,
+            "Profil grafis Max & High FPS.",
+            "Max graphics & High FPS profile."
+        )
         else -> quickProfile.honestNote
     }
 }
@@ -1041,10 +1067,9 @@ internal fun GameUnlockerAddonDetailContent(
                     unlockGpuSpoof = false,
                     unlockGpuRendererOverride = "",
                     unlockOverlayFps = 0,
-                    unlockDownscaleFactor = "off",
-                    targetRefreshRate = 0
+                    unlockDownscaleFactor = "off"
                 )
-                if (clearedUnlock.driverType == "default" && !clearedUnlock.useAngle) {
+                if (clearedUnlock.driverType == "default" && !clearedUnlock.useAngle && clearedUnlock.targetRefreshRate == 0) {
                     viewModel.deletePerAppGraphicsRule(target.packageName, context)
                 } else {
                     viewModel.savePerAppGraphicsRule(clearedUnlock, context)
@@ -1063,7 +1088,6 @@ internal fun GameUnlockerAddonDetailContent(
             physicalGpuFamily = physicalGpuFamily,
             quickProfile = quickProfileByPkg[currentEdit.packageName],
             engineHealth = engineHealth,
-            supportedRates = supportedRates,
             maxPanelHz = maxPanelHz,
             onDismiss = { editingContext = null },
             onRequestReset = if (isUnlockRuleActive(currentEdit)) {
@@ -1118,12 +1142,11 @@ private fun GameQuickRow(
                 }
                 add("Tier $tier")
             }
-            when {
-                entry.rule.targetRefreshRate > 0 -> add(tr(isEn, "Kunci ${entry.rule.targetRefreshRate} Hz", "Lock ${entry.rule.targetRefreshRate} Hz"))
-                entry.rule.unlockOverlayFps > 0 -> add(tr(isEn, "Target ${entry.rule.unlockOverlayFps} FPS", "Target ${entry.rule.unlockOverlayFps} FPS"))
+            if (entry.rule.unlockOverlayFps > 0 && entry.rule.unlockOverlayFps != entry.quickProfile?.recommendedFps) {
+                add("${entry.rule.unlockOverlayFps} FPS")
             }
             if (entry.rule.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")) {
-                add("${tr(isEn, "Skala", "Scale")} ${((entry.rule.unlockDownscaleFactor.toFloatOrNull() ?: 1f) * 100).toInt()}%")
+                add("${((entry.rule.unlockDownscaleFactor.toFloatOrNull() ?: 1f) * 100).toInt()}%")
             }
         }
         parts.joinToString(" · ")
@@ -1133,13 +1156,13 @@ private fun GameQuickRow(
             qp == null -> tr(isEn, "Bawaan", "Default")
             qp.officialAndroidCapFps in 1..60 -> tr(
                 isEn,
-                "Bawaan · batas resmi ${qp.officialAndroidCapFps} FPS",
-                "Default · official ${qp.officialAndroidCapFps} FPS cap"
+                "Bawaan · batas ${qp.officialAndroidCapFps} FPS",
+                "Default · ${qp.officialAndroidCapFps} FPS cap"
             )
             else -> tr(
                 isEn,
-                "Bawaan · potensi ${qp.recommendedFps} FPS",
-                "Default · up to ${qp.recommendedFps} FPS"
+                "Bawaan · maks ${qp.recommendedFps} FPS",
+                "Default · ${qp.recommendedFps} FPS max"
             )
         }
     }
@@ -1245,7 +1268,6 @@ private fun UnlockerRuleEditorDialog(
     physicalGpuFamily: String,
     quickProfile: PopularGameQuickProfile?,
     engineHealth: UnlockerEngineHealth,
-    supportedRates: List<Int>,
     maxPanelHz: Int,
     onDismiss: () -> Unit,
     onRequestReset: (() -> Unit)?,
@@ -1254,10 +1276,8 @@ private fun UnlockerRuleEditorDialog(
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
     val bestPresetId = quickProfile?.defaultPreset ?: "s24u"
-    val bestPresetObj = remember(bestPresetId) { LynxGraphicsEngineRepository.findUnlockPreset(bestPresetId) }
     val defaultTierForGame = quickProfile?.defaultTier ?: 2
 
-    var selectedRefreshRate by remember { mutableStateOf(rule.targetRefreshRate) }
     var selectedUnlockPreset by remember { mutableStateOf(rule.fpsUnlockPreset.ifBlank { "none" }) }
     var unlockDeepProps by remember { mutableStateOf(rule.unlockDeepProps) }
     var unlockGpuSpoof by remember { mutableStateOf(rule.unlockGpuSpoof) }
@@ -1276,20 +1296,21 @@ private fun UnlockerRuleEditorDialog(
     var presetMenuOpen by remember { mutableStateOf(false) }
     var confirmNonGameSave by remember { mutableStateOf(false) }
 
+    val isActiveSpoof = selectedUnlockPreset != "none"
     val selectedTier = when {
         unlockGpuSpoof -> 3
         unlockDeepProps -> 2
         else -> 1
     }
 
+    // Never overwrite rule.targetRefreshRate here: display Hz is owned by HUD / App Automation.
     val candidateRule = remember(
-        rule, selectedRefreshRate, selectedUnlockPreset, unlockDeepProps, unlockGpuSpoof,
+        rule, selectedUnlockPreset, unlockDeepProps, unlockGpuSpoof,
         unlockGpuRendererOverride, unlockMainProcessOnly, customManufacturer, customBrand,
         customModel, customDevice, customSocModel, customGpuRenderer, unlockOverlayFps,
         unlockDownscaleFactor, autoRestartOnSave
     ) {
         rule.copy(
-            targetRefreshRate = selectedRefreshRate,
             fpsUnlockPreset = selectedUnlockPreset,
             unlockDeepProps = unlockDeepProps,
             unlockGpuSpoof = unlockGpuSpoof,
@@ -1310,16 +1331,8 @@ private fun UnlockerRuleEditorDialog(
     val hasChanges = candidateRule != rule
     val isCustomInvalid = selectedUnlockPreset == "custom" && customModel.isBlank()
 
-    val simpleMode = remember(selectedUnlockPreset, unlockOverlayFps, unlockDownscaleFactor, bestPresetId) {
-        when {
-            selectedUnlockPreset == "none" && unlockOverlayFps == 0 && unlockDownscaleFactor !in setOf("0.9", "0.85", "0.75") -> "none"
-            selectedUnlockPreset == bestPresetId -> "active"
-            else -> "custom"
-        }
-    }
-
-    val presets = LynxGraphicsEngineRepository.GAME_UNLOCK_PRESETS
-    val activePresetObj = presets.firstOrNull { it.id == selectedUnlockPreset }
+    val spoofPresets = remember { LynxGraphicsEngineRepository.GAME_UNLOCK_PRESETS.filter { it.id != "none" } }
+    val activePresetObj = spoofPresets.firstOrNull { it.id == selectedUnlockPreset }
     val resolvedGpuSpec = remember(unlockGpuRendererOverride, customGpuRenderer, activePresetObj) {
         when {
             unlockGpuRendererOverride.isNotBlank() -> unlockGpuRendererOverride
@@ -1379,74 +1392,51 @@ private fun UnlockerRuleEditorDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .imePadding(),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (!isGame) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = semantic.warn.copy(alpha = 0.1f),
-                        border = BorderStroke(0.7.dp, semantic.warn.copy(alpha = 0.45f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = tr(
-                                isEn,
-                                "Aplikasi ini bukan terdeteksi sebagai game. Hindari spoof pada aplikasi sistem, perbankan, atau SSO.",
-                                "This app is not detected as a game. Avoid spoofing system, banking, or SSO apps."
-                            ),
-                            fontSize = 11.5.sp,
-                            lineHeight = 15.5.sp,
-                            color = semantic.warn,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
+                    Text(
+                        text = tr(
+                            isEn,
+                            "Bukan game — hindari spoof pada aplikasi bank, SSO, atau sistem.",
+                            "Not a game — avoid spoofing banking, SSO, or system apps."
+                        ),
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        color = semantic.warn
+                    )
                 }
 
                 if (!engineHealth.zygiskActive) {
                     Text(
                         text = if (engineHealth.zygiskNeedsReboot) tr(
                             isEn,
-                            "${engineHealth.zygiskVariant} menunggu restart 1× agar profil aktif.",
-                            "${engineHealth.zygiskVariant} needs 1 reboot to activate profiles."
+                            "${engineHealth.zygiskVariant} menunggu restart 1×.",
+                            "${engineHealth.zygiskVariant} needs 1 reboot."
                         ) else tr(
                             isEn,
-                            "Zygisk belum aktif — aturan tetap tersimpan sampai Zygisk menyala.",
-                            "Zygisk is not active — rules stay saved until Zygisk is enabled."
+                            "Zygisk belum aktif; aturan tetap disimpan.",
+                            "Zygisk inactive; rule stays saved."
                         ),
                         fontSize = 11.5.sp,
                         color = semantic.warn
                     )
                 }
 
-                // Simple 2-Choice Mode (max 2 short lines each — no text walls!)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = tr(isEn, "Mode untuk game ini", "Mode for this game"),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface
-                    )
-                    SimpleModeOption(
-                        title = tr(isEn, "Standar", "Standard"),
-                        subtitle = tr(isEn, "Ikuti bawaan game tanpa modifikasi.", "Use game defaults with no modification."),
-                        selected = simpleMode == "none",
-                        onClick = {
+                // 1. Clean 2-mode segmented bar: Standard | Active Spoof
+                UnlockerSegmentedBar(
+                    options = listOf(
+                        false to tr(isEn, "Standar", "Standard"),
+                        true to tr(isEn, "Active Spoof", "Active Spoof")
+                    ),
+                    selected = isActiveSpoof,
+                    onSelect = { enableSpoof ->
+                        if (!enableSpoof) {
                             selectedUnlockPreset = "none"
                             unlockGpuSpoof = false
                             unlockOverlayFps = 0
                             unlockDownscaleFactor = "off"
-                            selectedRefreshRate = 0
-                        }
-                    )
-                    SimpleModeOption(
-                        title = tr(isEn, "Aktif (Preset Tertinggi)", "Active (Highest Preset)"),
-                        subtitle = tr(
-                            isEn,
-                            "Profil ${bestPresetObj?.label ?: "flagship terbaik"} · aman login Google",
-                            "${bestPresetObj?.label ?: "Best flagship"} profile · keeps Google login safe"
-                        ),
-                        selected = simpleMode == "active",
-                        onClick = {
+                        } else if (!isActiveSpoof) {
                             selectedUnlockPreset = bestPresetId
                             unlockDeepProps = defaultTierForGame >= 2
                             unlockGpuSpoof = defaultTierForGame >= 3
@@ -1454,136 +1444,201 @@ private fun UnlockerRuleEditorDialog(
                             unlockOverlayFps = (quickProfile?.recommendedFps ?: maxPanelHz).coerceAtMost(maxPanelHz)
                             autoRestartOnSave = true
                         }
-                    )
-                    if (simpleMode == "custom") {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = colorScheme.primaryContainer.copy(alpha = 0.3f),
-                            border = BorderStroke(0.7.dp, colorScheme.primary.copy(alpha = 0.45f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = tr(
-                                    isEn,
-                                    "Profil khusus: ${activePresetObj?.label ?: selectedUnlockPreset}",
-                                    "Custom selection: ${activePresetObj?.label ?: selectedUnlockPreset}"
-                                ),
-                                fontSize = 11.5.sp,
-                                color = colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
-                }
+                    },
+                    minHeight = 48.dp
+                )
 
-                // Direct User-Selectable Tier Picker + Optional Hz Lock (visible whenever spoof is active!)
-                if (selectedUnlockPreset != "none") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // 2. When Active Spoof is selected, show Profile + Injection tier directly upfront
+                if (isActiveSpoof) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
-                            text = tr(isEn, "Tingkat injeksi (pilih sendiri)", "Injection tier (your choice)"),
+                            text = tr(isEn, "Profil", "Profile"),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colorScheme.onSurface
                         )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(
-                                1 to "1. Stealth",
-                                2 to "2. Deep",
-                                3 to "3. + GPU"
-                            ).forEach { (tier, lbl) ->
-                                val isSel = selectedTier == tier
-                                Surface(
-                                    onClick = {
-                                        when (tier) {
-                                            1 -> { unlockDeepProps = false; unlockGpuSpoof = false }
-                                            2 -> { unlockDeepProps = true; unlockGpuSpoof = false }
-                                            3 -> { unlockDeepProps = true; unlockGpuSpoof = true }
+                        Box {
+                            val profileButtonText = when {
+                                activePresetObj == null -> tr(isEn, "Pilih profil...", "Select profile...")
+                                activePresetObj.id == "custom" -> customModel.ifBlank { tr(isEn, "Profil kustom", "Custom profile") }
+                                else -> "${activePresetObj.label} · ${activePresetObj.model}"
+                            }
+                            OutlinedButton(
+                                onClick = { presetMenuOpen = true },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.85f)),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = profileButtonText,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                    textAlign = TextAlign.Start
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.ArrowDropDown,
+                                    contentDescription = null,
+                                    tint = colorScheme.onSurfaceVariant
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = presetMenuOpen,
+                                onDismissRequest = { presetMenuOpen = false },
+                                modifier = Modifier.heightIn(max = 320.dp)
+                            ) {
+                                spoofPresets.forEach { preset ->
+                                    val isPubgFail = isPubgPackage(rule.packageName) && preset.id in PUBG_UNVERIFIED_PRESETS
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    text = preset.label,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = if (preset.id == selectedUnlockPreset) FontWeight.Bold else FontWeight.Normal
+                                                )
+                                                when {
+                                                    isPubgFail -> Text(
+                                                        text = tr(isEn, "Mentok Ultra 40 FPS di PUBG 4.7.0", "Capped at Ultra 40 FPS on PUBG 4.7.0"),
+                                                        fontSize = 10.5.sp,
+                                                        color = semantic.warn
+                                                    )
+                                                    preset.id != "custom" && preset.model.isNotBlank() -> Text(
+                                                        text = "${preset.model} · ${preset.category}",
+                                                        fontSize = 10.5.sp,
+                                                        color = colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onClick = {
+                                            selectedUnlockPreset = preset.id
+                                            presetMenuOpen = false
                                         }
-                                    },
-                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                                    border = BorderStroke(
-                                        if (isSel) 1.1.dp else 0.7.dp,
-                                        if (isSel) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.7f)
                                     )
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
-                                        Text(
-                                            lbl,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                                            maxLines = 1
-                                        )
-                                    }
                                 }
                             }
                         }
+
+                        if (selectedUnlockPreset == "custom") {
+                            Column(
+                                modifier = Modifier.padding(top = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = customModel,
+                                    onValueChange = { customModel = it },
+                                    label = { Text(tr(isEn, "Model Perangkat (wajib)", "Device Model (required)"), fontSize = 11.sp) },
+                                    isError = customModel.isBlank(),
+                                    supportingText = if (customModel.isBlank()) {
+                                        { Text(tr(isEn, "Isi Model Perangkat terlebih dahulu.", "Enter a device model first."), fontSize = 10.5.sp) }
+                                    } else null,
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedTextField(
+                                        value = customManufacturer,
+                                        onValueChange = { customManufacturer = it },
+                                        label = { Text("Manufacturer", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedTextField(
+                                        value = customBrand,
+                                        onValueChange = { customBrand = it },
+                                        label = { Text("Brand", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedTextField(
+                                        value = customDevice,
+                                        onValueChange = { customDevice = it },
+                                        label = { Text("Device", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedTextField(
+                                        value = customSocModel,
+                                        onValueChange = { customSocModel = it },
+                                        label = { Text("SoC (SM8650)", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                OutlinedTextField(
+                                    value = customGpuRenderer,
+                                    onValueChange = { customGpuRenderer = it },
+                                    label = { Text(tr(isEn, "GPU Renderer (opsional)", "GPU Renderer (optional)"), fontSize = 11.sp) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+
+                    // 3. Injection tier 3-segment bar + 1 short plain line
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            text = tr(isEn, "Injection tier", "Injection tier"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface
+                        )
+                        UnlockerSegmentedBar(
+                            options = listOf(
+                                1 to "Stealth",
+                                2 to "Deep",
+                                3 to "+ GPU"
+                            ),
+                            selected = selectedTier,
+                            onSelect = { tier ->
+                                when (tier) {
+                                    1 -> { unlockDeepProps = false; unlockGpuSpoof = false }
+                                    2 -> { unlockDeepProps = true; unlockGpuSpoof = false }
+                                    3 -> { unlockDeepProps = true; unlockGpuSpoof = true }
+                                }
+                            },
+                            minHeight = 44.dp
+                        )
                         Text(
                             text = when (selectedTier) {
                                 1 -> tr(
                                     isEn,
-                                    "Paling minim jejak (dlclose), hanya ubah android.os.Build.",
-                                    "Lowest footprint (dlclose); modifies android.os.Build only."
+                                    "Paling aman · hanya android.os.Build.",
+                                    "Lowest risk · android.os.Build only."
                                 )
                                 2 -> tr(
                                     isEn,
-                                    "Hook SystemProperties aktif di memori; lebih ampuh, risiko anti-cheat sedang.",
-                                    "Keeps SystemProperties hooks in memory; stronger, moderate anti-cheat risk."
+                                    "Hook memori · risiko anti-cheat sedang.",
+                                    "Memory hooks · moderate anti-cheat risk."
                                 )
                                 else -> tr(
                                     isEn,
-                                    "Risiko shader & anti-cheat tertinggi; engine UE4/Unity pasca-fork sering tetap membaca GPU asli.",
-                                    "Highest shader & anti-cheat risk; UE4/Unity loaded post-fork often still reads real GPU."
+                                    "Risiko tertinggi · GPU asli sering tetap terbaca.",
+                                    "Highest risk · real GPU often still read."
                                 )
                             },
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             lineHeight = 15.sp,
                             color = if (selectedTier == 3) semantic.warn else colorScheme.onSurfaceVariant
                         )
                     }
-                }
 
-                if (simpleMode != "none" && maxPanelHz > 60) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                            LynxSwitch(
-                                label = tr(isEn, "Kunci layar $maxPanelHz Hz saat game", "Lock display to $maxPanelHz Hz in-game"),
-                                subLabel = tr(
-                                    isEn,
-                                    "Cegah layar turun ke 60/90 Hz (kembali otomatis setelah keluar).",
-                                    "Prevents drops to 60/90 Hz (restores automatically on exit)."
-                                ),
-                                checked = selectedRefreshRate == maxPanelHz,
-                                onCheckedChange = { locked ->
-                                    selectedRefreshRate = if (locked) maxPanelHz else 0
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // Compact game-specific capability & risk box
-                val gameNote = localizedGameNote(isEn, quickProfile)
-                if (selectedUnlockPreset != "none" && gameNote.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = semantic.warn.copy(alpha = 0.08f),
-                        border = BorderStroke(0.7.dp, semantic.warn.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    // 4. Concise 1-line plain-text game note (no bordered box!)
+                    val gameNote = localizedGameNote(isEn, quickProfile)
+                    if (gameNote.isNotBlank()) {
                         Text(
                             text = gameNote,
-                            fontSize = 11.sp,
-                            lineHeight = 15.5.sp,
-                            color = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp)
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            color = colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -1593,7 +1648,7 @@ private fun UnlockerRuleEditorDialog(
                         onClick = onRequestReset,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.heightIn(min = 44.dp),
-                        contentPadding = PaddingValues(horizontal = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 4.dp)
                     ) {
                         Text(
                             text = tr(isEn, "Kembalikan ke Standar", "Reset to Standard"),
@@ -1603,9 +1658,9 @@ private fun UnlockerRuleEditorDialog(
                     }
                 }
 
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.4f))
 
-                // Collapsible Opsi Ahli Game Ini
+                // 5. Collapsible Advanced options (GPU override, login, FPS target, render scale, force-stop)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1616,7 +1671,7 @@ private fun UnlockerRuleEditorDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
-                            text = tr(isEn, "Opsi Ahli Game Ini", "Advanced options"),
+                            text = tr(isEn, "Opsi Lanjutan", "Advanced options"),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colorScheme.onSurface
@@ -1624,8 +1679,8 @@ private fun UnlockerRuleEditorDialog(
                         Text(
                             text = tr(
                                 isEn,
-                                "14 preset HP, profil kustom, GPU & skala",
-                                "14 device presets, custom profile, GPU & scale"
+                                "GPU override, login, FPS target & skala",
+                                "GPU override, login, FPS target & scale"
                             ),
                             fontSize = 11.sp,
                             color = colorScheme.onSurfaceVariant
@@ -1641,141 +1696,7 @@ private fun UnlockerRuleEditorDialog(
 
                 AnimatedVisibility(visible = showExpertInEditor) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                tr(isEn, "Profil perangkat (spoof)", "Device profile (spoof)"),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colorScheme.onSurface
-                            )
-                            Box {
-                                OutlinedButton(
-                                    onClick = { presetMenuOpen = true },
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        text = activePresetObj?.label ?: tr(isEn, "Pilih preset...", "Select preset..."),
-                                        fontSize = 12.sp,
-                                        color = colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f),
-                                        textAlign = TextAlign.Start
-                                    )
-                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = colorScheme.onSurfaceVariant)
-                                }
-                                DropdownMenu(
-                                    expanded = presetMenuOpen,
-                                    onDismissRequest = { presetMenuOpen = false },
-                                    modifier = Modifier.heightIn(max = 320.dp)
-                                ) {
-                                    presets.forEach { preset ->
-                                        val isPubgFail = isPubgPackage(rule.packageName) && preset.id in PUBG_UNVERIFIED_PRESETS
-                                        DropdownMenuItem(
-                                            text = {
-                                                Column {
-                                                    Text(
-                                                        preset.label,
-                                                        fontSize = 12.5.sp,
-                                                        fontWeight = if (preset.id == selectedUnlockPreset) FontWeight.Bold else FontWeight.Normal
-                                                    )
-                                                    when {
-                                                        isPubgFail -> Text(
-                                                            tr(isEn, "Mentok Ultra 40 FPS di PUBG 4.7.0", "Capped at Ultra 40 FPS on PUBG 4.7.0"),
-                                                            fontSize = 10.5.sp,
-                                                            color = semantic.warn
-                                                        )
-                                                        preset.id != "none" && preset.category.isNotBlank() -> Text(
-                                                            preset.category,
-                                                            fontSize = 10.5.sp,
-                                                            color = colorScheme.onSurfaceVariant
-                                                        )
-                                                    }
-                                                }
-                                            },
-                                            onClick = {
-                                                selectedUnlockPreset = preset.id
-                                                presetMenuOpen = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                            if (activePresetObj != null && activePresetObj.id != "none" && activePresetObj.id != "custom") {
-                                Text(
-                                    text = "${activePresetObj.model} · ${activePresetObj.category} · ${activePresetObj.gpuRenderer}",
-                                    fontSize = 11.sp,
-                                    color = colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        if (selectedUnlockPreset == "custom") {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = BgSurfaceLowest,
-                                border = BorderStroke(
-                                    0.7.dp,
-                                    if (isCustomInvalid) SemanticDanger.copy(alpha = 0.6f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(
-                                        value = customModel,
-                                        onValueChange = { customModel = it },
-                                        label = { Text(tr(isEn, "Model Perangkat (wajib)", "Device Model (required)"), fontSize = 11.sp) },
-                                        isError = customModel.isBlank(),
-                                        supportingText = if (customModel.isBlank()) {
-                                            { Text(tr(isEn, "Isi Model Perangkat terlebih dahulu.", "Enter a device model first."), fontSize = 10.5.sp) }
-                                        } else null,
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        OutlinedTextField(
-                                            value = customManufacturer,
-                                            onValueChange = { customManufacturer = it },
-                                            label = { Text("Manufacturer", fontSize = 11.sp) },
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        OutlinedTextField(
-                                            value = customBrand,
-                                            onValueChange = { customBrand = it },
-                                            label = { Text("Brand", fontSize = 11.sp) },
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        OutlinedTextField(
-                                            value = customDevice,
-                                            onValueChange = { customDevice = it },
-                                            label = { Text("Device", fontSize = 11.sp) },
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        OutlinedTextField(
-                                            value = customSocModel,
-                                            onValueChange = { customSocModel = it },
-                                            label = { Text("SoC (SM8650)", fontSize = 11.sp) },
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    OutlinedTextField(
-                                        value = customGpuRenderer,
-                                        onValueChange = { customGpuRenderer = it },
-                                        label = { Text(tr(isEn, "GPU Renderer (opsional)", "GPU Renderer (optional)"), fontSize = 11.sp) },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
-                        }
-
-                        if (selectedUnlockPreset != "none") {
+                        if (isActiveSpoof) {
                             if (unlockGpuSpoof) {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(
@@ -1817,8 +1738,8 @@ private fun UnlockerRuleEditorDialog(
                                         Text(
                                             text = tr(
                                                 isEn,
-                                                "Peringatan: GPU pilihan berbeda keluarga dengan GPU fisik perangkat ini ($physicalGpuFamily). Risiko glitch shader lebih tinggi.",
-                                                "Warning: selected GPU differs from this device's physical GPU family ($physicalGpuFamily). Higher shader glitch risk."
+                                                "GPU pilihan berbeda dengan GPU fisik ($physicalGpuFamily). Risiko glitch shader lebih tinggi.",
+                                                "Selected GPU differs from physical GPU ($physicalGpuFamily). Higher shader glitch risk."
                                             ),
                                             fontSize = 11.sp,
                                             lineHeight = 15.sp,
@@ -1907,43 +1828,6 @@ private fun UnlockerRuleEditorDialog(
                             }
                         }
 
-                        val refreshChoices = listOf(0 to tr(isEn, "Bawaan", "Default")) + supportedRates.map { it to "$it Hz" }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                tr(isEn, "Kunci refresh rate panel saat game", "Panel refresh rate lock in-game"),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colorScheme.onSurface
-                            )
-                            refreshChoices.chunked(3).forEach { rowItems ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    rowItems.forEach { (hz, lbl) ->
-                                        val isSel = selectedRefreshRate == hz
-                                        Surface(
-                                            onClick = { selectedRefreshRate = hz },
-                                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                                            border = BorderStroke(
-                                                if (isSel) 1.dp else 0.7.dp,
-                                                if (isSel) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.7f)
-                                            )
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Text(
-                                                    lbl,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                                    color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    }
-                                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                                }
-                            }
-                        }
-
                         LynxSwitch(
                             label = tr(isEn, "Tutup paksa game saat simpan", "Force-stop game on save"),
                             subLabel = tr(
@@ -2014,45 +1898,44 @@ private fun UnlockerRuleEditorDialog(
 }
 
 @Composable
-private fun SimpleModeOption(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit
+private fun <T> UnlockerSegmentedBar(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    minHeight: androidx.compose.ui.unit.Dp
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) colorScheme.primaryContainer.copy(alpha = 0.55f) else BgSurfaceLowest,
-        border = BorderStroke(
-            if (selected) 1.2.dp else 0.7.dp,
-            if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.65f)
-        ),
-        modifier = Modifier.fillMaxWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(BgSurfaceLowest)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            RadioButton(
-                selected = selected,
-                onClick = null
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurface
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.5.sp,
-                    color = colorScheme.onSurfaceVariant
-                )
+        options.forEach { (value, label) ->
+            val isSelected = selected == value
+            Surface(
+                onClick = { onSelect(value) },
+                shape = RoundedCornerShape(9.dp),
+                color = if (isSelected) colorScheme.primaryContainer else Color.Transparent,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = (minHeight - 6.dp).coerceAtLeast(44.dp))
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
