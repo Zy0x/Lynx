@@ -1,26 +1,86 @@
 package com.noir.lynx.feature.hud.touch
 
+import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.view.Display
 import com.noir.lynx.hardware.GraphicsPipelineProbe
 import com.topjohnwu.superuser.Shell
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
+ * Tuning profile modelled after Infinix Game Booster (XArena):
+ * - [tapBoostLevel]: 0 = Standar (bawaan kernel), 1 = Responsif, 2 = Esports (pulse big core & usrtch max)
+ * - [swipeGainLevel]: -1 = biarkan bawaan IC, 0..12 = pengali pergeseran mikro `/proc/nvt_micro_gain` (1.0x..7.0x)
+ * - [microAccuracyLevel]: -1 = biarkan bawaan IC, 0 = Mentah 1:1 (0x00), 1 = Seimbang (0x01), 2 = Stabil (0x02)
+ * - [edgeGuardPx]: -1 = biarkan bawaan IC, 0..240 px = kunci tepi layar `/proc/nvt_edge_guard`
+ */
+data class ZoneTouchProfile(
+    val tapBoostLevel: Int = 2,
+    val swipeGainLevel: Int = -1,
+    val microAccuracyLevel: Int = 0,
+    val edgeGuardPx: Int = -1
+) {
+    fun normalized(): ZoneTouchProfile = ZoneTouchProfile(
+        tapBoostLevel = tapBoostLevel.coerceIn(0, 2),
+        swipeGainLevel = if (swipeGainLevel < 0) -1 else swipeGainLevel.coerceIn(0, 12),
+        microAccuracyLevel = if (microAccuracyLevel < 0) -1 else microAccuracyLevel.coerceIn(0, 3),
+        edgeGuardPx = if (edgeGuardPx < 0) -1 else edgeGuardPx.coerceIn(0, 240)
+    )
+
+    companion object {
+        fun swipeGainLabel(level: Int): String {
+            if (level < 0) return "Bawaan"
+            val tenths = 10 + level.coerceIn(0, 12) * 5
+            return "${tenths / 10}.${tenths % 10}×"
+        }
+
+        fun tapBoostLabel(level: Int): String = when (level.coerceIn(0, 2)) {
+            0 -> "Standar"
+            1 -> "Responsif"
+            else -> "Esports"
+        }
+
+        fun microAccuracyLabel(level: Int): String = when (level) {
+            -1 -> "Bawaan"
+            0 -> "Mentah 1:1"
+            1 -> "Seimbang"
+            else -> "Stabil"
+        }
+    }
+}
+
+/**
  * Ground-truth hardware & input pipeline snapshot for "Zona Sentuh & Respons".
+ * Distinguishes clearly between parameters actively changed by Lynx, parameters already enabled
+ * by ROM/kernel, parameters locked by kernel, and unsupported hardware features.
  */
 data class ZoneTouchHardwareState(
     val probed: Boolean = false,
     val hasRoot: Boolean = false,
     val touchIcLabel: String = "",
     val nvtPresent: Boolean = false,
+    val nvtCompatMode: Boolean = false,
     val gameModeSupported: Boolean = false,
     val gameModeActive: Boolean = false,
     val gameModeNode: String = "",
+    val tapThresholdSupported: Boolean = false,
+    val swipeGainSupported: Boolean = false,
+    val swipeGainLevel: Int = -1,
+    val edgeGuardSupported: Boolean = false,
+    val edgeGuardPx: Int = -1,
+    val microFilterSupported: Boolean = false,
+    val nvtJitterLevel: Int = -1,
+    val nvtSmoothLevel: Int = -1,
+    val nvtHopFixActive: Boolean = false,
     val nvtSpiHz: Int = 0,
     val nvtSpiReqHz: Int = 0,
+    val spiBoostSupported: Boolean? = null,
     val nvtHzAvg: String = "",
     val nvtDtAvgUs: Int = 0,
     val nvtDtMaxUs: Int = 0,
@@ -31,6 +91,10 @@ data class ZoneTouchHardwareState(
     val usrtchEnabled: Boolean = false,
     val usrtchEasBoost: Int = -1,
     val usrtchTouchOpp: Int = -1,
+    val usrtchDurationMs: Int = 0,
+    val tbFreqSupported: Boolean = false,
+    val tbFreqHz: Int = 0,
+    val bigMaxFreqHz: Int = 0,
     val ktchEnabled: Boolean? = null,
     val qcomBoostPresent: Boolean = false,
     val qcomInputBoostMs: Int = 0,
@@ -41,9 +105,14 @@ data class ZoneTouchHardwareState(
     val lineageTouchHal: Boolean = false,
     val inputReaderNice: Int? = null,
     val inputDispatcherNice: Int? = null,
+    val displayRefreshHz: Int = 0,
+    val displayRenderHz: Int = 0,
+    val displayMaxRefreshHz: Int = 0,
     val zoneTouchFlagActive: Boolean = false,
     val lastApplyOk: Boolean? = null,
-    val activeNodeCount: Int = 0
+    val activeNodeCount: Int = 0,
+    val changedNodeCount: Int = 0,
+    val alreadyActiveCount: Int = 0
 ) {
     /** True when `ro.input.resampling` disables VSYNC prediction/interpolation (zero-lag raw coordinates). */
     val isRawInputActive: Boolean
@@ -58,7 +127,7 @@ data class ZoneTouchHardwareState(
 
     /** True when at least one SoC kernel touch-boost path is engaged cleanly. */
     val isKernelBoostActive: Boolean
-        get() = (usrtchPresent && usrtchEnabled && usrtchEasBoost >= 95 && usrtchTouchOpp == 0) ||
+        get() = (usrtchPresent && usrtchEnabled && usrtchEasBoost >= 90 && usrtchTouchOpp <= 1) ||
             (qcomBoostPresent && qcomInputBoostMs > 0) ||
             (ktchEnabled == true && usrtchPresent && usrtchEnabled)
 
@@ -67,12 +136,24 @@ data class ZoneTouchHardwareState(
 
     val shortKernelLabel: String
         get() = when {
-            usrtchPresent && usrtchEnabled -> "MTK eas=$usrtchEasBoost opp=$usrtchTouchOpp"
+            usrtchPresent && usrtchEnabled -> buildString {
+                append("MTK eas=$usrtchEasBoost opp=$usrtchTouchOpp")
+                if (tbFreqHz > 0) append(" · ${tbFreqHz / 1000} MHz")
+            }
             usrtchPresent -> "MTK PerfMgr nonaktif"
             qcomBoostPresent && qcomInputBoostMs > 0 -> "QCOM boost ${qcomInputBoostMs}ms"
             qcomBoostPresent -> "QCOM input boost nonaktif"
             ktchEnabled == true -> "MTK KTCH aktif"
             else -> "Standar Android"
+        }
+
+    val honestSpiLabel: String
+        get() = when {
+            !nvtPresent -> "Tidak diekspos driver"
+            spiBoostSupported == false -> "Dikunci kernel ${(nvtSpiHz / 1_000_000.0).let { String.format(java.util.Locale.US, "%.1f", it) }} MHz (Tidak Support)"
+            nvtSpiHz >= 12_000_000 -> "${String.format(java.util.Locale.US, "%.1f", nvtSpiHz / 1_000_000.0)} MHz (Aktif)"
+            nvtSpiHz > 0 -> "${String.format(java.util.Locale.US, "%.1f", nvtSpiHz / 1_000_000.0)} MHz (Bawaan)"
+            else -> "Tidak terbaca"
         }
 }
 
@@ -81,10 +162,11 @@ data class ZoneTouchHardwareState(
  *
  * Design guarantees:
  * 1. Zero steady-state game overhead (event-driven kernel/IC flags + one-shot apply; 0 polling threads).
- * 2. Raw 1:1 input (`ro.input.resampling=false`) instead of buffered VSYNC interpolation.
+ * 2. Honest capability reporting: never fakes `pointer_speed`, never hides kernel-locked SPI clocks,
+ *    and separates newly changed parameters (`ZT_CHANGED`) from ROM/kernel defaults (`ZT_ALREADY`).
  * 3. Surgical thread priority: ONLY `InputReader*` and `InputDispatcher*` inside `system_server`
  *    get `nice -20`. Never touches `android.anim*`, `system_server/RenderThread`, or `surfaceflinger`
- *    background/Mali worker threads (`TracingMuxer`, `RegionSampling`, `mali-utility-wo`, etc.).
+ *    workers (`TracingMuxer`, `RegionSampling`, `mali-utility-wo`, etc.).
  * 4. Snapshot-before-write & collision-free coordination with `HudTouchSession` and `lynxd`.
  */
 object ZoneTouchHardwareEngine {
@@ -96,6 +178,9 @@ object ZoneTouchHardwareEngine {
     const val ORIG_NODES = "/dev/lynx_zt_orig_nodes"
     const val ORIG_PPM = "/dev/lynx_zt_orig_ppm"
     const val ORIG_USRTCH = "/dev/lynx_hud_orig_usrtch"
+    const val ORIG_NVT_FILTER = "/dev/lynx_zt_orig_nvt_filter"
+    const val ORIG_REFRESH = "/dev/lynx_zt_orig_refresh"
+    const val SPI_LOCKED_FLAG = "/dev/lynx_zt_spi_locked"
     const val HUD_TOUCH_ACTIVE_FLAG = "/data/adb/lynx/hud_touch_active"
     const val LYNX_ACTIVE_GAME_FLAG = "/dev/lynx_active_game"
 
@@ -105,23 +190,38 @@ object ZoneTouchHardwareEngine {
     private val mutex = Mutex()
     private val applyGen = AtomicLong(0L)
 
-    /**
-     * Common shell snippet to snapshot a node's exact current value (once per session)
-     * and write a target value only if the node exists and is writable.
-     */
+    /** Display refresh triple: (physical panel mode Hz, SurfaceFlinger render Hz, max supported panel Hz). */
+    data class DisplayRefreshInfo(val panelHz: Int, val renderHz: Int, val maxHz: Int)
+
+    /** Reads physical panel mode Hz (`display.mode.refreshRate`) separately from `renderFrameRate` (`display.refreshRate`). */
+    fun readDisplayRefreshInfo(context: Context): DisplayRefreshInfo = runCatching {
+        val dm = context.getSystemService(DisplayManager::class.java) ?: return@runCatching DisplayRefreshInfo(0, 0, 0)
+        val display = dm.getDisplay(Display.DEFAULT_DISPLAY) ?: return@runCatching DisplayRefreshInfo(0, 0, 0)
+        val renderHz = display.refreshRate.roundToInt()
+        val panelHz = if (Build.VERSION.SDK_INT >= 23) display.mode.refreshRate.roundToInt() else renderHz
+        val maxHz = if (Build.VERSION.SDK_INT >= 23) {
+            display.supportedModes.maxOfOrNull { it.refreshRate.roundToInt() } ?: panelHz
+        } else panelHz
+        DisplayRefreshInfo(panelHz = panelHz, renderHz = renderHz, maxHz = maxHz)
+    }.getOrDefault(DisplayRefreshInfo(0, 0, 0))
+
     private fun snapshotAndWriteHelper(): String = """
         zt_snap_write() {
             local node="${'$'}1"
             local target="${'$'}2"
-            [ -e "${'$'}node" ] && [ -w "${'$'}node" ] || return 1
-            if ! grep -Fq "${'$'}node|" "$ORIG_NODES" 2>/dev/null; then
-                local cur
-                cur=${'$'}(cat "${'$'}node" 2>/dev/null | head -n 1 | tr -d '\r')
-                if [ -n "${'$'}cur" ]; then
-                    printf '%s|%s\n' "${'$'}node" "${'$'}cur" >> "$ORIG_NODES"
-                fi
+            [ -e "${'$'}node" ] && [ -w "${'$'}node" ] || return 2
+            local cur
+            cur=${'$'}(cat "${'$'}node" 2>/dev/null | head -n 1 | tr -d '\r')
+            if [ "${'$'}cur" = "${'$'}target" ]; then
+                return 3
             fi
-            printf '%s\n' "${'$'}target" > "${'$'}node" 2>/dev/null
+            if ! grep -Fq "${'$'}node|" "$ORIG_NODES" 2>/dev/null && [ -n "${'$'}cur" ]; then
+                printf '%s|%s\n' "${'$'}node" "${'$'}cur" >> "$ORIG_NODES"
+            fi
+            printf '%s\n' "${'$'}target" > "${'$'}node" 2>/dev/null || return 1
+            local after
+            after=${'$'}(cat "${'$'}node" 2>/dev/null | head -n 1 | tr -d '\r')
+            [ "${'$'}after" = "${'$'}target" ] && return 0 || return 1
         }
     """.trimIndent()
 
@@ -133,25 +233,28 @@ object ZoneTouchHardwareEngine {
                 orig_eas=${'$'}(awk -F: '/^eas_boost[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}' "$ORIG_USRTCH" 2>/dev/null | tr -dc '0-9')
                 orig_opp=${'$'}(awk -F: '/^touch_opp[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}' "$ORIG_USRTCH" 2>/dev/null | tr -dc '0-9')
                 orig_deb=${'$'}(awk -F: '/^deboost_when_render[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}' "$ORIG_USRTCH" 2>/dev/null | tr -dc '0-9')
+                orig_dur=${'$'}(awk -F: '/^duration\(ns\)[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}' "$ORIG_USRTCH" 2>/dev/null | tr -dc '0-9')
                 echo "eas_boost ${'$'}{orig_eas:-80}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
                 echo "touch_opp ${'$'}{orig_opp:-2}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
                 echo "deboost_when_render ${'$'}{orig_deb:-0}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+                [ -n "${'$'}orig_dur" ] && echo "duration ${'$'}orig_dur" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
                 echo "enable ${'$'}{orig_en:-1}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
                 rm -f "$ORIG_USRTCH" 2>/dev/null
             fi
         fi
     """.trimIndent()
 
-    /** Shared shell snippet that snapshots and enables MTK PerfMgr `usrtch` for instant touch response. */
-    fun buildUsrtchEnableSnippet(): String = """
+    /** Shared shell snippet that snapshots and configures MTK PerfMgr `usrtch`. */
+    fun buildUsrtchEnableSnippet(easBoost: Int = 100, touchOpp: Int = 0, durationNs: Long = 300_000_000L): String = """
         if [ -f /proc/perfmgr/tchbst/user/usrtch ]; then
             if [ ! -f "$ORIG_USRTCH" ]; then
                 cat /proc/perfmgr/tchbst/user/usrtch 2>/dev/null > "$ORIG_USRTCH"
                 chmod 600 "$ORIG_USRTCH" 2>/dev/null
             fi
             echo "enable 1" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-            echo "eas_boost 100" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-            echo "touch_opp 0" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+            echo "eas_boost ${easBoost.coerceIn(0, 100)}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+            echo "touch_opp ${touchOpp.coerceIn(0, 15)}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+            echo "duration ${durationNs.coerceIn(50_000_000L, 1_000_000_000L)}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
             echo "deboost_when_render 0" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
         fi
     """.trimIndent()
@@ -172,11 +275,6 @@ object ZoneTouchHardwareEngine {
         fi
     """.trimIndent()
 
-    /**
-     * Universal `set_nice` helper handling BOTH Android Toybox `renice` (where `-n` is a relative
-     * INCREMENT, so `-n -8` from `-20` would clamp at `-20` and never restore!) AND BusyBox/GNU
-     * absolute `renice -n <priority>`.
-     */
     private fun setNiceHelper(): String = """
         zt_set_nice() {
             local tid="${'$'}1"
@@ -185,7 +283,7 @@ object ZoneTouchHardwareEngine {
             local cur
             cur=${'$'}(awk -F') ' '{print ${'$'}2}' "/proc/${'$'}tid/stat" 2>/dev/null | awk '{print ${'$'}17}')
             case "${'$'}cur" in ''|*[!0-9-]*) return 1 ;; esac
-            [ "${'$'}cur" -eq "${'$'}target" ] && return 0
+            [ "${'$'}cur" -eq "${'$'}target" ] && return 3
             local delta=${'$'}((target - cur))
             if renice --help 2>&1 | grep -qi "INCREMENT"; then
                 renice -n "${'$'}delta" -p "${'$'}tid" 2>/dev/null
@@ -206,25 +304,196 @@ object ZoneTouchHardwareEngine {
         }
     """.trimIndent()
 
+    private fun nvtFilterHelper(): String = """
+        zt_nvt_send_filter() {
+            local sub="${'$'}1"
+            local val="${'$'}2"
+            [ -w /proc/nvt_touch_cmd ] || return 1
+            local tries=0
+            while [ "${'$'}tries" -lt 6 ]; do
+                local st qos last
+                st=${'$'}(head -n 1 /proc/nvt_touch_stats 2>/dev/null)
+                qos=${'$'}(echo "${'$'}st" | sed -n 's/.*qos=\([0-9]*\).*/\1/p')
+                if [ "${'$'}{qos:-0}" -eq 0 ]; then
+                    echo "0x7F ${'$'}sub ${'$'}val" > /proc/nvt_touch_cmd 2>/dev/null
+                    sleep 0.04
+                    last=${'$'}(tail -n 1 /proc/nvt_touch_stats 2>/dev/null)
+                    echo "${'$'}last" | grep -q "ret=0" && return 0
+                fi
+                tries=${'$'}((tries + 1))
+                sleep 0.08
+            done
+            return 1
+        }
+    """.trimIndent()
+
     /** Builds the idempotent, snapshot-backed shell command to engage gaming touch mode. */
-    fun buildApplyScript(esports: Boolean, sampling: Boolean): String {
+    fun buildApplyScript(
+        esports: Boolean,
+        sampling: Boolean,
+        profile: ZoneTouchProfile = ZoneTouchProfile(),
+        boostDisplayHz: Int = 0
+    ): String {
         if (!esports) return buildRestoreScript()
+        val p = profile.normalized()
         val effectiveSampling = sampling
         val setRawResampCmd = GraphicsPipelineProbe.buildSetPropCommand(
             key = "ro.input.resampling",
             value = "false",
             readOnlyProp = true
         )
+
+        val easVal: Int
+        val oppVal: Int
+        val durNs: Long
+        val qcomBoostMs: Int
+        val tbPct: Int
+        when (p.tapBoostLevel) {
+            0 -> { easVal = 80; oppVal = 2; durNs = 200_000_000L; qcomBoostMs = 0; tbPct = 0 }
+            1 -> { easVal = 90; oppVal = 1; durNs = 250_000_000L; qcomBoostMs = 40; tbPct = 75 }
+            else -> { easVal = 100; oppVal = 0; durNs = 300_000_000L; qcomBoostMs = 60; tbPct = 90 }
+        }
+
+        val swipeGainBlock = if (p.swipeGainLevel >= 0) {
+            """
+            if [ -e /proc/nvt_micro_gain ] && [ -w /proc/nvt_micro_gain ]; then
+                zt_snap_write /proc/nvt_micro_gain ${p.swipeGainLevel}
+                rc=${'$'}?
+                if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
+            fi
+            """.trimIndent()
+        } else ""
+
+        val edgeGuardBlock = if (p.edgeGuardPx >= 0) {
+            """
+            if [ -e /proc/nvt_edge_guard ] && [ -w /proc/nvt_edge_guard ]; then
+                zt_snap_write /proc/nvt_edge_guard ${p.edgeGuardPx}
+                rc=${'$'}?
+                if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
+            fi
+            """.trimIndent()
+        } else ""
+
+        val microFilterBlock = if (p.microAccuracyLevel >= 0) {
+            val hexVal = String.format(java.util.Locale.US, "0x%02X", p.microAccuracyLevel)
+            val hexBare = String.format(java.util.Locale.US, "%02X", p.microAccuracyLevel)
+            """
+            if [ -e /proc/nvt_touch_cmd ] && [ -w /proc/nvt_touch_cmd ] && [ -r /proc/nvt_touch_stats ]; then
+                cur_stats=${'$'}(head -n 1 /proc/nvt_touch_stats 2>/dev/null)
+                cur_compat=${'$'}(echo "${'$'}cur_stats" | sed -n 's/.*compat=\([0-9]*\).*/\1/p')
+                if [ "${'$'}{cur_compat:-0}" -eq 0 ]; then
+                    cur_jit=${'$'}(echo "${'$'}cur_stats" | sed -n 's/.*jitter=[0-9]*(0x\([0-9A-Fa-f]*\)).*/\1/p' | tr 'a-f' 'A-F')
+                    cur_sm=${'$'}(echo "${'$'}cur_stats" | sed -n 's/.*smooth=[0-9]*(0x\([0-9A-Fa-f]*\)).*/\1/p' | tr 'a-f' 'A-F')
+                    if [ ! -f "$ORIG_NVT_FILTER" ] && [ -n "${'$'}cur_jit" ] && [ -n "${'$'}cur_sm" ]; then
+                        printf '0x%s|0x%s\n' "${'$'}cur_jit" "${'$'}cur_sm" > "$ORIG_NVT_FILTER"
+                        chmod 600 "$ORIG_NVT_FILTER" 2>/dev/null
+                    fi
+                    want_hex="$hexBare"
+                    if [ "${'$'}cur_jit" != "${'$'}want_hex" ]; then
+                        zt_nvt_send_filter 0x0C $hexVal && changed_count=${'$'}((changed_count + 1)) || true
+                    else
+                        already_count=${'$'}((already_count + 1))
+                    fi
+                    if [ "${'$'}cur_sm" != "${'$'}want_hex" ]; then
+                        zt_nvt_send_filter 0x0D $hexVal && changed_count=${'$'}((changed_count + 1)) || true
+                    else
+                        already_count=${'$'}((already_count + 1))
+                    fi
+                fi
+            fi
+            """.trimIndent()
+        } else ""
+
+        val refreshBlock = if (boostDisplayHz >= 60) {
+            val hzF = "${boostDisplayHz}.0"
+            """
+            # Temporary session refresh-rate lock so display-synced touch ICs (e.g. NT36672C) reach full Hz
+            if [ ! -f "$ORIG_REFRESH" ]; then
+                : > "$ORIG_REFRESH"
+                for rpair in system:min_refresh_rate system:peak_refresh_rate system:user_refresh_rate global:min_refresh_rate global:peak_refresh_rate; do
+                    rns="${'$'}{rpair%%:*}"
+                    rk="${'$'}{rpair#*:}"
+                    rov=${'$'}(settings get "${'$'}rns" "${'$'}rk" 2>/dev/null | tr -d '\r\n')
+                    [ "${'$'}rov" = "null" ] || [ -z "${'$'}rov" ] && rov="__UNSET__"
+                    printf '%s|%s|%s\n' "${'$'}rns" "${'$'}rk" "${'$'}rov" >> "$ORIG_REFRESH"
+                done
+                chmod 600 "$ORIG_REFRESH" 2>/dev/null
+            fi
+            cur_peak=${'$'}(settings get system peak_refresh_rate 2>/dev/null | tr -d '\r\n')
+            cur_min=${'$'}(settings get system min_refresh_rate 2>/dev/null | tr -d '\r\n')
+            if [ "${'$'}cur_peak" != "$hzF" ] || [ "${'$'}cur_min" != "$hzF" ]; then
+                settings put system min_refresh_rate "$hzF" 2>/dev/null
+                settings put system peak_refresh_rate "$hzF" 2>/dev/null
+                settings put system user_refresh_rate "$boostDisplayHz" 2>/dev/null
+                settings put global min_refresh_rate "$hzF" 2>/dev/null
+                settings put global peak_refresh_rate "$hzF" 2>/dev/null
+                changed_count=${'$'}((changed_count + 1))
+            else
+                already_count=${'$'}((already_count + 1))
+            fi
+            """.trimIndent()
+        } else {
+            """
+            if [ -f "$ORIG_REFRESH" ]; then
+                while IFS='|' read -r rns rk rval; do
+                    [ -z "${'$'}rns" ] || [ -z "${'$'}rk" ] && continue
+                    if [ "${'$'}rval" = "__UNSET__" ] || [ -z "${'$'}rval" ]; then
+                        settings delete "${'$'}rns" "${'$'}rk" </dev/null 2>/dev/null
+                    else
+                        settings put "${'$'}rns" "${'$'}rk" "${'$'}rval" </dev/null 2>/dev/null
+                    fi
+                done < "$ORIG_REFRESH"
+                rm -f "$ORIG_REFRESH" 2>/dev/null
+            fi
+            """.trimIndent()
+        }
+
+        val tbFreqBlock = if (tbPct > 0) {
+            """
+            # Dynamically choose ~${tbPct}% of BIG-cluster OPP table for event-driven touch pulse (0 idle heat!)
+            if [ -e /proc/perfmgr/tchbst/kernel/tb_freq ] && [ -w /proc/perfmgr/tchbst/kernel/tb_freq ]; then
+                best_max=0
+                best_pol=""
+                for pdir in /sys/devices/system/cpu/cpufreq/policy*; do
+                    [ -r "${'$'}pdir/cpuinfo_max_freq" ] || continue
+                    mf=${'$'}(cat "${'$'}pdir/cpuinfo_max_freq" 2>/dev/null | tr -dc '0-9')
+                    if [ "${'$'}{mf:-0}" -gt "${'$'}best_max" ]; then
+                        best_max="${'$'}mf"
+                        best_pol="${'$'}pdir"
+                    fi
+                done
+                if [ -n "${'$'}best_pol" ] && [ -r "${'$'}best_pol/scaling_available_frequencies" ]; then
+                    goal=${'$'}((best_max * $tbPct / 100))
+                    pick=""
+                    for f in ${'$'}(cat "${'$'}best_pol/scaling_available_frequencies" 2>/dev/null); do
+                        if [ "${'$'}f" -le "${'$'}goal" ] && [ "${'$'}f" -gt "${'$'}{pick:-0}" ]; then
+                            pick="${'$'}f"
+                        fi
+                    done
+                    if [ -n "${'$'}pick" ] && [ "${'$'}pick" -gt 0 ]; then
+                        zt_snap_write /proc/perfmgr/tchbst/kernel/tb_freq "${'$'}pick"
+                        rc=${'$'}?
+                        if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
+                    fi
+                fi
+            fi
+            """.trimIndent()
+        } else ""
+
         val samplingBlock = if (effectiveSampling) {
             """
-            # Sampling Rate & Bus Clock Maximize (only when Esports master is ON)
+            # Sampling Rate & Bus Clock Maximize (verified by readback — flags kernel-locked SPI honestly!)
             zt_snap_write /sys/module/tpd_setting/parameters/tpd_em_auto_time_interval 4
+            rc=${'$'}?; if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
             zt_snap_write /proc/touch_report_rate 240
+            rc=${'$'}?; if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
             for bnode in /sys/devices/virtual/touch/touch_dev/bump_sample_rate \
                          /sys/class/touch/touch_dev/bump_sample_rate; do
-                [ -e "${'$'}bnode" ] && zt_snap_write "${'$'}bnode" 1
+                if [ -e "${'$'}bnode" ]; then
+                    zt_snap_write "${'$'}bnode" 1
+                    rc=${'$'}?; if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
+                fi
             done
-            # Safely try lifting Novatek SPI bus clock ONLY when link health is spotless
             if [ -e /proc/nvt_spi_speed ] && [ -w /proc/nvt_spi_speed ] && [ -r /proc/nvt_touch_stats ]; then
                 nvt_stats=${'$'}(cat /proc/nvt_touch_stats 2>/dev/null)
                 cur_spi=${'$'}(cat /proc/nvt_spi_speed 2>/dev/null | sed -n 's/.*spi_hz=\([0-9]*\).*/\1/p')
@@ -239,19 +508,29 @@ object ZoneTouchHardwareEngine {
                         printf '%s|%s\n' "/proc/nvt_spi_speed" "${'$'}cur_spi" >> "$ORIG_NODES"
                     fi
                     echo "$MAX_SAFE_NVT_SPI_HZ" > /proc/nvt_spi_speed 2>/dev/null
-                    # Verify IC firmware remained healthy; immediately roll back if errors occur
+                    after_spi=${'$'}(cat /proc/nvt_spi_speed 2>/dev/null | sed -n 's/.*spi_hz=\([0-9]*\).*/\1/p')
                     after_stats=${'$'}(cat /proc/nvt_touch_stats 2>/dev/null)
                     after_err=${'$'}(echo "${'$'}after_stats" | sed -n 's/.*spi_err=\([0-9]*\).*/\1/p')
                     after_fw=${'$'}(echo "${'$'}after_stats" | sed -n 's/.*fw_ver=\(0x[0-9A-Fa-f]*\).*/\1/p')
                     if [ "${'$'}{after_err:-0}" -gt 0 ] || [ "${'$'}after_fw" = "0xFF" ] || [ "${'$'}after_fw" = "0xff" ]; then
                         echo "${'$'}cur_spi" > /proc/nvt_spi_speed 2>/dev/null
+                        echo 1 > "$SPI_LOCKED_FLAG" 2>/dev/null
+                        echo "ZT_SPI_LOCKED=1"
+                    elif [ "${'$'}{after_spi:-0}" -le "${'$'}{cur_spi:-0}" ]; then
+                        echo 1 > "$SPI_LOCKED_FLAG" 2>/dev/null
+                        echo "ZT_SPI_LOCKED=1"
+                    else
+                        rm -f "$SPI_LOCKED_FLAG" 2>/dev/null
+                        changed_count=${'$'}((changed_count + 1))
                     fi
+                elif [ "${'$'}{cur_spi:-0}" -ge 12000000 ]; then
+                    rm -f "$SPI_LOCKED_FLAG" 2>/dev/null
+                    already_count=${'$'}((already_count + 1))
                 fi
             fi
             """.trimIndent()
         } else {
             """
-            # Restore only sampling-specific nodes when Sampling Boost is toggled OFF while Esports stays ON
             if [ -f "$ORIG_NODES" ]; then
                 for sn in /sys/module/tpd_setting/parameters/tpd_em_auto_time_interval \
                           /proc/touch_report_rate \
@@ -274,9 +553,11 @@ object ZoneTouchHardwareEngine {
             fi
             ${snapshotAndWriteHelper()}
             ${setNiceHelper()}
-            applied_count=0
+            ${nvtFilterHelper()}
+            changed_count=0
+            already_count=0
 
-            # 1. Raw Zero-Interpolation Input (ro.input.resampling=false removes ~5ms VSYNC prediction delay)
+            # 1. Raw Zero-Interpolation Input (ro.input.resampling=false removes VSYNC prediction delay)
             RESAMP_SUP=0
             for lib in /system/lib64/libinput.so /system/lib/libinput.so /system/lib64/libinputflinger.so /system/lib/libinputflinger.so /vendor/lib64/libinput.so; do
                 if [ -r "${'$'}lib" ] && grep -Fqa "ro.input.resampling" "${'$'}lib" 2>/dev/null; then
@@ -296,8 +577,13 @@ object ZoneTouchHardwareEngine {
                 fi
                 if [ "${'$'}cur_resamp" != "false" ] && [ "${'$'}cur_resamp" != "0" ]; then
                     $setRawResampCmd
+                    after_resamp=${'$'}(getprop ro.input.resampling 2>/dev/null | tr -d '[:space:]')
+                    if [ "${'$'}after_resamp" = "false" ] || [ "${'$'}after_resamp" = "0" ]; then
+                        changed_count=${'$'}((changed_count + 1))
+                    fi
+                else
+                    already_count=${'$'}((already_count + 1))
                 fi
-                applied_count=${'$'}((applied_count + 1))
             fi
 
             # 2. Android High-Polling & Touch Game Mode Settings (drives LineageOS IHighTouchPollingRate HAL)
@@ -327,7 +613,7 @@ object ZoneTouchHardwareEngine {
                 k="${'$'}{pair#*:}"
                 cur_sv=${'$'}(settings get "${'$'}ns" "${'$'}k" 2>/dev/null | tr -d '\r\n')
                 if [ "${'$'}cur_sv" != "1" ]; then
-                    settings put "${'$'}ns" "${'$'}k" 1 2>/dev/null
+                    settings put "${'$'}ns" "${'$'}k" 1 2>/dev/null && changed_count=${'$'}((changed_count + 1))
                 fi
             done
             if [ ! -f "$ORIG_FLING_BOOST" ]; then
@@ -343,15 +629,22 @@ object ZoneTouchHardwareEngine {
 
             # 3. Hardware Digitizer / Touch IC Game Mode (Novatek NT36672C /proc/nvt_game_mode + multi-OEM)
             if [ -e /proc/nvt_game_mode ] && [ -w /proc/nvt_game_mode ]; then
+                cur_ngm=${'$'}(cat /proc/nvt_game_mode 2>/dev/null | sed -n 's/.*game_mode=\([0-9]*\).*/\1/p')
+                [ -z "${'$'}cur_ngm" ] && cur_ngm=${'$'}(cat /proc/nvt_game_mode 2>/dev/null | tr -dc '0-9' | head -c 1)
                 if ! grep -Fq "/proc/nvt_game_mode|" "$ORIG_NODES" 2>/dev/null; then
-                    ngm=${'$'}(cat /proc/nvt_game_mode 2>/dev/null | sed -n 's/.*game_mode=\([0-9]*\).*/\1/p')
-                    [ -z "${'$'}ngm" ] && ngm=${'$'}(cat /proc/nvt_game_mode 2>/dev/null | tr -dc '0-9' | head -c 1)
-                    printf '%s|%s\n' "/proc/nvt_game_mode" "${'$'}{ngm:-0}" >> "$ORIG_NODES"
+                    printf '%s|%s\n' "/proc/nvt_game_mode" "${'$'}{cur_ngm:-0}" >> "$ORIG_NODES"
                 fi
-                echo 1 > /proc/nvt_game_mode 2>/dev/null && applied_count=${'$'}((applied_count + 1))
+                if [ "${'$'}{cur_ngm:-0}" != "1" ]; then
+                    echo 1 > /proc/nvt_game_mode 2>/dev/null
+                    after_ngm=${'$'}(cat /proc/nvt_game_mode 2>/dev/null | sed -n 's/.*game_mode=\([0-9]*\).*/\1/p')
+                    [ "${'$'}after_ngm" = "1" ] && changed_count=${'$'}((changed_count + 1))
+                else
+                    already_count=${'$'}((already_count + 1))
+                fi
             fi
             if [ -e /proc/nvt_irq_big_cores ] && [ -w /proc/nvt_irq_big_cores ]; then
-                zt_snap_write /proc/nvt_irq_big_cores 1 && applied_count=${'$'}((applied_count + 1))
+                zt_snap_write /proc/nvt_irq_big_cores 1
+                rc=${'$'}?; if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
             fi
             for node in /proc/touchpanel/game_switch_enable \
                         /proc/driver/touchpanel/game_switch_enable \
@@ -365,42 +658,71 @@ object ZoneTouchHardwareEngine {
                         /sys/devices/virtual/input/input*/touch_game_mode \
                         /sys/class/touchscreen/game_quick_mode \
                         /proc/touchscreen/game_mode; do
-                [ -e "${'$'}node" ] && zt_snap_write "${'$'}node" 1 && applied_count=${'$'}((applied_count + 1))
+                if [ -e "${'$'}node" ]; then
+                    zt_snap_write "${'$'}node" 1
+                    rc=${'$'}?; if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
+                fi
             done
 
-            # 4. Touch Driver Anti-Debounce (minimal hardware filter lag)
+            # 4. Infinix-style Real Touch Controls: Swipe Gain, Edge Guard, Micro-Control IC Filters & Optional Temp Max Hz
+            $swipeGainBlock
+            $edgeGuardBlock
+            $microFilterBlock
+            $refreshBlock
+
+            # 5. Touch Driver Anti-Debounce
             for db in /sys/module/tpd_setting/parameters/tpd_em_debounce_time \
                       /sys/module/tpd_setting/parameters/tpd_em_debounce_time0 \
                       /sys/module/tpd_setting/parameters/tpd_em_debounce_time1; do
-                [ -e "${'$'}db" ] && zt_snap_write "${'$'}db" 1 && applied_count=${'$'}((applied_count + 1))
+                if [ -e "${'$'}db" ]; then
+                    zt_snap_write "${'$'}db" 1
+                    rc=${'$'}?; if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
+                fi
             done
 
-            # 5. SoC Event-Driven Kernel Touch Boost (Zero Idle/Steady-State CPU Overhead)
-            ${buildUsrtchEnableSnippet()}
+            # 6. SoC Event-Driven Kernel Touch Boost (MTK usrtch + dynamic BIG-core tb_freq pulse)
             if [ -f /proc/perfmgr/tchbst/user/usrtch ]; then
-                applied_count=${'$'}((applied_count + 1))
+                u_before=${'$'}(cat /proc/perfmgr/tchbst/user/usrtch 2>/dev/null)
+                u_beas=${'$'}(echo "${'$'}u_before" | awk -F: '/^eas_boost[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}')
+                u_bopp=${'$'}(echo "${'$'}u_before" | awk -F: '/^touch_opp[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}')
+                ${buildUsrtchEnableSnippet(easVal, oppVal, durNs)}
+                u_after=${'$'}(cat /proc/perfmgr/tchbst/user/usrtch 2>/dev/null)
+                u_aeas=${'$'}(echo "${'$'}u_after" | awk -F: '/^eas_boost[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}')
+                u_aopp=${'$'}(echo "${'$'}u_after" | awk -F: '/^touch_opp[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}')
+                if [ "${'$'}u_aeas" != "${'$'}u_beas" ] || [ "${'$'}u_aopp" != "${'$'}u_bopp" ]; then
+                    changed_count=${'$'}((changed_count + 1))
+                else
+                    already_count=${'$'}((already_count + 1))
+                fi
             fi
+            $tbFreqBlock
             if [ -e /proc/perfmgr/tchbst/kernel/tb_enable ] && [ -w /proc/perfmgr/tchbst/kernel/tb_enable ]; then
-                zt_snap_write /proc/perfmgr/tchbst/kernel/tb_enable 1 && applied_count=${'$'}((applied_count + 1))
+                zt_snap_write /proc/perfmgr/tchbst/kernel/tb_enable 1
+                rc=${'$'}?; if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
             fi
             ${buildDynamicPpmSysBoostSnippet(ORIG_PPM)}
 
             # Qualcomm Snapdragon CPU Input Boost & MSM Touchboost
             for qb in /sys/module/cpu_boost/parameters/input_boost_ms \
                       /sys/devices/system/cpu/cpu_boost/input_boost_ms; do
-                [ -e "${'$'}qb" ] && zt_snap_write "${'$'}qb" 60 && applied_count=${'$'}((applied_count + 1))
+                if [ -e "${'$'}qb" ]; then
+                    zt_snap_write "${'$'}qb" $qcomBoostMs
+                    rc=${'$'}?; if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
+                fi
             done
             for qflag in /sys/module/cpu_boost/parameters/sched_boost_on_input \
                          /sys/module/msm_performance/parameters/touchboost \
                          /sys/power/pbm/touchboost; do
-                [ -e "${'$'}qflag" ] && zt_snap_write "${'$'}qflag" 1 && applied_count=${'$'}((applied_count + 1))
+                if [ -e "${'$'}qflag" ]; then
+                    zt_snap_write "${'$'}qflag" ${if (qcomBoostMs > 0) 1 else 0}
+                    rc=${'$'}?; if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
+                fi
             done
 
-            # 6. Sampling Maximize (strictly gated on Esports ON)
+            # 7. Sampling Maximize (strictly gated on Esports ON)
             $samplingBlock
 
-            # 7. Surgical Input-Path Thread Priority ONLY (InputReader & InputDispatcher -> nice -20)
-            # NEVER boosts android.anim*, system_server/RenderThread, or surfaceflinger worker/Mali threads!
+            # 8. Surgical Input-Path Thread Priority ONLY (InputReader & InputDispatcher -> nice -20)
             SAVE_NICE=0
             if [ ! -f "$ORIG_NICE" ]; then
                 : > "$ORIG_NICE"
@@ -409,33 +731,34 @@ object ZoneTouchHardwareEngine {
             fi
             sys_pid=${'$'}(pidof system_server)
             if [ -n "${'$'}sys_pid" ] && [ -d "/proc/${'$'}sys_pid/task" ]; then
-                for t in /proc/${'$'}sys_pid/task/*; do
-                    comm=${'$'}(cat "${'$'}t/comm" 2>/dev/null)
-                    case "${'$'}comm" in
-                        InputReader*|InputDispatcher*)
-                            tid=${'$'}(basename "${'$'}t")
-                            cur_nice=${'$'}(awk -F') ' '{print ${'$'}2}' "${'$'}t/stat" 2>/dev/null | awk '{print ${'$'}17}')
-                            if [ "${'$'}SAVE_NICE" = "1" ] && [ -n "${'$'}cur_nice" ]; then
-                                printf '%s:%s:%s\n' "${'$'}tid" "${'$'}cur_nice" "${'$'}comm" >> "$ORIG_NICE"
-                            fi
-                            if [ -n "${'$'}cur_nice" ] && [ "${'$'}cur_nice" -gt -20 ] 2>/dev/null; then
-                                zt_set_nice "${'$'}tid" -20 && applied_count=${'$'}((applied_count + 1))
-                            fi
-                            ;;
-                    esac
+                grep -s -E "^(InputReader|InputDispatcher)" /proc/${'$'}sys_pid/task/*/comm 2>/dev/null | while IFS=: read -r cpath comm; do
+                    tid=${'$'}(basename "${'$'}(dirname "${'$'}cpath")")
+                    cur_nice=${'$'}(awk -F') ' '{print ${'$'}2}' "/proc/${'$'}sys_pid/task/${'$'}tid/stat" 2>/dev/null | awk '{print ${'$'}17}')
+                    if [ "${'$'}SAVE_NICE" = "1" ] && [ -n "${'$'}cur_nice" ]; then
+                        printf '%s:%s:%s\n' "${'$'}tid" "${'$'}cur_nice" "${'$'}comm" >> "$ORIG_NICE"
+                    fi
+                    if [ -n "${'$'}cur_nice" ] && [ "${'$'}cur_nice" -gt -20 ] 2>/dev/null; then
+                        zt_set_nice "${'$'}tid" -20
+                        rc=${'$'}?; if [ "${'$'}rc" -eq 0 ]; then changed_count=${'$'}((changed_count + 1)); elif [ "${'$'}rc" -eq 3 ]; then already_count=${'$'}((already_count + 1)); fi
+                    elif [ -n "${'$'}cur_nice" ]; then
+                        already_count=${'$'}((already_count + 1))
+                    fi
                 done
             fi
 
-            # Mark ZoneTouch active flag for coordination with HudTouchSession & crash recovery
             echo 1 > "$ACTIVE_FLAG" 2>/dev/null
             chmod 644 "$ACTIVE_FLAG" 2>/dev/null
-            echo "ZT_OK=${'$'}applied_count"
+            total_ok=${'$'}((changed_count + already_count))
+            echo "ZT_CHANGED=${'$'}changed_count"
+            echo "ZT_ALREADY=${'$'}already_count"
+            echo "ZT_OK=${'$'}total_ok"
         """.trimIndent()
     }
 
     /** Builds the safe, snapshot-accurate restore shell command (zero hardcoded OEM defaults). */
     fun buildRestoreScript(): String = """
         ${setNiceHelper()}
+        ${nvtFilterHelper()}
         rm -f "$ACTIVE_FLAG" 2>/dev/null
 
         # 1. Restore ro.input.resampling
@@ -451,17 +774,17 @@ object ZoneTouchHardwareEngine {
 
         # 2. Restore vendor.perf.gestureFlingBoost.enable & lowercase sibling independently
         if [ -f "$ORIG_FLING_BOOST" ]; then
-            fb_line=${'$'}(cat "$ORIG_FLING_BOOST" 2>/dev/null | head -n 1 | tr -d '\r\n')
-            fb_camel=${'$'}{fb_line%%|*}
-            fb_lower=${'$'}{fb_line#*|}
+            fb_camel=""
+            fb_lower=""
+            IFS='|' read -r fb_camel fb_lower < "$ORIG_FLING_BOOST" 2>/dev/null || true
+            fb_camel=${'$'}(printf '%s' "${'$'}fb_camel" | tr -d '\r\n')
+            fb_lower=${'$'}(printf '%s' "${'$'}fb_lower" | tr -d '\r\n')
             if [ "${'$'}fb_camel" = "__UNSET__" ] || [ -z "${'$'}fb_camel" ]; then
                 setprop vendor.perf.gestureFlingBoost.enable "" 2>/dev/null || true
             else
                 setprop vendor.perf.gestureFlingBoost.enable "${'$'}fb_camel" 2>/dev/null || true
             fi
-            if [ "${'$'}fb_lower" = "${'$'}fb_line" ]; then
-                :
-            elif [ "${'$'}fb_lower" = "__UNSET__" ] || [ -z "${'$'}fb_lower" ]; then
+            if [ "${'$'}fb_lower" = "__UNSET__" ] || [ -z "${'$'}fb_lower" ]; then
                 setprop vendor.perf.gestureflingboost.enable "" 2>/dev/null || true
             else
                 setprop vendor.perf.gestureflingboost.enable "${'$'}fb_lower" 2>/dev/null || true
@@ -469,20 +792,33 @@ object ZoneTouchHardwareEngine {
             rm -f "$ORIG_FLING_BOOST" 2>/dev/null
         fi
 
-        # 3. Restore Android settings from exact snapshot
+        # 3. Restore Android settings from exact snapshot (</dev/null prevents cmd settings stdin Binder error)
         if [ -f "$ORIG_SETTINGS" ]; then
             while IFS='|' read -r ns key val; do
                 [ -z "${'$'}ns" ] || [ -z "${'$'}key" ] && continue
                 if [ "${'$'}val" = "__UNSET__" ] || [ -z "${'$'}val" ]; then
-                    settings delete "${'$'}ns" "${'$'}key" 2>/dev/null
+                    settings delete "${'$'}ns" "${'$'}key" </dev/null 2>/dev/null
                 else
-                    settings put "${'$'}ns" "${'$'}key" "${'$'}val" 2>/dev/null
+                    settings put "${'$'}ns" "${'$'}key" "${'$'}val" </dev/null 2>/dev/null
                 fi
             done < "$ORIG_SETTINGS"
             rm -f "$ORIG_SETTINGS" 2>/dev/null
         fi
 
-        # 4. Restore ONLY matching InputReader/InputDispatcher threads (comm check guards against PID reuse)
+        # 3b. Restore display refresh rate from exact snapshot (</dev/null prevents cmd settings stdin Binder error)
+        if [ -f "$ORIG_REFRESH" ]; then
+            while IFS='|' read -r rns rk rval; do
+                [ -z "${'$'}rns" ] || [ -z "${'$'}rk" ] && continue
+                if [ "${'$'}rval" = "__UNSET__" ] || [ -z "${'$'}rval" ]; then
+                    settings delete "${'$'}rns" "${'$'}rk" </dev/null 2>/dev/null
+                else
+                    settings put "${'$'}rns" "${'$'}rk" "${'$'}rval" </dev/null 2>/dev/null
+                fi
+            done < "$ORIG_REFRESH"
+            rm -f "$ORIG_REFRESH" 2>/dev/null
+        fi
+
+        # 4. Restore ONLY matching InputReader/InputDispatcher threads
         if [ -f "$ORIG_NICE" ]; then
             while IFS=':' read -r tid nice_val saved_comm; do
                 case "${'$'}tid" in ''|*[!0-9]*) continue ;; esac
@@ -497,7 +833,21 @@ object ZoneTouchHardwareEngine {
             rm -f "$ORIG_NICE" 2>/dev/null
         fi
 
-        # 5. Restore all snapshotted kernel/digitizer nodes (respect active game / HudTouchSession flags)
+        # 5. Restore Novatek IC jitter/smooth filters from exact snapshot (POSIX IFS read + qos=0 guard)
+        if [ -f "$ORIG_NVT_FILTER" ]; then
+            if [ -w /proc/nvt_touch_cmd ]; then
+                nf_jit=""
+                nf_sm=""
+                IFS='|' read -r nf_jit nf_sm < "$ORIG_NVT_FILTER" 2>/dev/null || true
+                nf_jit=${'$'}(printf '%s' "${'$'}nf_jit" | tr -d '\r\n')
+                nf_sm=${'$'}(printf '%s' "${'$'}nf_sm" | tr -d '\r\n')
+                [ -n "${'$'}nf_jit" ] && zt_nvt_send_filter 0x0C "${'$'}nf_jit" || true
+                [ -n "${'$'}nf_sm" ] && zt_nvt_send_filter 0x0D "${'$'}nf_sm" || true
+            fi
+            rm -f "$ORIG_NVT_FILTER" 2>/dev/null
+        fi
+
+        # 6. Restore all snapshotted kernel/digitizer nodes (respect active game / HudTouchSession flags)
         keep_game_mode=0
         if [ -f "$LYNX_ACTIVE_GAME_FLAG" ] || [ -f "$HUD_TOUCH_ACTIVE_FLAG" ]; then
             keep_game_mode=1
@@ -515,12 +865,12 @@ object ZoneTouchHardwareEngine {
             rm -f "$ORIG_NODES" 2>/dev/null
         fi
 
-        # 6. Restore MTK PerfMgr usrtch ONLY if HudTouchSession isn't still holding it
+        # 7. Restore MTK PerfMgr usrtch ONLY if HudTouchSession isn't still holding it
         if [ ! -f "$HUD_TOUCH_ACTIVE_FLAG" ]; then
             ${buildUsrtchRestoreSnippet()}
         fi
 
-        # 7. Restore PPM policy ONLY if ZoneTouch originally flipped it ON
+        # 8. Restore PPM policy ONLY if ZoneTouch originally flipped it ON
         if [ -f "$ORIG_PPM" ] && [ ! -f "$HUD_TOUCH_ACTIVE_FLAG" ]; then
             while IFS='|' read -r pid_id orig_state; do
                 case "${'$'}pid_id" in ''|*[!0-9]*) continue ;; esac
@@ -536,10 +886,11 @@ object ZoneTouchHardwareEngine {
         echo "ZT_RESTORED=1"
     """.trimIndent()
 
-    /** Single fast shell probe reading real hardware IC, kernel boost, resampling & thread priorities. */
+    /** Single fast shell probe reading real hardware IC, gain, filters, kernel boost, resampling & thread priorities. */
     fun buildProbeScript(): String = """
         echo "ROOT=1"
         [ -f "$ACTIVE_FLAG" ] && echo "ZT_FLAG=1" || echo "ZT_FLAG=0"
+        [ -f "$SPI_LOCKED_FLAG" ] && echo "SPI_LOCKED=1" || echo "SPI_LOCKED=0"
         if [ -e /proc/nvt_game_mode ]; then
             echo "NVT_PRESENT=1"
             echo "IC_LABEL=Novatek NT36672C"
@@ -550,8 +901,28 @@ object ZoneTouchHardwareEngine {
             echo "NVT_SPI=${'$'}(cat /proc/nvt_spi_speed 2>/dev/null | tr '\n' ' ')"
             echo "NVT_STATS=${'$'}(cat /proc/nvt_touch_stats 2>/dev/null | tr '\n' ' ')"
             [ -e /proc/nvt_irq_big_cores ] && echo "NVT_IRQ_BIG=${'$'}(cat /proc/nvt_irq_big_cores 2>/dev/null | tr -dc '0-9')"
+            if [ -e /proc/nvt_micro_gain ] && [ -w /proc/nvt_micro_gain ]; then
+                echo "GAIN_SUP=1"
+                echo "GAIN_VAL=${'$'}(cat /proc/nvt_micro_gain 2>/dev/null | tr -dc '0-9')"
+            else
+                echo "GAIN_SUP=0"
+            fi
+            if [ -e /proc/nvt_edge_guard ] && [ -w /proc/nvt_edge_guard ]; then
+                echo "EG_SUP=1"
+                echo "EG_VAL=${'$'}(cat /proc/nvt_edge_guard 2>/dev/null | tr -dc '0-9')"
+            else
+                echo "EG_SUP=0"
+            fi
+            if [ -e /proc/nvt_touch_cmd ] && [ -w /proc/nvt_touch_cmd ]; then
+                echo "FILTER_SUP=1"
+            else
+                echo "FILTER_SUP=0"
+            fi
         else
             echo "NVT_PRESENT=0"
+            echo "GAIN_SUP=0"
+            echo "EG_SUP=0"
+            echo "FILTER_SUP=0"
             gm_node=""
             for node in /proc/touchpanel/game_switch_enable \
                         /proc/driver/touchpanel/game_switch_enable \
@@ -591,10 +962,24 @@ object ZoneTouchHardwareEngine {
             echo "USRTCH_EN=${'$'}(echo "${'$'}u_raw" | awk -F: '/^enable[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}')"
             echo "USRTCH_EAS=${'$'}(echo "${'$'}u_raw" | awk -F: '/^eas_boost[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}')"
             echo "USRTCH_OPP=${'$'}(echo "${'$'}u_raw" | awk -F: '/^touch_opp[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}')"
+            echo "USRTCH_DUR_NS=${'$'}(echo "${'$'}u_raw" | awk -F: '/^duration\(ns\)[[:space:]]*:/ {gsub(/[[:space:]]/,"",${'$'}2); print ${'$'}2}')"
         else
             echo "USRTCH_PRESENT=0"
         fi
         [ -e /proc/perfmgr/tchbst/kernel/tb_enable ] && echo "KTCH_EN=${'$'}(cat /proc/perfmgr/tchbst/kernel/tb_enable 2>/dev/null | tr -dc '0-9')"
+        if [ -e /proc/perfmgr/tchbst/kernel/tb_freq ] && [ -w /proc/perfmgr/tchbst/kernel/tb_freq ]; then
+            echo "TBF_SUP=1"
+            echo "TBF_HZ=${'$'}(cat /proc/perfmgr/tchbst/kernel/tb_freq 2>/dev/null | tr -dc '0-9')"
+        else
+            echo "TBF_SUP=0"
+        fi
+        big_max=0
+        for pdir in /sys/devices/system/cpu/cpufreq/policy*; do
+            [ -r "${'$'}pdir/cpuinfo_max_freq" ] || continue
+            mf=${'$'}(cat "${'$'}pdir/cpuinfo_max_freq" 2>/dev/null | tr -dc '0-9')
+            [ "${'$'}{mf:-0}" -gt "${'$'}big_max" ] && big_max="${'$'}mf"
+        done
+        echo "BIG_MAX=${'$'}big_max"
 
         if [ -e /sys/module/cpu_boost/parameters/input_boost_ms ]; then
             echo "QCOM_PRESENT=1"
@@ -621,15 +1006,12 @@ object ZoneTouchHardwareEngine {
 
         sys_pid=${'$'}(pidof system_server)
         if [ -n "${'$'}sys_pid" ] && [ -d "/proc/${'$'}sys_pid/task" ]; then
-            for t in /proc/${'$'}sys_pid/task/*; do
-                comm=${'$'}(cat "${'$'}t/comm" 2>/dev/null)
+            grep -s -E "^(InputReader|InputDispatcher)" /proc/${'$'}sys_pid/task/*/comm 2>/dev/null | while IFS=: read -r cpath comm; do
+                tid=${'$'}(basename "${'$'}(dirname "${'$'}cpath")")
+                ni=${'$'}(awk -F') ' '{print ${'$'}2}' "/proc/${'$'}sys_pid/task/${'$'}tid/stat" 2>/dev/null | awk '{print ${'$'}17}')
                 case "${'$'}comm" in
-                    InputReader*)
-                        echo "IR_NICE=${'$'}(awk -F') ' '{print ${'$'}2}' "${'$'}t/stat" 2>/dev/null | awk '{print ${'$'}17}')"
-                        ;;
-                    InputDispatcher*)
-                        echo "ID_NICE=${'$'}(awk -F') ' '{print ${'$'}2}' "${'$'}t/stat" 2>/dev/null | awk '{print ${'$'}17}')"
-                        ;;
+                    InputReader*) echo "IR_NICE=${'$'}ni" ;;
+                    InputDispatcher*) echo "ID_NICE=${'$'}ni" ;;
                 esac
             done
         fi
@@ -650,16 +1032,36 @@ object ZoneTouchHardwareEngine {
         val stats = kv["NVT_STATS"].orEmpty()
         val dtQuad = Regex("dt_us\\(last/avg/min/max\\)=(\\d+)/(\\d+)/\\d+/(\\d+)").find(stats)
         val dtTri = if (dtQuad == null) Regex("dt_us\\(last/min/max\\)=(\\d+)/\\d+/(\\d+)").find(stats) else null
+        val compat = Regex("compat=(\\d+)").find(stats)?.groupValues?.getOrNull(1)?.toIntOrNull() == 1
+        val spiHz = Regex("spi_hz=(\\d+)").find(spiRaw)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        val spiLocked = kv["SPI_LOCKED"] == "1"
+        val durNs = kv["USRTCH_DUR_NS"]?.toLongOrNull() ?: 0L
         return ZoneTouchHardwareState(
             probed = true,
             hasRoot = true,
             touchIcLabel = kv["IC_LABEL"].orEmpty().ifBlank { "Universal Touchscreen" },
             nvtPresent = kv["NVT_PRESENT"] == "1",
+            nvtCompatMode = compat,
             gameModeSupported = kv["GM_SUP"] == "1",
             gameModeActive = kv["GM_ACTIVE"]?.toIntOrNull()?.let { it > 0 } == true,
             gameModeNode = kv["GM_NODE"].orEmpty(),
-            nvtSpiHz = Regex("spi_hz=(\\d+)").find(spiRaw)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0,
+            tapThresholdSupported = false, // NT36672C & generic Android expose no firmware tap-threshold slider
+            swipeGainSupported = kv["GAIN_SUP"] == "1",
+            swipeGainLevel = kv["GAIN_VAL"]?.toIntOrNull() ?: -1,
+            edgeGuardSupported = kv["EG_SUP"] == "1",
+            edgeGuardPx = kv["EG_VAL"]?.toIntOrNull() ?: -1,
+            microFilterSupported = kv["FILTER_SUP"] == "1" && !compat,
+            nvtJitterLevel = Regex("jitter=\\d+\\(0x([0-9A-Fa-f]+)\\)").find(stats)?.groupValues?.getOrNull(1)?.toIntOrNull(16) ?: -1,
+            nvtSmoothLevel = Regex("smooth=\\d+\\(0x([0-9A-Fa-f]+)\\)").find(stats)?.groupValues?.getOrNull(1)?.toIntOrNull(16) ?: -1,
+            nvtHopFixActive = Regex("hop_fix=(\\d+)").find(stats)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { it > 0 } == true,
+            nvtSpiHz = spiHz,
             nvtSpiReqHz = Regex("req=(\\d+)").find(spiRaw)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0,
+            spiBoostSupported = when {
+                kv["NVT_PRESENT"] != "1" -> null
+                spiLocked -> false
+                spiHz >= 12_000_000 -> true
+                else -> null
+            },
             nvtHzAvg = Regex("hz_avg=([0-9]+(?:\\.[0-9]+)?)").find(stats)?.groupValues?.getOrNull(1).orEmpty(),
             nvtDtAvgUs = dtQuad?.groupValues?.getOrNull(2)?.toIntOrNull() ?: 0,
             nvtDtMaxUs = dtQuad?.groupValues?.getOrNull(3)?.toIntOrNull()
@@ -672,6 +1074,10 @@ object ZoneTouchHardwareEngine {
             usrtchEnabled = kv["USRTCH_EN"] == "1",
             usrtchEasBoost = kv["USRTCH_EAS"]?.toIntOrNull() ?: -1,
             usrtchTouchOpp = kv["USRTCH_OPP"]?.toIntOrNull() ?: -1,
+            usrtchDurationMs = (durNs / 1_000_000L).toInt(),
+            tbFreqSupported = kv["TBF_SUP"] == "1",
+            tbFreqHz = kv["TBF_HZ"]?.toIntOrNull() ?: 0,
+            bigMaxFreqHz = kv["BIG_MAX"]?.toIntOrNull() ?: 0,
             ktchEnabled = kv["KTCH_EN"]?.toIntOrNull()?.let { it > 0 },
             qcomBoostPresent = kv["QCOM_PRESENT"] == "1",
             qcomInputBoostMs = kv["QCOM_MS"]?.toIntOrNull() ?: 0,
@@ -688,43 +1094,77 @@ object ZoneTouchHardwareEngine {
 
     private fun isRootAvailable(): Boolean = runCatching { Shell.getShell().isRoot }.getOrDefault(false)
 
-    suspend fun probe(): ZoneTouchHardwareState = withContext(Dispatchers.IO) {
+    suspend fun probe(context: Context? = null): ZoneTouchHardwareState = withContext(Dispatchers.IO) {
+        val disp = context?.let(::readDisplayRefreshInfo) ?: DisplayRefreshInfo(0, 0, 0)
         if (!isRootAvailable()) {
-            return@withContext ZoneTouchHardwareState(probed = true, hasRoot = false)
+            return@withContext ZoneTouchHardwareState(
+                probed = true,
+                hasRoot = false,
+                displayRefreshHz = disp.panelHz,
+                displayRenderHz = disp.renderHz,
+                displayMaxRefreshHz = disp.maxHz
+            )
         }
         val lines = runCatching { Shell.cmd(buildProbeScript()).exec().out }.getOrDefault(emptyList())
-        parseProbeLines(lines, hasRoot = true)
+        parseProbeLines(lines, hasRoot = true).copy(
+            displayRefreshHz = disp.panelHz,
+            displayRenderHz = disp.renderHz,
+            displayMaxRefreshHz = disp.maxHz
+        )
     }
 
-    suspend fun apply(esports: Boolean, sampling: Boolean): ZoneTouchHardwareState = withContext(Dispatchers.IO) {
+    suspend fun apply(
+        esports: Boolean,
+        sampling: Boolean,
+        profile: ZoneTouchProfile = ZoneTouchProfile(),
+        context: Context? = null,
+        autoMaxHz: Boolean = false
+    ): ZoneTouchHardwareState = withContext(Dispatchers.IO) {
         val gen = applyGen.incrementAndGet()
         mutex.withLock {
+            val disp = context?.let(::readDisplayRefreshInfo) ?: DisplayRefreshInfo(0, 0, 0)
             if (!isRootAvailable()) {
-                return@withLock ZoneTouchHardwareState(probed = true, hasRoot = false, lastApplyOk = false)
+                return@withLock ZoneTouchHardwareState(
+                    probed = true,
+                    hasRoot = false,
+                    lastApplyOk = false,
+                    displayRefreshHz = disp.panelHz,
+                    displayRenderHz = disp.renderHz,
+                    displayMaxRefreshHz = disp.maxHz
+                )
             }
             if (gen != applyGen.get()) {
-                return@withLock probe()
+                return@withLock probe(context)
             }
-            val script = buildApplyScript(esports = esports, sampling = esports && sampling)
+            val boostHz = if (esports && autoMaxHz && disp.maxHz >= 90) disp.maxHz else 0
+            val script = buildApplyScript(
+                esports = esports,
+                sampling = esports && sampling,
+                profile = profile,
+                boostDisplayHz = boostHz
+            )
             val res = runCatching { Shell.cmd(script).exec() }.getOrNull()
-            val ok = res?.isSuccess == true && res.out.any { it.startsWith("ZT_OK=") || it.startsWith("ZT_RESTORED=") }
-            val nodeCount = res?.out
-                ?.firstOrNull { it.startsWith("ZT_OK=") }
-                ?.substringAfter("ZT_OK=")
-                ?.trim()
-                ?.toIntOrNull()
-                ?: 0
-            val probed = probe()
-            probed.copy(lastApplyOk = ok, activeNodeCount = nodeCount)
+            val outLines = res?.out.orEmpty()
+            val ok = res?.isSuccess == true && outLines.any { it.startsWith("ZT_OK=") || it.startsWith("ZT_RESTORED=") }
+            val changed = outLines.firstOrNull { it.startsWith("ZT_CHANGED=") }?.substringAfter("=")?.trim()?.toIntOrNull() ?: 0
+            val already = outLines.firstOrNull { it.startsWith("ZT_ALREADY=") }?.substringAfter("=")?.trim()?.toIntOrNull() ?: 0
+            val spiLocked = outLines.any { it.trim() == "ZT_SPI_LOCKED=1" }
+            val probed = probe(context)
+            probed.copy(
+                lastApplyOk = ok,
+                activeNodeCount = changed + already,
+                changedNodeCount = changed,
+                alreadyActiveCount = already,
+                spiBoostSupported = if (spiLocked) false else probed.spiBoostSupported
+            )
         }
     }
 
-    suspend fun restore(): ZoneTouchHardwareState = withContext(Dispatchers.IO) {
+    suspend fun restore(context: Context? = null): ZoneTouchHardwareState = withContext(Dispatchers.IO) {
         applyGen.incrementAndGet()
-        mutex.withLock { restoreLocked() }
+        mutex.withLock { restoreLocked(context) }
     }
 
-    /** Blocking restore safe for `Service.onDestroy()` / `release()` teardown paths. */
     fun restoreSyncBlocking() {
         applyGen.incrementAndGet()
         if (!isRootAvailable()) return
@@ -735,18 +1175,33 @@ object ZoneTouchHardwareEngine {
         if (!isRootAvailable()) return false
         return runCatching {
             Shell.cmd(
-                "[ -f \"$ACTIVE_FLAG\" ] || [ -f \"$ORIG_NODES\" ] || [ -f \"$ORIG_NICE\" ] || [ -f \"$ORIG_RESAMP\" ] || [ -f \"$ORIG_SETTINGS\" ]"
+                "[ -f \"$ACTIVE_FLAG\" ] || [ -f \"$ORIG_NODES\" ] || [ -f \"$ORIG_NICE\" ] || [ -f \"$ORIG_RESAMP\" ] || [ -f \"$ORIG_SETTINGS\" ] || [ -f \"$ORIG_NVT_FILTER\" ] || [ -f \"$ORIG_REFRESH\" ]"
             ).exec().isSuccess
         }.getOrDefault(false)
     }
 
-    private fun restoreLocked(): ZoneTouchHardwareState {
+    private fun restoreLocked(context: Context?): ZoneTouchHardwareState {
+        val disp = context?.let(::readDisplayRefreshInfo) ?: DisplayRefreshInfo(0, 0, 0)
         if (!isRootAvailable()) {
-            return ZoneTouchHardwareState(probed = true, hasRoot = false)
+            return ZoneTouchHardwareState(
+                probed = true,
+                hasRoot = false,
+                displayRefreshHz = disp.panelHz,
+                displayRenderHz = disp.renderHz,
+                displayMaxRefreshHz = disp.maxHz
+            )
         }
         val res = runCatching { Shell.cmd(buildRestoreScript()).exec() }.getOrNull()
         val ok = res?.isSuccess == true && res.out.any { it.startsWith("ZT_RESTORED=") }
         val lines = runCatching { Shell.cmd(buildProbeScript()).exec().out }.getOrDefault(emptyList())
-        return parseProbeLines(lines, hasRoot = true).copy(lastApplyOk = ok, activeNodeCount = 0)
+        return parseProbeLines(lines, hasRoot = true).copy(
+            lastApplyOk = ok,
+            activeNodeCount = 0,
+            changedNodeCount = 0,
+            alreadyActiveCount = 0,
+            displayRefreshHz = disp.panelHz,
+            displayRenderHz = disp.renderHz,
+            displayMaxRefreshHz = disp.maxHz
+        )
     }
 }

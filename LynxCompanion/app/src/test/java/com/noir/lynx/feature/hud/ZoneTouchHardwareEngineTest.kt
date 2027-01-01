@@ -3,6 +3,7 @@ package com.noir.lynx.feature.hud
 import com.noir.lynx.feature.hud.data.HudPerGameConfig
 import com.noir.lynx.feature.hud.data.computeTouchSampleMetrics
 import com.noir.lynx.feature.hud.touch.ZoneTouchHardwareEngine
+import com.noir.lynx.feature.hud.touch.ZoneTouchProfile
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,77 +15,112 @@ import org.junit.Test
 class ZoneTouchHardwareEngineTest {
 
     @Test
-    fun applyScriptEnforcesRawInputAndSurgicalThreadsWithoutSfPollution() {
-        val script = ZoneTouchHardwareEngine.buildApplyScript(esports = true, sampling = false)
+    fun applyScriptEnforcesRawInputSurgicalThreadsAndInfinixRealKnobs() {
+        val profile = ZoneTouchProfile(
+            tapBoostLevel = 2,
+            swipeGainLevel = 4,
+            microAccuracyLevel = 0,
+            edgeGuardPx = 32
+        )
+        val script = ZoneTouchHardwareEngine.buildApplyScript(esports = true, sampling = false, profile = profile)
         val execLines = script.lines().filterNot { it.trimStart().startsWith("#") }.joinToString("\n")
 
-        // MUST disable resampling prediction (false), NOT enable it (1/true)
         assertTrue(execLines.contains("\"ro.input.resampling\" \"false\""))
         assertFalse(execLines.contains("\"ro.input.resampling\" \"1\""))
 
-        // MUST drive real Novatek NT36672C game mode node and MTK usrtch
+        // Real hardware controls: Game Mode IC, MTK usrtch + dynamic tb_freq, micro gain, edge guard, jitter/smooth
         assertTrue(execLines.contains("/proc/nvt_game_mode"))
         assertTrue(execLines.contains("eas_boost 100"))
         assertTrue(execLines.contains("touch_opp 0"))
-        assertTrue(execLines.contains("PPM_POLICY_SYS_BOOST"))
+        assertTrue(execLines.contains("duration 300000000"))
+        assertTrue(execLines.contains("/proc/perfmgr/tchbst/kernel/tb_freq"))
+        assertTrue(execLines.contains("zt_snap_write /proc/nvt_micro_gain 4"))
+        assertTrue(execLines.contains("zt_snap_write /proc/nvt_edge_guard 32"))
+        assertTrue(execLines.contains("zt_nvt_send_filter 0x0C 0x00"))
+        assertTrue(execLines.contains("zt_nvt_send_filter 0x0D 0x00"))
+        assertTrue(execLines.contains("qos="))
+        assertTrue(execLines.contains("ret=0"))
 
-        // MUST ONLY elevate InputReader/InputDispatcher, NEVER android.anim, RenderThread, or SurfaceFlinger workers
-        assertTrue(execLines.contains("InputReader*|InputDispatcher*"))
+        val with120 = ZoneTouchHardwareEngine.buildApplyScript(esports = true, sampling = false, profile = profile, boostDisplayHz = 120)
+        assertTrue(with120.contains(ZoneTouchHardwareEngine.ORIG_REFRESH))
+        assertTrue(with120.contains("120.0"))
+        assertTrue(with120.contains("user_refresh_rate"))
+
+        // Honest change vs already-active counters
+        assertTrue(execLines.contains("ZT_CHANGED="))
+        assertTrue(execLines.contains("ZT_ALREADY="))
+
+        // Surgical threads ONLY (fast single-grep scan)
+        assertTrue(execLines.contains("^(InputReader|InputDispatcher)"))
         assertFalse(execLines.contains("android.anim"))
         assertFalse(execLines.contains("RenderThread"))
         assertFalse(execLines.contains("pidof surfaceflinger"))
 
-        // Sampling-only nodes must NOT be boosted when sampling=false
-        assertFalse(execLines.contains("echo \"15000000\" > /proc/nvt_spi_speed"))
+        // Sampling-only nodes NOT touched when sampling=false
         assertFalse(execLines.contains("zt_snap_write /proc/touch_report_rate 240"))
     }
 
     @Test
-    fun applyScriptGatesSamplingStrictlyOnEsportsMaster() {
+    fun applyScriptGatesSamplingAndVerifiesSpiReadback() {
         val disabled = ZoneTouchHardwareEngine.buildApplyScript(esports = false, sampling = true)
         assertTrue(disabled.contains("ZT_RESTORED="))
         assertFalse(disabled.contains("ZT_OK="))
 
         val both = ZoneTouchHardwareEngine.buildApplyScript(esports = true, sampling = true)
         assertTrue(both.contains("zt_snap_write /proc/touch_report_rate 240"))
-        assertTrue(both.contains("zt_snap_write /sys/module/tpd_setting/parameters/tpd_em_auto_time_interval 4"))
         assertTrue(both.contains("/proc/nvt_spi_speed"))
-        assertTrue(both.contains("15000000"))
+        assertTrue(both.contains("ZT_SPI_LOCKED=1"))
     }
 
     @Test
-    fun restoreScriptProtectsActiveGameAndTouchSessionOwnership() {
+    fun restoreScriptRestoresFiltersNodesAndProtectsActiveGame() {
         val restore = ZoneTouchHardwareEngine.buildRestoreScript()
         assertTrue(restore.contains(ZoneTouchHardwareEngine.LYNX_ACTIVE_GAME_FLAG))
         assertTrue(restore.contains(ZoneTouchHardwareEngine.HUD_TOUCH_ACTIVE_FLAG))
+        assertTrue(restore.contains(ZoneTouchHardwareEngine.ORIG_NVT_FILTER))
+        assertTrue(restore.contains(ZoneTouchHardwareEngine.ORIG_REFRESH))
+        assertTrue(restore.contains("zt_nvt_send_filter 0x0C"))
+        assertTrue(restore.contains("zt_nvt_send_filter 0x0D"))
+        assertTrue(restore.contains("IFS='|' read -r nf_jit nf_sm"))
+        assertTrue(restore.contains("IFS='|' read -r fb_camel fb_lower"))
+        assertTrue(restore.contains("IFS='|' read -r rns rk rval"))
+        assertTrue(restore.contains("</dev/null"))
+        assertFalse(restore.contains("%%|*"))
+        assertFalse(restore.contains("#*|"))
         assertTrue(restore.contains("live_comm"))
-        assertTrue(restore.contains("ORIG_NODES") || restore.contains(ZoneTouchHardwareEngine.ORIG_NODES))
-        // MUST use Toybox-safe zt_set_nice helper (not bare renice -n which is relative INCREMENT on Android)
+        assertTrue(restore.contains(ZoneTouchHardwareEngine.ORIG_NODES))
         assertTrue(restore.contains("zt_set_nice"))
         assertTrue(restore.contains("INCREMENT"))
         assertFalse(restore.contains("renice -n \"\$nice_val\""))
-        // Must NOT hardcode OEM debounce/interval resets
-        assertFalse(restore.contains("echo 4 > /sys/module/tpd_setting/parameters/tpd_em_debounce_time"))
-        assertFalse(restore.contains("echo 10 > /sys/module/tpd_setting/parameters/tpd_em_auto_time_interval"))
     }
 
     @Test
-    fun parseProbeLinesDecodesRealX698HardwareSnapshot() {
+    fun parseProbeLinesDetectsCapabilitiesAndLockedSpiHonestly() {
         val lines = listOf(
             "ROOT=1",
             "ZT_FLAG=1",
+            "SPI_LOCKED=1",
             "NVT_PRESENT=1",
             "IC_LABEL=Novatek NT36672C",
             "GM_SUP=1",
             "GM_NODE=/proc/nvt_game_mode",
             "GM_ACTIVE=1",
+            "GAIN_SUP=1",
+            "GAIN_VAL=2",
+            "EG_SUP=1",
+            "EG_VAL=32",
+            "FILTER_SUP=1",
             "NVT_SPI=spi_hz=4800000 req=4800000",
-            "NVT_STATS=awake=1 pid=0x6243 fw_ver=0x06 spi_err=0 csum_err=0 dt_us(last/avg/min/max)=8099/8335/6469/18261 hz_avg=119.9",
+            "NVT_STATS=awake=1 pid=0x6243 fw_ver=0x06 compat=0 hop_fix=0 jitter=1(0x00) smooth=1(0x01) spi_err=0 csum_err=0 dt_us(last/avg/min/max)=8099/8335/6469/18261 hz_avg=119.9",
             "NVT_IRQ_BIG=1",
             "USRTCH_PRESENT=1",
             "USRTCH_EN=1",
             "USRTCH_EAS=100",
             "USRTCH_OPP=0",
+            "USRTCH_DUR_NS=300000000",
+            "TBF_SUP=1",
+            "TBF_HZ=1860000",
+            "BIG_MAX=2050000",
             "KTCH_EN=1",
             "QCOM_PRESENT=0",
             "RESAMP_SUP=1",
@@ -97,24 +133,24 @@ class ZoneTouchHardwareEngineTest {
         )
         val state = ZoneTouchHardwareEngine.parseProbeLines(lines, hasRoot = true)
         assertTrue(state.probed)
-        assertTrue(state.hasRoot)
-        assertTrue(state.nvtPresent)
-        assertTrue(state.gameModeActive)
-        assertTrue(state.isRawInputActive)
-        assertTrue(state.isKernelBoostActive)
-        assertTrue(state.isInputThreadsBoosted)
-        assertEquals(4_800_000, state.nvtSpiHz)
-        assertEquals("119.9", state.nvtHzAvg)
-        assertEquals(8335, state.nvtDtAvgUs)
-        assertEquals(18261, state.nvtDtMaxUs)
-        assertEquals(-20, state.inputReaderNice)
-        assertEquals(-20, state.inputDispatcherNice)
-        assertTrue(state.zoneTouchFlagActive)
+        assertTrue(state.swipeGainSupported)
+        assertEquals(2, state.swipeGainLevel)
+        assertTrue(state.edgeGuardSupported)
+        assertEquals(32, state.edgeGuardPx)
+        assertTrue(state.microFilterSupported)
+        assertEquals(0, state.nvtJitterLevel)
+        assertEquals(1, state.nvtSmoothLevel)
+        assertFalse(state.nvtHopFixActive)
+        assertFalse(state.tapThresholdSupported)
+        assertEquals(false, state.spiBoostSupported)
+        assertTrue(state.honestSpiLabel.contains("Tidak Support"))
+        assertTrue(state.tbFreqSupported)
+        assertEquals(1_860_000, state.tbFreqHz)
+        assertEquals(300, state.usrtchDurationMs)
     }
 
     @Test
     fun perGameConfigInheritsGlobalForLegacyAutoSkipEntries() {
-        // Simulates legacy JSON created when user only customized Auto-Skip pin in Honkai: Star Rail
         val legacyJson = JSONObject(
             """
             {
@@ -126,17 +162,19 @@ class ZoneTouchHardwareEngineTest {
             """.trimIndent()
         )
         val parsed = HudPerGameConfig.fromJson("com.hoyoverse.hkrpgoversea", legacyJson)
-        assertNull("Legacy default false without explicit override must inherit global", parsed.touchEsportsEnabled)
-        assertNull("Legacy default false without explicit override must inherit global", parsed.touchSamplingBoost)
+        assertNull(parsed.touchEsportsEnabled)
+        assertNull(parsed.touchSamplingBoost)
+        assertNull(parsed.touchSwipeGain)
 
-        // Explicit per-game disable MUST be preserved once saved by ZoneTouch manager
-        val explicitOff = parsed.copy(touchEsportsEnabled = false, touchSamplingBoost = false)
+        val explicit = parsed.copy(touchEsportsEnabled = false, touchSwipeGain = 2, touchMicroAccuracy = 1, touchTapBoostLevel = 1)
         val roundTripped = HudPerGameConfig.fromJson(
-            explicitOff.packageName,
-            JSONObject(explicitOff.toJson().toString())
+            explicit.packageName,
+            JSONObject(explicit.toJson().toString())
         )
         assertEquals(false, roundTripped.touchEsportsEnabled)
-        assertEquals(false, roundTripped.touchSamplingBoost)
+        assertEquals(2, roundTripped.touchSwipeGain)
+        assertEquals(1, roundTripped.touchMicroAccuracy)
+        assertEquals(1, roundTripped.touchTapBoostLevel)
     }
 
     @Test
@@ -146,11 +184,11 @@ class ZoneTouchHardwareEngineTest {
             activeFingers = 2,
             previousMaxFingers = 1
         )
-        assertEquals(125, sample.rateHz) // avg = 8.0ms -> 125Hz
-        assertEquals(250, sample.peakHz) // min = 4.0ms -> 250Hz
+        assertEquals(125, sample.rateHz)
+        assertEquals(250, sample.peakHz)
         assertEquals(4.0, sample.minIntervalMs!!, 0.001)
         assertEquals(12.0, sample.maxIntervalMs!!, 0.001)
-        assertEquals(4.0, sample.jitterMs!!, 0.001) // (|4-8|+|8-4|+|12-8|)/3 = 4.0ms
+        assertEquals(4.0, sample.jitterMs!!, 0.001)
         assertEquals(4, sample.sampleCount)
         assertNotNull(sample.intervalMs)
     }

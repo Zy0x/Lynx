@@ -146,7 +146,12 @@ data class HudPreferences(
     val autoSkipProfilesJson: String = "{}",
     val autoSkipBetaProfilesJson: String = "{}",
     val comboGameProfilesJson: String? = null,
-    val autoSkipVisionPacksRev: Int = 0
+    val autoSkipVisionPacksRev: Int = 0,
+    val touchTapBoostLevel: Int = 2,
+    val touchSwipeGain: Int = -1,
+    val touchMicroAccuracy: Int = 0,
+    val touchEdgeGuardPx: Int = -1,
+    val touchAutoMaxHz: Boolean = false
 )
 
 class HudPreferencesStore(context: Context) {
@@ -281,6 +286,11 @@ class HudPreferencesStore(context: Context) {
         val autoSkipProfilesJson = prefs.getString("hud_autoskip_profiles_v1", "{}") ?: "{}"
         val autoSkipBetaProfilesJson = prefs.getString("hud_autoskip_beta_profiles_v1", "{}") ?: "{}"
         val autoSkipVisionPacksRev = prefs.getInt("hud_autoskip_vision_packs_rev", 0)
+        val touchTapBoostLevel = prefs.getInt("hud_touch_tap_boost", 2).coerceIn(0, 2)
+        val touchSwipeGain = prefs.getInt("hud_touch_swipe_gain", -1).let { if (it < 0) -1 else it.coerceIn(0, 12) }
+        val touchMicroAccuracy = prefs.getInt("hud_touch_micro_acc", 0).let { if (it < 0) -1 else it.coerceIn(0, 3) }
+        val touchEdgeGuardPx = prefs.getInt("hud_touch_edge_guard", -1).let { if (it < 0) -1 else it.coerceIn(0, 240) }
+        val touchAutoMaxHz = prefs.getBoolean("hud_touch_auto_max_hz", false)
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom, autoSkipChoiceRank, autoPickupEnabled, autoPickupCollectAll,
@@ -306,7 +316,12 @@ class HudPreferencesStore(context: Context) {
             telemetryPollMs, autoHideLauncher, autoDimIdle, pauseOnClosed, osdLiveTestActive, osdSuppressLive,
             autoSkipProfilesJson, autoSkipBetaProfilesJson,
             comboGameProfiles,
-            autoSkipVisionPacksRev
+            autoSkipVisionPacksRev,
+            touchTapBoostLevel,
+            touchSwipeGain,
+            touchMicroAccuracy,
+            touchEdgeGuardPx,
+            touchAutoMaxHz
         )
     }
 
@@ -492,6 +507,26 @@ class HudPreferencesStore(context: Context) {
 
     fun setTouchSamplingBoost(enabled: Boolean) {
         prefs.edit().putBoolean("hud_touch_sampling", enabled).apply()
+    }
+
+    fun setTouchTapBoostLevel(level: Int) {
+        prefs.edit().putInt("hud_touch_tap_boost", level.coerceIn(0, 2)).apply()
+    }
+
+    fun setTouchSwipeGain(level: Int) {
+        prefs.edit().putInt("hud_touch_swipe_gain", if (level < 0) -1 else level.coerceIn(0, 12)).apply()
+    }
+
+    fun setTouchMicroAccuracy(level: Int) {
+        prefs.edit().putInt("hud_touch_micro_acc", if (level < 0) -1 else level.coerceIn(0, 3)).apply()
+    }
+
+    fun setTouchEdgeGuardPx(px: Int) {
+        prefs.edit().putInt("hud_touch_edge_guard", if (px < 0) -1 else px.coerceIn(0, 240)).apply()
+    }
+
+    fun setTouchAutoMaxHz(enabled: Boolean) {
+        prefs.edit().putBoolean("hud_touch_auto_max_hz", enabled).apply()
     }
 
     fun setNetTurboEnabled(enabled: Boolean) {

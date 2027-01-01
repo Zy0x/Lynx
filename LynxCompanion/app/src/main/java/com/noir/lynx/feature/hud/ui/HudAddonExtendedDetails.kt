@@ -46,6 +46,7 @@ import com.noir.lynx.feature.hud.combo.TouchShareParser
 import com.noir.lynx.feature.hud.data.*
 import com.noir.lynx.feature.hud.touch.ZoneTouchHardwareEngine
 import com.noir.lynx.feature.hud.touch.ZoneTouchHardwareState
+import com.noir.lynx.feature.hud.touch.ZoneTouchProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -218,7 +219,8 @@ internal fun ComboAddonDetailContent(
     ComboPerGameScreen(prefs = prefs, store = store, context = context)
 }
 
-// ============================================================\r\n// EXCLUSIVE DETAIL 4: ZONE TOUCH & LIVE SAMPLING CANVAS
+// ============================================================
+// EXCLUSIVE DETAIL 4: ZONE TOUCH & LIVE SAMPLING CANVAS
 // ============================================================
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -237,17 +239,30 @@ internal fun ZoneTouchAddonDetailContent(
     var hwState by remember { mutableStateOf(ZoneTouchHardwareState()) }
     var liveTestActive by remember { mutableStateOf(false) }
     var liveTestBusy by remember { mutableStateOf(false) }
+    var pendingReapplyProfile by remember { mutableStateOf<Pair<ZoneTouchProfile, Boolean>?>(null) }
     var sample by remember { mutableStateOf(HudTouchSample()) }
     var resetToken by remember { mutableIntStateOf(0) }
     var showFullscreenPad by rememberSaveable { mutableStateOf(false) }
 
     val effectiveSampling = prefs.touchEsportsEnabled && prefs.touchSamplingBoost
-
-    LaunchedEffect(Unit) {
-        hwState = runCatching { ZoneTouchHardwareEngine.probe() }.getOrDefault(ZoneTouchHardwareState(probed = true))
+    val currentProfile = remember(
+        prefs.touchTapBoostLevel,
+        prefs.touchSwipeGain,
+        prefs.touchMicroAccuracy,
+        prefs.touchEdgeGuardPx
+    ) {
+        ZoneTouchProfile(
+            tapBoostLevel = prefs.touchTapBoostLevel,
+            swipeGainLevel = prefs.touchSwipeGain,
+            microAccuracyLevel = prefs.touchMicroAccuracy,
+            edgeGuardPx = prefs.touchEdgeGuardPx
+        )
     }
 
-    // Request unbuffered touchscreen delivery correctly (API 29+ expects InputDevice.SOURCE_TOUCHSCREEN, not ACTION_MOVE)
+    LaunchedEffect(Unit) {
+        hwState = runCatching { ZoneTouchHardwareEngine.probe(context) }.getOrDefault(ZoneTouchHardwareState(probed = true))
+    }
+
     DisposableEffect(hostView) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             hostView.requestUnbufferedDispatch(InputDevice.SOURCE_TOUCHSCREEN)
@@ -255,46 +270,87 @@ internal fun ZoneTouchAddonDetailContent(
         onDispose { }
     }
 
-    // Screen-scoped Live Test safety: always restore immediately on pause/stop/dispose so test never leaks
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if ((event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) && liveTestActive) {
                 liveTestActive = false
-                CoroutineScope(Dispatchers.IO).launch { ZoneTouchHardwareEngine.restore() }
+                CoroutineScope(Dispatchers.IO).launch { ZoneTouchHardwareEngine.restore(context) }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             if (liveTestActive) {
-                CoroutineScope(Dispatchers.IO).launch { ZoneTouchHardwareEngine.restore() }
+                CoroutineScope(Dispatchers.IO).launch { ZoneTouchHardwareEngine.restore(context) }
             }
         }
     }
 
-    fun applyLiveTest(enable: Boolean) {
+    fun applyLiveTest(
+        enable: Boolean,
+        profileOverride: ZoneTouchProfile = currentProfile,
+        samplingOverride: Boolean = prefs.touchSamplingBoost,
+        autoMaxHzOverride: Boolean = prefs.touchAutoMaxHz
+    ) {
         if (liveTestBusy) return
         liveTestBusy = true
         scope.launch {
             val next = if (enable) {
                 liveTestActive = true
-                ZoneTouchHardwareEngine.apply(esports = true, sampling = prefs.touchSamplingBoost)
+                ZoneTouchHardwareEngine.apply(
+                    esports = true,
+                    sampling = samplingOverride,
+                    profile = profileOverride,
+                    context = context,
+                    autoMaxHz = autoMaxHzOverride
+                )
             } else {
                 liveTestActive = false
-                ZoneTouchHardwareEngine.restore()
+                ZoneTouchHardwareEngine.restore(context)
             }
             hwState = next
             liveTestBusy = false
             val msg = if (enable) {
-                if (next.lastApplyOk == true) "Mode Uji Langsung aktif (${next.activeNodeCount} parameter)"
-                else "Gagal mengaktifkan (periksa akses root)"
+                if (next.lastApplyOk == true) {
+                    "Uji aktif · ${next.changedNodeCount} diubah, ${next.alreadyActiveCount} bawaan ROM"
+                } else {
+                    "Gagal mengaktifkan (periksa akses root)"
+                }
             } else {
-                "Mode Uji Langsung selesai • Parameter dipulihkan"
+                "Mode Uji Langsung selesai · Parameter dipulihkan"
             }
             if (enable && next.lastApplyOk != true) {
                 liveTestActive = false
             }
             Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, msg), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun reapplyIfTesting(
+        nextProfile: ZoneTouchProfile,
+        autoMaxHzOverride: Boolean = prefs.touchAutoMaxHz
+    ) {
+        if (!liveTestActive) return
+        pendingReapplyProfile = nextProfile to autoMaxHzOverride
+        if (liveTestBusy) return
+        scope.launch {
+            liveTestBusy = true
+            try {
+                while (pendingReapplyProfile != null && liveTestActive) {
+                    val (target, targetMaxHz) = pendingReapplyProfile ?: break
+                    pendingReapplyProfile = null
+                    hwState = ZoneTouchHardwareEngine.apply(
+                        esports = true,
+                        sampling = prefs.touchSamplingBoost,
+                        profile = target,
+                        context = context,
+                        autoMaxHz = targetMaxHz
+                    )
+                }
+            } finally {
+                pendingReapplyProfile = null
+                liveTestBusy = false
+            }
         }
     }
 
@@ -305,14 +361,14 @@ internal fun ZoneTouchAddonDetailContent(
         AddonDetailHeroCard(
             icon = Icons.Default.Gamepad,
             title = "Zona Sentuh & Respons",
-            subtitle = "Aktifkan Game Mode IC layar, input mentah 1:1 tanpa jeda prediksi, kernel touch boost, dan prioritas tinggi InputReader/Dispatcher (nice -20) saat game berjalan.",
+            subtitle = "Atur Sensitivitas Ketuk, Sensitivitas Geser, dan Akurasi Kontrol Mikro layaknya Game Booster — hanya memakai kontrol yang benar-benar didukung perangkat Anda.",
             statusLabel = when {
-                liveTestActive -> "Uji Langsung Aktif · ${hwState.touchIcLabel.ifBlank { "Hardware Siap" }}"
+                liveTestActive -> "Uji Aktif · ${hwState.changedNodeCount} diubah · ${hwState.alreadyActiveCount} bawaan"
                 !prefs.touchEsportsEnabled -> "Nonaktif · Mode bawaan OEM"
                 hwState.probed && !hwState.hasRoot -> "Butuh Akses Root untuk Node Kernel"
                 hwState.gameModeSupported -> "Siap Sesi Game · ${hwState.touchIcLabel}"
-                hwState.probed -> "Siap Sesi Game · Input Mentah & Thread Boost"
-                else -> "Memeriksa hardware sentuh..."
+                hwState.probed -> "Siap Sesi Game · Kontrol Standar"
+                else -> "Memeriksa dukungan hardware sentuh..."
             },
             active = prefs.touchEsportsEnabled || liveTestActive,
             checked = prefs.touchEsportsEnabled,
@@ -324,6 +380,7 @@ internal fun ZoneTouchAddonDetailContent(
             }
         )
 
+        // Infinix Game Booster-style 3 Real Controls Card (honest capability gating!)
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainer,
@@ -334,14 +391,246 @@ internal fun ZoneTouchAddonDetailContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Parameter Respons Sentuh",
+                    text = "Kontrol Sentuh Game",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface
                 )
+
+                // 1. Sensitivitas Ketuk (Touch Boost CPU Pulse + Game Mode IC)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Sensitivitas Ketuk & Boost", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+                        ZoneSupportBadge(
+                            text = if (hwState.usrtchPresent || hwState.qcomBoostPresent || hwState.gameModeSupported) "Support" else "Standar",
+                            supported = hwState.usrtchPresent || hwState.qcomBoostPresent || hwState.gameModeSupported
+                        )
+                    }
+                    Text(
+                        text = if (hwState.tapThresholdSupported)
+                            "Mengatur threshold ketuk IC dan boost CPU sesaat saat layar disentuh."
+                        else
+                            "Threshold ketuk IC: Tidak Support di perangkat ini. Kontrol ini mengatur Game Mode IC & boost CPU sesaat saat disentuh.",
+                        fontSize = 10.8.sp,
+                        lineHeight = 14.5.sp,
+                        color = colorScheme.onSurfaceVariant
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0 to "Standar", 1 to "Responsif", 2 to "Esports").forEach { (lvl, label) ->
+                            val selected = prefs.touchTapBoostLevel == lvl
+                            Surface(
+                                onClick = {
+                                    store.setTouchTapBoostLevel(lvl)
+                                    val nextProfile = if (lvl == 2 && hwState.microFilterSupported) {
+                                        // Mode Esports otomatis ke Mentah 1:1 (latensi terendah), tetap bebas diubah manual.
+                                        store.setTouchMicroAccuracy(0)
+                                        currentProfile.copy(tapBoostLevel = lvl, microAccuracyLevel = 0)
+                                    } else {
+                                        currentProfile.copy(tapBoostLevel = lvl)
+                                    }
+                                    reapplyIfTesting(nextProfile)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(if (selected) 1.dp else 0.7.dp, if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                                modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
+
+                // 2. Sensitivitas Geser (Real Novatek /proc/nvt_micro_gain — NEVER fake pointer_speed!)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Sensitivitas Geser", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+                        ZoneSupportBadge(
+                            text = if (!hwState.probed) "Memindai..." else if (hwState.swipeGainSupported) "Support" else "Tidak Support",
+                            supported = hwState.swipeGainSupported
+                        )
+                    }
+                    if (hwState.swipeGainSupported || !hwState.probed) {
+                        Text(
+                            text = "Pengali gerak jari langsung di driver layar (${ZoneTouchProfile.swipeGainLabel(prefs.touchSwipeGain)}). Terasa langsung saat membidik atau menggeser kamera.",
+                            fontSize = 10.8.sp,
+                            lineHeight = 14.5.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf(-1 to "Auto", 0 to "1.0×", 1 to "1.5×", 2 to "2.0×", 4 to "3.0×").forEach { (lv, lbl) ->
+                                val selected = prefs.touchSwipeGain == lv
+                                Surface(
+                                    onClick = {
+                                        store.setTouchSwipeGain(lv)
+                                        reapplyIfTesting(currentProfile.copy(swipeGainLevel = lv))
+                                    },
+                                    enabled = hwState.swipeGainSupported,
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                                    border = BorderStroke(if (selected) 1.dp else 0.7.dp, if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(lbl, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "Tidak Support — driver touchscreen perangkat ini tidak menyediakan kontrol sensitivitas geser (pointer_speed Android hanya berlaku untuk mouse/trackpad).",
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
+
+                // 3. Akurasi Kontrol Mikro (Real Novatek jitter & smooth filter registers)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Akurasi Kontrol Mikro", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+                        ZoneSupportBadge(
+                            text = if (!hwState.probed) "Memindai..." else if (hwState.microFilterSupported) "Support" else "Tidak Support",
+                            supported = hwState.microFilterSupported
+                        )
+                    }
+                    if (hwState.microFilterSupported || !hwState.probed) {
+                        Text(
+                            text = "Atur filter peredam getaran jari IC layar: Mentah 1:1 (tanpa filter, paling tajam), Seimbang, atau Stabil (lebih halus untuk aim mikro).",
+                            fontSize = 10.8.sp,
+                            lineHeight = 14.5.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(0 to "Mentah 1:1", 1 to "Seimbang", 2 to "Stabil").forEach { (lv, lbl) ->
+                                val selected = prefs.touchMicroAccuracy == lv
+                                Surface(
+                                    onClick = {
+                                        store.setTouchMicroAccuracy(lv)
+                                        reapplyIfTesting(currentProfile.copy(microAccuracyLevel = lv))
+                                    },
+                                    enabled = hwState.microFilterSupported,
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                                    border = BorderStroke(if (selected) 1.dp else 0.7.dp, if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(lbl, fontSize = 11.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = if (hwState.nvtCompatMode)
+                                "Tidak Support — panel sedang dalam compat mode."
+                            else
+                                "Tidak Support — driver touchscreen perangkat ini tidak membuka kontrol filter mikro IC.",
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                // 4. Kunci Tepi Anti-Salah Sentuh (when supported)
+                if (hwState.edgeGuardSupported) {
+                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Kunci Tepi Anti-Salah Sentuh", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
+                            ZoneSupportBadge(text = "Support", supported = true)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf(-1 to "Auto", 0 to "0 px", 24 to "24 px", 48 to "48 px", 72 to "72 px").forEach { (px, lbl) ->
+                                val selected = prefs.touchEdgeGuardPx == px
+                                Surface(
+                                    onClick = {
+                                        store.setTouchEdgeGuardPx(px)
+                                        reapplyIfTesting(currentProfile.copy(edgeGuardPx = px))
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                                    border = BorderStroke(if (selected) 1.dp else 0.7.dp, if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(lbl, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (hwState.displayMaxRefreshHz >= 90) {
+                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Kunci ${hwState.displayMaxRefreshHz} Hz Saat Game / Uji",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Temporer selama game atau Uji Aktif agar polling sentuh tidak tertahan di refresh rate rendah (otomatis pulih saat keluar).",
+                                fontSize = 11.sp,
+                                color = colorScheme.onSurfaceVariant,
+                                lineHeight = 14.5.sp
+                            )
+                        }
+                        Switch(
+                            checked = prefs.touchAutoMaxHz,
+                            onCheckedChange = { checked ->
+                                store.setTouchAutoMaxHz(checked)
+                                reapplyIfTesting(currentProfile, autoMaxHzOverride = checked)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
+
+                // 5. Boost Sampling Rate & Bus SPI (with honest kernel-lock detection!)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -357,29 +646,26 @@ internal fun ZoneTouchAddonDetailContent(
                             text = "Boost Sampling Rate & Bus SPI",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (prefs.touchEsportsEnabled) colorScheme.onSurface else colorScheme.onSurfaceVariant
+                            color = if (prefs.touchEsportsEnabled && hwState.spiBoostSupported != false) colorScheme.onSurface else colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = if (prefs.touchEsportsEnabled)
-                                "Minta laju lapor maksimum panel & clock SPI aman (verifikasi otomatis)"
-                            else
-                                "Aktifkan sakelar utama Zona Sentuh terlebih dahulu",
+                            text = when {
+                                hwState.spiBoostSupported == false -> "Dikunci kernel pada ${String.format(Locale.US, "%.1f", hwState.nvtSpiHz / 1_000_000.0)} MHz (Tidak Support)"
+                                prefs.touchEsportsEnabled -> "Uji naikkan laju lapor & clock SPI aman (verifikasi baca ulang otomatis)"
+                                else -> "Aktifkan sakelar utama Zona Sentuh terlebih dahulu"
+                            },
                             fontSize = 11.sp,
-                            color = colorScheme.onSurfaceVariant,
+                            color = if (hwState.spiBoostSupported == false) semantic.warn else colorScheme.onSurfaceVariant,
                             lineHeight = 14.5.sp
                         )
                     }
                     Switch(
-                        checked = effectiveSampling,
-                        enabled = prefs.touchEsportsEnabled,
+                        checked = effectiveSampling && hwState.spiBoostSupported != false,
+                        enabled = prefs.touchEsportsEnabled && hwState.spiBoostSupported != false,
                         onCheckedChange = { checked ->
                             store.setTouchSamplingBoost(checked)
                             if (liveTestActive) {
-                                scope.launch {
-                                    liveTestBusy = true
-                                    hwState = ZoneTouchHardwareEngine.apply(esports = true, sampling = checked)
-                                    liveTestBusy = false
-                                }
+                                applyLiveTest(true, currentProfile, checked)
                             }
                         },
                         modifier = Modifier.heightIn(min = 48.dp)
@@ -388,7 +674,7 @@ internal fun ZoneTouchAddonDetailContent(
 
                 HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
 
-                // Safe screen-scoped Live Test trigger so users can feel & measure real hardware changes immediately
+                // 6. Live Screen-Scoped Test Trigger
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -408,9 +694,9 @@ internal fun ZoneTouchAddonDetailContent(
                         )
                         Text(
                             text = if (liveTestActive)
-                                "Aktif sementara · otomatis pulih saat Anda keluar dari layar ini"
+                                "Aktif sementara · otomatis pulih saat keluar dari layar ini"
                             else
-                                "Terapkan langsung ke driver sentuh untuk tes sebelum/sesudah di pad",
+                                "Terapkan langsung ke driver untuk tes perbandingan nyata di pad",
                             fontSize = 11.sp,
                             color = if (liveTestActive) semantic.safe else colorScheme.onSurfaceVariant,
                             lineHeight = 14.5.sp
@@ -444,7 +730,7 @@ internal fun ZoneTouchAddonDetailContent(
             }
         }
 
-        // Real Hardware Verification Card
+        // Honest Hardware Verification Card
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainer,
@@ -469,9 +755,7 @@ internal fun ZoneTouchAddonDetailContent(
                         color = colorScheme.onSurface
                     )
                     IconButton(
-                        onClick = {
-                            scope.launch { hwState = ZoneTouchHardwareEngine.probe() }
-                        },
+                        onClick = { scope.launch { hwState = ZoneTouchHardwareEngine.probe(context) } },
                         modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
@@ -488,20 +772,88 @@ internal fun ZoneTouchAddonDetailContent(
                 } else if (!hwState.hasRoot) {
                     Text("Akses root belum tersedia — kontrol kernel dinonaktifkan.", fontSize = 11.5.sp, color = semantic.warn)
                 } else {
+                    if (hwState.displayRefreshHz > 0) {
+                        val panelMs = String.format(Locale.US, "%.1f ms", 1000.0 / hwState.displayRefreshHz)
+                        val renderTag = if (hwState.displayRenderHz > 0 && hwState.displayRenderHz < hwState.displayRefreshHz) {
+                            " (render ${hwState.displayRenderHz} Hz)"
+                        } else ""
+                        val note = if (hwState.displayMaxRefreshHz > hwState.displayRefreshHz) {
+                            "${hwState.displayRefreshHz} Hz$renderTag · Maks ${hwState.displayMaxRefreshHz} Hz"
+                        } else {
+                            "${hwState.displayRefreshHz} Hz$renderTag ($panelMs/frame)"
+                        }
+                        ZoneTouchStatusRow(
+                            label = "Refresh Rate Layar",
+                            value = note,
+                            positive = hwState.displayRefreshHz >= hwState.displayMaxRefreshHz
+                        )
+                        if (hwState.displayMaxRefreshHz > hwState.displayRefreshHz) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Panel aktif di ${hwState.displayRefreshHz} Hz$renderTag. Naikkan sementara ke ${hwState.displayMaxRefreshHz} Hz agar polling sentuh & frame rate optimal.",
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 14.sp,
+                                    color = semantic.warn,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
+                                FilledTonalButton(
+                                    onClick = {
+                                        store.setTouchAutoMaxHz(true)
+                                        if (liveTestActive) {
+                                            reapplyIfTesting(currentProfile, autoMaxHzOverride = true)
+                                        } else {
+                                            applyLiveTest(true, currentProfile, prefs.touchSamplingBoost, autoMaxHzOverride = true)
+                                        }
+                                    },
+                                    enabled = !liveTestBusy,
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    modifier = Modifier.heightIn(min = 44.dp)
+                                ) {
+                                    Text("Pakai ${hwState.displayMaxRefreshHz} Hz", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                     ZoneTouchStatusRow(
                         label = "IC Touch Game Mode",
                         value = when {
-                            !hwState.gameModeSupported -> "Tidak diekspos kernel"
+                            !hwState.gameModeSupported -> "Tidak Support"
                             hwState.gameModeActive -> "ON (${hwState.touchIcLabel})"
                             else -> "OFF (${hwState.touchIcLabel})"
                         },
                         positive = hwState.gameModeActive
                     )
                     ZoneTouchStatusRow(
+                        label = "Sensitivitas Geser (Gain)",
+                        value = when {
+                            !hwState.swipeGainSupported -> "Tidak Support"
+                            else -> "${ZoneTouchProfile.swipeGainLabel(hwState.swipeGainLevel)} (lv ${hwState.swipeGainLevel})"
+                        },
+                        positive = hwState.swipeGainSupported && hwState.swipeGainLevel > 0
+                    )
+                    ZoneTouchStatusRow(
+                        label = "Akurasi Mikro (Filter IC)",
+                        value = when {
+                            !hwState.microFilterSupported -> "Tidak Support"
+                            else -> "jitter=0x0${hwState.nvtJitterLevel.coerceAtLeast(0)} · smooth=0x0${hwState.nvtSmoothLevel.coerceAtLeast(0)}"
+                        },
+                        positive = hwState.microFilterSupported
+                    )
+                    ZoneTouchStatusRow(
+                        label = "Bus SPI Panel",
+                        value = hwState.honestSpiLabel,
+                        positive = hwState.spiBoostSupported == true
+                    )
+                    ZoneTouchStatusRow(
                         label = "Input Mentah (Resampling)",
                         value = when {
                             !hwState.resamplingSupported -> "Tidak dipakai ROM"
-                            hwState.isRawInputActive -> "1:1 Mentah (false)"
+                            hwState.isRawInputActive -> "1:1 Mentah (bawaan ROM)"
                             else -> "Prediksi VSYNC (${hwState.resamplingValue})"
                         },
                         positive = hwState.isRawInputActive
@@ -521,20 +873,26 @@ internal fun ZoneTouchAddonDetailContent(
                         positive = hwState.isInputThreadsBoosted
                     )
                     if (hwState.nvtPresent) {
-                        val spiMhz = if (hwState.nvtSpiHz > 0) String.format(Locale.US, "%.1f MHz", hwState.nvtSpiHz / 1_000_000.0) else "—"
-                        val drvHz = if (hwState.nvtHzAvg.isNotBlank()) "${hwState.nvtHzAvg} Hz" else "—"
-                        val dtAvg = if (hwState.nvtDtAvgUs > 0) String.format(Locale.US, "%.2f ms", hwState.nvtDtAvgUs / 1000.0) else "—"
+                        val hzVal = hwState.driverHzDouble
+                        val drvText = if (hzVal == null) {
+                            "Usap layar untuk ukur Hz"
+                        } else {
+                            val dtAvg = if (hwState.nvtDtAvgUs > 0) String.format(Locale.US, " (%.2f ms)", hwState.nvtDtAvgUs / 1000.0) else ""
+                            "${hwState.nvtHzAvg} Hz$dtAvg · err=${hwState.nvtSpiErrors}"
+                        }
                         ZoneTouchStatusRow(
-                            label = "Telemetri Driver (SPI / Hz)",
-                            value = "$spiMhz · $drvHz ($dtAvg) · err=${hwState.nvtSpiErrors}",
-                            positive = hwState.nvtSpiErrors == 0 && hwState.nvtCsumErrors == 0
+                            label = "Telemetri Polling Driver",
+                            value = drvText,
+                            positive = hzVal != null && hwState.nvtSpiErrors == 0 && hwState.nvtCsumErrors == 0
                         )
                     }
-                    ZoneTouchStatusRow(
-                        label = "Beban Saat Game",
-                        value = "Nol polling latar (event-driven)",
-                        positive = true
-                    )
+                    if (hwState.nvtPresent && !hwState.nvtHopFixActive) {
+                        ZoneTouchStatusRow(
+                            label = "Hop-Fix (0x75)",
+                            value = "Tidak Support / tidak aktif",
+                            positive = false
+                        )
+                    }
                 }
             }
         }
@@ -712,6 +1070,27 @@ internal fun ZoneTouchAddonDetailContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ZoneSupportBadge(
+    text: String,
+    supported: Boolean
+) {
+    val semantic = LocalLynxSemanticColors.current
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        shape = CircleShape,
+        color = if (supported) semantic.safe.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh
+    ) {
+        Text(
+            text = text,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (supported) semantic.safe else colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
     }
 }
 

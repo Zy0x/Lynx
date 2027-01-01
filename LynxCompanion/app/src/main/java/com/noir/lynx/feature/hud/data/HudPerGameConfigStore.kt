@@ -46,6 +46,11 @@ data class HudPerGameConfig(
     val autoPickupTouchYield: Boolean? = null,
     val autoPickupPauseWithOverlay: Boolean? = null,
     val macroCombosRaw: String? = null,
+    val touchTapBoostLevel: Int? = null,
+    val touchSwipeGain: Int? = null,
+    val touchMicroAccuracy: Int? = null,
+    val touchEdgeGuardPx: Int? = null,
+    val touchAutoMaxHz: Boolean? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("pkg", packageName)
@@ -82,6 +87,11 @@ data class HudPerGameConfig(
         if (autoPickupTouchYield != null) put("autopickup_yield", autoPickupTouchYield)
         if (autoPickupPauseWithOverlay != null) put("autopickup_pause_ov", autoPickupPauseWithOverlay)
         if (macroCombosRaw != null) put("combos_v2", macroCombosRaw)
+        if (touchTapBoostLevel != null) put("touch_tap_boost", touchTapBoostLevel.coerceIn(0, 2))
+        if (touchSwipeGain != null) put("touch_swipe_gain", if (touchSwipeGain < 0) -1 else touchSwipeGain.coerceIn(0, 12))
+        if (touchMicroAccuracy != null) put("touch_micro_acc", if (touchMicroAccuracy < 0) -1 else touchMicroAccuracy.coerceIn(0, 3))
+        if (touchEdgeGuardPx != null) put("touch_edge_guard", if (touchEdgeGuardPx < 0) -1 else touchEdgeGuardPx.coerceIn(0, 240))
+        if (touchAutoMaxHz != null) put("touch_auto_max_hz", touchAutoMaxHz)
     }
 
     /** Compact JSON subset containing only Auto-Skip & Auto-Pickup overrides for cross-process sync. */
@@ -136,6 +146,11 @@ data class HudPerGameConfig(
             autoPickupTouchYield = if (json.has("autopickup_yield") && !json.isNull("autopickup_yield")) json.optBoolean("autopickup_yield") else null,
             autoPickupPauseWithOverlay = if (json.has("autopickup_pause_ov") && !json.isNull("autopickup_pause_ov")) json.optBoolean("autopickup_pause_ov") else null,
             macroCombosRaw = if (json.has("combos_v2") && !json.isNull("combos_v2")) json.optString("combos_v2") else null,
+            touchTapBoostLevel = if (json.has("touch_tap_boost") && !json.isNull("touch_tap_boost")) json.optInt("touch_tap_boost", 2).coerceIn(0, 2) else null,
+            touchSwipeGain = if (json.has("touch_swipe_gain") && !json.isNull("touch_swipe_gain")) json.optInt("touch_swipe_gain", -1).let { if (it < 0) -1 else it.coerceIn(0, 12) } else null,
+            touchMicroAccuracy = if (json.has("touch_micro_acc") && !json.isNull("touch_micro_acc")) json.optInt("touch_micro_acc", 0).let { if (it < 0) -1 else it.coerceIn(0, 3) } else null,
+            touchEdgeGuardPx = if (json.has("touch_edge_guard") && !json.isNull("touch_edge_guard")) json.optInt("touch_edge_guard", -1).let { if (it < 0) -1 else it.coerceIn(0, 240) } else null,
+            touchAutoMaxHz = if (json.has("touch_auto_max_hz") && !json.isNull("touch_auto_max_hz")) json.optBoolean("touch_auto_max_hz") else null,
         )
 
         /**

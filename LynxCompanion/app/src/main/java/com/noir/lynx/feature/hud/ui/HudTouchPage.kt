@@ -86,6 +86,8 @@ internal fun HudTouchPage(
 
     val esportsEnabled by zoneTouch?.esportsEnabled?.collectAsState() ?: remember { mutableStateOf(false) }
     val samplingBoost by zoneTouch?.samplingBoost?.collectAsState() ?: remember { mutableStateOf(false) }
+    val autoMaxHz by zoneTouch?.autoMaxHz?.collectAsState() ?: remember { mutableStateOf(false) }
+    val ztProfile by zoneTouch?.profile?.collectAsState() ?: remember { mutableStateOf(com.noir.lynx.feature.hud.touch.ZoneTouchProfile()) }
     val hwState by zoneTouch?.hardwareState?.collectAsState() ?: remember { mutableStateOf(com.noir.lynx.feature.hud.touch.ZoneTouchHardwareState()) }
 
     val touchCapText = hudString(
@@ -169,12 +171,105 @@ internal fun HudTouchPage(
                         )
 
                         if (esportsEnabled) {
-                            AddinToggle(
-                                label = hudString(R.string.hud_zonetouch_sampling),
-                                checked = samplingBoost,
-                                info = "Meminta report rate maksimum panel sentuh & menguji clock SPI aman (dengan verifikasi otomatis).",
-                                onChange = zoneTouch::setSamplingBoost
-                            )
+                            // 1. Sensitivitas Ketuk (CPU Pulse + IC Game Mode)
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Sensitivitas Ketuk (Boost CPU)", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    listOf(0 to "Standar", 1 to "Responsif", 2 to "Esports").forEach { (lv, lbl) ->
+                                        val sel = ztProfile.tapBoostLevel == lv
+                                        Surface(
+                                            onClick = {
+                                                zoneTouch.setTapBoostLevel(lv)
+                                                if (lv == 2 && hwState.microFilterSupported) {
+                                                    zoneTouch.setMicroAccuracy(0)
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (sel) HudCyan.copy(alpha = 0.2f) else HudElevated,
+                                            border = BorderStroke(1.dp, if (sel) HudCyan else HudBorder),
+                                            modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(lbl, fontSize = 10.5.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) HudCyan else Color.White)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 2. Sensitivitas Geser (Real /proc/nvt_micro_gain or honest Tidak Support)
+                            if (hwState.swipeGainSupported) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Sensitivitas Geser (${com.noir.lynx.feature.hud.touch.ZoneTouchProfile.swipeGainLabel(ztProfile.swipeGainLevel)})", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf(-1 to "Auto", 0 to "1.0×", 1 to "1.5×", 2 to "2.0×", 4 to "3.0×").forEach { (lv, lbl) ->
+                                            val sel = ztProfile.swipeGainLevel == lv
+                                            Surface(
+                                                onClick = { zoneTouch.setSwipeGain(lv) },
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (sel) HudCyan.copy(alpha = 0.2f) else HudElevated,
+                                                border = BorderStroke(1.dp, if (sel) HudCyan else HudBorder),
+                                                modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Text(lbl, fontSize = 10.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) HudCyan else Color.White)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (hwState.probed) {
+                                Text("Sensitivitas Geser: Tidak Support di driver ini", fontSize = 10.sp, color = HudMuted)
+                            }
+
+                            // 3. Akurasi Kontrol Mikro (Real jitter/smooth IC filter or honest Tidak Support)
+                            if (hwState.microFilterSupported) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Akurasi Kontrol Mikro", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf(0 to "Mentah", 1 to "Seimbang", 2 to "Stabil").forEach { (lv, lbl) ->
+                                            val sel = ztProfile.microAccuracyLevel == lv
+                                            Surface(
+                                                onClick = { zoneTouch.setMicroAccuracy(lv) },
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (sel) HudCyan.copy(alpha = 0.2f) else HudElevated,
+                                                border = BorderStroke(1.dp, if (sel) HudCyan else HudBorder),
+                                                modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Text(lbl, fontSize = 10.5.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) HudCyan else Color.White)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (hwState.probed) {
+                                Text("Akurasi Kontrol Mikro: Tidak Support di driver ini", fontSize = 10.sp, color = HudMuted)
+                            }
+
+                            if (hwState.displayMaxRefreshHz >= 90) {
+                                AddinToggle(
+                                    label = "Kunci ${hwState.displayMaxRefreshHz} Hz (Sesi Game)",
+                                    checked = autoMaxHz,
+                                    info = "Mengunci layar sementara ke refresh rate tertinggi selama game agar polling sentuh tidak tertahan di refresh rate rendah. Otomatis pulih saat keluar game.",
+                                    onChange = zoneTouch::setAutoMaxHz
+                                )
+                            }
+
+                            if (hwState.spiBoostSupported != false) {
+                                AddinToggle(
+                                    label = hudString(R.string.hud_zonetouch_sampling),
+                                    checked = samplingBoost,
+                                    info = "Meminta report rate maksimum panel sentuh & menguji clock SPI aman (dengan verifikasi baca ulang otomatis).",
+                                    onChange = zoneTouch::setSamplingBoost
+                                )
+                            } else {
+                                Text(
+                                    text = "Boost SPI: Dikunci kernel ${String.format(Locale.US, "%.1f", hwState.nvtSpiHz / 1_000_000.0)} MHz (Tidak Support)",
+                                    fontSize = 10.sp,
+                                    color = HudOrange
+                                )
+                            }
                         }
 
                         if (hwState.probed && hwState.hasRoot) {
@@ -222,8 +317,8 @@ internal fun HudTouchPage(
                         }
                     )
 
-                    // 4. Novatek Micro-Sense Live Quick Presets (hardware /proc/nvt_micro_gain)
-                    if (nvtPresent) {
+                    // 4. Novatek Micro-Sense fallback (hidden when unified ZoneTouch Sensitivitas Geser is shown above)
+                    if (nvtPresent && !(esportsEnabled && zoneTouch != null && hwState.swipeGainSupported)) {
                         val hudCtx = androidx.compose.ui.platform.LocalContext.current
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(

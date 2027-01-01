@@ -255,6 +255,12 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
                         val globalPrefs = com.noir.lynx.feature.hud.data.HudPreferencesStore(context).read()
                         val useTouchEsports = cfg.touchEsportsEnabled ?: globalPrefs.touchEsportsEnabled
                         val useTouchSampling = useTouchEsports && (cfg.touchSamplingBoost ?: globalPrefs.touchSamplingBoost)
+                        val useTouchProfile = com.noir.lynx.feature.hud.touch.ZoneTouchProfile(
+                            tapBoostLevel = cfg.touchTapBoostLevel ?: globalPrefs.touchTapBoostLevel,
+                            swipeGainLevel = cfg.touchSwipeGain ?: globalPrefs.touchSwipeGain,
+                            microAccuracyLevel = cfg.touchMicroAccuracy ?: globalPrefs.touchMicroAccuracy,
+                            edgeGuardPx = cfg.touchEdgeGuardPx ?: globalPrefs.touchEdgeGuardPx
+                        )
                         val hasCustom = perGameStore.hasCustomConfig(nextGamePkg)
                         val useNetTurbo = if (hasCustom) cfg.netTurboEnabled else globalPrefs.netTurboEnabled
                         val useNetCellular = if (hasCustom) cfg.netCellularStandby else globalPrefs.netCellularStandby
@@ -265,7 +271,8 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
                         val useAwakeAuto = if (hasCustom) cfg.awakeAutoSession else globalPrefs.awakeAutoSession
                         val useBrightLockAuto = if (hasCustom) cfg.brightnessLockAutoSession else globalPrefs.brightnessLockAutoSession
 
-                        zoneTouch.applyForGame(nextGamePkg, useTouchEsports, useTouchSampling)
+                        val useTouchAutoMaxHz = cfg.touchAutoMaxHz ?: globalPrefs.touchAutoMaxHz
+                        zoneTouch.applyForGame(nextGamePkg, useTouchEsports, useTouchSampling, useTouchProfile, useTouchAutoMaxHz)
                         networkTurbo.applyForGame(nextGamePkg, useNetTurbo, useNetCellular, useNetTcp)
                         if (cfg.kernelTouchBoost) touch.set(true)
                         if (cfg.bypassChargingEnabled) bypass.set(true)
