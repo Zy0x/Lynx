@@ -1,3 +1,11 @@
+# Lynx [Zone Touch Polling Metric Preservation & Clean Reset] 7.0.0-RC649 / Companion v3.4.293
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.293` (`versionCode: 20261739`)
+
+### Perbaikan `Zona Sentuh & Respons`
+- **Mempertahankan Angka `Polling Rate` & `Interval` Saat Jari Diangkat**: Memperbaiki `TouchResponseCanvasPad` yang sebelumnya menimpa `HudTouchSample` dengan nilai kosong (`—`) ketika jari dilepas atau saat sentuhan baru dimulai tanpa delta; kini `activeFingers` turun ke `0` sementara hasil ukur `Hz`, `ms`, dan jumlah jari maksimal tetap terbaca.
+- **Reset Bersih Lintas Pad Inline & Layar Penuh**: Menambahkan `resetToken` pada `.pointerInput(resetToken)` agar penekanan tombol `Reset` (di kartu maupun mode `Layar Penuh`) membersihkan buffer waktu, riwayat lintasan, dan puncak jumlah jari secara tuntas.
+
 # Lynx [Zone Touch Drag Fix, Fullscreen Pad & Game Extensions Consolidation] 7.0.0-RC649 / Companion v3.4.292
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.292` (`versionCode: 20261738`)

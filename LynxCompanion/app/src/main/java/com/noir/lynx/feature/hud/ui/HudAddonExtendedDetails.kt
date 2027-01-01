@@ -633,6 +633,7 @@ internal fun ZoneTouchAddonDetailContent(
 
     var sample by remember { mutableStateOf(HudTouchSample()) }
     var strokes by remember { mutableStateOf<List<LiveCanvasStroke>>(emptyList()) }
+    var resetToken by remember { mutableIntStateOf(0) }
     var showFullscreenPad by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(hostView) {
@@ -728,6 +729,7 @@ internal fun ZoneTouchAddonDetailContent(
                             onClick = {
                                 strokes = emptyList()
                                 sample = HudTouchSample()
+                                resetToken++
                             },
                             modifier = Modifier.heightIn(min = 44.dp)
                         ) {
@@ -764,6 +766,7 @@ internal fun ZoneTouchAddonDetailContent(
                 TouchResponseCanvasPad(
                     strokes = strokes,
                     sample = sample,
+                    resetToken = resetToken,
                     onUpdate = { nextStrokes, nextSample ->
                         strokes = nextStrokes
                         sample = nextSample
@@ -790,6 +793,7 @@ internal fun ZoneTouchAddonDetailContent(
                     TouchResponseCanvasPad(
                         strokes = strokes,
                         sample = sample,
+                        resetToken = resetToken,
                         onUpdate = { nextStrokes, nextSample ->
                             strokes = nextStrokes
                             sample = nextSample
@@ -828,6 +832,7 @@ internal fun ZoneTouchAddonDetailContent(
                             onClick = {
                                 strokes = emptyList()
                                 sample = HudTouchSample()
+                                resetToken++
                             },
                             shape = CircleShape,
                             color = colorScheme.surfaceContainerHigh,
@@ -858,6 +863,7 @@ internal fun ZoneTouchAddonDetailContent(
 private fun TouchResponseCanvasPad(
     strokes: List<LiveCanvasStroke>,
     sample: HudTouchSample,
+    resetToken: Int = 0,
     onUpdate: (List<LiveCanvasStroke>, HudTouchSample) -> Unit,
     hostView: android.view.View,
     modifier: Modifier = Modifier,
@@ -865,7 +871,7 @@ private fun TouchResponseCanvasPad(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
-    val currentMaxFingers by rememberUpdatedState(sample.maxFingers)
+    val currentSample by rememberUpdatedState(sample)
     val currentOnUpdate by rememberUpdatedState(onUpdate)
 
     Box(
@@ -879,7 +885,7 @@ private fun TouchResponseCanvasPad(
                 ),
                 RoundedCornerShape(14.dp)
             )
-            .pointerInput(Unit) {
+            .pointerInput(resetToken) {
                 val timestampsNano = ArrayList<Long>(36)
                 val pointerHistories = HashMap<Long, ArrayList<Offset>>()
                 var peakFingers = 0
@@ -893,16 +899,20 @@ private fun TouchResponseCanvasPad(
                         if (pressed.isEmpty()) {
                             timestampsNano.clear()
                             pointerHistories.clear()
-                            currentOnUpdate(emptyList(), HudTouchSample(activeFingers = 0, maxFingers = peakFingers.coerceAtLeast(currentMaxFingers)))
+                            // Preserve measured Hz/ms on finger lift so results remain readable
+                            currentOnUpdate(
+                                emptyList(),
+                                currentSample.copy(
+                                    activeFingers = 0,
+                                    maxFingers = maxOf(peakFingers, currentSample.maxFingers)
+                                )
+                            )
                             continue
                         }
 
                         // Consume immediately at Initial pass so parent LazyColumn never intercepts vertical drags
                         event.changes.forEach { it.consume() }
 
-                        if (currentMaxFingers == 0 && peakFingers > 0 && timestampsNano.isEmpty()) {
-                            peakFingers = 0
-                        }
                         if (pressed.size > peakFingers) {
                             peakFingers = pressed.size
                         }
@@ -948,7 +958,13 @@ private fun TouchResponseCanvasPad(
                             if (dtMs in 0.8..120.0) deltas.add(dtMs)
                         }
 
-                        val nextSample = computeTouchSampleMetrics(deltas, pressed.size, maxOf(peakFingers, currentMaxFingers))
+                        val maxFingers = maxOf(peakFingers, currentSample.maxFingers)
+                        val computed = computeTouchSampleMetrics(deltas, pressed.size, maxFingers)
+                        val nextSample = if (computed.rateHz == null && currentSample.rateHz != null) {
+                            currentSample.copy(activeFingers = pressed.size, maxFingers = maxFingers)
+                        } else {
+                            computed
+                        }
                         currentOnUpdate(visuals, nextSample)
                     }
                 }
