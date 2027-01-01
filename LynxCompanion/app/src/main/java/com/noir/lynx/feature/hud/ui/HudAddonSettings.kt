@@ -160,7 +160,7 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "game_unlocker",
         title = "Game Unlocker & FPS Boost",
-        subtitle = "Profil grafis, FPS game & batas layar",
+        subtitle = "Profil grafis & FPS game",
         category = LynxAddonCategory.GRAPHICS,
         icon = Icons.Default.SportsEsports,
         hasDetailScreen = true
@@ -214,7 +214,7 @@ internal fun addonDetailHeader(id: String?, isEnglish: Boolean = false): Pair<St
     "focus_shield" -> "Mode Fokus & Blokir Notifikasi" to "Preferensi Sesi Game & Uji DND Aman"
     "awake_brightness" -> "Kunci Kecerahan & Tetap Menyala" to "Otomasi Layar Menyala Saat Sesi Game"
     "cooldown_timer" -> "Timer Pengingat Cooldown" to "Kustomisasi Slot Preset & Tes Getar"
-    "game_unlocker" -> "Game Unlocker & FPS Boost" to if (isEnglish) "Game profiles, FPS & display limit" else "Profil grafis, FPS game & batas layar"
+    "game_unlocker" -> "Game Unlocker & FPS Boost" to if (isEnglish) "Game profiles & FPS" else "Profil grafis & FPS game"
     "recorder" -> "Perekam Layar" to "Kualitas, Sumber Audio & Sembunyikan HUD"
     "floating" -> "Jendela Apung & Pintasan" to "Mesin Virtual, Batas Jendela & Daftar Dock"
     else -> null
@@ -685,18 +685,15 @@ private fun AddonsCatalogView(
                                     it.unlockOverlayFps > 0 ||
                                     it.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")
                             } ?: 0
-                            val forcedFps = uiState?.forcedFpsUnlockerHz ?: 0
                             val badge = when {
-                                !unlockerMasterOn && forcedFps == 0 -> "Dijeda"
-                                unlockRuleCount > 0 && forcedFps > 0 -> "$unlockRuleCount Game · $forcedFps Hz"
-                                forcedFps > 0 -> "Global $forcedFps Hz"
+                                !unlockerMasterOn -> "Dijeda"
                                 unlockRuleCount > 0 -> "$unlockRuleCount Game Aktif"
                                 else -> "Nonaktif"
                             }
                             AddonCatalogDetailCard(
                                 item = item,
                                 badgeText = badge,
-                                highlighted = (unlockerMasterOn && unlockRuleCount > 0) || forcedFps > 0,
+                                highlighted = unlockerMasterOn && unlockRuleCount > 0,
                                 isShortcut = false,
                                 onClick = { onOpenAddon("game_unlocker") }
                             )

@@ -19,8 +19,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,7 +53,6 @@ import com.noir.lynx.ui.deletePerAppGraphicsRule
 import com.noir.lynx.ui.loadPerAppGraphicsRules
 import com.noir.lynx.ui.refreshInstalledApps
 import com.noir.lynx.ui.savePerAppGraphicsRule
-import com.noir.lynx.ui.setForcedFpsUnlocker
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -362,6 +363,7 @@ internal fun GameUnlockerAddonDetailContent(
     var showAppPicker by remember { mutableStateOf(false) }
     var editingContext by remember { mutableStateOf<Pair<PerAppGraphicsRule, Boolean>?>(null) }
     var pendingDeleteRule by remember { mutableStateOf<PerAppGraphicsRule?>(null) }
+    var showSpoofNotes by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.loadPerAppGraphicsRules(context)
@@ -389,14 +391,12 @@ internal fun GameUnlockerAddonDetailContent(
             emptyList()
         }
     }
-    val supportedRates = remember(uiState.supportedRefreshRates, uiState.displayRefreshRate, syncPanelRates) {
+    val maxPanelHz = remember(uiState.supportedRefreshRates, uiState.displayRefreshRate, syncPanelRates) {
         uiState.supportedRefreshRates
             .ifEmpty { syncPanelRates }
             .ifEmpty { listOf(uiState.displayRefreshRate.takeIf { it > 0 } ?: 60) }
-            .distinct()
-            .sorted()
+            .maxOrNull() ?: 60
     }
-    val maxPanelHz = remember(supportedRates) { supportedRates.maxOrNull() ?: 60 }
 
     val activeUnlockRules = remember(rules) { rules.filter(::isUnlockRuleActive) }
     val appByPkg = remember(installedApps) { installedApps.associateBy { it.packageName } }
@@ -654,111 +654,33 @@ internal fun GameUnlockerAddonDetailContent(
                         color = colorScheme.onSurface
                     )
                 }
-            }
-        }
 
-        // 3. Global Display Refresh Limit (Supported modes only — zero dead gray boxes!)
-        val forcedFpsUnlockerHz = uiState.forcedFpsUnlockerHz
-        val globalModeChoices = remember(supportedRates) {
-            (listOf(0) + supportedRates.filter { it in setOf(60, 90, 120, 144, 165, 240) }).distinct()
-        }
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                TextButton(
+                    onClick = { showSpoofNotes = true },
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .heightIn(min = 44.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            text = tr(isEn, "Batas Refresh Rate Global", "Global refresh rate limit"),
-                            color = colorScheme.onSurface,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = tr(
-                                isEn,
-                                "Mengikuti batas fisik layar (maks $maxPanelHz Hz)",
-                                "Follows physical panel limit (max $maxPanelHz Hz)"
-                            ),
-                            color = colorScheme.onSurfaceVariant,
-                            fontSize = 11.5.sp
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (forcedFpsUnlockerHz > 0) "$forcedFpsUnlockerHz Hz" else tr(isEn, "Otomatis", "Auto"),
-                        color = if (forcedFpsUnlockerHz > 0) colorScheme.primary else colorScheme.onSurfaceVariant,
+                        text = tr(isEn, "Catatan spoof & tabel grafis", "Spoof notes & unlock table"),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Medium,
+                        color = colorScheme.primary
                     )
                 }
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    globalModeChoices.chunked(4).forEach { rowHz ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rowHz.forEach { hz ->
-                                val selected = forcedFpsUnlockerHz == hz
-                                Surface(
-                                    onClick = { viewModel.setForcedFpsUnlocker(hz) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                                    border = BorderStroke(
-                                        if (selected) 1.1.dp else 0.7.dp,
-                                        if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.65f)
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
-                                    ) {
-                                        Text(
-                                            text = if (hz == 0) tr(isEn, "Bawaan", "Default") else "$hz Hz",
-                                            color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                            fontSize = 12.sp,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-                            repeat((4 - rowHz.size).coerceAtLeast(0)) {
-                                Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-
-                Text(
-                    text = tr(
-                        isEn,
-                        "Mode di atas $maxPanelHz Hz tidak didukung panel ini. Snapshot asli dipulihkan saat kembali ke Bawaan; penguncian tinggi dapat menambah daya & suhu.",
-                        "Modes above $maxPanelHz Hz are not supported by this panel. Original snapshot is restored on Default; locking higher Hz can raise power & heat."
-                    ),
-                    fontSize = 11.sp,
-                    lineHeight = 15.5.sp,
-                    color = colorScheme.onSurfaceVariant
-                )
             }
         }
 
-        // 4. Collapsible Mode Ahli (Diagnostics, Debug Logcat, Live Hook Proof)
+        // 3. Collapsible Mode Ahli (Diagnostics, Debug Logcat, Live Hook Proof)
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainerLow,
@@ -1080,6 +1002,14 @@ internal fun GameUnlockerAddonDetailContent(
         )
     }
 
+    if (showSpoofNotes) {
+        SpoofNotesDialog(
+            initialPackageName = null,
+            isEn = isEn,
+            onDismiss = { showSpoofNotes = false }
+        )
+    }
+
     editingContext?.let { (currentEdit, isGame) ->
         UnlockerRuleEditorDialog(
             rule = currentEdit,
@@ -1295,6 +1225,7 @@ private fun UnlockerRuleEditorDialog(
     var showExpertInEditor by remember { mutableStateOf(false) }
     var presetMenuOpen by remember { mutableStateOf(false) }
     var confirmNonGameSave by remember { mutableStateOf(false) }
+    var showNotesInEditor by remember { mutableStateOf(false) }
 
     val isActiveSpoof = selectedUnlockPreset != "none"
     val selectedTier = when {
@@ -1631,15 +1562,43 @@ private fun UnlockerRuleEditorDialog(
                         )
                     }
 
-                    // 4. Concise 1-line plain-text game note (no bordered box!)
+                    // 4. Concise 1-line game note + calm on-demand Notes link (no bordered box!)
                     val gameNote = localizedGameNote(isEn, quickProfile)
-                    if (gameNote.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
-                            text = gameNote,
+                            text = gameNote.ifBlank {
+                                tr(isEn, "Belum ada catatan uji khusus.", "No game-specific test notes yet.")
+                            },
                             fontSize = 11.5.sp,
                             lineHeight = 15.sp,
-                            color = colorScheme.onSurfaceVariant
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
+                        TextButton(
+                            onClick = { showNotesInEditor = true },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
+                            Text(
+                                text = tr(isEn, "Catatan", "Notes"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.primary
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
 
@@ -1877,6 +1836,14 @@ private fun UnlockerRuleEditorDialog(
         containerColor = BgModalSheet
     )
 
+    if (showNotesInEditor) {
+        SpoofNotesDialog(
+            initialPackageName = rule.packageName,
+            isEn = isEn,
+            onDismiss = { showNotesInEditor = false }
+        )
+    }
+
     if (confirmNonGameSave) {
         LynxConfirmDialog(
             title = tr(isEn, "Aktifkan untuk aplikasi non-game?", "Enable for a non-game app?"),
@@ -1938,5 +1905,635 @@ private fun <T> UnlockerSegmentedBar(
                 }
             }
         }
+    }
+}
+
+private data class SpoofGameNoteSummary(
+    val packageName: String,
+    val title: String,
+    val targetId: String,
+    val targetEn: String,
+    val statusId: String,
+    val statusEn: String,
+    val isLiveTested: Boolean = false,
+    val isOfficialCap: Boolean = false
+)
+
+private val SPOOF_NOTE_OVERVIEW: List<SpoofGameNoteSummary> = listOf(
+    SpoofGameNoteSummary("com.tencent.ig", "PUBG Mobile Global", "120 / 90 FPS", "120 / 90 FPS", "Diuji live", "Live tested", isLiveTested = true),
+    SpoofGameNoteSummary("com.pubg.krmobile", "PUBG Mobile KR", "120 FPS", "120 FPS", "Belum diuji", "Untested"),
+    SpoofGameNoteSummary("com.rekoo.pubgm", "PUBG Mobile TW", "120 FPS", "120 FPS", "Belum diuji", "Untested"),
+    SpoofGameNoteSummary("com.vng.pubgmobile", "PUBG Mobile VN", "120 FPS", "120 FPS", "Belum diuji", "Untested"),
+    SpoofGameNoteSummary("com.mobile.legends", "Mobile Legends", "120 / 144 FPS", "120 / 144 FPS", "Hook RC579", "Hook only"),
+    SpoofGameNoteSummary("com.activision.callofduty.shooter", "CODM Global", "120 FPS", "120 FPS", "Belum diuji", "Untested"),
+    SpoofGameNoteSummary("com.garena.game.codm", "CODM Garena", "120 FPS", "120 FPS", "Belum diuji", "Untested"),
+    SpoofGameNoteSummary("com.levelinfinite.sgameGlobal", "Honor of Kings", "120 FPS", "120 FPS", "Belum diuji", "Untested"),
+    SpoofGameNoteSummary("com.miHoYo.GenshinImpact", "Genshin Impact", "Android 60 FPS", "Android 60 FPS", "Batas 60", "60 cap", isOfficialCap = true),
+    SpoofGameNoteSummary("com.HoYoverse.hkrpgoversea", "Honkai: Star Rail", "Android 60 FPS", "Android 60 FPS", "Batas 60", "60 cap", isOfficialCap = true),
+    SpoofGameNoteSummary("com.kurogame.wutheringwaves.global", "Wuthering Waves", "Android 60 FPS", "Android 60 FPS", "Batas 60", "60 cap", isOfficialCap = true),
+    SpoofGameNoteSummary("com.dts.freefiremax", "Free Fire MAX", "Max + High FPS", "Max + High FPS", "Belum diuji", "Untested"),
+    SpoofGameNoteSummary("com.dts.freefireth", "Free Fire", "Max + High FPS", "Max + High FPS", "Belum diuji", "Untested")
+)
+
+@Composable
+private fun SpoofNotesDialog(
+    initialPackageName: String?,
+    isEn: Boolean,
+    onDismiss: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = LocalLynxSemanticColors.current
+
+    var activeTab by remember { mutableStateOf("games") }
+    var selectedPkg by remember { mutableStateOf(initialPackageName) }
+    var showAllPubgPresets by remember { mutableStateOf(false) }
+    val notesScrollState = rememberScrollState()
+
+    LaunchedEffect(activeTab, selectedPkg) {
+        notesScrollState.scrollTo(0)
+    }
+
+    val activePresets = remember {
+        LynxGraphicsEngineRepository.GAME_UNLOCK_PRESETS.filter { it.id != "none" && it.id != "custom" }
+    }
+    val pubgPassedPresets = remember(activePresets) { activePresets.filter { it.id !in PUBG_UNVERIFIED_PRESETS } }
+    val pubgFailedPresets = remember(activePresets) { activePresets.filter { it.id in PUBG_UNVERIFIED_PRESETS } }
+    val selectedSummary = remember(selectedPkg) { SPOOF_NOTE_OVERVIEW.firstOrNull { it.packageName == selectedPkg } }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = BgModalSheet,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (activeTab == "tiers") {
+                        tr(isEn, "Perbandingan Injection Tier", "Injection Tier Comparison")
+                    } else {
+                        selectedSummary?.title ?: tr(isEn, "Catatan Spoof & Grafis", "Spoof & Graphics Notes")
+                    },
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (activeTab == "tiers") {
+                        tr(isEn, "Cakupan hook, jejak & risiko anti-cheat", "Hook scope, footprint & anti-cheat risk")
+                    } else if (selectedSummary != null) {
+                        selectedSummary.packageName
+                    } else {
+                        tr(isEn, "Status nyata tiap game tanpa dilebih-lebihkan", "Honest status for each game")
+                    },
+                    fontSize = 11.sp,
+                    fontFamily = if (selectedSummary != null && activeTab == "games") FontFamily.Monospace else FontFamily.Default,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(notesScrollState),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                UnlockerSegmentedBar(
+                    options = listOf(
+                        "games" to if (selectedPkg != null) tr(isEn, "Game", "Game") else tr(isEn, "Daftar game", "Games"),
+                        "tiers" to tr(isEn, "Tier", "Tiers")
+                    ),
+                    selected = activeTab,
+                    onSelect = { activeTab = it },
+                    minHeight = 44.dp
+                )
+
+                if (activeTab == "tiers") {
+                    NotesSectionLabel(tr(isEn, "Ringkasan 3 tingkat injeksi", "3 injection tiers"))
+                    NotesSurfaceBlock {
+                        NotesTierRow(
+                            tier = "Stealth (1)",
+                            scope = "android.os.Build + dlclose",
+                            risk = tr(isEn, "Terendah", "Lowest"),
+                            riskColor = semantic.safe
+                        )
+                        NotesDivider()
+                        NotesTierRow(
+                            tier = "Deep (2)",
+                            scope = tr(isEn, "+ SystemProperties di memori", "+ SystemProperties hooks"),
+                            risk = tr(isEn, "Sedang", "Moderate"),
+                            riskColor = semantic.warn
+                        )
+                        NotesDivider()
+                        NotesTierRow(
+                            tier = "+ GPU (3)",
+                            scope = tr(isEn, "+ hook EGL/GLES renderer", "+ EGL/GLES renderer hook"),
+                            risk = tr(isEn, "Tertinggi", "Highest"),
+                            riskColor = SemanticDanger
+                        )
+                    }
+                    Text(
+                        text = tr(
+                            isEn,
+                            "• Sebagian engine (UE4/Unity) memuat library GPU dan membaca /proc/cpuinfo setelah fork, sehingga GPU/CPU asli sering tetap terbaca walau Tier 3 aktif.\n• Opsi lewati :webview/:push menjaga login Google tetap stabil.\n• Aplikasi bank, e-wallet & sistem inti selalu dikecualikan otomatis.",
+                            "• Some engines (UE4/Unity) load GPU libraries and read /proc/cpuinfo post-fork, so the real GPU/CPU is often still seen even on Tier 3.\n• Skipping :webview/:push keeps Google login stable.\n• Banking, e-wallet & core system apps are always excluded."
+                        ),
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.5.sp,
+                        color = colorScheme.onSurfaceVariant
+                    )
+                } else if (selectedPkg == null) {
+                    NotesSectionLabel(tr(isEn, "Ketuk game untuk melihat tabel lengkap", "Tap a game for details"))
+                    NotesSurfaceBlock {
+                        SPOOF_NOTE_OVERVIEW.forEachIndexed { idx, row ->
+                            if (idx > 0) NotesDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clickable {
+                                        selectedPkg = row.packageName
+                                        showAllPubgPresets = false
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = row.title,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = tr(isEn, row.targetId, row.targetEn),
+                                        fontSize = 11.sp,
+                                        color = colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                                Text(
+                                    text = tr(isEn, row.statusId, row.statusEn),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = when {
+                                        row.isLiveTested -> semantic.safe
+                                        row.isOfficialCap -> semantic.warn
+                                        else -> colorScheme.onSurfaceVariant
+                                    }
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    TextButton(
+                        onClick = { selectedPkg = null },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                        modifier = Modifier.heightIn(min = 40.dp)
+                    ) {
+                        Text(
+                            text = tr(isEn, "‹ Semua game", "‹ All games"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colorScheme.primary
+                        )
+                    }
+
+                    when (selectedPkg) {
+                        "com.tencent.ig" -> {
+                            NotesStatusLine(
+                                dotColor = semantic.safe,
+                                text = tr(
+                                    isEn,
+                                    "Diuji live · PUBG 4.7.0.21836 · Infinix X698",
+                                    "Live tested · PUBG 4.7.0.21836 · Infinix X698"
+                                )
+                            )
+                            NotesSectionLabel(tr(isEn, "Grafis & FPS yang terbuka", "Graphics & FPS unlocked"))
+                            NotesSurfaceBlock {
+                                NotesCompareRow(
+                                    label = tr(isEn, "Grafis", "Quality"),
+                                    stock = "Stock",
+                                    spoof = "S24 Ultra",
+                                    isHeader = true
+                                )
+                                NotesDivider()
+                                NotesCompareRow("Smooth", "Ultra (40)", "Ultra Ext. (120)", highlightSpoof = true)
+                                NotesDivider()
+                                NotesCompareRow("Balanced", "—", "Extreme+ (90)*", highlightSpoof = true)
+                                NotesDivider()
+                                NotesCompareRow("HD", "High (30)", "Extreme+ (90)", highlightSpoof = true)
+                                NotesDivider()
+                                NotesCompareRow(
+                                    label = "HDR / Ultra / Ext.",
+                                    stock = tr(isEn, "Terkunci", "Locked"),
+                                    spoof = tr(isEn, "Terkunci", "Locked")
+                                )
+                            }
+
+                            NotesSectionLabel(
+                                tr(isEn, "Hasil 14 preset (Tier 2)", "14 preset results (Tier 2)")
+                            )
+                            NotesSurfaceBlock {
+                                NotesKeyValueRow(
+                                    label = tr(isEn, "Lolos (${pubgPassedPresets.size} model)", "Unlocked (${pubgPassedPresets.size})"),
+                                    value = tr(isEn, "Smooth 120 · HD 90", "Smooth 120 · HD 90"),
+                                    valueColor = semantic.safe
+                                )
+                                NotesDivider()
+                                NotesKeyValueRow(
+                                    label = tr(isEn, "Belum lolos (${pubgFailedPresets.size} model)", "Capped (${pubgFailedPresets.size})"),
+                                    value = pubgFailedPresets.joinToString(", ") { it.label.replace(" Pro", "") },
+                                    valueColor = semantic.warn
+                                )
+                            }
+
+                            TextButton(
+                                onClick = { showAllPubgPresets = !showAllPubgPresets },
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                modifier = Modifier.heightIn(min = 44.dp)
+                            ) {
+                                Text(
+                                    text = if (showAllPubgPresets) {
+                                        tr(isEn, "Sembunyikan tabel 14 preset", "Hide all 14 presets")
+                                    } else {
+                                        tr(isEn, "Tampilkan tabel 14 preset", "Show all 14 presets")
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colorScheme.primary
+                                )
+                            }
+
+                            AnimatedVisibility(visible = showAllPubgPresets) {
+                                NotesSurfaceBlock {
+                                    NotesCompareRow(
+                                        label = "Preset",
+                                        stock = "Smooth",
+                                        spoof = "HD",
+                                        isHeader = true
+                                    )
+                                    activePresets.forEach { preset ->
+                                        NotesDivider()
+                                        val isFail = preset.id in PUBG_UNVERIFIED_PRESETS
+                                        NotesCompareRow(
+                                            label = "${preset.label}\n${preset.model}",
+                                            stock = if (isFail) "Ultra 40" else "120 FPS",
+                                            spoof = when {
+                                                isFail -> "High 30"
+                                                preset.id == "s25u" -> tr(isEn, "N/A¹", "N/A¹")
+                                                else -> "90 FPS"
+                                            },
+                                            highlightSpoof = !isFail && preset.id != "s25u"
+                                        )
+                                    }
+                                }
+                            }
+
+                            NotesSectionLabel(tr(isEn, "Ringkasan & risiko", "Summary & risk"))
+                            NotesSurfaceBlock {
+                                NotesKeyValueRow(
+                                    tr(isEn, "Rekomendasi", "Recommended"),
+                                    tr(isEn, "S24 Ultra · Tier 2 (X200 Pro u/ Mali)", "S24 Ultra · Tier 2 (X200 Pro for Mali)")
+                                )
+                                NotesDivider()
+                                NotesKeyValueRow("Tier 2 vs Tier 3", tr(isEn, "Sama persis di S24 Ultra", "Identical on S24 Ultra"))
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Login Google", "Google login"), tr(isEn, "Aman (lewati :webview/:push)", "Safe (skip :webview/:push)"))
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Anti-cheat", "Anti-cheat"), tr(isEn, "Risiko sedang (Tier 2)", "Moderate risk (Tier 2)"), semantic.warn)
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Stabilitas uji", "Sweep stability"), tr(isEn, "0 crash / 0 ANR baru", "0 crashes / 0 ANRs"), semantic.safe)
+                            }
+                            Text(
+                                text = tr(
+                                    isEn,
+                                    "*Balanced Extreme+ 90 FPS diverifikasi pada S24 Ultra.\n¹ S25 Ultra lolos Smooth 120 FPS; tab HD belum diklik terpisah.",
+                                    "*Balanced Extreme+ 90 FPS verified on S24 Ultra.\n¹ S25 Ultra verified Smooth 120 FPS; HD tab not separately tapped."
+                                ),
+                                fontSize = 10.5.sp,
+                                lineHeight = 14.5.sp,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        "com.pubg.krmobile", "com.rekoo.pubgm", "com.vng.pubgmobile" -> {
+                            NotesStatusLine(
+                                dotColor = colorScheme.onSurfaceVariant,
+                                text = tr(isEn, "Belum diuji live pada varian region ini", "Not live tested on this region build")
+                            )
+                            NotesSurfaceBlock {
+                                NotesKeyValueRow(tr(isEn, "Profil bawaan", "Default profile"), "Galaxy S24 Ultra · Tier 2")
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Target", "Target"), "Smooth 120 · HD 90 FPS")
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Acuan", "Reference"), tr(isEn, "Lihat PUBG Global 4.7.0", "See PUBG Global 4.7.0"))
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Anti-cheat", "Anti-cheat"), tr(isEn, "Risiko sedang", "Moderate risk"), semantic.warn)
+                            }
+                        }
+
+                        "com.mobile.legends" -> {
+                            NotesStatusLine(
+                                dotColor = semantic.warn,
+                                text = tr(isEn, "Hanya stabilitas hook tercatat (RC579)", "Hook stability logged only (RC579)")
+                            )
+                            NotesSurfaceBlock {
+                                NotesKeyValueRow(
+                                    tr(isEn, "Menu FPS / grafis", "FPS / graphics menu"),
+                                    tr(isEn, "Belum diverifikasi ulang", "Not yet re-verified"),
+                                    semantic.warn
+                                )
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Hook RC579", "RC579 hooks"), "Tier 1 dlclose, 2, 3 · 0 crash", semantic.safe)
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Profil bawaan", "Default profile"), "iQOO 13 · Tier 2")
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Target", "Target"), "Ultra 120 / 144 FPS")
+                            }
+                        }
+
+                        "com.activision.callofduty.shooter", "com.garena.game.codm" -> {
+                            NotesStatusLine(
+                                dotColor = colorScheme.onSurfaceVariant,
+                                text = tr(isEn, "Belum diuji live pada build ini", "Not live tested on this build")
+                            )
+                            NotesSurfaceBlock {
+                                NotesKeyValueRow(tr(isEn, "Profil bawaan", "Default profile"), "RedMagic 10 Pro · Tier 2")
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Target", "Target"), "Ultra 120 FPS MP / BR")
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Catatan", "Caveat"), tr(isEn, "Ikut aturan mode CODM; risiko sedang", "Follows CODM mode rules; moderate risk"), semantic.warn)
+                            }
+                        }
+
+                        "com.levelinfinite.sgameGlobal" -> {
+                            NotesStatusLine(
+                                dotColor = colorScheme.onSurfaceVariant,
+                                text = tr(isEn, "Belum diuji live pada build ini", "Not live tested on this build")
+                            )
+                            NotesSurfaceBlock {
+                                NotesKeyValueRow(tr(isEn, "Profil bawaan", "Default profile"), "iQOO 13 · Tier 2")
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Target", "Target"), "Ultra 120 FPS")
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Catatan", "Caveat"), tr(isEn, "Pantau suhu & risiko anti-cheat", "Watch thermals & anti-cheat risk"), semantic.warn)
+                            }
+                        }
+
+                        "com.miHoYo.GenshinImpact", "com.HoYoverse.hkrpgoversea" -> {
+                            NotesStatusLine(
+                                dotColor = semantic.warn,
+                                text = tr(isEn, "Batas resmi Android 60 FPS", "Official Android cap is 60 FPS")
+                            )
+                            NotesSurfaceBlock {
+                                NotesKeyValueRow(tr(isEn, "FPS maks Android", "Android FPS cap"), "60 FPS", semantic.warn)
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "120 FPS resmi", "Official 120 FPS"), tr(isEn, "Khusus iOS / PC", "iOS / PC only"))
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Profil bawaan", "Default profile"), "Galaxy S25 Ultra")
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Dampak spoof", "Spoof impact"), tr(isEn, "Suhu & VRAM lebih tinggi di SoC menengah", "Higher heat & VRAM on mid-range SoCs"))
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Anti-cheat", "Anti-cheat"), tr(isEn, "Ketat — pertimbangkan Tier 1 Stealth", "Strict — consider Tier 1 Stealth"), SemanticDanger)
+                            }
+                        }
+
+                        "com.kurogame.wutheringwaves.global" -> {
+                            NotesStatusLine(
+                                dotColor = semantic.warn,
+                                text = tr(isEn, "Batas resmi Android 60 FPS", "Official Android cap is 60 FPS")
+                            )
+                            NotesSurfaceBlock {
+                                NotesKeyValueRow(tr(isEn, "FPS maks Android", "Android FPS cap"), "60 FPS", semantic.warn)
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "120 FPS resmi", "Official 120 FPS"), tr(isEn, "PC / sebagian iOS", "PC / select iOS"))
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Profil bawaan", "Default profile"), "ROG Phone 9 Pro")
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Dampak", "Impact"), tr(isEn, "Pantau suhu pada SoC menengah", "Watch thermals on mid-range SoCs"))
+                            }
+                        }
+
+                        "com.dts.freefiremax", "com.dts.freefireth" -> {
+                            NotesStatusLine(
+                                dotColor = colorScheme.onSurfaceVariant,
+                                text = tr(isEn, "Belum diuji live pada build ini", "Not live tested on this build")
+                            )
+                            NotesSurfaceBlock {
+                                NotesKeyValueRow(tr(isEn, "Profil bawaan", "Default profile"), "ROG Phone 9 Pro · Tier 2")
+                                NotesDivider()
+                                NotesKeyValueRow(tr(isEn, "Target", "Target"), "Max + High FPS")
+                            }
+                        }
+
+                        else -> {
+                            NotesStatusLine(
+                                dotColor = colorScheme.onSurfaceVariant,
+                                text = tr(isEn, "Belum ada catatan uji khusus untuk paket ini.", "No game-specific test notes for this package yet.")
+                            )
+                            Text(
+                                text = tr(
+                                    isEn,
+                                    "Gunakan Tier 1 Stealth jika aplikasi sensitif terhadap anti-cheat. Buka tab Tier untuk melihat perbedaan tiap tingkat.",
+                                    "Use Tier 1 Stealth if the game has strict anti-cheat. Open the Tiers tab to compare levels."
+                                ),
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(tr(isEn, "Tutup", "Close"), fontWeight = FontWeight.SemiBold)
+            }
+        }
+    )
+}
+
+@Composable
+private fun NotesSectionLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface
+    )
+}
+
+@Composable
+private fun NotesSurfaceBlock(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(BgSurfaceLowest),
+        content = content
+    )
+}
+
+@Composable
+private fun NotesDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        thickness = 0.7.dp
+    )
+}
+
+@Composable
+private fun NotesStatusLine(dotColor: Color, text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+        Text(
+            text = text,
+            fontSize = 11.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun NotesCompareRow(
+    label: String,
+    stock: String,
+    spoof: String,
+    isHeader: Boolean = false,
+    highlightSpoof: Boolean = false
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = LocalLynxSemanticColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = if (isHeader) 8.dp else 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = if (isHeader) 10.5.sp else 11.sp,
+            lineHeight = 14.sp,
+            fontWeight = if (isHeader) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (isHeader) colorScheme.onSurfaceVariant else colorScheme.onSurface,
+            modifier = Modifier.weight(1.35f)
+        )
+        Text(
+            text = stock,
+            fontSize = if (isHeader) 10.5.sp else 11.sp,
+            fontWeight = if (isHeader) FontWeight.SemiBold else FontWeight.Normal,
+            color = colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.8f)
+        )
+        Text(
+            text = spoof,
+            fontSize = if (isHeader) 10.5.sp else 11.sp,
+            fontWeight = if (isHeader || highlightSpoof) FontWeight.SemiBold else FontWeight.Normal,
+            color = when {
+                isHeader -> colorScheme.onSurfaceVariant
+                highlightSpoof -> semantic.safe
+                else -> colorScheme.onSurfaceVariant
+            },
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun NotesKeyValueRow(
+    label: String,
+    value: String,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.95f)
+        )
+        Text(
+            text = value,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = valueColor,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.15f)
+        )
+    }
+}
+
+@Composable
+private fun NotesTierRow(
+    tier: String,
+    scope: String,
+    risk: String,
+    riskColor: Color
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = tier,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = scope,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            text = risk,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = riskColor,
+            textAlign = TextAlign.End
+        )
     }
 }
