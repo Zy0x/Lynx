@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -342,7 +343,7 @@ internal fun HudTouchPage(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (isLandscape) 135.dp else 170.dp)
+                            .height(if (isLandscape) 180.dp else 240.dp)
                             .pointerInput(isScrollLocked) {
                                 val timestampsNano = ArrayList<Long>(32)
                                 var maxFingersCount = 0
@@ -350,8 +351,11 @@ internal fun HudTouchPage(
 
                                 awaitPointerEventScope {
                                     while (true) {
-                                        val event = awaitPointerEvent()
+                                        val event = awaitPointerEvent(
+                                            if (isScrollLocked) PointerEventPass.Initial else PointerEventPass.Main
+                                        )
                                         val pressed = event.changes.filter { it.pressed }
+                                        view.parent?.requestDisallowInterceptTouchEvent(isScrollLocked && pressed.isNotEmpty())
 
                                         if (isScrollLocked && pressed.isNotEmpty()) {
                                             event.changes.forEach { it.consume() }

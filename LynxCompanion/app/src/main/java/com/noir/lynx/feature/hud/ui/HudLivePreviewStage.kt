@@ -802,7 +802,7 @@ internal fun HudLivePreviewStage(
             )
             PreviewLandTile(
                 label = "Jeda",
-                icon = Icons.Rounded.Bedtime,
+                icon = Icons.Rounded.Pause,
                 active = isIdle,
                 activeBg = Color(0x2978A5F5),
                 activeFg = Color(0xFFB8CDF7),
@@ -1358,78 +1358,79 @@ private fun HudPreviewGameViewport(
                 }
             }
 
-            if (!pinned) {
-                Box(Modifier.fillMaxSize().background(Color(0x7308090B)), contentAlignment = Alignment.Center) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xE6121419),
-                        border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.12f)),
-                        modifier = Modifier.padding(horizontal = 6.dp)
-                    ) {
-                        Text(
-                            text = "Monitor\ndisembunyikan",
-                            fontSize = if (isModal) 11.5.sp else 8.8.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFC5CAD3),
-                            textAlign = TextAlign.Center,
-                            lineHeight = if (isModal) 14.sp else 11.sp,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            } else {
-                // Keep OSD inside the preview frame's rounded corners even at (0,0) or (1,1).
-                val cornerSafePx = with(density) { (if (isModal) 8.dp else 6.dp).roundToPx() }
-                val effInsetStartPx = maxOf(insetStartPx, cornerSafePx)
-                val effInsetEndPx = cornerSafePx
-                val effInsetTopPx = maxOf(insetTopPx, cornerSafePx)
-                val effInsetBottomPx = cornerSafePx
-                val usableW = (stageSize.width - effInsetStartPx - effInsetEndPx - osdSize.width).coerceAtLeast(0)
-                val usableH = (stageSize.height - effInsetTopPx - effInsetBottomPx - osdSize.height).coerceAtLeast(0)
-                val posX = effInsetStartPx + (usableW * posXFrac.coerceIn(0f, 1f)).roundToInt()
-                val posY = effInsetTopPx + (usableH * posYFrac.coerceIn(0f, 1f)).roundToInt()
+            // Always render the OSD so it is live and immediately draggable in the preview,
+            // even before pinning the real overlay onto the phone screen.
+            val cornerSafePx = with(density) { (if (isModal) 8.dp else 6.dp).roundToPx() }
+            val effInsetStartPx = maxOf(insetStartPx, cornerSafePx)
+            val effInsetEndPx = cornerSafePx
+            val effInsetTopPx = maxOf(insetTopPx, cornerSafePx)
+            val effInsetBottomPx = cornerSafePx
+            val usableW = (stageSize.width - effInsetStartPx - effInsetEndPx - osdSize.width).coerceAtLeast(0)
+            val usableH = (stageSize.height - effInsetTopPx - effInsetBottomPx - osdSize.height).coerceAtLeast(0)
+            val posX = effInsetStartPx + (usableW * posXFrac.coerceIn(0f, 1f)).roundToInt()
+            val posY = effInsetTopPx + (usableH * posYFrac.coerceIn(0f, 1f)).roundToInt()
 
-                val latestOnPos = rememberUpdatedState(onPositionChanged)
-                val latestUsableW = rememberUpdatedState(usableW)
-                val latestUsableH = rememberUpdatedState(usableH)
-                val dragMod = if (config.clickThrough) Modifier else {
-                    // Do NOT key on osdSize: live FPS digit jitter would cancel active drag!
-                    Modifier.pointerInput(stageSize) {
-                        var dragCurX = 0f
-                        var dragCurY = 0f
-                        detectDragGestures(
-                            onDragStart = {
-                                dragCurX = latestUsableW.value * latestPosX.coerceIn(0f, 1f)
-                                dragCurY = latestUsableH.value * latestPosY.coerceIn(0f, 1f)
-                            },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                val uw = latestUsableW.value
-                                val uh = latestUsableH.value
-                                val invZ = 1f / latestZoom.coerceAtLeast(1f)
-                                dragCurX = (dragCurX + dragAmount.x * invZ).coerceIn(0f, uw.toFloat())
-                                dragCurY = (dragCurY + dragAmount.y * invZ).coerceIn(0f, uh.toFloat())
-                                val nx = if (uw > 0) (dragCurX / uw.toFloat()).coerceIn(0f, 1f) else 0f
-                                val ny = if (uh > 0) (dragCurY / uh.toFloat()).coerceIn(0f, 1f) else 0f
-                                latestOnPos.value(nx, ny)
-                            }
-                        )
+            val latestOnPos = rememberUpdatedState(onPositionChanged)
+            val latestUsableW = rememberUpdatedState(usableW)
+            val latestUsableH = rememberUpdatedState(usableH)
+            // Always allow dragging the OSD inside the studio preview even when Tembus (clickThrough) is ON;
+            // tapping empty skill buttons still tests clickThrough pass-through.
+            val dragMod = Modifier.pointerInput(stageSize) {
+                var dragCurX = 0f
+                var dragCurY = 0f
+                detectDragGestures(
+                    onDragStart = {
+                        dragCurX = latestUsableW.value * latestPosX.coerceIn(0f, 1f)
+                        dragCurY = latestUsableH.value * latestPosY.coerceIn(0f, 1f)
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        val uw = latestUsableW.value
+                        val uh = latestUsableH.value
+                        val invZ = 1f / latestZoom.coerceAtLeast(1f)
+                        dragCurX = (dragCurX + dragAmount.x * invZ).coerceIn(0f, uw.toFloat())
+                        dragCurY = (dragCurY + dragAmount.y * invZ).coerceIn(0f, uh.toFloat())
+                        val nx = if (uw > 0) (dragCurX / uw.toFloat()).coerceIn(0f, 1f) else 0f
+                        val ny = if (uh > 0) (dragCurY / uh.toFloat()).coerceIn(0f, 1f) else 0f
+                        latestOnPos.value(nx, ny)
                     }
-                }
-                Box(
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(posX, posY) }
+                    .graphicsLayer { alpha = if (pinned) 1f else 0.78f }
+                    .onSizeChanged {
+                        osdSize = it
+                        onOsdSize(it)
+                    }
+                    .then(dragMod)
+            ) {
+                HudRtssOsdContent(
+                    snapshot = snapshot,
+                    config = config,
+                    previewScaleMultiplier = previewScale,
+                    highlightColumnIndex = highlightColumnIndex
+                )
+            }
+
+            if (!pinned) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xD9121419),
+                    border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.16f)),
                     modifier = Modifier
-                        .offset { IntOffset(posX, posY) }
-                        .onSizeChanged {
-                            osdSize = it
-                            onOsdSize(it)
-                        }
-                        .then(dragMod)
+                        .align(Alignment.TopCenter)
+                        .padding(top = if (isModal) 10.dp else 6.dp)
                 ) {
-                    HudRtssOsdContent(
-                        snapshot = snapshot,
-                        config = config,
-                        previewScaleMultiplier = previewScale,
-                        highlightColumnIndex = highlightColumnIndex
+                    Text(
+                        text = "Pratinjau · OSD belum disematkan (tetap bisa digeser)",
+                        fontSize = if (isModal) 10.5.sp else 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFE6E1E5),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                     )
                 }
             }

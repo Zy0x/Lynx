@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.OpenWith
+import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -69,6 +70,7 @@ import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -149,6 +151,7 @@ internal fun HudOsdStudioScreen(
     onBack: (() -> Unit)? = null,
     categoryIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onOpenExtensions: (() -> Unit)? = null,
+    onOpenAddon: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -224,9 +227,8 @@ internal fun HudOsdStudioScreen(
         }
     }
 
-    val deviceIsPortrait = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
-    var isPortrait by rememberSaveable { mutableStateOf(deviceIsPortrait) }
-    LaunchedEffect(deviceIsPortrait) { isPortrait = deviceIsPortrait }
+    // Always open in Landscape live preview (games run in landscape); user can toggle to Potret manually.
+    var isPortrait by rememberSaveable { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(liveMode, scopePopoverOpen, zoomModalOpen, store, lifecycleOwner) {
@@ -670,7 +672,8 @@ internal fun HudOsdStudioScreen(
                                         }
                                         activeCol = 0
                                     },
-                                    onOpenExtensions = onOpenExtensions
+                                    onOpenExtensions = onOpenExtensions,
+                                    onOpenAddon = onOpenAddon
                                 )
                                 1 -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     StudioSubSegmentRow(
@@ -1243,7 +1246,8 @@ private fun StudioPresetTab(
     onDeleteCustom: (String) -> Unit,
     onImportJson: (HudOsdConfig) -> Unit,
     onRestoreAllDefaults: () -> Unit,
-    onOpenExtensions: (() -> Unit)?
+    onOpenExtensions: (() -> Unit)?,
+    onOpenAddon: ((String) -> Unit)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
@@ -1347,7 +1351,49 @@ private fun StudioPresetTab(
             }
         }
 
-        if (onOpenExtensions != null) {
+        if (onOpenAddon != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    onClick = { onOpenAddon("recorder") },
+                    shape = RoundedCornerShape(14.dp),
+                    color = colorScheme.surfaceContainer.copy(alpha = 0.85f),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.Videocam, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Text("Perekam Layar", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    }
+                }
+                Surface(
+                    onClick = { onOpenAddon("floating") },
+                    shape = RoundedCornerShape(14.dp),
+                    color = colorScheme.surfaceContainer.copy(alpha = 0.85f),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.PictureInPicture, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Text("Jendela Apung", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        } else if (onOpenExtensions != null) {
             Surface(
                 onClick = onOpenExtensions,
                 shape = RoundedCornerShape(14.dp),

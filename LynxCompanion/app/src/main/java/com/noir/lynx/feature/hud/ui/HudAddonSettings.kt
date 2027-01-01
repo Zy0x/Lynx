@@ -165,14 +165,6 @@ private val BUILTIN_ADDON_CATALOG = listOf(
         hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
-        id = "magic_box",
-        title = "Ketuk Otomatis (Auto-Tap)",
-        subtitle = "Atur titik ketuk & interval (jalankan lewat Sidebar → Combo)",
-        category = LynxAddonCategory.UTILITIES,
-        icon = Icons.Default.AutoFixHigh,
-        hasDetailScreen = true
-    ),
-    LynxAddonCatalogItem(
         id = "recorder",
         title = "Perekam Layar",
         subtitle = "Rekam gameplay 720p–Asli, audio game/mic & sembunyikan HUD",
@@ -213,7 +205,6 @@ internal fun addonDetailHeader(id: String?): Pair<String, String>? = when (id) {
     "combo" -> "Kombo & Makro Sentuh" to "Preset Makro, Jeda Ulang & TouchShare"
     "zonetouch" -> "Zona Sentuh & Respons" to "Respons Sentuh & Uji Sentuh Langsung"
     "net_stabilizer" -> "Penstabil Jaringan & Wi-Fi" to "Wi-Fi Latensi Rendah, TCP & Uji Ping"
-    "magic_box" -> "Ketuk Otomatis (Auto-Tap)" to "Titik Ketuk Otomatis & Interval Siklus"
     "focus_shield" -> "Mode Fokus & Blokir Notifikasi" to "Preferensi Sesi Game & Uji DND Aman"
     "awake_brightness" -> "Kunci Kecerahan & Tetap Menyala" to "Otomasi Layar Menyala Saat Sesi Game"
     "cooldown_timer" -> "Timer Pengingat Cooldown" to "Kustomisasi Slot Preset & Tes Getar"
@@ -225,7 +216,7 @@ internal fun addonDetailHeader(id: String?): Pair<String, String>? = when (id) {
 
 private val DETAIL_ADDON_IDS = setOf(
     "autoskip", "glow", "combo", "zonetouch", "net_stabilizer",
-    "magic_box", "focus_shield", "awake_brightness", "cooldown_timer", "game_unlocker",
+    "focus_shield", "awake_brightness", "cooldown_timer", "game_unlocker",
     "recorder", "floating"
 )
 
@@ -322,7 +313,6 @@ fun AddonsHubSubscreen(
                         "combo" -> ComboAddonDetailContent(prefs = prefs, store = store, context = context)
                         "zonetouch" -> ZoneTouchAddonDetailContent(prefs = prefs, store = store, context = context)
                         "net_stabilizer" -> NetworkAddonDetailContent(prefs = prefs, store = store, context = context)
-                        "magic_box" -> MagicBoxAddonDetailContent(prefs = prefs, store = store)
                         "focus_shield" -> FocusAddonDetailContent(prefs = prefs, store = store, context = context)
                         "awake_brightness" -> AwakeAddonDetailContent(prefs = prefs, store = store, context = context)
                         "cooldown_timer" -> TimerAddonDetailContent(prefs = prefs, store = store, context = context)
@@ -414,7 +404,6 @@ private fun AddonsCatalogView(
     }
 
     val combos = remember(prefs.macroCombosRaw) { MacroComboCodec.parseList(prefs.macroCombosRaw) }
-    val magicPoints = remember(prefs.magicPointsRaw) { MagicPointCodec.parsePoints(prefs.magicPointsRaw) }
     val activeCombosCount = combos.count { it.enabled }
     val activeConfiguredCount = countActiveAddons(prefs = prefs, hasNotifAccess = hasNotifAccess)
 
@@ -685,16 +674,9 @@ private fun AddonsCatalogView(
                                 onClick = { onOpenAddon("game_unlocker") }
                             )
                         }
-                        "magic_box" -> AddonCatalogDetailCard(
-                            item = item,
-                            badgeText = "${magicPoints.size} titik • ${prefs.magicIntervalMs} ms",
-                            highlighted = false,
-                            isShortcut = false,
-                            onClick = { onOpenAddon("magic_box") }
-                        )
                         "recorder" -> AddonCatalogDetailCard(
                             item = item,
-                            badgeText = "720p–Asli · Stealth",
+                            badgeText = "720p–Asli · Mode Aman",
                             highlighted = false,
                             isShortcut = false,
                             onClick = { onOpenAddon("recorder") }
@@ -1517,6 +1499,18 @@ private fun AutoSkipTuningCard(
                     subtitle = "Tap area Collect-All saat tumpukan barang murni terdeteksi (aman tanpa NPC).",
                     checked = prefs.autoPickupCollectAll,
                     onCheckedChange = store::setAutoPickupCollectAll
+                )
+                AddonSwitchRow(
+                    title = "Berhenti Saat Jari Menyentuh",
+                    subtitle = "Tunda ketukan otomatis sementara ketika jari aktif menyentuh layar.",
+                    checked = prefs.autoPickupTouchYield,
+                    onCheckedChange = store::setAutoPickupTouchYield
+                )
+                AddonSwitchRow(
+                    title = "Jeda Saat Overlay Ditutup",
+                    subtitle = "Selaraskan jeda Auto Pick-Up ketika jendela overlay HUD disembunyikan.",
+                    checked = prefs.autoPickupPauseWithOverlay,
+                    onCheckedChange = store::setAutoPickupPauseWithOverlay
                 )
             }
 

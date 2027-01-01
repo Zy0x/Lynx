@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -32,7 +33,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +42,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
@@ -244,11 +248,76 @@ internal fun ComboAddonDetailContent(
     ) {
         AddonDetailHeroCard(
             icon = Icons.Default.TouchApp,
-            title = "Smart Combo & Macro",
-            subtitle = "Kelola preset macro, jeda eksekusi, dan kode TouchShare; rekam koordinat langsung dari game lewat Sidebar.",
-            statusLabel = if (enabledCount > 0) "$enabledCount kombo aktif di HUD • ${combos.size} tersimpan" else "Semua pemicu siaga • ${combos.size} preset",
+            title = "Kombo & Makro Sentuh",
+            subtitle = "Kelola preset makro, jeda ulang, dan kode TouchShare; rekam koordinat langsung dari game lewat Sidebar HUD.",
+            statusLabel = if (enabledCount > 0) "$enabledCount kombo aktif di HUD · ${combos.size} tersimpan" else "Semua pemicu nonaktif · ${combos.size} preset",
             active = enabledCount > 0
         )
+
+        val legacyPoints = remember(prefs.magicPointsRaw) { MagicPointCodec.parsePoints(prefs.magicPointsRaw) }
+        if (legacyPoints.isNotEmpty() && !prefs.magicPointsRaw.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                border = BorderStroke(0.8.dp, colorScheme.secondary.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Titik Ketuk Tersimpan Lama (${legacyPoints.size} titik)",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSecondaryContainer
+                    )
+                    Text(
+                        text = "Ketuk Otomatis (Auto-Tap) kini digabung ke Kombo & Makro Sentuh. Pindahkan titik lama (interval ${prefs.magicIntervalMs} ms) ke slot kombo baru agar bisa dijalankan lewat Sidebar → Combo.",
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                val nextBase = MacroComboCodec.nextCombo(combos)
+                                val migratedTaps = legacyPoints.mapIndexed { idx, pt ->
+                                    com.noir.lynx.feature.hud.combo.RecordedTouch(
+                                        xRatio = pt.xRatio.coerceIn(0.01f, 0.99f),
+                                        yRatio = pt.yRatio.coerceIn(0.01f, 0.99f),
+                                        delayBeforeMs = if (idx == 0) 0L else prefs.magicIntervalMs.toLong().coerceIn(50L, 30_000L)
+                                    )
+                                }
+                                val migrated = nextBase.copy(
+                                    name = prefs.magicComboName.ifBlank { nextBase.name },
+                                    loopDelayMs = prefs.magicIntervalMs.toLong().coerceIn(50L, 30_000L),
+                                    taps = migratedTaps
+                                )
+                                commitCombos(combos + migrated)
+                                selectedId = migrated.id
+                                store.setMagicPointsRaw("")
+                            },
+                            enabled = combos.size < 10,
+                            shape = CircleShape,
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                        ) {
+                            Text("Pindahkan ke Slot Kombo", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = { store.setMagicPointsRaw("") },
+                            shape = CircleShape,
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
+                            Text("Abaikan", fontSize = 11.5.sp)
+                        }
+                    }
+                }
+            }
+        }
 
         // Slot Selector + Add Button
         Surface(
@@ -564,9 +633,14 @@ internal fun ZoneTouchAddonDetailContent(
 
     var sample by remember { mutableStateOf(HudTouchSample()) }
     var strokes by remember { mutableStateOf<List<LiveCanvasStroke>>(emptyList()) }
-    val pointerLastNs = remember { HashMap<Int, Long>() }
-    val pointerDeltas = remember { ArrayList<Double>(24) }
-    val pointerTrails = remember { HashMap<Int, ArrayList<Offset>>() }
+    var showFullscreenPad by rememberSaveable { mutableStateOf(false) }
+
+    DisposableEffect(hostView) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            hostView.requestUnbufferedDispatch(MotionEvent.ACTION_MOVE)
+        }
+        onDispose { }
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -575,10 +649,10 @@ internal fun ZoneTouchAddonDetailContent(
         AddonDetailHeroCard(
             icon = Icons.Default.Gamepad,
             title = "Zona Sentuh & Respons",
-            subtitle = "Kurangi debounce hardware layar sentuh dan tingkatkan prioritas pipeline sentuhan Android saat HUD berjalan.",
+            subtitle = "Kurangi debounce hardware layar sentuh dan naikkan prioritas sentuhan saat sesi game berjalan.",
             statusLabel = when {
-                !prefs.touchEsportsEnabled -> "Nonaktif • Mode bawaan OEM"
-                touchStatus.capability == HudCapability.READY -> "Esports Aktif • ${touchStatus.backendLabel.ifBlank { "Kernel Input Siap" }}"
+                !prefs.touchEsportsEnabled -> "Nonaktif · Mode bawaan OEM"
+                touchStatus.capability == HudCapability.READY -> "Aktif · ${touchStatus.backendLabel.ifBlank { "Kernel Input Siap" }}"
                 touchStatus.capability == HudCapability.NEEDS_ROOT -> "Butuh Akses Root untuk Node Kernel"
                 else -> "Siap Sinkronisasi ke Layanan HUD"
             },
@@ -639,16 +713,26 @@ internal fun ZoneTouchAddonDetailContent(
                         color = colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(
-                        onClick = {
-                            pointerDeltas.clear()
-                            pointerLastNs.clear()
-                            pointerTrails.clear()
-                            strokes = emptyList()
-                            sample = HudTouchSample()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { showFullscreenPad = true },
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Fullscreen,
+                                contentDescription = "Perluas layar penuh",
+                                tint = colorScheme.primary
+                            )
                         }
-                    ) {
-                        Text("Reset", fontSize = 11.5.sp)
+                        TextButton(
+                            onClick = {
+                                strokes = emptyList()
+                                sample = HudTouchSample()
+                            },
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
+                            Text("Reset", fontSize = 11.5.sp)
+                        }
                     }
                 }
 
@@ -677,90 +761,250 @@ internal fun ZoneTouchAddonDetailContent(
                     )
                 }
 
-                Box(
+                TouchResponseCanvasPad(
+                    strokes = strokes,
+                    sample = sample,
+                    onUpdate = { nextStrokes, nextSample ->
+                        strokes = nextStrokes
+                        sample = nextSample
+                    },
+                    hostView = hostView,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(172.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colorScheme.surfaceContainerLowest)
-                        .border(BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)), RoundedCornerShape(14.dp))
-                        .pointerInteropFilter { event ->
-                            hostView.parent?.requestDisallowInterceptTouchEvent(
-                                event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
-                            )
-                            val nowNs = System.nanoTime()
-                            when (event.actionMasked) {
-                                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                                    val idx = event.actionIndex
-                                    val id = event.getPointerId(idx)
-                                    pointerLastNs[id] = nowNs
-                                    pointerTrails[id] = arrayListOf(Offset(event.getX(idx), event.getY(idx)))
-                                }
-                                MotionEvent.ACTION_MOVE -> {
-                                    for (i in 0 until event.pointerCount) {
-                                        val id = event.getPointerId(i)
-                                        val prevNs = pointerLastNs[id]
-                                        if (prevNs != null && nowNs > prevNs) {
-                                            pointerDeltas.add((nowNs - prevNs) / 1_000_000.0)
-                                            if (pointerDeltas.size > 24) pointerDeltas.removeAt(0)
-                                        }
-                                        pointerLastNs[id] = nowNs
-                                        val tr = pointerTrails.getOrPut(id) { ArrayList() }
-                                        tr.add(Offset(event.getX(i), event.getY(i)))
-                                        if (tr.size > 16) tr.removeAt(0)
-                                    }
-                                }
-                                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                                    val id = event.getPointerId(event.actionIndex)
-                                    pointerLastNs.remove(id)
-                                    pointerTrails.remove(id)
-                                }
-                                MotionEvent.ACTION_CANCEL -> {
-                                    pointerLastNs.clear()
-                                    pointerTrails.clear()
-                                }
-                            }
-                            val activeNow = if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) 0
-                            else if (event.actionMasked == MotionEvent.ACTION_POINTER_UP) (event.pointerCount - 1).coerceAtLeast(0)
-                            else event.pointerCount
+                        .height(300.dp)
+                )
+            }
+        }
+    }
 
-                            strokes = pointerTrails.map { (id, pts) ->
-                                LiveCanvasStroke(id = id, pos = pts.lastOrNull() ?: Offset.Zero, trail = pts.toList())
-                            }
-                            sample = computeTouchSampleMetrics(pointerDeltas, activeNow, sample.maxFingers)
-                            true
+    if (showFullscreenPad) {
+        Dialog(
+            onDismissRequest = { showFullscreenPad = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            Surface(
+                color = colorScheme.background,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    TouchResponseCanvasPad(
+                        strokes = strokes,
+                        sample = sample,
+                        onUpdate = { nextStrokes, nextSample ->
+                            strokes = nextStrokes
+                            sample = nextSample
                         },
-                    contentAlignment = Alignment.Center
-                ) {
-                    val primaryColor = colorScheme.primary
-                    val glowRing = semantic.safe
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        strokes.forEach { st ->
-                            if (st.trail.size >= 2) {
-                                val path = Path().apply {
-                                    moveTo(st.trail.first().x, st.trail.first().y)
-                                    for (k in 1 until st.trail.size) lineTo(st.trail[k].x, st.trail[k].y)
-                                }
-                                drawPath(
-                                    path = path,
-                                    color = primaryColor.copy(alpha = 0.7f),
-                                    style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                                )
+                        hostView = hostView,
+                        hintText = "Geser satu atau beberapa jari bebas di seluruh layar",
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MiniMetricBox(
+                            label = "Polling",
+                            value = sample.rateHz?.let { "$it Hz" } ?: "—",
+                            highlight = sample.rateHz != null,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MiniMetricBox(
+                            label = "Interval",
+                            value = sample.intervalMs?.let { "${String.format("%.1f", it)} ms" } ?: "—",
+                            highlight = sample.intervalMs != null,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MiniMetricBox(
+                            label = "Jari",
+                            value = "${sample.activeFingers}/${sample.maxFingers}",
+                            highlight = sample.maxFingers > 0,
+                            modifier = Modifier.weight(0.85f)
+                        )
+                        Surface(
+                            onClick = {
+                                strokes = emptyList()
+                                sample = HudTouchSample()
+                            },
+                            shape = CircleShape,
+                            color = colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Reset", tint = colorScheme.onSurface)
                             }
-                            drawCircle(color = glowRing, radius = 22f, center = st.pos, style = Stroke(width = 3f))
-                            drawCircle(color = primaryColor.copy(alpha = 0.35f), radius = 14f, center = st.pos)
+                        }
+                        Surface(
+                            onClick = { showFullscreenPad = false },
+                            shape = CircleShape,
+                            color = colorScheme.primaryContainer,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.FullscreenExit, contentDescription = "Tutup layar penuh", tint = colorScheme.onPrimaryContainer)
+                            }
                         }
                     }
-                    if (strokes.isEmpty()) {
-                        Text(
-                            text = "Sentuh & geser jari di area ini untuk menguji responsivitas dan multi-touch layar",
-                            fontSize = 11.5.sp,
-                            color = colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 24.dp)
-                        )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TouchResponseCanvasPad(
+    strokes: List<LiveCanvasStroke>,
+    sample: HudTouchSample,
+    onUpdate: (List<LiveCanvasStroke>, HudTouchSample) -> Unit,
+    hostView: android.view.View,
+    modifier: Modifier = Modifier,
+    hintText: String = "Sentuh & geser jari bebas di area ini (halaman tidak akan ikut tergulir)"
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val semantic = LocalLynxSemanticColors.current
+    val currentMaxFingers by rememberUpdatedState(sample.maxFingers)
+    val currentOnUpdate by rememberUpdatedState(onUpdate)
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(colorScheme.surfaceContainerLowest)
+            .border(
+                BorderStroke(
+                    width = if (strokes.isNotEmpty()) 1.6.dp else 1.dp,
+                    color = if (strokes.isNotEmpty()) colorScheme.primary else colorScheme.primary.copy(alpha = 0.45f)
+                ),
+                RoundedCornerShape(14.dp)
+            )
+            .pointerInput(Unit) {
+                val timestampsNano = ArrayList<Long>(36)
+                val pointerHistories = HashMap<Long, ArrayList<Offset>>()
+                var peakFingers = 0
+
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val pressed = event.changes.filter { it.pressed }
+                        hostView.parent?.requestDisallowInterceptTouchEvent(pressed.isNotEmpty())
+
+                        if (pressed.isEmpty()) {
+                            timestampsNano.clear()
+                            pointerHistories.clear()
+                            currentOnUpdate(emptyList(), HudTouchSample(activeFingers = 0, maxFingers = peakFingers.coerceAtLeast(currentMaxFingers)))
+                            continue
+                        }
+
+                        // Consume immediately at Initial pass so parent LazyColumn never intercepts vertical drags
+                        event.changes.forEach { it.consume() }
+
+                        if (currentMaxFingers == 0 && peakFingers > 0 && timestampsNano.isEmpty()) {
+                            peakFingers = 0
+                        }
+                        if (pressed.size > peakFingers) {
+                            peakFingers = pressed.size
+                        }
+
+                        val activeIds = pressed.map { it.id.value }.toSet()
+                        pointerHistories.keys.retainAll(activeIds)
+
+                        val visuals = ArrayList<LiveCanvasStroke>(pressed.size)
+                        for (change in pressed) {
+                            val id = change.id.value
+                            val hist = pointerHistories.getOrPut(id) { ArrayList() }
+                            for (h in change.historical) {
+                                hist.add(h.position)
+                            }
+                            hist.add(change.position)
+                            while (hist.size > 32) hist.removeAt(0)
+                            visuals.add(
+                                LiveCanvasStroke(
+                                    id = id.toInt(),
+                                    pos = change.position,
+                                    trail = hist.toList()
+                                )
+                            )
+                        }
+
+                        val nowNano = SystemClock.elapsedRealtimeNanos()
+                        val primary = pressed.first()
+                        val histCount = primary.historical.size
+                        if (histCount > 0) {
+                            val prevNano = timestampsNano.lastOrNull() ?: (nowNano - (histCount * 5_000_000L))
+                            val span = (nowNano - prevNano).coerceAtLeast(1_000_000L)
+                            val step = span / (histCount + 1)
+                            for (h in 0 until histCount) {
+                                timestampsNano.add(prevNano + (h + 1) * step)
+                            }
+                        }
+                        timestampsNano.add(nowNano)
+                        while (timestampsNano.size > 36) timestampsNano.removeAt(0)
+
+                        val deltas = ArrayList<Double>(timestampsNano.size)
+                        for (i in 1 until timestampsNano.size) {
+                            val dtMs = (timestampsNano[i] - timestampsNano[i - 1]) / 1_000_000.0
+                            if (dtMs in 0.8..120.0) deltas.add(dtMs)
+                        }
+
+                        val nextSample = computeTouchSampleMetrics(deltas, pressed.size, maxOf(peakFingers, currentMaxFingers))
+                        currentOnUpdate(visuals, nextSample)
                     }
                 }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        val primaryColor = colorScheme.primary
+        val glowRing = semantic.safe
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            strokes.forEach { st ->
+                drawLine(
+                    color = primaryColor.copy(alpha = 0.14f),
+                    start = Offset(0f, st.pos.y),
+                    end = Offset(size.width, st.pos.y),
+                    strokeWidth = 1.dp.toPx()
+                )
+                drawLine(
+                    color = primaryColor.copy(alpha = 0.14f),
+                    start = Offset(st.pos.x, 0f),
+                    end = Offset(st.pos.x, size.height),
+                    strokeWidth = 1.dp.toPx()
+                )
+                if (st.trail.size >= 2) {
+                    val path = Path().apply {
+                        moveTo(st.trail.first().x, st.trail.first().y)
+                        for (k in 1 until st.trail.size) lineTo(st.trail[k].x, st.trail[k].y)
+                    }
+                    drawPath(
+                        path = path,
+                        color = primaryColor.copy(alpha = 0.72f),
+                        style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                }
+                drawCircle(color = glowRing.copy(alpha = 0.85f), radius = 22.dp.toPx(), center = st.pos, style = Stroke(width = 1.8.dp.toPx()))
+                drawCircle(color = primaryColor.copy(alpha = 0.35f), radius = 12.dp.toPx(), center = st.pos)
+                drawCircle(color = Color.White, radius = 3.dp.toPx(), center = st.pos)
+            }
+        }
+        if (strokes.isEmpty()) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 24.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.TouchApp,
+                    contentDescription = null,
+                    tint = colorScheme.primary.copy(alpha = 0.75f),
+                    modifier = Modifier.size(30.dp)
+                )
+                Text(
+                    text = hintText,
+                    fontSize = 12.sp,
+                    color = colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
@@ -971,184 +1215,25 @@ internal fun NetworkAddonDetailContent(
                 }
             }
         }
-    }
-}
-
-// ============================================================
-// EXCLUSIVE DETAIL 6: MAGIC BOX & LAB OVERLAY
-// ============================================================
-
-@Composable
-internal fun MagicBoxAddonDetailContent(
-    prefs: HudPreferences,
-    store: HudPreferencesStore
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val points = remember(prefs.magicPointsRaw) { MagicPointCodec.parsePoints(prefs.magicPointsRaw) }
-    var nameDraft by rememberSaveable(prefs.magicComboName) { mutableStateOf(prefs.magicComboName) }
-
-    fun savePoints(next: List<HudTapPoint>) {
-        store.setMagicPointsRaw(MagicPointCodec.encodePoints(next))
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        AddonDetailHeroCard(
-            icon = Icons.Default.AutoFixHigh,
-            title = "Ketuk Otomatis (Auto-Tap)",
-            subtitle = "Atur rangkaian titik ketuk dan jeda milidetik. Pemicu jalan hanya lewat Sidebar HUD → Combo.",
-            statusLabel = "${points.size} titik tersimpan · Interval ${prefs.magicIntervalMs} ms",
-            active = false
-        )
 
         Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            shape = RoundedCornerShape(16.dp),
+            color = colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = nameDraft,
-                        onValueChange = { nameDraft = it.take(30) },
-                        label = { Text("Nama Preset Ketuk Otomatis") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilledTonalButton(
-                        onClick = { store.setMagicComboName(nameDraft) },
-                        enabled = nameDraft.isNotBlank() && nameDraft.trim() != prefs.magicComboName,
-                        shape = CircleShape,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Simpan", fontSize = 11.5.sp)
-                    }
-                }
-
-                LynxSlider(
-                    label = "Interval Siklus Ketukan",
-                    value = prefs.magicIntervalMs.toFloat(),
-                    onValueChange = { store.setMagicIntervalMs(it.roundToInt()) },
-                    valueRange = 100f..5000f,
-                    displayValue = "${prefs.magicIntervalMs} ms",
-                    formatDisplay = { "${it.roundToInt()} ms" },
-                    accentColor = colorScheme.primary
+                Icon(Icons.Default.Info, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(18.dp))
+                Text(
+                    text = "Kontrol Wi-Fi Lock Latensi Rendah & Prioritas Game (QoS) tersedia saat game aktif lewat Sidebar HUD → Lab → Network.",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = colorScheme.onSurfaceVariant
                 )
-            }
-        }
-
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Titik Koordinat Tap (${points.size}/10)",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSurface
-                    )
-                    FilledTonalButton(
-                        onClick = { if (points.size < 10) savePoints(points + HudTapPoint()) },
-                        enabled = points.size < 10,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 44.dp)
-                    ) {
-                        Icon(Icons.Default.AddLocationAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Tambah Titik", fontSize = 11.5.sp)
-                    }
-                }
-
-                points.forEachIndexed { index, pt ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Titik #${index + 1} (${pt.x}% × ${pt.y}%)",
-                                    fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.primary
-                                )
-                                if (points.size > 1) {
-                                    IconButton(
-                                        onClick = { savePoints(points.filterIndexed { i, _ -> i != index }) },
-                                        modifier = Modifier.size(40.dp)
-                                    ) {
-                                        Icon(Icons.Default.Close, contentDescription = com.noir.lynx.core.locale.localizedUiText("Hapus titik"), modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                            }
-                            LynxSlider(
-                                label = "Posisi Horizontal (X)",
-                                value = pt.x.toFloat(),
-                                onValueChange = { nx ->
-                                    val xInt = nx.roundToInt().coerceIn(1, 99)
-                                    val next = points.toMutableList()
-                                    next[index] = pt.copy(x = xInt, xRatio = xInt / 100f)
-                                    savePoints(next)
-                                },
-                                valueRange = 1f..99f,
-                                displayValue = "${pt.x}%",
-                                formatDisplay = { "${it.roundToInt()}%" },
-                                accentColor = colorScheme.primary
-                            )
-                            LynxSlider(
-                                label = "Posisi Vertikal (Y)",
-                                value = pt.y.toFloat(),
-                                onValueChange = { ny ->
-                                    val yInt = ny.roundToInt().coerceIn(1, 99)
-                                    val next = points.toMutableList()
-                                    next[index] = pt.copy(y = yInt, yRatio = yInt / 100f)
-                                    savePoints(next)
-                                },
-                                valueRange = 1f..99f,
-                                displayValue = "${pt.y}%",
-                                formatDisplay = { "${it.roundToInt()}%" },
-                                accentColor = colorScheme.primary
-                            )
-                        }
-                    }
-                }
             }
         }
     }

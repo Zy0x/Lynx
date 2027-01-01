@@ -664,6 +664,7 @@ fun HudSwipeableSubscreen(
     onBack: (() -> Unit)? = null,
     categoryIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onOpenExtensions: (() -> Unit)? = null,
+    onOpenAddon: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     com.noir.lynx.feature.hud.ui.HudOsdStudioScreen(
@@ -674,6 +675,7 @@ fun HudSwipeableSubscreen(
         onBack = onBack,
         categoryIcon = categoryIcon,
         onOpenExtensions = onOpenExtensions,
+        onOpenAddon = onOpenAddon,
         modifier = modifier
     )
 }

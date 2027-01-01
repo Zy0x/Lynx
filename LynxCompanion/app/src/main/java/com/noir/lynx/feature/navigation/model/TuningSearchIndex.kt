@@ -151,11 +151,11 @@ object TuningSearchIndex {
         ),
         TuningSearchEntry(
             id = "addon_magicbox",
-            title = "Magic Box & Lab Overlay",
-            breadcrumb = "Ekstensi Game → Utilitas",
+            title = "Ketuk Otomatis (Auto-Tap / Kombo)",
+            breadcrumb = "Ekstensi Game → Otomasi & Input",
             categoryId = "addons",
-            addonId = "magic_box",
-            keywords = "magic box auto tap koordinat interval siklis overlay"
+            addonId = "combo",
+            keywords = "magic box auto tap ketuk otomatis koordinat interval kombo makro"
         ),
         TuningSearchEntry(
             id = "addon_recorder",

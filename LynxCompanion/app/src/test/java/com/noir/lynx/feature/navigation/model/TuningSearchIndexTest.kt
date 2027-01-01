@@ -22,7 +22,7 @@ class TuningSearchIndexTest {
     private val validAddonIds = setOf(
         "autoskip", "glow", "combo", "zonetouch", "focus_shield",
         "awake_brightness", "net_stabilizer", "cooldown_timer",
-        "game_unlocker", "magic_box", "recorder", "floating"
+        "game_unlocker", "recorder", "floating"
     )
 
     @Test

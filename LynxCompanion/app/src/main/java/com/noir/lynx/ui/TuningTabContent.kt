@@ -846,6 +846,10 @@ fun TuningTabContent(
                                         },
                                         categoryIcon = cat.icon,
                                         onOpenExtensions = { onSelectedCategoryChange("addons") },
+                                        onOpenAddon = { targetAddon ->
+                                            activeAddonId = targetAddon
+                                            onSelectedCategoryChange("addons")
+                                        },
                                         modifier = Modifier.weight(1f).fillMaxWidth()
                                     )
                                     "addons" -> com.noir.lynx.feature.hud.ui.AddonsHubSubscreen(

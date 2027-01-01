@@ -1,3 +1,30 @@
+# Lynx [Zone Touch Drag Fix, Fullscreen Pad & Game Extensions Consolidation] 7.0.0-RC649 / Companion v3.4.292
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.292` (`versionCode: 20261738`)
+
+### Perbaikan Bug Geser & Perluasan Pad `Zona Sentuh & Respons`
+- **Akar Masalah Gestur Terputus (`Ekstensi Game → Zona Sentuh & Respons`)**:
+  - Mengganti `pointerInteropFilter` (yang terpotong `ACTION_CANCEL` saat `LazyColumn` mencegat geseran vertikal) menjadi `pointerInput` + `awaitPointerEvent(PointerEventPass.Initial)` dengan konsumsi penuh event serta `requestDisallowInterceptTouchEvent` dan `requestUnbufferedDispatch(ACTION_MOVE)`.
+  - Memproses sampel `change.historical` untuk pembacaan laju sampling (Hz) yang akurat, menampilkan crosshair & jejak sentuhan 32 titik halus.
+- **Area Uji Jauh Lebih Luas**:
+  - Memperbesar tinggi kotak uji sentuh dari `172 dp` menjadi **`300 dp`** serta menambahkan tombol **`Layar Penuh`** (dialog edge-to-edge dengan pembacaan live Polling/Interval/Jari, Reset & Tutup `48 dp`).
+  - Memperbesar pad Sidebar HUD (`HudTouchPage`) dari `135/170 dp` menjadi **`180/240 dp`** dan mengunci intersepsi pada `PointerEventPass.Initial` saat `Kunci Halaman Saat Uji` aktif.
+
+### Perbaikan Pratinjau Lanskap & Gestur Geser `Overlay Game (HUD)`
+- **Default Pratinjau Lanskap**: Membuka `Overlay Game (HUD)` langsung dalam mode pratinjau **Lanskap** (menghapus sinkronisasi otomatis ke orientasi potret perangkat agar sesuai orientasi bermain game; pengguna tetap dapat beralih ke `Potret` secara manual).
+- **OSD Langsung Tampil & Bisa Digeser**: Memastikan kotak OSD selalu tampil dan langsung dapat digeser di area pratinjau meskipun mode `Tembus` (`clickThrough`) aktif maupun sebelum `Pin Monitor OSD` diaktifkan (tampil semi-transparan dengan pil informasi non-blokir `"Pratinjau · OSD belum disematkan (tetap bisa digeser)"`, menggantikan layar gelap `"Monitor disembunyikan"`).
+- **Konsistensi Ikon Lanskap**: Mengganti ikon `Bedtime` pada tile pratinjau lanskap **`Jeda`** menjadi ikon `Pause` agar konsisten dengan mode potret dan berbeda dari preset **`Senja`**.
+
+### Konsolidasi & Sinkronisasi `Ekstensi Game` ↔ `Overlay Game (HUD)`
+- **Peleburan `Ketuk Otomatis` (`magic_box`) ke `Kombo & Makro Sentuh` (`combo`)**:
+  - Menghapus kartu terpisah `magic_box` (pemicu lama tidak memiliki pemanggil UI) sehingga katalog menjadi **`11 ekstensi · 1 pintasan`**, sambil menyediakan kartu migrasi 1-ketuk di dalam `Kombo & Makro Sentuh` bila ada titik ketuk tersimpan lama.
+  - Memperbaiki *split-brain* `HudComboManager` agar membaca daftar kombo global `lynx_hud_prefs` saat game belum memiliki override per game, dan mengarahkan kata kunci pencarian `magic box`/`ketuk otomatis` ke `combo`.
+- **Sinkronisasi Fitur & Akses Cepat**:
+  - Menambahkan 2 toggle `Auto Pick-Up` yang sebelumnya hanya ada di Sidebar (`Berhenti Saat Jari Menyentuh` dan `Jeda Saat Overlay Ditutup`) ke detail `Auto-Skip Dialog Game`.
+  - Menambahkan catatan jelas lokasi `Wi-Fi Lock` & `Game QoS` (Sidebar HUD → `Lab → Network`) pada `Penstabil Jaringan & Wi-Fi`.
+  - Mengubah banner tunggal di `Overlay Game (HUD)` menjadi 2 kartu pintasan langsung: **`Perekam Layar`** dan **`Jendela Apung`**.
+  - Menghapus kode mati `HudZoneTouchControls()` & `HudMagicBoxControls()` di `HudGamingCards.kt`.
+
 # Lynx [Tuning Copywriting Total Polish & Game Extensions Split-Brain Fix] 7.0.0-RC649 / Companion v3.4.291
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.291` (`versionCode: 20261737`)
