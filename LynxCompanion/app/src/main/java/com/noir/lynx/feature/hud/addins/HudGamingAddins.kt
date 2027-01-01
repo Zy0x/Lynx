@@ -251,11 +251,11 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
                     }
                     // Skip applying stale target if another transition already superseded this one
                     if (nextGamePkg != null && gen == scopeGeneration.get() && !closed) {
-                        val hasCustom = perGameStore.hasCustomConfig(nextGamePkg)
                         val cfg = perGameStore.load(nextGamePkg)
                         val globalPrefs = com.noir.lynx.feature.hud.data.HudPreferencesStore(context).read()
-                        val useTouchEsports = if (hasCustom) cfg.touchEsportsEnabled else globalPrefs.touchEsportsEnabled
-                        val useTouchSampling = if (hasCustom) cfg.touchSamplingBoost else globalPrefs.touchSamplingBoost
+                        val useTouchEsports = cfg.touchEsportsEnabled ?: globalPrefs.touchEsportsEnabled
+                        val useTouchSampling = useTouchEsports && (cfg.touchSamplingBoost ?: globalPrefs.touchSamplingBoost)
+                        val hasCustom = perGameStore.hasCustomConfig(nextGamePkg)
                         val useNetTurbo = if (hasCustom) cfg.netTurboEnabled else globalPrefs.netTurboEnabled
                         val useNetCellular = if (hasCustom) cfg.netCellularStandby else globalPrefs.netCellularStandby
                         val useNetTcp = if (hasCustom) cfg.netTcpTuning else globalPrefs.netTcpTuning

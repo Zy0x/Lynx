@@ -9,6 +9,14 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.MotionEvent
+import android.view.InputDevice
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.noir.lynx.feature.hud.touch.ZoneTouchHardwareEngine
+import com.noir.lynx.feature.hud.touch.ZoneTouchHardwareState
+import kotlinx.coroutines.CoroutineScope
+import java.util.Locale
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -608,13 +616,7 @@ internal fun ComboAddonDetailContent(
 // EXCLUSIVE DETAIL 4: ZONE TOUCH & LIVE SAMPLING CANVAS
 // ============================================================
 
-private data class LiveCanvasStroke(
-    val id: Int,
-    val pos: Offset,
-    val trail: List<Offset>
-)
-
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ZoneTouchAddonDetailContent(
     prefs: HudPreferences,
@@ -624,23 +626,71 @@ internal fun ZoneTouchAddonDetailContent(
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
     val hostView = LocalView.current
-    val repo = remember(context) { HudLabRepository(context) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
 
-    var touchStatus by remember { mutableStateOf(HudTouchStatus()) }
-    LaunchedEffect(Unit) {
-        touchStatus = runCatching { repo.probeTouchBoost() }.getOrDefault(HudTouchStatus())
-    }
-
+    var hwState by remember { mutableStateOf(ZoneTouchHardwareState()) }
+    var liveTestActive by remember { mutableStateOf(false) }
+    var liveTestBusy by remember { mutableStateOf(false) }
     var sample by remember { mutableStateOf(HudTouchSample()) }
-    var strokes by remember { mutableStateOf<List<LiveCanvasStroke>>(emptyList()) }
     var resetToken by remember { mutableIntStateOf(0) }
     var showFullscreenPad by rememberSaveable { mutableStateOf(false) }
 
+    val effectiveSampling = prefs.touchEsportsEnabled && prefs.touchSamplingBoost
+
+    LaunchedEffect(Unit) {
+        hwState = runCatching { ZoneTouchHardwareEngine.probe() }.getOrDefault(ZoneTouchHardwareState(probed = true))
+    }
+
+    // Request unbuffered touchscreen delivery correctly (API 29+ expects InputDevice.SOURCE_TOUCHSCREEN, not ACTION_MOVE)
     DisposableEffect(hostView) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            hostView.requestUnbufferedDispatch(MotionEvent.ACTION_MOVE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            hostView.requestUnbufferedDispatch(InputDevice.SOURCE_TOUCHSCREEN)
         }
         onDispose { }
+    }
+
+    // Screen-scoped Live Test safety: always restore immediately on pause/stop/dispose so test never leaks
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if ((event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) && liveTestActive) {
+                liveTestActive = false
+                CoroutineScope(Dispatchers.IO).launch { ZoneTouchHardwareEngine.restore() }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            if (liveTestActive) {
+                CoroutineScope(Dispatchers.IO).launch { ZoneTouchHardwareEngine.restore() }
+            }
+        }
+    }
+
+    fun applyLiveTest(enable: Boolean) {
+        if (liveTestBusy) return
+        liveTestBusy = true
+        scope.launch {
+            val next = if (enable) {
+                liveTestActive = true
+                ZoneTouchHardwareEngine.apply(esports = true, sampling = prefs.touchSamplingBoost)
+            } else {
+                liveTestActive = false
+                ZoneTouchHardwareEngine.restore()
+            }
+            hwState = next
+            liveTestBusy = false
+            val msg = if (enable) {
+                if (next.lastApplyOk == true) "Mode Uji Langsung aktif (${next.activeNodeCount} parameter)"
+                else "Gagal mengaktifkan (periksa akses root)"
+            } else {
+                "Mode Uji Langsung selesai • Parameter dipulihkan"
+            }
+            if (enable && next.lastApplyOk != true) {
+                liveTestActive = false
+            }
+            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, msg), Toast.LENGTH_SHORT).show()
+        }
     }
 
     Column(
@@ -650,16 +700,23 @@ internal fun ZoneTouchAddonDetailContent(
         AddonDetailHeroCard(
             icon = Icons.Default.Gamepad,
             title = "Zona Sentuh & Respons",
-            subtitle = "Kurangi debounce hardware layar sentuh dan naikkan prioritas sentuhan saat sesi game berjalan.",
+            subtitle = "Aktifkan Game Mode IC layar, input mentah 1:1 tanpa jeda prediksi, kernel touch boost, dan prioritas tinggi InputReader/Dispatcher (nice -20) saat game berjalan.",
             statusLabel = when {
+                liveTestActive -> "Uji Langsung Aktif · ${hwState.touchIcLabel.ifBlank { "Hardware Siap" }}"
                 !prefs.touchEsportsEnabled -> "Nonaktif · Mode bawaan OEM"
-                touchStatus.capability == HudCapability.READY -> "Aktif · ${touchStatus.backendLabel.ifBlank { "Kernel Input Siap" }}"
-                touchStatus.capability == HudCapability.NEEDS_ROOT -> "Butuh Akses Root untuk Node Kernel"
-                else -> "Siap Sinkronisasi ke Layanan HUD"
+                hwState.probed && !hwState.hasRoot -> "Butuh Akses Root untuk Node Kernel"
+                hwState.gameModeSupported -> "Siap Sesi Game · ${hwState.touchIcLabel}"
+                hwState.probed -> "Siap Sesi Game · Input Mentah & Thread Boost"
+                else -> "Memeriksa hardware sentuh..."
             },
-            active = prefs.touchEsportsEnabled,
+            active = prefs.touchEsportsEnabled || liveTestActive,
             checked = prefs.touchEsportsEnabled,
-            onCheckedChange = store::setTouchEsportsEnabled
+            onCheckedChange = { enabled ->
+                store.setTouchEsportsEnabled(enabled)
+                if (!enabled && liveTestActive) {
+                    applyLiveTest(false)
+                }
+            }
         )
 
         Surface(
@@ -672,7 +729,7 @@ internal fun ZoneTouchAddonDetailContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = "Parameter Respons Sentuh",
@@ -680,16 +737,204 @@ internal fun ZoneTouchAddonDetailContent(
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface
                 )
-                AddonToggleOptionRow(
-                    title = "Boost Sampling Rate & Prioritas Thread",
-                    subtitle = "Menurunkan debounce panel sentuh & mempercepat InputReader/Dispatcher",
-                    checked = prefs.touchSamplingBoost,
-                    onCheckedChange = store::setTouchSamplingBoost
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Boost Sampling Rate & Bus SPI",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (prefs.touchEsportsEnabled) colorScheme.onSurface else colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = if (prefs.touchEsportsEnabled)
+                                "Minta laju lapor maksimum panel & clock SPI aman (verifikasi otomatis)"
+                            else
+                                "Aktifkan sakelar utama Zona Sentuh terlebih dahulu",
+                            fontSize = 11.sp,
+                            color = colorScheme.onSurfaceVariant,
+                            lineHeight = 14.5.sp
+                        )
+                    }
+                    Switch(
+                        checked = effectiveSampling,
+                        enabled = prefs.touchEsportsEnabled,
+                        onCheckedChange = { checked ->
+                            store.setTouchSamplingBoost(checked)
+                            if (liveTestActive) {
+                                scope.launch {
+                                    liveTestBusy = true
+                                    hwState = ZoneTouchHardwareEngine.apply(esports = true, sampling = checked)
+                                    liveTestBusy = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+
+                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
+
+                // Safe screen-scoped Live Test trigger so users can feel & measure real hardware changes immediately
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Uji Mode Gaming di Layar Ini",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (liveTestActive)
+                                "Aktif sementara · otomatis pulih saat Anda keluar dari layar ini"
+                            else
+                                "Terapkan langsung ke driver sentuh untuk tes sebelum/sesudah di pad",
+                            fontSize = 11.sp,
+                            color = if (liveTestActive) semantic.safe else colorScheme.onSurfaceVariant,
+                            lineHeight = 14.5.sp
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = { applyLiveTest(!liveTestActive) },
+                        enabled = !liveTestBusy && (!hwState.probed || hwState.hasRoot),
+                        shape = CircleShape,
+                        colors = if (liveTestActive) {
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = semantic.safe.copy(alpha = 0.18f),
+                                contentColor = semantic.safe
+                            )
+                        } else {
+                            ButtonDefaults.filledTonalButtonColors()
+                        },
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    ) {
+                        if (liveTestBusy) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text(
+                                text = if (liveTestActive) "Pulihkan" else "Uji Aktif",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
         }
 
-        // Live Interactive Multi-Touch Canvas Tester
+        // Real Hardware Verification Card
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Status Hardware Langsung",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface
+                    )
+                    IconButton(
+                        onClick = {
+                            scope.launch { hwState = ZoneTouchHardwareEngine.probe() }
+                        },
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Segarkan status hardware",
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                if (!hwState.probed) {
+                    Text("Memindai driver sentuh & prioritas thread...", fontSize = 11.5.sp, color = colorScheme.onSurfaceVariant)
+                } else if (!hwState.hasRoot) {
+                    Text("Akses root belum tersedia — kontrol kernel dinonaktifkan.", fontSize = 11.5.sp, color = semantic.warn)
+                } else {
+                    ZoneTouchStatusRow(
+                        label = "IC Touch Game Mode",
+                        value = when {
+                            !hwState.gameModeSupported -> "Tidak diekspos kernel"
+                            hwState.gameModeActive -> "ON (${hwState.touchIcLabel})"
+                            else -> "OFF (${hwState.touchIcLabel})"
+                        },
+                        positive = hwState.gameModeActive
+                    )
+                    ZoneTouchStatusRow(
+                        label = "Input Mentah (Resampling)",
+                        value = when {
+                            !hwState.resamplingSupported -> "Tidak dipakai ROM"
+                            hwState.isRawInputActive -> "1:1 Mentah (false)"
+                            else -> "Prediksi VSYNC (${hwState.resamplingValue})"
+                        },
+                        positive = hwState.isRawInputActive
+                    )
+                    ZoneTouchStatusRow(
+                        label = "Kernel Touch Boost",
+                        value = hwState.shortKernelLabel,
+                        positive = hwState.isKernelBoostActive
+                    )
+                    ZoneTouchStatusRow(
+                        label = "InputReader / Dispatcher",
+                        value = if (hwState.inputReaderNice != null || hwState.inputDispatcherNice != null) {
+                            "nice ${hwState.inputReaderNice ?: "?"} / ${hwState.inputDispatcherNice ?: "?"}"
+                        } else {
+                            "Tidak terdeteksi"
+                        },
+                        positive = hwState.isInputThreadsBoosted
+                    )
+                    if (hwState.nvtPresent) {
+                        val spiMhz = if (hwState.nvtSpiHz > 0) String.format(Locale.US, "%.1f MHz", hwState.nvtSpiHz / 1_000_000.0) else "—"
+                        val drvHz = if (hwState.nvtHzAvg.isNotBlank()) "${hwState.nvtHzAvg} Hz" else "—"
+                        val dtAvg = if (hwState.nvtDtAvgUs > 0) String.format(Locale.US, "%.2f ms", hwState.nvtDtAvgUs / 1000.0) else "—"
+                        ZoneTouchStatusRow(
+                            label = "Telemetri Driver (SPI / Hz)",
+                            value = "$spiMhz · $drvHz ($dtAvg) · err=${hwState.nvtSpiErrors}",
+                            positive = hwState.nvtSpiErrors == 0 && hwState.nvtCsumErrors == 0
+                        )
+                    }
+                    ZoneTouchStatusRow(
+                        label = "Beban Saat Game",
+                        value = "Nol polling latar (event-driven)",
+                        positive = true
+                    )
+                }
+            }
+        }
+
+        // Live Interactive Unbuffered MotionEvent Canvas Tester
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainer,
@@ -727,7 +972,6 @@ internal fun ZoneTouchAddonDetailContent(
                         }
                         TextButton(
                             onClick = {
-                                strokes = emptyList()
                                 sample = HudTouchSample()
                                 resetToken++
                             },
@@ -738,43 +982,52 @@ internal fun ZoneTouchAddonDetailContent(
                     }
                 }
 
-                // Live Telemetry Pill Row
+                // Live Telemetry Pill Row (Unbuffered MotionEvent Timestamps)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     MiniMetricBox(
-                        label = "Polling Rate",
-                        value = sample.rateHz?.let { "$it Hz" } ?: "—",
+                        label = "Polling (Avg/Peak)",
+                        value = sample.rateHz?.let { avg ->
+                            val peak = sample.peakHz
+                            if (peak != null && peak > avg) "$avg / $peak Hz" else "$avg Hz"
+                        } ?: "—",
                         highlight = sample.rateHz != null,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1.15f)
                     )
                     MiniMetricBox(
-                        label = "Interval",
-                        value = sample.intervalMs?.let { "${String.format("%.1f", it)} ms" } ?: "—",
+                        label = "Interval / Jitter",
+                        value = sample.intervalMs?.let { iv ->
+                            val j = sample.jitterMs ?: 0.0
+                            String.format(Locale.US, "%.1f / %.1f ms", iv, j)
+                        } ?: "—",
                         highlight = sample.intervalMs != null,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1.15f)
                     )
                     MiniMetricBox(
                         label = "Multi-Touch",
-                        value = "${sample.activeFingers} / maks ${sample.maxFingers}",
+                        value = "${sample.activeFingers} / ${sample.maxFingers}",
                         highlight = sample.maxFingers > 0,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(0.75f)
                     )
                 }
 
-                TouchResponseCanvasPad(
-                    strokes = strokes,
+                TouchResponseMotionPad(
                     sample = sample,
                     resetToken = resetToken,
-                    onUpdate = { nextStrokes, nextSample ->
-                        strokes = nextStrokes
-                        sample = nextSample
-                    },
-                    hostView = hostView,
+                    scrollLocked = true,
+                    onMetricsUpdate = { next -> sample = next },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(300.dp)
+                )
+
+                Text(
+                    text = "Catatan: Perubahan ro.input.resampling=false berlaku untuk game/jendela baru. Pengaturan hanya memprioritaskan InputReader/Dispatcher (tidak memaksa SurfaceFlinger atau animasi sistem agar FPS game tetap stabil).",
+                    fontSize = 10.5.sp,
+                    lineHeight = 14.5.sp,
+                    color = colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -790,16 +1043,12 @@ internal fun ZoneTouchAddonDetailContent(
                 modifier = Modifier.fillMaxSize()
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    TouchResponseCanvasPad(
-                        strokes = strokes,
+                    TouchResponseMotionPad(
                         sample = sample,
                         resetToken = resetToken,
-                        onUpdate = { nextStrokes, nextSample ->
-                            strokes = nextStrokes
-                            sample = nextSample
-                        },
-                        hostView = hostView,
+                        scrollLocked = true,
                         hintText = "Geser satu atau beberapa jari bebas di seluruh layar",
+                        onMetricsUpdate = { next -> sample = next },
                         modifier = Modifier.fillMaxSize()
                     )
                     Row(
@@ -811,26 +1060,28 @@ internal fun ZoneTouchAddonDetailContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         MiniMetricBox(
-                            label = "Polling",
-                            value = sample.rateHz?.let { "$it Hz" } ?: "—",
+                            label = "Avg / Peak",
+                            value = sample.rateHz?.let { avg ->
+                                val peak = sample.peakHz
+                                if (peak != null && peak > avg) "$avg/$peak Hz" else "$avg Hz"
+                            } ?: "—",
                             highlight = sample.rateHz != null,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1.1f)
                         )
                         MiniMetricBox(
                             label = "Interval",
-                            value = sample.intervalMs?.let { "${String.format("%.1f", it)} ms" } ?: "—",
+                            value = sample.intervalMs?.let { String.format(Locale.US, "%.1f ms", it) } ?: "—",
                             highlight = sample.intervalMs != null,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(0.9f)
                         )
                         MiniMetricBox(
                             label = "Jari",
                             value = "${sample.activeFingers}/${sample.maxFingers}",
                             highlight = sample.maxFingers > 0,
-                            modifier = Modifier.weight(0.85f)
+                            modifier = Modifier.weight(0.7f)
                         )
                         Surface(
                             onClick = {
-                                strokes = emptyList()
                                 sample = HudTouchSample()
                                 resetToken++
                             },
@@ -860,169 +1111,33 @@ internal fun ZoneTouchAddonDetailContent(
 }
 
 @Composable
-private fun TouchResponseCanvasPad(
-    strokes: List<LiveCanvasStroke>,
-    sample: HudTouchSample,
-    resetToken: Int = 0,
-    onUpdate: (List<LiveCanvasStroke>, HudTouchSample) -> Unit,
-    hostView: android.view.View,
-    modifier: Modifier = Modifier,
-    hintText: String = "Sentuh & geser jari bebas di area ini (halaman tidak akan ikut tergulir)"
+private fun ZoneTouchStatusRow(
+    label: String,
+    value: String,
+    positive: Boolean
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
-    val currentSample by rememberUpdatedState(sample)
-    val currentOnUpdate by rememberUpdatedState(onUpdate)
-
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(colorScheme.surfaceContainerLowest)
-            .border(
-                BorderStroke(
-                    width = if (strokes.isNotEmpty()) 1.6.dp else 1.dp,
-                    color = if (strokes.isNotEmpty()) colorScheme.primary else colorScheme.primary.copy(alpha = 0.45f)
-                ),
-                RoundedCornerShape(14.dp)
-            )
-            .pointerInput(resetToken) {
-                val timestampsNano = ArrayList<Long>(36)
-                val pointerHistories = HashMap<Long, ArrayList<Offset>>()
-                var peakFingers = 0
-
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val pressed = event.changes.filter { it.pressed }
-                        hostView.parent?.requestDisallowInterceptTouchEvent(pressed.isNotEmpty())
-
-                        if (pressed.isEmpty()) {
-                            timestampsNano.clear()
-                            pointerHistories.clear()
-                            // Preserve measured Hz/ms on finger lift so results remain readable
-                            currentOnUpdate(
-                                emptyList(),
-                                currentSample.copy(
-                                    activeFingers = 0,
-                                    maxFingers = maxOf(peakFingers, currentSample.maxFingers)
-                                )
-                            )
-                            continue
-                        }
-
-                        // Consume immediately at Initial pass so parent LazyColumn never intercepts vertical drags
-                        event.changes.forEach { it.consume() }
-
-                        if (pressed.size > peakFingers) {
-                            peakFingers = pressed.size
-                        }
-
-                        val activeIds = pressed.map { it.id.value }.toSet()
-                        pointerHistories.keys.retainAll(activeIds)
-
-                        val visuals = ArrayList<LiveCanvasStroke>(pressed.size)
-                        for (change in pressed) {
-                            val id = change.id.value
-                            val hist = pointerHistories.getOrPut(id) { ArrayList() }
-                            for (h in change.historical) {
-                                hist.add(h.position)
-                            }
-                            hist.add(change.position)
-                            while (hist.size > 32) hist.removeAt(0)
-                            visuals.add(
-                                LiveCanvasStroke(
-                                    id = id.toInt(),
-                                    pos = change.position,
-                                    trail = hist.toList()
-                                )
-                            )
-                        }
-
-                        val nowNano = SystemClock.elapsedRealtimeNanos()
-                        val primary = pressed.first()
-                        val histCount = primary.historical.size
-                        if (histCount > 0) {
-                            val prevNano = timestampsNano.lastOrNull() ?: (nowNano - (histCount * 5_000_000L))
-                            val span = (nowNano - prevNano).coerceAtLeast(1_000_000L)
-                            val step = span / (histCount + 1)
-                            for (h in 0 until histCount) {
-                                timestampsNano.add(prevNano + (h + 1) * step)
-                            }
-                        }
-                        timestampsNano.add(nowNano)
-                        while (timestampsNano.size > 36) timestampsNano.removeAt(0)
-
-                        val deltas = ArrayList<Double>(timestampsNano.size)
-                        for (i in 1 until timestampsNano.size) {
-                            val dtMs = (timestampsNano[i] - timestampsNano[i - 1]) / 1_000_000.0
-                            if (dtMs in 0.8..120.0) deltas.add(dtMs)
-                        }
-
-                        val maxFingers = maxOf(peakFingers, currentSample.maxFingers)
-                        val computed = computeTouchSampleMetrics(deltas, pressed.size, maxFingers)
-                        val nextSample = if (computed.rateHz == null && currentSample.rateHz != null) {
-                            currentSample.copy(activeFingers = pressed.size, maxFingers = maxFingers)
-                        } else {
-                            computed
-                        }
-                        currentOnUpdate(visuals, nextSample)
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        val primaryColor = colorScheme.primary
-        val glowRing = semantic.safe
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            strokes.forEach { st ->
-                drawLine(
-                    color = primaryColor.copy(alpha = 0.14f),
-                    start = Offset(0f, st.pos.y),
-                    end = Offset(size.width, st.pos.y),
-                    strokeWidth = 1.dp.toPx()
-                )
-                drawLine(
-                    color = primaryColor.copy(alpha = 0.14f),
-                    start = Offset(st.pos.x, 0f),
-                    end = Offset(st.pos.x, size.height),
-                    strokeWidth = 1.dp.toPx()
-                )
-                if (st.trail.size >= 2) {
-                    val path = Path().apply {
-                        moveTo(st.trail.first().x, st.trail.first().y)
-                        for (k in 1 until st.trail.size) lineTo(st.trail[k].x, st.trail[k].y)
-                    }
-                    drawPath(
-                        path = path,
-                        color = primaryColor.copy(alpha = 0.72f),
-                        style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    )
-                }
-                drawCircle(color = glowRing.copy(alpha = 0.85f), radius = 22.dp.toPx(), center = st.pos, style = Stroke(width = 1.8.dp.toPx()))
-                drawCircle(color = primaryColor.copy(alpha = 0.35f), radius = 12.dp.toPx(), center = st.pos)
-                drawCircle(color = Color.White, radius = 3.dp.toPx(), center = st.pos)
-            }
-        }
-        if (strokes.isEmpty()) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(horizontal = 24.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.TouchApp,
-                    contentDescription = null,
-                    tint = colorScheme.primary.copy(alpha = 0.75f),
-                    modifier = Modifier.size(30.dp)
-                )
-                Text(
-                    text = hintText,
-                    fontSize = 12.sp,
-                    color = colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            color = colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp)
+        )
+        Text(
+            text = value,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.SemiBold,
+            color = if (positive) semantic.safe else colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

@@ -2196,8 +2196,8 @@
     <string name="hud_glow_access_label">Lynx · Lynx Engine Notification Glow</string>
     <string name="hud_glow_toggle">Incoming notification glow</string>
     <string name="hud_glow_description">A short edge glow while Focus or banner blocking is active. Requires notification access. Message text is neither read nor stored; delivery timing follows Android.</string>
-    <string name="hud_touch_info_bullets">• Kernel CPU Touch Boost: Forces the CPU governor to jump to peak frequency the moment your finger touches the screen.\n\n• Esports Low-Latency: Real-time SCHED_FIFO priority on Android InputReader &amp; InputDispatcher threads.\n\n• Sampling Rate Boost: Pushes the hardware digitizer IC to maximum report rate (up to 240Hz/480Hz).</string>
-    <string name="hud_zonetouch_info_bullets">• Esports Low-Latency Touch: Forces touch event responsiveness to highest priority in the Android InputReader subsystem.\n\n• Sampling Rate Boost: Raises touch report rate up to the hardware digitizer ceiling (240Hz - 480Hz).</string>
+    <string name="hud_touch_info_bullets">• Kernel Touch Boost: Triggers responsive clock boost on touch onset (event-driven, zero idle load).\n\n• Esports Low-Latency: Enables Touch IC Game Mode, raw 1:1 input (ro.input.resampling=false), anti-debounce, and high nice -20 priority strictly for InputReader &amp; InputDispatcher.\n\n• Sampling Rate Boost: Requests max panel report rate &amp; safe SPI clock with automatic verification.</string>
+    <string name="hud_zonetouch_info_bullets">• Esports Low-Latency Touch: Enables Touch IC Game Mode, raw 1:1 input without prediction lag, and nice -20 priority strictly for InputReader/InputDispatcher (zero game FPS overhead).\n\n• Sampling Rate Boost: Requests max digitizer report rate &amp; safe SPI clock when supported by the kernel.</string>
     <string name="hud_glow_info_bullets">• Edge Glow Animation: Displays an animated light line around the screen bezel when notifications arrive during gameplay.\n\n• Notification Access: Requires Notification Listener permission to detect incoming chat/message alerts.</string>
     <string name="hud_glow_grant">Allow notification access</string>
     <string name="hud_glow_cyan">Cyan</string>
@@ -2244,7 +2244,7 @@
     <string name="hud_zonetouch_title">ZoneTouch Master</string>
     <string name="hud_zonetouch_desc">Hardware touch IC optimization and input responsiveness.</string>
     <string name="hud_zonetouch_esports">Esports Full-Link Boost</string>
-    <string name="hud_zonetouch_sampling">Sampling Rate Maximize (240Hz/360Hz)</string>
+    <string name="hud_zonetouch_sampling">Sampling Rate &amp; SPI Maximize</string>
     <string name="hud_touch_show_touches">Show System Taps</string>
     <string name="hud_touch_show_touches_desc">Displays visual touch circles anywhere on screen via Android system settings.</string>
 
@@ -5530,7 +5530,7 @@
     <string name="legacy_deep_fc6a68a4ab5abb" formatted="false">• 1% Low: Measures the slowest 1% frame percentile. If average FPS is 60 but 1% Low drops to 25, you will experience jarring micro-stuttering.\n\n</string>
     <string name="legacy_deep_f90fc45411d162">• Edge Glow Animation: Displays an animated light border around the screen bezel when incoming notifications arrive during gameplay.\n\n</string>
     <string name="legacy_deep_ca571f1cf84cab">• Esports Low-Latency Touch: Forces touch event responsiveness to the highest priority in the Android InputReader subsystem.\n\n</string>
-    <string name="legacy_deep_88dfd47b0ca288">• Esports Low-Latency: Real-time SCHED_FIFO priority on Android\'s InputReader &amp; InputDispatcher threads.\n\n</string>
+    <string name="legacy_deep_88dfd47b0ca288">• Esports Low-Latency: Touch IC Game Mode, raw 1:1 input (ro.input.resampling=false), anti-debounce, and high nice -20 priority strictly for InputReader &amp; InputDispatcher.\n\n</string>
     <string name="legacy_deep_91ff4f27ac6adc">• FPS (Frames Per Second): Actual number of graphics frames successfully rendered and presented per second.\n\n</string>
     <string name="legacy_deep_59905a0e52aedb">• Frame Time (ms): Time taken to compose each frame (ideally 16.6ms for 60Hz, 11.1ms for 90Hz, 8.3ms for 120Hz).\n\n</string>
     <string name="legacy_deep_dfeabb3442816d" formatted="false">• Gaming (41-75%): Locks mid-to-high frequencies for FPS stability.\n</string>

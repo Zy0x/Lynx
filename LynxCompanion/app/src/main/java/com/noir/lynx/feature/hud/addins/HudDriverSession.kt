@@ -51,6 +51,7 @@ open class HudDriverSession(protected val context: Context, protected val name: 
 }
 
 class HudTouchSession(context: Context) : HudDriverSession(context, "touch", listOf(
+    "/proc/nvt_game_mode",
     "/sys/module/msm_performance/parameters/touchboost",
     "/proc/touchpanel/game_switch_enable",
     "/sys/class/touch/touch_dev/game_mode",
@@ -60,25 +61,31 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
     fun probe(): HudTouchStatus {
         if (!root()) return HudTouchStatus(capability = HudCapability.NEEDS_ROOT)
 
-        // 1. MediaTek Architecture Check (PerfMgr / PPM Policy 9 / EAS)
-        val isMtk = Shell.cmd("[ -f /proc/perfmgr/tchbst/user/usrtch ] || [ -f /proc/ppm/policy_status ] && echo 1")
+        // 1. MediaTek Architecture Check (PerfMgr / Novatek / PPM)
+        val isMtk = Shell.cmd("[ -f /proc/perfmgr/tchbst/user/usrtch ] || [ -f /proc/nvt_game_mode ] || [ -f /proc/ppm/policy_status ] && echo 1")
             .exec().out.any { it.trim() == "1" }
         if (isMtk) {
-            val isBoosted = Shell.cmd("""
+            val probeOut = Shell.cmd("""
                 active=0
+                nvt=0
                 [ -f /data/adb/lynx/hud_touch_active ] && active=1
                 if [ -f /proc/perfmgr/tchbst/user/usrtch ]; then
-                    grep -q "eas_boost:[[:space:]]*100" /proc/perfmgr/tchbst/user/usrtch 2>/dev/null && active=1
+                    grep -q "eas_boost:[[:space:]]*100" /proc/perfmgr/tchbst/user/usrtch 2>/dev/null && \
+                    grep -q "touch_opp:[[:space:]]*0" /proc/perfmgr/tchbst/user/usrtch 2>/dev/null && active=1
                 fi
-                if [ -f /proc/ppm/policy_status ]; then
-                    grep -qi "sys_boost:[[:space:]]*enabled" /proc/ppm/policy_status 2>/dev/null && active=1
+                if [ -e /proc/nvt_game_mode ]; then
+                    nvt=1
+                    cat /proc/nvt_game_mode 2>/dev/null | grep -q "game_mode=1" && active=1
                 fi
-                echo ${'$'}active
-            """.trimIndent()).exec().out.any { it.trim() == "1" }
+                echo "ACT=${'$'}active"
+                echo "NVT=${'$'}nvt"
+            """.trimIndent()).exec().out
+            val isBoosted = probeOut.any { it.trim() == "ACT=1" }
+            val hasNvt = probeOut.any { it.trim() == "NVT=1" }
             return HudTouchStatus(
                 capability = HudCapability.READY,
                 enabled = isBoosted || journal.getBoolean("touch_boost_enabled", false),
-                backendLabel = "MediaTek PerfMgr Touch Boost"
+                backendLabel = if (hasNvt) "Novatek NT36672C + MTK PerfMgr" else "MediaTek PerfMgr Touch Boost"
             )
         }
 
@@ -187,47 +194,52 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
         if (!root()) return false
         journal.edit().putBoolean("touch_boost_enabled", enabled).commit()
         val valStr = if (enabled) "1" else "0"
-        val easBoost = if (enabled) "100" else "80"
-        val touchOpp = if (enabled) "0" else "2"
         val qcomMs = if (enabled) "60" else "0"
+        val ztActive = com.noir.lynx.feature.hud.touch.ZoneTouchHardwareEngine.ACTIVE_FLAG
         val usrtchCmd = if (enabled) {
+            com.noir.lynx.feature.hud.touch.ZoneTouchHardwareEngine.buildUsrtchEnableSnippet()
+        } else {
             """
-            if [ -f /proc/perfmgr/tchbst/user/usrtch ]; then
-                if [ ! -f /dev/lynx_hud_orig_usrtch ]; then
-                    cat /proc/perfmgr/tchbst/user/usrtch 2>/dev/null > /dev/lynx_hud_orig_usrtch
-                    chmod 600 /dev/lynx_hud_orig_usrtch 2>/dev/null
-                fi
-                echo "enable 1" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-                echo "eas_boost $easBoost" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-                echo "touch_opp $touchOpp" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-                echo "deboost_when_render 0" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+            if [ ! -f "$ztActive" ]; then
+                ${com.noir.lynx.feature.hud.touch.ZoneTouchHardwareEngine.buildUsrtchRestoreSnippet()}
+            fi
+            """.trimIndent()
+        }
+        val ppmCmd = if (enabled) {
+            com.noir.lynx.feature.hud.touch.ZoneTouchHardwareEngine.buildDynamicPpmSysBoostSnippet(null)
+        } else ""
+        val nvtCmd = if (enabled) {
+            """
+            if [ -e /proc/nvt_game_mode ] && [ -w /proc/nvt_game_mode ]; then
+                [ ! -f /dev/lynx_hud_orig_nvt_gm ] && cat /proc/nvt_game_mode 2>/dev/null | sed -n 's/.*game_mode=\([0-9]*\).*/\1/p' > /dev/lynx_hud_orig_nvt_gm && chmod 600 /dev/lynx_hud_orig_nvt_gm 2>/dev/null
+                echo 1 > /proc/nvt_game_mode 2>/dev/null
             fi
             """.trimIndent()
         } else {
             """
-            if [ -f /proc/perfmgr/tchbst/user/usrtch ]; then
-                orig_en=0; orig_eas=80; orig_opp=2; orig_deb=1
-                if [ -f /dev/lynx_hud_orig_usrtch ]; then
-                    orig_en=${'$'}(awk '/^enable[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
-                    orig_eas=${'$'}(awk '/^eas_boost[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
-                    orig_opp=${'$'}(awk '/^touch_opp[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
-                    orig_deb=${'$'}(awk '/^deboost_when_render[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
-                    rm -f /dev/lynx_hud_orig_usrtch 2>/dev/null
+            if [ -f /dev/lynx_hud_orig_nvt_gm ]; then
+                if [ ! -f /dev/lynx_active_game ] && [ ! -f "$ztActive" ] && [ -w /proc/nvt_game_mode ]; then
+                    ngm=${'$'}(tr -dc '0-9' < /dev/lynx_hud_orig_nvt_gm 2>/dev/null)
+                    echo "${'$'}{ngm:-0}" > /proc/nvt_game_mode 2>/dev/null
                 fi
-                echo "eas_boost ${'$'}{orig_eas:-80}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-                echo "touch_opp ${'$'}{orig_opp:-2}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-                echo "deboost_when_render ${'$'}{orig_deb:-1}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-                echo "enable ${'$'}{orig_en:-0}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+                rm -f /dev/lynx_hud_orig_nvt_gm 2>/dev/null
             fi
             """.trimIndent()
         }
         val script = """
-            # 1. MediaTek PerfMgr & PPM
+            # 1. MediaTek PerfMgr, KTCH & Dynamic PPM
             $usrtchCmd
-            if [ -f /proc/ppm/policy_status ]; then
-                chmod 644 /proc/ppm/policy_status 2>/dev/null
-                echo "9 $valStr" > /proc/ppm/policy_status 2>/dev/null
+            if [ -e /proc/perfmgr/tchbst/kernel/tb_enable ] && [ -w /proc/perfmgr/tchbst/kernel/tb_enable ]; then
+                if [ "$valStr" = "1" ]; then
+                    [ ! -f /dev/lynx_hud_orig_tb_en ] && cat /proc/perfmgr/tchbst/kernel/tb_enable 2>/dev/null | tr -dc '0-9' > /dev/lynx_hud_orig_tb_en && chmod 600 /dev/lynx_hud_orig_tb_en 2>/dev/null
+                    echo 1 > /proc/perfmgr/tchbst/kernel/tb_enable 2>/dev/null
+                elif [ -f /dev/lynx_hud_orig_tb_en ] && [ ! -f "$ztActive" ]; then
+                    otb=${'$'}(tr -dc '0-9' < /dev/lynx_hud_orig_tb_en 2>/dev/null)
+                    echo "${'$'}{otb:-1}" > /proc/perfmgr/tchbst/kernel/tb_enable 2>/dev/null
+                    rm -f /dev/lynx_hud_orig_tb_en 2>/dev/null
+                fi
             fi
+            $ppmCmd
 
             # 2. Qualcomm Snapdragon CPU Boost & MSM Touchboost
             [ -f /sys/module/cpu_boost/parameters/input_boost_ms ] && echo "$qcomMs" > /sys/module/cpu_boost/parameters/input_boost_ms 2>/dev/null
@@ -236,21 +248,46 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
             [ -f /sys/power/pbm/touchboost ] && echo "$valStr" > /sys/power/pbm/touchboost 2>/dev/null
             [ -f /sys/devices/system/cpu/cpu_boost/input_boost_ms ] && echo "$qcomMs" > /sys/devices/system/cpu/cpu_boost/input_boost_ms 2>/dev/null
 
-            # 3. Digitizer Game Mode
-            for d in /proc/touchpanel/game_switch_enable \
-                     /sys/devices/platform/goodix_ts.0/game_mode \
-                     /sys/devices/platform/goodix_ts.*/game_mode \
-                     /sys/devices/platform/tp_wake_switch/game_mode \
-                     /sys/class/touch/touch_dev/game_mode \
-                     /sys/class/touch/touch_dev/touch_game_mode \
-                     /sys/devices/virtual/touch/touch_dev/game_mode \
-                     /sys/devices/virtual/touch/touch_dev/bump_sample_rate \
-                     /proc/touchscreen/game_mode; do
-                [ -e "${'$'}d" ] && echo "$valStr" > "${'$'}d" 2>/dev/null
-            done
+            # 3. Novatek /proc/nvt_game_mode + Multi-OEM Digitizer Game Mode
+            $nvtCmd
+            if [ "$valStr" = "1" ] || [ ! -f "$ztActive" ]; then
+                for d in /proc/touchpanel/game_switch_enable \
+                         /proc/driver/touchpanel/game_switch_enable \
+                         /sys/devices/platform/*novatek*/game_mode \
+                         /sys/devices/platform/*goodix*/game_mode \
+                         /sys/devices/platform/*focaltech*/game_mode \
+                         /sys/devices/platform/tp_wake_switch/game_mode \
+                         /sys/class/touch/touch_dev/game_mode \
+                         /sys/class/touch/touch_dev/touch_game_mode \
+                         /sys/devices/virtual/touch/touch_dev/game_mode \
+                         /sys/devices/virtual/touch/touch_dev/bump_sample_rate \
+                         /proc/touchscreen/game_mode; do
+                    [ -e "${'$'}d" ] && echo "$valStr" > "${'$'}d" 2>/dev/null
+                done
+                if [ "$valStr" = "1" ]; then
+                    if [ ! -f /dev/lynx_hud_orig_fling ]; then
+                        fb_c=${'$'}(getprop vendor.perf.gestureFlingBoost.enable 2>/dev/null | tr -d '[:space:]')
+                        fb_l=${'$'}(getprop vendor.perf.gestureflingboost.enable 2>/dev/null | tr -d '[:space:]')
+                        printf '%s|%s\n' "${'$'}{fb_c:-__UNSET__}" "${'$'}{fb_l:-__UNSET__}" > /dev/lynx_hud_orig_fling
+                        chmod 600 /dev/lynx_hud_orig_fling 2>/dev/null
+                    fi
+                    setprop vendor.perf.gestureFlingBoost.enable 1 2>/dev/null
+                    setprop vendor.perf.gestureflingboost.enable 1 2>/dev/null
+                elif [ -f /dev/lynx_hud_orig_fling ]; then
+                    fb_line=${'$'}(head -n 1 /dev/lynx_hud_orig_fling 2>/dev/null | tr -d '\r\n')
+                    fb_c=${'$'}{fb_line%%|*}
+                    fb_l=${'$'}{fb_line#*|}
+                    [ "${'$'}fb_c" = "__UNSET__" ] && fb_c=""
+                    setprop vendor.perf.gestureFlingBoost.enable "${'$'}fb_c" 2>/dev/null
+                    if [ "${'$'}fb_l" != "${'$'}fb_line" ]; then
+                        [ "${'$'}fb_l" = "__UNSET__" ] && fb_l=""
+                        setprop vendor.perf.gestureflingboost.enable "${'$'}fb_l" 2>/dev/null
+                    fi
+                    rm -f /dev/lynx_hud_orig_fling 2>/dev/null
+                fi
+            fi
 
-            # 4. Framework Properties & State Flag
-            setprop vendor.perf.gestureFlingBoost.enable "$valStr" 2>/dev/null
+            # 4. State Flag
             mkdir -p /data/adb/lynx 2>/dev/null
             if [ "$valStr" = "1" ]; then
                 echo 1 > /data/adb/lynx/hud_touch_active
@@ -268,20 +305,25 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
         // Restore original journaled node value FIRST before clearing journal!
         super.restore()
         journal.edit().clear().commit()
+        val ztActive = com.noir.lynx.feature.hud.touch.ZoneTouchHardwareEngine.ACTIVE_FLAG
         val script = """
-            if [ -f /proc/perfmgr/tchbst/user/usrtch ]; then
-                orig_en=0; orig_eas=80; orig_opp=2; orig_deb=1
-                if [ -f /dev/lynx_hud_orig_usrtch ]; then
-                    orig_en=${'$'}(awk '/^enable[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
-                    orig_eas=${'$'}(awk '/^eas_boost[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
-                    orig_opp=${'$'}(awk '/^touch_opp[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
-                    orig_deb=${'$'}(awk '/^deboost_when_render[[:space:]]*:/ {print ${'$'}2}' /dev/lynx_hud_orig_usrtch 2>/dev/null | tr -dc '0-9')
-                    rm -f /dev/lynx_hud_orig_usrtch 2>/dev/null
+            rm -f /data/adb/lynx/hud_touch_active 2>/dev/null
+            if [ ! -f "$ztActive" ]; then
+                ${com.noir.lynx.feature.hud.touch.ZoneTouchHardwareEngine.buildUsrtchRestoreSnippet()}
+            fi
+            if [ -f /dev/lynx_hud_orig_tb_en ]; then
+                if [ ! -f "$ztActive" ] && [ -w /proc/perfmgr/tchbst/kernel/tb_enable ]; then
+                    otb=${'$'}(tr -dc '0-9' < /dev/lynx_hud_orig_tb_en 2>/dev/null)
+                    echo "${'$'}{otb:-1}" > /proc/perfmgr/tchbst/kernel/tb_enable 2>/dev/null
                 fi
-                echo "eas_boost ${'$'}{orig_eas:-80}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-                echo "touch_opp ${'$'}{orig_opp:-2}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-                echo "deboost_when_render ${'$'}{orig_deb:-1}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
-                echo "enable ${'$'}{orig_en:-0}" > /proc/perfmgr/tchbst/user/usrtch 2>/dev/null
+                rm -f /dev/lynx_hud_orig_tb_en 2>/dev/null
+            fi
+            if [ -f /dev/lynx_hud_orig_nvt_gm ]; then
+                if [ ! -f /dev/lynx_active_game ] && [ ! -f "$ztActive" ] && [ -w /proc/nvt_game_mode ]; then
+                    ngm=${'$'}(tr -dc '0-9' < /dev/lynx_hud_orig_nvt_gm 2>/dev/null)
+                    echo "${'$'}{ngm:-0}" > /proc/nvt_game_mode 2>/dev/null
+                fi
+                rm -f /dev/lynx_hud_orig_nvt_gm 2>/dev/null
             fi
             if [ -f /dev/lynx_hud_orig_show_touches ]; then
                 st=${'$'}(tr -d '[:space:]' < /dev/lynx_hud_orig_show_touches 2>/dev/null)
@@ -297,23 +339,37 @@ class HudTouchSession(context: Context) : HudDriverSession(context, "touch", lis
                 [ -n "${'$'}ng" ] && [ -e /proc/nvt_micro_gain ] && echo "${'$'}ng" > /proc/nvt_micro_gain 2>/dev/null
                 rm -f /dev/lynx_hud_orig_nvt_gain 2>/dev/null
             fi
-            [ -f /sys/module/cpu_boost/parameters/input_boost_ms ] && echo 0 > /sys/module/cpu_boost/parameters/input_boost_ms 2>/dev/null
-            [ -f /sys/module/cpu_boost/parameters/sched_boost_on_input ] && echo 0 > /sys/module/cpu_boost/parameters/sched_boost_on_input 2>/dev/null
-            [ -f /sys/module/msm_performance/parameters/touchboost ] && echo 0 > /sys/module/msm_performance/parameters/touchboost 2>/dev/null
-            [ -f /sys/devices/system/cpu_boost/input_boost_ms ] && echo 0 > /sys/devices/system/cpu/cpu_boost/input_boost_ms 2>/dev/null
-            for d in /proc/touchpanel/game_switch_enable \
-                     /sys/devices/platform/goodix_ts.0/game_mode \
-                     /sys/devices/platform/goodix_ts.*/game_mode \
-                     /sys/devices/platform/tp_wake_switch/game_mode \
-                     /sys/devices/virtual/touch/touch_dev/bump_sample_rate \
-                     /sys/devices/virtual/touch/touch_dev/game_mode \
-                     /sys/class/touch/touch_dev/game_mode \
-                     /sys/class/touch/touch_dev/touch_game_mode \
-                     /proc/touchscreen/game_mode; do
-                [ -e "${'$'}d" ] && echo 0 > "${'$'}d" 2>/dev/null
-            done
-            setprop vendor.perf.gestureFlingBoost.enable 0 2>/dev/null
-            rm -f /data/adb/lynx/hud_touch_active 2>/dev/null
+            if [ ! -f "$ztActive" ]; then
+                [ -f /sys/module/cpu_boost/parameters/input_boost_ms ] && echo 0 > /sys/module/cpu_boost/parameters/input_boost_ms 2>/dev/null
+                [ -f /sys/module/cpu_boost/parameters/sched_boost_on_input ] && echo 0 > /sys/module/cpu_boost/parameters/sched_boost_on_input 2>/dev/null
+                [ -f /sys/module/msm_performance/parameters/touchboost ] && echo 0 > /sys/module/msm_performance/parameters/touchboost 2>/dev/null
+                [ -f /sys/devices/system/cpu/cpu_boost/input_boost_ms ] && echo 0 > /sys/devices/system/cpu/cpu_boost/input_boost_ms 2>/dev/null
+                for d in /proc/touchpanel/game_switch_enable \
+                         /proc/driver/touchpanel/game_switch_enable \
+                         /sys/devices/platform/*novatek*/game_mode \
+                         /sys/devices/platform/*goodix*/game_mode \
+                         /sys/devices/platform/*focaltech*/game_mode \
+                         /sys/devices/platform/tp_wake_switch/game_mode \
+                         /sys/devices/virtual/touch/touch_dev/bump_sample_rate \
+                         /sys/devices/virtual/touch/touch_dev/game_mode \
+                         /sys/class/touch/touch_dev/game_mode \
+                         /sys/class/touch/touch_dev/touch_game_mode \
+                         /proc/touchscreen/game_mode; do
+                    [ -e "${'$'}d" ] && echo 0 > "${'$'}d" 2>/dev/null
+                done
+                if [ -f /dev/lynx_hud_orig_fling ]; then
+                    fb_line=${'$'}(head -n 1 /dev/lynx_hud_orig_fling 2>/dev/null | tr -d '\r\n')
+                    fb_c=${'$'}{fb_line%%|*}
+                    fb_l=${'$'}{fb_line#*|}
+                    [ "${'$'}fb_c" = "__UNSET__" ] && fb_c=""
+                    setprop vendor.perf.gestureFlingBoost.enable "${'$'}fb_c" 2>/dev/null
+                    if [ "${'$'}fb_l" != "${'$'}fb_line" ]; then
+                        [ "${'$'}fb_l" = "__UNSET__" ] && fb_l=""
+                        setprop vendor.perf.gestureflingboost.enable "${'$'}fb_l" 2>/dev/null
+                    fi
+                    rm -f /dev/lynx_hud_orig_fling 2>/dev/null
+                fi
+            fi
         """.trimIndent()
         Shell.cmd(script).exec()
         return true

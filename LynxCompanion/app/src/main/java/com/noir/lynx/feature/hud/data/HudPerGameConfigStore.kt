@@ -19,8 +19,8 @@ data class HudPerGameConfig(
     val profile: String? = null,
     val targetRefreshRate: Float? = null,
     val kernelTouchBoost: Boolean = false,
-    val touchEsportsEnabled: Boolean = false,
-    val touchSamplingBoost: Boolean = false,
+    val touchEsportsEnabled: Boolean? = null,
+    val touchSamplingBoost: Boolean? = null,
     val netTurboEnabled: Boolean = false,
     val netCellularStandby: Boolean = false,
     val netTcpTuning: Boolean = false,
@@ -52,8 +52,11 @@ data class HudPerGameConfig(
         if (profile != null) put("profile", profile)
         if (targetRefreshRate != null && targetRefreshRate > 0f) put("hz", targetRefreshRate.toDouble())
         put("kernel_touch", kernelTouchBoost)
-        put("touch_esports", touchEsportsEnabled)
-        put("touch_sampling", touchSamplingBoost)
+        if (touchEsportsEnabled != null || touchSamplingBoost != null) {
+            put("touch_zt_explicit", true)
+        }
+        if (touchEsportsEnabled != null) put("touch_esports", touchEsportsEnabled)
+        if (touchSamplingBoost != null) put("touch_sampling", touchSamplingBoost)
         put("net_turbo", netTurboEnabled)
         put("net_cellular", netCellularStandby)
         put("net_tcp", netTcpTuning)
@@ -106,8 +109,8 @@ data class HudPerGameConfig(
             profile = json.optString("profile", "").takeIf { it in setOf("powersave", "balance", "performance", "extreme") },
             targetRefreshRate = if (json.has("hz")) json.optDouble("hz", 0.0).toFloat().takeIf { it > 0f } else null,
             kernelTouchBoost = json.optBoolean("kernel_touch", false),
-            touchEsportsEnabled = json.optBoolean("touch_esports", false),
-            touchSamplingBoost = json.optBoolean("touch_sampling", false),
+            touchEsportsEnabled = parseTouchOverride(json, "touch_esports"),
+            touchSamplingBoost = parseTouchOverride(json, "touch_sampling"),
             netTurboEnabled = json.optBoolean("net_turbo", false),
             netCellularStandby = json.optBoolean("net_cellular", false),
             netTcpTuning = json.optBoolean("net_tcp", false),
@@ -134,6 +137,21 @@ data class HudPerGameConfig(
             autoPickupPauseWithOverlay = if (json.has("autopickup_pause_ov") && !json.isNull("autopickup_pause_ov")) json.optBoolean("autopickup_pause_ov") else null,
             macroCombosRaw = if (json.has("combos_v2") && !json.isNull("combos_v2")) json.optString("combos_v2") else null,
         )
+
+        /**
+         * Reads per-game ZoneTouch override with legacy migration safety:
+         * - Explicit `"touch_zt_explicit": true` trusts saved `true`/`false`.
+         * - Legacy rows created solely by Auto-Skip/Network stored `"touch_esports": false, "touch_sampling": false`
+         *   by default; treat those as `null` (inherit global) so global ZoneTouch still applies to those games.
+         */
+        private fun parseTouchOverride(json: JSONObject, key: String): Boolean? {
+            if (!json.has(key) || json.isNull(key)) return null
+            val raw = json.optBoolean(key, false)
+            if (raw) return true
+            if (json.optBoolean("touch_zt_explicit", false)) return false
+            if (json.optBoolean("touch_esports", false) || json.optBoolean("touch_sampling", false)) return false
+            return null
+        }
 
         fun normalizePkgKey(pkg: String?): String? {
             val clean = pkg?.trim()?.lowercase().orEmpty()

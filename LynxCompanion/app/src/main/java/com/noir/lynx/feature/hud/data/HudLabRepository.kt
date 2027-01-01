@@ -38,7 +38,12 @@ data class HudTouchSample(
     val rateHz: Int? = null,
     val intervalMs: Double? = null,
     val activeFingers: Int = 0,
-    val maxFingers: Int = 0
+    val maxFingers: Int = 0,
+    val peakHz: Int? = null,
+    val jitterMs: Double? = null,
+    val minIntervalMs: Double? = null,
+    val maxIntervalMs: Double? = null,
+    val sampleCount: Int = 0
 )
 
 data class HudShieldStatus(
@@ -78,11 +83,28 @@ internal fun computeTouchSampleMetrics(
     }
     val avgMs = filtered.average()
     val hz = (1000.0 / avgMs).roundToInt().coerceIn(15, 1000)
+    val minMs = filtered.minOrNull()
+    val maxMs = filtered.maxOrNull()
+    val peakHz = minMs?.let { (1000.0 / it).roundToInt().coerceIn(15, 1000) }
+    val jitterMs = if (filtered.size >= 2) {
+        var diffSum = 0.0
+        for (i in 1 until filtered.size) {
+            diffSum += abs(filtered[i] - filtered[i - 1])
+        }
+        diffSum / (filtered.size - 1)
+    } else {
+        0.0
+    }
     return HudTouchSample(
         rateHz = hz,
         intervalMs = avgMs,
         activeFingers = activeFingers,
-        maxFingers = maxFingers
+        maxFingers = maxFingers,
+        peakHz = peakHz,
+        jitterMs = jitterMs,
+        minIntervalMs = minMs,
+        maxIntervalMs = maxMs,
+        sampleCount = filtered.size
     )
 }
 

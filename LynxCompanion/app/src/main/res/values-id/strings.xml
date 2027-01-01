@@ -2220,8 +2220,8 @@
     <string name="hud_glow_access_label">Lynx · Glow Notifikasi Lynx Engine</string>
     <string name="hud_glow_toggle">Glow notifikasi masuk</string>
     <string name="hud_glow_description">Glow tepi singkat saat Fokus atau blokir banner aktif. Memerlukan akses notifikasi. Isi pesan tidak dibaca atau disimpan; waktu tiba mengikuti Android.</string>
-    <string name="hud_touch_info_bullets">• Kernel CPU Touch Boost: Memaksa governor CPU melompat ke frekuensi tertinggi seketika jari menyentuh layar.\n\n• Esports Low-Latency: Prioritas real-time SCHED_FIFO pada thread InputReader &amp; InputDispatcher Android.\n\n• Sampling Rate Boost: Memaksa digitizer IC hardware ke kecepatan baca maksimal (hingga 240Hz/480Hz).</string>
-    <string name="hud_zonetouch_info_bullets">• Esports Low-Latency Touch: Memaksa responsivitas touch event ke prioritas tertinggi di subsistem Android InputReader.\n\n• Sampling Rate Boost: Meningkatkan touch report rate hingga batas maksimal hardware digitizer (240Hz - 480Hz).</string>
+    <string name="hud_touch_info_bullets">• Kernel Touch Boost: Memicu frekuensi responsif seketika saat layar disentuh (event-driven, nol beban saat diam).\n\n• Esports Low-Latency: Mengaktifkan Game Mode IC sentuh, input mentah 1:1 (ro.input.resampling=false), anti-debounce, dan prioritas tinggi nice -20 khusus InputReader &amp; InputDispatcher.\n\n• Sampling Rate Boost: Meminta report rate maksimum panel &amp; clock SPI aman dengan verifikasi otomatis.</string>
+    <string name="hud_zonetouch_info_bullets">• Esports Low-Latency Touch: Mengaktifkan Game Mode IC layar, input mentah 1:1 tanpa jeda prediksi, dan prioritas nice -20 khusus InputReader/InputDispatcher (tidak mengganggu FPS game).\n\n• Sampling Rate Boost: Meminta laju baca maksimum digitizer &amp; clock SPI aman jika didukung kernel.</string>
     <string name="hud_glow_info_bullets">• Animasi Kilau Tepi: Menampilkan garis cahaya animasi di sekeliling bezel layar saat ada notifikasi masuk saat bermain game.\n\n• Akses Notifikasi: Memerlukan izin Notification Listener agar dapat mendeteksi pesan masuk dari aplikasi chat/pesan.</string>
     <string name="hud_glow_grant">Izinkan akses notifikasi</string>
     <string name="hud_glow_cyan">Cyan</string>
@@ -2268,7 +2268,7 @@
     <string name="hud_zonetouch_title">ZoneTouch Master</string>
     <string name="hud_zonetouch_desc">Optimasi touch IC hardware dan responsivitas input.</string>
     <string name="hud_zonetouch_esports">Esports Full-Link Boost</string>
-    <string name="hud_zonetouch_sampling">Sampling Rate Maximize (240Hz/360Hz)</string>
+    <string name="hud_zonetouch_sampling">Sampling Rate &amp; SPI Maximize</string>
     <string name="hud_touch_show_touches">Ketukan Sistem (Show Taps)</string>
     <string name="hud_touch_show_touches_desc">Menampilkan lingkaran sentuhan visual bawaan Android di seluruh layar HP bahkan saat di luar HUD.</string>
 
@@ -5554,7 +5554,7 @@
     <string name="legacy_deep_fc6a68a4ab5abb" formatted="false">• 1% Low: Mengukur persentil 1% frame terlambat. Jika FPS rata-rata 60 namun 1% Low drop ke 25, Anda akan merasakan micro-stuttering yang mengganggu.\n\n</string>
     <string name="legacy_deep_f90fc45411d162">• Animasi Kilau Tepi: Menampilkan garis cahaya animasi di sekeliling bezel layar saat ada notifikasi masuk saat bermain game.\n\n</string>
     <string name="legacy_deep_ca571f1cf84cab">• Esports Low-Latency Touch: Memaksa responsivitas touch event ke prioritas tertinggi di subsistem Android InputReader.\n\n</string>
-    <string name="legacy_deep_88dfd47b0ca288">• Esports Low-Latency: Prioritas real-time SCHED_FIFO pada thread InputReader &amp; InputDispatcher Android.\n\n</string>
+    <string name="legacy_deep_88dfd47b0ca288">• Esports Low-Latency: Game Mode IC sentuh, input mentah 1:1 (ro.input.resampling=false), anti-debounce, dan prioritas tinggi nice -20 khusus InputReader &amp; InputDispatcher.\n\n</string>
     <string name="legacy_deep_91ff4f27ac6adc">• FPS (Frames Per Second): Jumlah frame grafis aktual yang berhasil dirender dan disajikan per detik.\n\n</string>
     <string name="legacy_deep_59905a0e52aedb">• Frame Time (ms): Durasi waktu penyusunan tiap frame (idealnya 16.6ms untuk 60Hz, 11.1ms untuk 90Hz, 8.3ms untuk 120Hz).\n\n</string>
     <string name="legacy_deep_dfeabb3442816d" formatted="false">• Gaming (41-75%): Mengunci frekuensi menengah-atas demi stabilitas FPS.\n</string>
