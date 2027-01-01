@@ -9,6 +9,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -26,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material3.*
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.core.locale.localizeUiText
@@ -485,8 +490,16 @@ fun DeviceInfoHubScreen(
                                 selected = selected,
                                 role = Role.Tab,
                                 onClick = {
-                                    if (state.searchQuery.isNotBlank()) deviceInfoViewModel.setSearchQuery("", context)
-                                    onSelectTabCb(tab)
+                                    if (state.searchQuery.isNotBlank()) {
+                                        deviceInfoViewModel.setSearchQuery("", context)
+                                        onSelectTabCb(tab)
+                                    } else if (pagerState.currentPage == idx) {
+                                        scope.launch {
+                                            pageListStates.getValue(tab).animateScrollToItem(0)
+                                        }
+                                    } else {
+                                        onSelectTabCb(tab)
+                                    }
                                 }
                             )
                             .padding(horizontal = 14.dp),
@@ -516,7 +529,21 @@ fun DeviceInfoHubScreen(
             HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
 
-        // ── Main Content: Global Search OR Smooth Swipeable HorizontalPager ──
+        // ── Main Content: Global Search OR Smooth Swipeable HorizontalPager + Scroll-to-Top FAB ──
+        val activeListState = if (state.searchQuery.isNotBlank()) {
+            searchListState
+        } else {
+            pageListStates.getValue(tabs[pagerState.currentPage.coerceIn(0, tabs.lastIndex)])
+        }
+        val showScrollTop by remember(activeListState) {
+            derivedStateOf {
+                activeListState.firstVisibleItemIndex >= 2 ||
+                    (activeListState.firstVisibleItemIndex >= 1 && activeListState.firstVisibleItemScrollOffset > 200)
+            }
+        }
+        val isImeOpen = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         if (state.searchQuery.isNotBlank()) {
             LazyColumn(
                 state = searchListState,
@@ -840,6 +867,30 @@ fun DeviceInfoHubScreen(
                     }
                 }
             }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showScrollTop,
+            enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.82f),
+            exit = fadeOut(tween(140)) + scaleOut(tween(150), targetScale = 0.82f),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = if (isImeOpen) 16.dp else navBarBottom + 92.dp)
+        ) {
+            SmallFloatingActionButton(
+                onClick = { scope.launch { activeListState.animateScrollToItem(0) } },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ArrowUpward,
+                    contentDescription = localizedUiText("Kembali ke atas"),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
         }
     }
 

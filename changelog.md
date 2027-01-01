@@ -1,3 +1,11 @@
+# Lynx [Device Info Tab Re-Tap Scroll Top & Up-Arrow FAB] 7.0.0-RC649 / Companion v3.4.297
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.297` (`versionCode: 20261743`)
+
+### Navigasi Cepat `Info Perangkat`
+- **Ketuk Ulang Tab untuk Kembali ke Atas**: Mengetuk ulang tab yang sedang aktif pada bilah tab `Info Perangkat` (Identitas, Sistem, SoC & GPU, Memori, Partisi, Baterai, Layar & Media, Kamera & Sensor, Jaringan & Driver, maupun Aplikasi) kini otomatis menggulir daftar tab tersebut kembali ke bagian paling atas (`animateScrollToItem(0)`).
+- **FAB Panah Atas (`Kembali ke atas`)**: Menambahkan `SmallFloatingActionButton` (`48×48 dp`, ikon `ArrowUpward`, animasi 160–180 ms) yang muncul saat daftar digulir ke bawah pada tab `Aplikasi`, tab spesifikasi lain, maupun hasil pencarian global; posisinya otomatis menyesuaikan di atas dock navigasi bawah atau keyboard (`IME`).
+
 # Lynx [Per-Game Auto-Skip Profiles, Draggable Tap Pins & Info Sheets] 7.0.0-RC649 / Companion v3.4.296
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.296` (`versionCode: 20261742`)
