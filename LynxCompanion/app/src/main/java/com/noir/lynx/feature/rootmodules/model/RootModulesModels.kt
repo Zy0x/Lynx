@@ -14,7 +14,14 @@ data class RootHostInfo(
     val zygiskLabel: String,
     val selinuxMode: String,
     val modulesDir: String,
-    val canInstallZip: Boolean
+    val canInstallZip: Boolean,
+    val variantName: String = kind.displayName,
+    val variantBadge: String = kind.badge,
+    val uapiVersion: String = "",
+    val kernelVersionCode: String = "",
+    val runtimeMode: String = "",
+    val mountMethodLabel: String = kind.mountMethod,
+    val mountShortLabel: String = kind.mountMethod
 )
 
 data class RootModuleEntry(
@@ -35,11 +42,95 @@ data class RootModuleEntry(
     val hasAction: Boolean,
     val hooks: List<String>,
     val overlayPaths: List<String>,
-    val bannerRelPath: String = ""
+    val bannerRelPath: String = "",
+    val isMetaModule: Boolean = false,
+    val isSusfsModule: Boolean = false,
+    val metaMountBackend: String = ""
 ) {
     val sizeMb: Double get() = sizeKb.toDouble() / 1024.0
     val isMountEffective: Boolean get() = isEnabled && !isSkipMount && !isPendingRemove
 }
+
+enum class MetaModuleStatus {
+    ACTIVE,
+    MISSING_REQUIRED,
+    NOT_NEEDED,
+    PENDING_REBOOT,
+    DISABLED,
+    CONFLICT
+}
+
+data class MetaModuleInfo(
+    val status: MetaModuleStatus,
+    val activeModuleId: String = "",
+    val activeModuleName: String = "",
+    val activeVersion: String = "",
+    val mountBackend: String = "",
+    val shortBackend: String = "",
+    val symlinkTarget: String = "",
+    val symlinkExists: Boolean = false,
+    val ksudReportedInstalled: Boolean? = null,
+    val activeRulesCount: Int? = null,
+    val hooks: List<String> = emptyList(),
+    val allMetaModuleIds: List<String> = emptyList(),
+    val hasKernelConfigSupport: Boolean = false,
+    val kernelSupportLabel: String = ""
+)
+
+enum class SusfsStatus {
+    ACTIVE,
+    KERNEL_ONLY,
+    MODULE_ONLY,
+    PENDING_REBOOT,
+    DISABLED,
+    NOT_DETECTED
+}
+
+data class SusfsInfo(
+    val status: SusfsStatus,
+    val version: String = "",
+    val variant: String = "",
+    val source: String = "",
+    val moduleId: String = "",
+    val moduleName: String = "",
+    val moduleVersion: String = "",
+    val enabledFeatures: List<String> = emptyList(),
+    val symbolsHidden: Boolean = false,
+    val kernelConfigPresent: Boolean = false,
+    val binaryPath: String = ""
+)
+
+enum class EcosystemTone {
+    ACTIVE, INFO, WARN, NEUTRAL
+}
+
+enum class EcosystemCategory {
+    FRAMEWORK, INTEGRITY, HIDE, NETWORK, UTILITY, KERNEL
+}
+
+data class RootEcosystemItem(
+    val key: String,
+    val category: EcosystemCategory,
+    val label: String,
+    val value: String,
+    val detail: String = "",
+    val tone: EcosystemTone = EcosystemTone.NEUTRAL,
+    val moduleId: String = ""
+)
+
+data class RootEnvironmentReport(
+    val host: RootHostInfo,
+    val metaModule: MetaModuleInfo,
+    val susfs: SusfsInfo,
+    val items: List<RootEcosystemItem>,
+    val overlayMountsCount: Int = 0,
+    val kernelOverlayFsSupported: Boolean = false,
+    val kernelNoMountSupported: Boolean = false,
+    val hasZeroMountDev: Boolean = false,
+    val hasHymoDev: Boolean = false,
+    val busyboxVersion: String = "",
+    val busyboxApplets: Int = 0
+)
 
 data class ModuleOverlayConflict(
     val path: String,

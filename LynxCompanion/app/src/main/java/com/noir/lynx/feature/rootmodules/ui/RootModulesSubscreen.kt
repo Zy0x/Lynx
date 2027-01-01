@@ -158,6 +158,7 @@ fun RootModulesSubscreen(
                 ?: RootHostInfo(RootHostKind.UNKNOWN, "—", false, "—", "—", RootModulesRepository.MODULES_DIR, false)
         )
     }
+    var envReport by remember { mutableStateOf(RootModulesRepository.cachedEnvironment) }
     var modules by remember { mutableStateOf(RootModulesRepository.cachedModules ?: emptyList()) }
     val updates = remember { mutableStateMapOf<String, ModuleUpdateInfo>() }
     var isLoading by remember { mutableStateOf(RootModulesRepository.cachedModules == null) }
@@ -177,6 +178,7 @@ fun RootModulesSubscreen(
     var webUiModule by remember { mutableStateOf<RootModuleEntry?>(null) }
     var showConflicts by remember { mutableStateOf(false) }
     var showBootOrder by remember { mutableStateOf(false) }
+    var showEnvironment by remember { mutableStateOf(false) }
 
     var filesModuleId by remember { mutableStateOf<String?>(null) }
     var moduleFiles by remember { mutableStateOf<List<ModuleFileEntry>>(emptyList()) }
@@ -209,8 +211,11 @@ fun RootModulesSubscreen(
         scope.launch {
             if (manual) isRefreshing = true else isLoading = true
             try {
-                host = RootModulesRepository.detectHost()
-                modules = RootModulesRepository.loadModules()
+                val loadedModules = RootModulesRepository.loadModules()
+                modules = loadedModules
+                val detectedEnv = RootModulesRepository.detectEnvironment(loadedModules, en = en)
+                envReport = detectedEnv
+                host = detectedEnv.host
             } finally {
                 isLoading = false
                 isRefreshing = false
@@ -295,7 +300,7 @@ fun RootModulesSubscreen(
 
     BackHandler(
         enabled = webUiModule != null || showConsole || previewTitle != null || filesModuleId != null ||
-            zipInspection != null || showConflicts || showBootOrder || showBackups ||
+            zipInspection != null || showConflicts || showBootOrder || showEnvironment || showBackups ||
             activeModuleId != null || showSortSheet || showRebootSheet || batchMode
     ) {
         when {
@@ -306,6 +311,7 @@ fun RootModulesSubscreen(
             zipInspection != null -> zipInspection = null
             showConflicts -> showConflicts = false
             showBootOrder -> showBootOrder = false
+            showEnvironment -> showEnvironment = false
             showBackups -> showBackups = false
             activeModuleId != null -> activeModuleId = null
             showSortSheet -> showSortSheet = false
@@ -323,6 +329,7 @@ fun RootModulesSubscreen(
     }
     val activeCount by remember(modules) { derivedStateOf { modules.count { it.isEnabled } } }
     val pendingRemoveCount by remember(modules) { derivedStateOf { modules.count { it.isPendingRemove } } }
+    val metaCount by remember(modules) { derivedStateOf { modules.count { it.isMetaModule } } }
     val updateCount by remember(updates.size) { derivedStateOf { updates.values.count { it.hasUpdate } } }
 
     val headerBg = if (isDark) cs.background else cs.surfaceContainerHigh
@@ -350,7 +357,7 @@ fun RootModulesSubscreen(
                 Column {
                     LynxSubscreenTopBar(
                         title = t("Modul root", "Root modules"),
-                        subtitle = "${host.kind.displayName} · $activeCount ${t("aktif", "active")}" +
+                        subtitle = "${host.variantName} · $activeCount ${t("aktif", "active")}" +
                             if (conflicts.isNotEmpty()) {
                                 " · ${conflicts.size} ${t("bentrok", if (conflicts.size == 1) "conflict" else "conflicts")}"
                             } else "",
@@ -410,6 +417,9 @@ fun RootModulesSubscreen(
                         add("all" to t("Semua", "All"))
                         add("on" to t("Aktif", "Active"))
                         add("off" to t("Nonaktif", "Disabled"))
+                        if (metaCount > 0 || activeChip == "meta") {
+                            add("meta" to "Meta")
+                        }
                         if (conflicts.isNotEmpty() || activeChip == "conflict") {
                             add("conflict" to t("Bentrok (${conflicts.size})", "Conflicts (${conflicts.size})"))
                         }
@@ -468,11 +478,16 @@ fun RootModulesSubscreen(
                                         modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(cs.primaryContainer),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(host.kind.badge, color = cs.onPrimaryContainer, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(host.variantBadge, color = cs.onPrimaryContainer, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                     Column(Modifier.weight(1f)) {
-                                        Text("${host.kind.displayName} ${host.version}", color = cs.onSurface, fontSize = 13.6.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${host.kind.mountMethod} · ${host.modulesDir}", color = cs.onSurfaceVariant, fontSize = 10.9.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        val titleVer = buildString {
+                                            append(host.variantName)
+                                            if (host.version.isNotBlank() && host.version != "—") append(" ").append(host.version)
+                                            if (host.runtimeMode.isNotBlank()) append(" · ").append(host.runtimeMode)
+                                        }
+                                        Text(titleVer, color = cs.onSurface, fontSize = 13.4.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(host.mountMethodLabel, color = cs.onSurfaceVariant, fontSize = 10.7.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     Surface(shape = CircleShape, color = (if (host.canInstallZip) sem.safe else sem.warn).copy(alpha = 0.14f)) {
                                         Text(
@@ -487,9 +502,20 @@ fun RootModulesSubscreen(
                                     ModCapTile(t("Aktif", "Active"), "$activeCount/${modules.size}", sem.safe, Modifier.weight(1f))
                                     ModCapTile("Zygisk", if (host.hasZygisk) host.zygiskLabel else t("Mati", "Off"), cs.onSurface, Modifier.weight(1f))
                                     ModCapTile("SELinux", host.selinuxMode, cs.onSurface, Modifier.weight(1f))
-                                    ModCapTile(t("Lewati mount", "Skip mount"), "${modules.count { it.isSkipMount }}", cs.onSurface, Modifier.weight(1f))
+                                    ModCapTile("Mount", host.mountShortLabel, cs.onSurface, Modifier.weight(1f))
                                 }
                             }
+                        }
+                    }
+
+                    // Ecosystem detector card (Meta-Module, SUSFS, Zygisk/LSPosed/Tricky Store/PIF/BusyBox)
+                    envReport?.let { report ->
+                        item(key = "ecosystem_card") {
+                            RootEcosystemCard(
+                                report = report,
+                                en = en,
+                                onOpenDetail = { showEnvironment = true }
+                            )
                         }
                     }
 
@@ -722,6 +748,8 @@ fun RootModulesSubscreen(
                                                 mod.isEnabled -> ModPill(t("Aktif", "Active"), sem.safe)
                                                 else -> ModPill(t("Nonaktif", "Disabled"), cs.onSurfaceVariant)
                                             }
+                                            if (mod.isMetaModule) ModPill("Meta-Module", cs.tertiary)
+                                            if (mod.isSusfsModule) ModPill("SUSFS", cs.primary)
                                             if (mod.isSkipMount) ModPill("skip_mount", cs.onSurfaceVariant)
                                             if (mod.isPendingUpdate) ModPill(t("Update · restart", "Update · reboot"), cs.tertiary)
                                             if (hasConflict) ModPill(t("Bentrok", "Conflict"), sem.warn)
@@ -920,6 +948,18 @@ fun RootModulesSubscreen(
                         ModKvRow(t("Ukuran", "Size"), String.format(Locale.US, "%.1f MB", activeMod.sizeMb))
                         SettingsInsetDivider(startPadding = 14.dp)
                         ModKvRow(t("Status", "Status"), if (activeMod.isPendingRemove) t("Hapus saat restart", "Remove on reboot") else if (activeMod.isPendingUpdate) t("Update · perlu restart", "Update · reboot needed") else if (activeMod.isEnabled) t("Aktif", "Active") else t("Nonaktif", "Disabled"))
+                        if (activeMod.isMetaModule) {
+                            SettingsInsetDivider(startPadding = 14.dp)
+                            ModKvRow(t("Peran", "Role"), "Meta-Module (${activeMod.metaMountBackend.ifBlank { "Mount" }})")
+                        }
+                        if (activeMod.isSusfsModule) {
+                            SettingsInsetDivider(startPadding = 14.dp)
+                            ModKvRow(t("Peran", "Role"), "SUSFS Companion")
+                        }
+                        if (activeMod.hooks.isNotEmpty()) {
+                            SettingsInsetDivider(startPadding = 14.dp)
+                            ModKvRow("Hooks", activeMod.hooks.joinToString(", "))
+                        }
                     }
                 }
                 val activeUpd = updates[activeMod.id]
@@ -1143,19 +1183,26 @@ fun RootModulesSubscreen(
         }
     }
 
-    // Boot Order Overlay (6 stages)
+    // Boot Order Overlay (7 stages matching KernelSU / APatch metamodule lifecycle)
     if (showBootOrder) {
+        val activeMetaName = envReport?.metaModule?.activeModuleName?.takeIf { it.isNotBlank() }
+        val mountStageTitle = if (activeMetaName != null) {
+            "metamount.sh · $activeMetaName"
+        } else {
+            host.mountMethodLabel
+        }
         val stages = listOf(
             Triple(1, "post-fs-data.sh", modules.filter { it.isEnabled && "post-fs-data.sh" in it.hooks }),
             Triple(2, "sepolicy.rule", modules.filter { it.isEnabled && "sepolicy.rule" in it.hooks }),
             Triple(3, "system.prop", modules.filter { it.isEnabled && "system.prop" in it.hooks }),
-            Triple(4, host.kind.mountMethod, modules.filter { it.isMountEffective && it.overlayPaths.isNotEmpty() }),
-            Triple(5, "service.sh (late_start)", modules.filter { it.isEnabled && "service.sh" in it.hooks }),
-            Triple(6, "action.sh / WebUI", modules.filter { it.isEnabled && (it.hasAction || it.hasWebUi) })
+            Triple(4, mountStageTitle, modules.filter { it.isEnabled && ("metamount.sh" in it.hooks || (it.isMountEffective && it.overlayPaths.isNotEmpty())) }),
+            Triple(5, "post-mount.sh", modules.filter { it.isEnabled && "post-mount.sh" in it.hooks }),
+            Triple(6, "service.sh (late_start)", modules.filter { it.isEnabled && "service.sh" in it.hooks }),
+            Triple(7, "boot-completed / WebUI / Action", modules.filter { it.isEnabled && ("boot-completed.sh" in it.hooks || it.hasAction || it.hasWebUi) })
         )
         LynxFullScreenOverlay(
             title = t("Urutan muat boot", "Boot load order"),
-            subtitle = "${host.kind.displayName} · 6 ${t("tahap", "stages")}",
+            subtitle = "${host.variantName} · ${stages.size} ${t("tahap", "stages")}",
             showBackArrow = true,
             onDismiss = { showBootOrder = false }
         ) {
@@ -1324,7 +1371,7 @@ fun RootModulesSubscreen(
                     Button(
                         onClick = {
                             scope.launch {
-                                val r = RootModulesRepository.exportInventory(context, host, modules)
+                                val r = RootModulesRepository.exportInventory(context, host, modules, envReport)
                                 toast(if (en) r.messageEn else r.messageId)
                                 if (r.ok) reloadBackups()
                             }
@@ -1480,6 +1527,21 @@ fun RootModulesSubscreen(
             },
             onDismiss = { confirmDeleteBackup = null }
         )
+    }
+
+    if (showEnvironment) {
+        envReport?.let { report ->
+            RootEnvironmentOverlay(
+                report = report,
+                en = en,
+                onDismiss = { showEnvironment = false },
+                onCopyReport = { text -> copyText("lynx_root_environment", text) },
+                onOpenModule = { modId ->
+                    showEnvironment = false
+                    activeModuleId = modId
+                }
+            )
+        }
     }
 
     webUiModule?.let { mod ->

@@ -7,16 +7,17 @@ import android.net.Uri
 import android.util.LruCache
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.core.storage.LynxStoragePaths
-import com.noir.lynx.data.LynxGraphicsEngineRepository
 import com.noir.lynx.feature.hosts.data.HostsRepository
 import com.noir.lynx.feature.rootmodules.model.ModuleActionResult
 import com.noir.lynx.feature.rootmodules.model.ModuleBackupFileSummary
 import com.noir.lynx.feature.rootmodules.model.ModuleFileEntry
 import com.noir.lynx.feature.rootmodules.model.ModuleOverlayConflict
 import com.noir.lynx.feature.rootmodules.model.ModuleUpdateInfo
+import com.noir.lynx.feature.rootmodules.model.RootEnvironmentReport
 import com.noir.lynx.feature.rootmodules.model.RootHostInfo
 import com.noir.lynx.feature.rootmodules.model.RootHostKind
 import com.noir.lynx.feature.rootmodules.model.RootModuleEntry
+import com.noir.lynx.feature.rootmodules.model.SusfsStatus
 import com.noir.lynx.feature.rootmodules.model.ZipModuleInspection
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
@@ -48,9 +49,12 @@ object RootModulesRepository {
         private set
     @Volatile var cachedModules: List<RootModuleEntry>? = null
         private set
+    @Volatile var cachedEnvironment: RootEnvironmentReport? = null
+        private set
 
     fun invalidateModulesCache() {
         cachedModules = null
+        cachedEnvironment = null
         HostsRepository.invalidateStatusCache()
     }
 
@@ -107,6 +111,7 @@ object RootModulesRepository {
             val chipOk = when (chip) {
                 "on" -> m.isEnabled
                 "off" -> !m.isEnabled
+                "meta" -> m.isMetaModule
                 "conflict" -> m.isMountEffective && m.overlayPaths.any { it in conflictPaths }
                 "webui" -> m.hasWebUi
                 "action" -> m.hasAction
@@ -118,6 +123,8 @@ object RootModulesRepository {
                 m.id.lowercase(Locale.ROOT).contains(q) ||
                 m.author.lowercase(Locale.ROOT).contains(q) ||
                 m.description.lowercase(Locale.ROOT).contains(q) ||
+                (m.isMetaModule && ("metamodule".contains(q) || "meta-module".contains(q) || m.metaMountBackend.lowercase(Locale.ROOT).contains(q))) ||
+                (m.isSusfsModule && "susfs".contains(q)) ||
                 m.overlayPaths.any { it.lowercase(Locale.ROOT).contains(q) }
             chipOk && qOk
         }
@@ -135,69 +142,29 @@ object RootModulesRepository {
         }
     }
 
-    suspend fun detectHost(): RootHostInfo = withContext(Dispatchers.IO) {
-        if (Shell.isAppGrantedRoot() == false) {
-            return@withContext RootHostInfo(RootHostKind.UNKNOWN, "—", false, "—", "—", MODULES_DIR, false)
+    suspend fun detectEnvironment(modules: List<RootModuleEntry>, en: Boolean = false): RootEnvironmentReport =
+        RootEnvironmentProbe.detect(modules, MODULES_DIR, en = en).also {
+            cachedHost = it.host
+            cachedEnvironment = it
         }
-        val probe = Shell.cmd(
-            """
-            if [ -x /data/adb/ksud ] || command -v ksud >/dev/null 2>&1; then
-              echo "HOST=ksu"
-              (ksud -V 2>/dev/null || /data/adb/ksud -V 2>/dev/null) | head -n 1 | sed 's/^/VER=/'
-            elif [ -x /data/adb/apd ] || command -v apd >/dev/null 2>&1; then
-              echo "HOST=apatch"
-              (apd -V 2>/dev/null || /data/adb/apd -V 2>/dev/null) | head -n 1 | sed 's/^/VER=/'
-            elif command -v magisk >/dev/null 2>&1; then
-              echo "HOST=magisk"
-              magisk -v 2>/dev/null | head -n 1 | sed 's/^/VER=/'
-            else
-              echo "HOST=unknown"
-            fi
-            echo "SE=$(getenforce 2>/dev/null || echo unknown)"
-            ${LynxGraphicsEngineRepository.ZYGISK_PROBE_SHELL}
-            """.trimIndent()
-        ).exec().out
 
-        val kv = parseModuleProp(probe)
-        val kind = when (kv["HOST"]?.lowercase(Locale.ROOT)) {
-            "ksu" -> RootHostKind.KERNEL_SU
-            "apatch" -> RootHostKind.APATCH
-            "magisk" -> RootHostKind.MAGISK
-            else -> RootHostKind.UNKNOWN
-        }
-        val zygProbe = LynxGraphicsEngineRepository.resolveZygiskProbe(
-            modVar = kv["MOD_VAR"].orEmpty(),
-            modUpdate = kv["MOD_UPDATE"] == "1",
-            procVar = kv["PROC_VAR"].orEmpty(),
-            magiskZygisk = kv["MAGISK_ZYGISK"] == "1",
-            zygoteMapsHit = kv["ZYG_MAPS"] == "1"
-        )
-        val zygLabel = when {
-            zygProbe.needsReboot -> "Reboot"
-            !zygProbe.runtimeActive -> "Tidak aktif"
-            zygProbe.variant == "Zygisk Next" -> "Next"
-            zygProbe.variant == "Magisk Zygisk" || zygProbe.variant == "Zygisk" -> "Bawaan"
-            else -> zygProbe.variant
-        }
-        RootHostInfo(
-            kind = kind,
-            version = kv["VER"].orEmpty().ifBlank { "—" },
-            hasZygisk = zygProbe.runtimeActive,
-            zygiskLabel = zygLabel,
-            selinuxMode = kv["SE"].orEmpty().ifBlank { "—" },
-            modulesDir = MODULES_DIR,
-            canInstallZip = kind != RootHostKind.UNKNOWN
-        ).also { cachedHost = it }
-    }
+    suspend fun detectHost(): RootHostInfo = detectEnvironment(cachedModules.orEmpty()).host
 
     suspend fun loadModules(): List<RootModuleEntry> = withContext(Dispatchers.IO) {
         if (Shell.isAppGrantedRoot() == false) return@withContext emptyList()
         val script = """
             [ -d /data/adb/modules ] || exit 0
+            META_TARGET=""
+            if [ -L /data/adb/metamodule ]; then
+              META_TARGET="$(readlink -f /data/adb/metamodule 2>/dev/null || readlink /data/adb/metamodule 2>/dev/null)"
+            fi
+            META_ID="${'$'}{META_TARGET%/}"
+            META_ID="${'$'}{META_ID##*/}"
             for d in /data/adb/modules/*; do
               [ -d "${'$'}d" ] || continue
               id="${'$'}{d##*/}"
               echo "@@MOD@@${'$'}id"
+              [ -n "${'$'}META_ID" ] && [ "${'$'}id" = "${'$'}META_ID" ] && echo "FLG_META_LINK=1" || echo "FLG_META_LINK=0"
               [ -f "${'$'}d/disable" ] && echo "FLG_DIS=1" || echo "FLG_DIS=0"
               [ -f "${'$'}d/skip_mount" ] && echo "FLG_SKIP=1" || echo "FLG_SKIP=0"
               [ -f "${'$'}d/remove" ] && echo "FLG_RM=1" || echo "FLG_RM=0"
@@ -205,7 +172,7 @@ object RootModulesRepository {
               [ -d "${'$'}d/webroot" ] && [ -f "${'$'}d/webroot/index.html" ] && echo "FLG_WEB=1" || echo "FLG_WEB=0"
               [ -f "${'$'}d/action.sh" ] && echo "FLG_ACT=1" || echo "FLG_ACT=0"
               echo "SIZE_KB=$(du -sk "${'$'}d" 2>/dev/null | cut -f1)"
-              for h in post-fs-data.sh service.sh action.sh sepolicy.rule system.prop uninstall.sh; do
+              for h in post-fs-data.sh metainstall.sh metamount.sh metauninstall.sh post-mount.sh service.sh boot-completed.sh action.sh sepolicy.rule system.prop uninstall.sh; do
                 [ -f "${'$'}d/${'$'}h" ] && echo "HOOK=${'$'}h"
               done
               for bp in banner.png banner.jpg banner.jpeg banner.webp; do
@@ -235,6 +202,11 @@ object RootModulesRepository {
             val name = props["name"].orEmpty().ifBlank { id }
             val propBanner = sanitizeLocalBannerPath(props["banner"].orEmpty())
             val fallbackBanner = sanitizeLocalBannerPath(flags["BANNER_FILE"].orEmpty())
+            val isMeta = RootEnvironmentProbe.isMetaModuleProp(props) || flags["FLG_META_LINK"] == "1"
+            val isSusfs = RootEnvironmentProbe.isSusfsModuleProp(id, props)
+            val metaBackend = if (isMeta) {
+                RootEnvironmentProbe.classifyMetaMountBackend(id, name, props["description"].orEmpty()).fullLabel
+            } else ""
             out.add(
                 RootModuleEntry(
                     id = id,
@@ -254,7 +226,10 @@ object RootModulesRepository {
                     hasAction = flags["FLG_ACT"] == "1",
                     hooks = hooks.toList(),
                     overlayPaths = overlays.distinct(),
-                    bannerRelPath = propBanner.ifBlank { fallbackBanner }
+                    bannerRelPath = propBanner.ifBlank { fallbackBanner },
+                    isMetaModule = isMeta,
+                    isSusfsModule = isSusfs,
+                    metaMountBackend = metaBackend
                 )
             )
         }
@@ -608,19 +583,41 @@ object RootModulesRepository {
     suspend fun exportInventory(
         context: Context,
         host: RootHostInfo,
-        modules: List<RootModuleEntry>
+        modules: List<RootModuleEntry>,
+        environment: RootEnvironmentReport? = null
     ): ModuleActionResult = withContext(Dispatchers.IO) {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val fileName = "lynx_modules_$stamp.txt"
         val text = buildString {
             appendLine("Lynx Root Module Inventory")
-            appendLine("Host: ${host.kind.displayName} ${host.version} (${host.kind.mountMethod})")
+            val hostLine = buildString {
+                append("Host: ${host.variantName} ${host.version}")
+                if (host.runtimeMode.isNotBlank()) append(" [${host.runtimeMode}]")
+                append(" (${host.mountMethodLabel})")
+            }
+            appendLine(hostLine)
             appendLine("SELinux: ${host.selinuxMode} | Zygisk: ${host.zygiskLabel}")
+            environment?.let { env ->
+                val metaLabel = if (env.metaModule.activeModuleName.isNotBlank()) {
+                    "${env.metaModule.activeModuleName} ${env.metaModule.activeVersion} (${env.metaModule.status.name})"
+                } else env.metaModule.status.name
+                appendLine("Meta-Module: $metaLabel")
+                val susfsLabel = when (env.susfs.status) {
+                    SusfsStatus.ACTIVE -> "ACTIVE ${env.susfs.version} (${env.susfs.enabledFeatures.size} features)"
+                    SusfsStatus.KERNEL_ONLY -> "KERNEL_ONLY (${env.susfs.enabledFeatures.size} features)"
+                    else -> env.susfs.status.name
+                }
+                appendLine("SUSFS: $susfsLabel")
+                val eco = env.items.filter { it.key != "zygisk" }.joinToString(", ") { "${it.label}: ${it.value}" }
+                if (eco.isNotBlank()) appendLine("Ecosystem: $eco")
+            }
             appendLine("Modules: ${modules.size} (${modules.count { it.isEnabled }} active)")
             appendLine("---")
             modules.sortedBy { it.name.lowercase(Locale.ROOT) }.forEach { m ->
                 val flags = buildList {
                     add(if (m.isEnabled) "active" else "disabled")
+                    if (m.isMetaModule) add("metamodule")
+                    if (m.isSusfsModule) add("susfs")
                     if (m.isSkipMount) add("skip_mount")
                     if (m.isPendingRemove) add("pending_remove")
                 }.joinToString(",")
