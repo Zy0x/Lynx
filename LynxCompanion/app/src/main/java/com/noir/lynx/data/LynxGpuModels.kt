@@ -78,6 +78,8 @@ data class UnlockerHookEvent(
 @Immutable
 data class UnlockerEngineHealth(
     val zygiskActive: Boolean = false,
+    val zygiskRuntimeActive: Boolean = false,
+    val zygiskNeedsReboot: Boolean = false,
     val zygiskVariant: String = "Tidak Aktif",
     val moduleSoPresent: Boolean = false,
     val watchdogActive: Boolean = false,

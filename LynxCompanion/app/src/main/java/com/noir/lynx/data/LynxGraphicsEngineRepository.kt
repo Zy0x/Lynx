@@ -810,31 +810,168 @@ internal object LynxGraphicsEngineRepository {
         return sb.toString()
     }
 
-    suspend fun detectZygiskActive(): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val out = Shell.cmd(
-                "(pidof rezygiskd zygiskd zygiskd64 zygiskd32 zygisk-ptrace64 >/dev/null 2>&1) && " +
-                    "([ -f /data/adb/modules/Lynx/zygisk/arm64-v8a.so ] || [ -f /data/adb/modules/Lynx/zygisk/armeabi-v7a.so ]) && " +
-                    "echo active || echo inactive"
-            ).exec().out.joinToString("").trim()
-            out == "active"
-        } catch (_: Exception) {
-            false
+    internal data class ZygiskProbeState(
+        val runtimeActive: Boolean = false,
+        val needsReboot: Boolean = false,
+        val variant: String = "Tidak Aktif",
+        val fromModuleDir: Boolean = false
+    )
+
+    internal const val ZYGISK_PROBE_SHELL = """
+MOD_VAR=""
+MOD_UPDATE=0
+if [ -d /data/adb/modules/zygisksu ] && [ ! -f /data/adb/modules/zygisksu/disable ] && [ ! -f /data/adb/modules/zygisksu/remove ]; then
+    MOD_VAR="Zygisk Next"
+    [ -f /data/adb/modules/zygisksu/update ] && MOD_UPDATE=1
+elif [ -d /data/adb/modules/rezygisk ] && [ ! -f /data/adb/modules/rezygisk/disable ] && [ ! -f /data/adb/modules/rezygisk/remove ]; then
+    MOD_VAR="ReZygisk"
+    [ -f /data/adb/modules/rezygisk/update ] && MOD_UPDATE=1
+elif [ -d /data/adb/modules/neozygisk ] && [ ! -f /data/adb/modules/neozygisk/disable ] && [ ! -f /data/adb/modules/neozygisk/remove ]; then
+    MOD_VAR="NeoZygisk"
+    [ -f /data/adb/modules/neozygisk/update ] && MOD_UPDATE=1
+fi
+PROC_VAR=""
+for p in /proc/[0-9]*/comm; do
+    IFS= read -r cname < "${'$'}p" 2>/dev/null || continue
+    case "${'$'}cname" in
+        rezygiskd*|rezygisk-ptrace*) PROC_VAR="ReZygisk"; break ;;
+        neozygisk*) PROC_VAR="NeoZygisk"; break ;;
+        zn-daemon*|zn-nsdaemon*|zn-zygisk*|zn_daemon*) PROC_VAR="Zygisk Next"; break ;;
+        zygiskd*|zygisk-ptrace*) [ -z "${'$'}PROC_VAR" ] && PROC_VAR="Zygisk" ;;
+    esac
+done
+MAGISK_ZYGISK=0
+if command -v magisk >/dev/null 2>&1; then
+    MZ_VAL=$(magisk --sqlite "SELECT value FROM settings WHERE key='zygisk';" 2>/dev/null | head -n 1 | tr -d '\r\n ')
+    case "${'$'}MZ_VAL" in
+        *value=1*|1) MAGISK_ZYGISK=1 ;;
+        *value=0*|0) MAGISK_ZYGISK=0 ;;
+        *) magisk --denylist status >/dev/null 2>&1 && MAGISK_ZYGISK=1 ;;
+    esac
+fi
+ZYG_MAPS=0
+for zp in $(pidof zygote64 zygote 2>/dev/null); do
+    if [ -r "/proc/${'$'}zp/maps" ] && grep -qE 'zygisk|rezygisk|neozygisk|zn_loader|libzn' "/proc/${'$'}zp/maps" 2>/dev/null; then
+        ZYG_MAPS=1
+        break
+    fi
+done
+echo "MOD_VAR=${'$'}MOD_VAR"
+echo "MOD_UPDATE=${'$'}MOD_UPDATE"
+echo "PROC_VAR=${'$'}PROC_VAR"
+echo "MAGISK_ZYGISK=${'$'}MAGISK_ZYGISK"
+echo "ZYG_MAPS=${'$'}ZYG_MAPS"
+"""
+
+    internal fun resolveZygiskProbe(
+        modVar: String,
+        modUpdate: Boolean,
+        procVar: String,
+        magiskZygisk: Boolean,
+        zygoteMapsHit: Boolean
+    ): ZygiskProbeState {
+        val cleanMod = modVar.trim()
+        val cleanProc = procVar.trim()
+        val hasLiveProcess = cleanProc.isNotEmpty() || zygoteMapsHit
+        val preferredVariant = when {
+            cleanMod.isNotEmpty() -> cleanMod
+            cleanProc.isNotEmpty() -> cleanProc
+            magiskZygisk -> "Magisk Zygisk"
+            zygoteMapsHit -> "Zygisk"
+            else -> "Tidak Aktif"
+        }
+        return when {
+            hasLiveProcess -> ZygiskProbeState(
+                runtimeActive = true,
+                needsReboot = false,
+                variant = preferredVariant,
+                fromModuleDir = cleanMod.isNotEmpty()
+            )
+            cleanMod.isNotEmpty() && modUpdate -> ZygiskProbeState(
+                runtimeActive = false,
+                needsReboot = true,
+                variant = cleanMod,
+                fromModuleDir = true
+            )
+            cleanMod.isNotEmpty() -> ZygiskProbeState(
+                runtimeActive = true,
+                needsReboot = false,
+                variant = cleanMod,
+                fromModuleDir = true
+            )
+            magiskZygisk -> ZygiskProbeState(
+                runtimeActive = true,
+                needsReboot = false,
+                variant = "Magisk Zygisk",
+                fromModuleDir = false
+            )
+            else -> ZygiskProbeState()
         }
     }
+
+    internal fun parseUnlockerEngineHealthOutput(lines: List<String>): UnlockerEngineHealth {
+        var modVar = ""
+        var modUpdate = false
+        var procVar = ""
+        var magiskZygisk = false
+        var zygMaps = false
+        var soPresent = false
+        var watchdogOn = false
+        var masterOn = true
+        var debugOn = false
+        var inLog = false
+        val hooks = mutableListOf<UnlockerHookEvent>()
+
+        for (rawLine in lines) {
+            val line = rawLine.trim()
+            if (line == "---LOG---") {
+                inLog = true
+                continue
+            }
+            if (!inLog) {
+                when {
+                    line.startsWith("MOD_VAR=") -> modVar = line.substringAfter("=")
+                    line.startsWith("MOD_UPDATE=") -> modUpdate = line.substringAfter("=") == "1"
+                    line.startsWith("PROC_VAR=") -> procVar = line.substringAfter("=")
+                    line.startsWith("MAGISK_ZYGISK=") -> magiskZygisk = line.substringAfter("=") == "1"
+                    line.startsWith("ZYG_MAPS=") -> zygMaps = line.substringAfter("=") == "1"
+                    line.startsWith("ZYGISK=") -> if (line.substringAfter("=") == "1" && procVar.isEmpty()) procVar = "Zygisk"
+                    line.startsWith("VAR=") -> if (procVar.isEmpty() && line.substringAfter("=") != "Tidak Aktif") procVar = line.substringAfter("=")
+                    line.startsWith("SO=") -> soPresent = line.substringAfter("=") == "1"
+                    line.startsWith("WD=") -> watchdogOn = line.substringAfter("=") == "1"
+                    line.startsWith("MASTER=") -> masterOn = line.substringAfter("=") != "0"
+                    line.startsWith("DBG=") -> debugOn = line.substringAfter("=") == "1"
+                }
+            } else {
+                parseUnlockerHookEventLine(line)?.let { hooks.add(it) }
+            }
+        }
+        val probe = resolveZygiskProbe(
+            modVar = modVar,
+            modUpdate = modUpdate,
+            procVar = procVar,
+            magiskZygisk = magiskZygisk,
+            zygoteMapsHit = zygMaps
+        )
+        return UnlockerEngineHealth(
+            zygiskActive = probe.runtimeActive && soPresent,
+            zygiskRuntimeActive = probe.runtimeActive,
+            zygiskNeedsReboot = probe.needsReboot,
+            zygiskVariant = probe.variant,
+            moduleSoPresent = soPresent,
+            watchdogActive = watchdogOn,
+            masterEnabled = masterOn,
+            debugLogEnabled = debugOn,
+            recentHooks = hooks.asReversed()
+        )
+    }
+
+    suspend fun detectZygiskActive(): Boolean = readUnlockerEngineHealth().zygiskActive
 
     suspend fun readUnlockerEngineHealth(): UnlockerEngineHealth = withContext(Dispatchers.IO) {
         try {
             val script = """
-                ZPID=$(pidof rezygiskd zygiskd zygiskd64 zygiskd32 zygisk-ptrace64 2>/dev/null)
-                if [ -n "${'$'}ZPID" ]; then echo "ZYGISK=1"; else echo "ZYGISK=0"; fi
-                if pidof rezygiskd >/dev/null 2>&1 || ps -ef 2>/dev/null | grep -q '[z]ygisk-ptrace64'; then
-                    echo "VAR=ReZygisk"
-                elif pidof zygiskd64 zygiskd >/dev/null 2>&1; then
-                    echo "VAR=Zygisk"
-                else
-                    echo "VAR=Tidak Aktif"
-                fi
+                $ZYGISK_PROBE_SHELL
                 if [ -f /data/adb/modules/Lynx/zygisk/arm64-v8a.so ] || [ -f /data/adb/modules/Lynx/zygisk/armeabi-v7a.so ]; then
                     echo "SO=1"
                 else
@@ -858,44 +995,7 @@ internal object LynxGraphicsEngineRepository {
                 echo "---LOG---"
                 tail -n 20 /data/adb/modules/Lynx/unlocker_runtime.log 2>/dev/null || true
             """.trimIndent()
-            val out = Shell.cmd(script).exec().out
-            var zygiskOn = false
-            var variant = "Tidak Aktif"
-            var soPresent = false
-            var watchdogOn = false
-            var masterOn = true
-            var debugOn = false
-            var inLog = false
-            val hooks = mutableListOf<UnlockerHookEvent>()
-
-            for (rawLine in out) {
-                val line = rawLine.trim()
-                if (line == "---LOG---") {
-                    inLog = true
-                    continue
-                }
-                if (!inLog) {
-                    when {
-                        line.startsWith("ZYGISK=") -> zygiskOn = line.substringAfter("=") == "1"
-                        line.startsWith("VAR=") -> variant = line.substringAfter("=")
-                        line.startsWith("SO=") -> soPresent = line.substringAfter("=") == "1"
-                        line.startsWith("WD=") -> watchdogOn = line.substringAfter("=") == "1"
-                        line.startsWith("MASTER=") -> masterOn = line.substringAfter("=") != "0"
-                        line.startsWith("DBG=") -> debugOn = line.substringAfter("=") == "1"
-                    }
-                } else {
-                    parseUnlockerHookEventLine(line)?.let { hooks.add(it) }
-                }
-            }
-            UnlockerEngineHealth(
-                zygiskActive = zygiskOn && soPresent,
-                zygiskVariant = variant,
-                moduleSoPresent = soPresent,
-                watchdogActive = watchdogOn,
-                masterEnabled = masterOn,
-                debugLogEnabled = debugOn,
-                recentHooks = hooks.asReversed()
-            )
+            parseUnlockerEngineHealthOutput(Shell.cmd(script).exec().out)
         } catch (_: Exception) {
             UnlockerEngineHealth()
         }

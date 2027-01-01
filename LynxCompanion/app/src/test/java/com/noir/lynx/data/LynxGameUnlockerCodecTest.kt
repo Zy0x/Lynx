@@ -157,4 +157,98 @@ class LynxGameUnlockerCodecTest {
 
         assertFalse("off" in (LynxGraphicsEngineRepository.formatGameOverlayValue(fpsOnly) ?: ""))
     }
+
+    @Test
+    fun zygisk_probe_detects_all_variants_and_missing_so_honestly() {
+        // Zygisk Next with zn-daemon / enabled module and .so present
+        val zn = LynxGraphicsEngineRepository.parseUnlockerEngineHealthOutput(
+            listOf(
+                "MOD_VAR=Zygisk Next",
+                "MOD_UPDATE=0",
+                "PROC_VAR=Zygisk",
+                "MAGISK_ZYGISK=0",
+                "ZYG_MAPS=0",
+                "SO=1",
+                "WD=1",
+                "MASTER=1",
+                "DBG=0",
+                "---LOG---"
+            )
+        )
+        assertTrue(zn.zygiskRuntimeActive)
+        assertTrue(zn.zygiskActive)
+        assertFalse(zn.zygiskNeedsReboot)
+        assertEquals("Zygisk Next", zn.zygiskVariant)
+
+        // Zygisk Next active but Lynx zygisk/*.so missing -> runtime true, full active false
+        val missingSo = LynxGraphicsEngineRepository.parseUnlockerEngineHealthOutput(
+            listOf(
+                "MOD_VAR=Zygisk Next",
+                "MOD_UPDATE=0",
+                "PROC_VAR=Zygisk Next",
+                "MAGISK_ZYGISK=0",
+                "ZYG_MAPS=0",
+                "SO=0",
+                "---LOG---"
+            )
+        )
+        assertTrue(missingSo.zygiskRuntimeActive)
+        assertFalse(missingSo.zygiskActive)
+        assertFalse(missingSo.moduleSoPresent)
+        assertEquals("Zygisk Next", missingSo.zygiskVariant)
+
+        // Magisk built-in Zygisk enabled via sqlite even when DenyList is off / lazy zygiskd
+        val magisk = LynxGraphicsEngineRepository.parseUnlockerEngineHealthOutput(
+            listOf(
+                "MOD_VAR=",
+                "MOD_UPDATE=0",
+                "PROC_VAR=",
+                "MAGISK_ZYGISK=1",
+                "ZYG_MAPS=0",
+                "SO=1",
+                "---LOG---"
+            )
+        )
+        assertTrue(magisk.zygiskRuntimeActive)
+        assertTrue(magisk.zygiskActive)
+        assertEquals("Magisk Zygisk", magisk.zygiskVariant)
+
+        // Pending reboot after installing/updating module with no live process yet
+        val pending = LynxGraphicsEngineRepository.parseUnlockerEngineHealthOutput(
+            listOf(
+                "MOD_VAR=ReZygisk",
+                "MOD_UPDATE=1",
+                "PROC_VAR=",
+                "MAGISK_ZYGISK=0",
+                "ZYG_MAPS=0",
+                "SO=1",
+                "---LOG---"
+            )
+        )
+        assertFalse(pending.zygiskRuntimeActive)
+        assertFalse(pending.zygiskActive)
+        assertTrue(pending.zygiskNeedsReboot)
+        assertEquals("ReZygisk", pending.zygiskVariant)
+
+        // Disabled / absent Zygisk stays inactive
+        val off = LynxGraphicsEngineRepository.parseUnlockerEngineHealthOutput(
+            listOf(
+                "MOD_VAR=",
+                "MOD_UPDATE=0",
+                "PROC_VAR=",
+                "MAGISK_ZYGISK=0",
+                "ZYG_MAPS=0",
+                "SO=1",
+                "---LOG---"
+            )
+        )
+        assertFalse(off.zygiskRuntimeActive)
+        assertFalse(off.zygiskActive)
+        assertFalse(off.zygiskNeedsReboot)
+        assertEquals("Tidak Aktif", off.zygiskVariant)
+
+        // Ensure shell probe avoids ps/grep self-matching on its own script text
+        assertFalse(LynxGraphicsEngineRepository.ZYGISK_PROBE_SHELL.contains("ps -ef"))
+        assertTrue(LynxGraphicsEngineRepository.ZYGISK_PROBE_SHELL.contains("/proc/[0-9]*/comm"))
+    }
 }

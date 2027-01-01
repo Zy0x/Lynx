@@ -7,6 +7,7 @@ import android.net.Uri
 import android.util.LruCache
 import com.noir.lynx.core.shell.ShellEscape
 import com.noir.lynx.core.storage.LynxStoragePaths
+import com.noir.lynx.data.LynxGraphicsEngineRepository
 import com.noir.lynx.feature.hosts.data.HostsRepository
 import com.noir.lynx.feature.rootmodules.model.ModuleActionResult
 import com.noir.lynx.feature.rootmodules.model.ModuleBackupFileSummary
@@ -153,15 +154,7 @@ object RootModulesRepository {
               echo "HOST=unknown"
             fi
             echo "SE=$(getenforce 2>/dev/null || echo unknown)"
-            if [ -d /data/adb/modules/zygisksu ] && [ ! -f /data/adb/modules/zygisksu/disable ]; then
-              echo "ZYGISK=Next"
-            elif [ -d /data/adb/modules/rezygisk ] && [ ! -f /data/adb/modules/rezygisk/disable ]; then
-              echo "ZYGISK=ReZygisk"
-            elif magisk --denylist status >/dev/null 2>&1; then
-              echo "ZYGISK=Bawaan"
-            else
-              echo "ZYGISK=Tidak aktif"
-            fi
+            ${LynxGraphicsEngineRepository.ZYGISK_PROBE_SHELL}
             """.trimIndent()
         ).exec().out
 
@@ -172,12 +165,25 @@ object RootModulesRepository {
             "magisk" -> RootHostKind.MAGISK
             else -> RootHostKind.UNKNOWN
         }
-        val zyg = kv["ZYGISK"].orEmpty().ifBlank { "—" }
+        val zygProbe = LynxGraphicsEngineRepository.resolveZygiskProbe(
+            modVar = kv["MOD_VAR"].orEmpty(),
+            modUpdate = kv["MOD_UPDATE"] == "1",
+            procVar = kv["PROC_VAR"].orEmpty(),
+            magiskZygisk = kv["MAGISK_ZYGISK"] == "1",
+            zygoteMapsHit = kv["ZYG_MAPS"] == "1"
+        )
+        val zygLabel = when {
+            zygProbe.needsReboot -> "Reboot"
+            !zygProbe.runtimeActive -> "Tidak aktif"
+            zygProbe.variant == "Zygisk Next" -> "Next"
+            zygProbe.variant == "Magisk Zygisk" || zygProbe.variant == "Zygisk" -> "Bawaan"
+            else -> zygProbe.variant
+        }
         RootHostInfo(
             kind = kind,
             version = kv["VER"].orEmpty().ifBlank { "—" },
-            hasZygisk = zyg != "Tidak aktif" && zyg != "—",
-            zygiskLabel = zyg,
+            hasZygisk = zygProbe.runtimeActive,
+            zygiskLabel = zygLabel,
             selinuxMode = kv["SE"].orEmpty().ifBlank { "—" },
             modulesDir = MODULES_DIR,
             canInstallZip = kind != RootHostKind.UNKNOWN

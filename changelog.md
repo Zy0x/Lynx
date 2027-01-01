@@ -1,3 +1,16 @@
+# Lynx [Zygisk Deep Unlocker v3 Multi-Variant Detection Fix] 7.0.0-RC649 / Companion v3.4.294
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.294` (`versionCode: 20261740`)
+
+### Perbaikan Deteksi Zygisk (`Zygisk Deep Unlocker v3` & `Root Modules`)
+- **Sumber Tunggal Deteksi Zygisk Multi-Varian (`LynxGraphicsEngineRepository.ZYGISK_PROBE_SHELL`)**:
+  - Memindai modul aktif tanpa `disable`/`remove` (`zygisksu` → `Zygisk Next`, `rezygisk` → `ReZygisk`, `neozygisk` → `NeoZygisk`) serta membedakan status **`update` menunggu reboot**.
+  - Memindai `/proc/[0-9]*/comm` secara langsung (tanpa `ps | grep` agar bebas *self-match*) untuk `rezygiskd*`, `neozygisk*`, `zn-daemon*`/`zn-nsdaemon*`/`zn-zygisk*`, `zygiskd*`, dan `zygisk-ptrace*`, sehingga proses Zygisk Next v1.2+/v1.3+ dan NeoZygisk tidak lagi terlewat maupun salah dilabeli sebagai `ReZygisk`.
+  - Memeriksa `magisk --sqlite "SELECT value FROM settings WHERE key='zygisk';"` (dengan cadangan `--denylist status`) serta `/proc/<zygote>/maps` agar Zygisk bawaan Magisk tetap terdeteksi meskipun Enforce DenyList dimatikan.
+  - Menyatukan probe `RootModulesRepository.detectHost()` dengan probe `Zygisk Deep Unlocker v3` agar status keduanya selalu konsisten.
+- **Status Jujur Saat Library Modul `.so` Hilang / Menunggu Reboot**:
+  - Menambahkan `zygiskRuntimeActive` dan `zygiskNeedsReboot` pada `UnlockerEngineHealth` serta memperbarui kartu hero, pil status, dan dialog editor `AddonGameUnlockerDetail.kt` agar tidak lagi menampilkan *"Zygisk Tidak Aktif"* ketika Zygisk sebenarnya aktif namun `zygisk/*.so` modul Lynx belum terpasang atau modul masih menunggu reboot.
+
 # Lynx [Zone Touch Polling Metric Preservation & Clean Reset] 7.0.0-RC649 / Companion v3.4.293
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.293` (`versionCode: 20261739`)

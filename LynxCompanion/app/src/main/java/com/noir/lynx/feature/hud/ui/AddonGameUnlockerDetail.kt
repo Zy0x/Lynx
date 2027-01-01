@@ -230,12 +230,16 @@ internal fun GameUnlockerAddonDetailContent(
     }
 
     val statusColor = when {
-        !engineHealth.zygiskActive -> semantic.warn
+        engineHealth.zygiskNeedsReboot -> semantic.warn
+        !engineHealth.zygiskRuntimeActive -> semantic.warn
+        !engineHealth.moduleSoPresent -> semantic.warn
         !isUnlockerMasterEnabled -> colorScheme.onSurfaceVariant
         else -> semantic.safe
     }
     val heroStatusText = when {
-        !engineHealth.zygiskActive -> "Zygisk Tidak Aktif"
+        engineHealth.zygiskNeedsReboot -> "Menunggu Reboot (${engineHealth.zygiskVariant})"
+        !engineHealth.zygiskRuntimeActive -> "Zygisk Tidak Aktif"
+        !engineHealth.moduleSoPresent -> "Library Modul Belum Terpasang"
         !isUnlockerMasterEnabled -> "Mode Aman (Nonaktif)"
         else -> "Zygisk Aktif (${engineHealth.zygiskVariant})"
     }
@@ -312,12 +316,17 @@ internal fun GameUnlockerAddonDetailContent(
                 }
 
                 Text(
-                    text = if (!engineHealth.zygiskActive) {
-                        "Zygisk/ReZygisk belum terdeteksi aktif. Aktifkan dukungan Zygisk di manajer root & reboot 1x agar injeksi per-game bekerja penuh."
-                    } else if (!isUnlockerMasterEnabled) {
-                        "Mode Aman aktif — modul unlocker dicabut sementara tanpa restart sambil menyimpan konfigurasi game."
-                    } else {
-                        "Injeksi selektif hanya pada game terdaftar; layanan perbankan, Play Services & sistem otomatis dilewati (DLCLOSE)."
+                    text = when {
+                        engineHealth.zygiskNeedsReboot ->
+                            "Modul ${engineHealth.zygiskVariant} sudah terpasang tetapi menunggu reboot. Restart perangkat 1× agar injeksi per-game aktif."
+                        !engineHealth.zygiskRuntimeActive ->
+                            "Zygisk (Magisk / Zygisk Next / ReZygisk / NeoZygisk) belum terdeteksi aktif. Aktifkan dukungan Zygisk di manajer root & reboot 1× agar injeksi per-game bekerja penuh."
+                        !engineHealth.moduleSoPresent ->
+                            "${engineHealth.zygiskVariant} terdeteksi aktif, tetapi file zygisk/*.so pada modul Lynx belum ditemukan. Pasang ulang zip modul Lynx terbaru lalu reboot 1×."
+                        !isUnlockerMasterEnabled ->
+                            "Mode Aman aktif — modul unlocker dicabut sementara tanpa restart sambil menyimpan konfigurasi game."
+                        else ->
+                            "Injeksi selektif hanya pada game terdaftar; layanan perbankan, Play Services & sistem otomatis dilewati (DLCLOSE)."
                     },
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
@@ -330,23 +339,36 @@ internal fun GameUnlockerAddonDetailContent(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val pills = listOf(
-                        Triple(
-                            if (engineHealth.zygiskActive) "Engine: ${engineHealth.zygiskVariant}" else "Engine: Nonaktif",
-                            engineHealth.zygiskActive,
-                            semantic.safe
-                        ),
-                        Triple(
-                            if (engineHealth.watchdogActive) "Watchdog Aktif" else "Tanpa Watchdog",
-                            engineHealth.watchdogActive,
-                            colorScheme.primary
-                        ),
-                        Triple(
-                            if (engineHealth.debugLogEnabled) "Debug Logcat ON" else "Mode Aman",
-                            !engineHealth.debugLogEnabled,
-                            if (engineHealth.debugLogEnabled) semantic.warn else semantic.safe
+                    val pills = buildList {
+                        add(
+                            Triple(
+                                when {
+                                    engineHealth.zygiskNeedsReboot -> "Engine: ${engineHealth.zygiskVariant} (Reboot)"
+                                    engineHealth.zygiskRuntimeActive -> "Engine: ${engineHealth.zygiskVariant}"
+                                    else -> "Engine: Nonaktif"
+                                },
+                                engineHealth.zygiskRuntimeActive,
+                                semantic.safe
+                            )
                         )
-                    )
+                        if (engineHealth.zygiskRuntimeActive && !engineHealth.moduleSoPresent) {
+                            add(Triple("Library .so: Hilang", true, semantic.warn))
+                        }
+                        add(
+                            Triple(
+                                if (engineHealth.watchdogActive) "Watchdog Aktif" else "Tanpa Watchdog",
+                                engineHealth.watchdogActive,
+                                colorScheme.primary
+                            )
+                        )
+                        add(
+                            Triple(
+                                if (engineHealth.debugLogEnabled) "Debug Logcat ON" else "Mode Aman",
+                                !engineHealth.debugLogEnabled,
+                                if (engineHealth.debugLogEnabled) semantic.warn else semantic.safe
+                            )
+                        )
+                    }
                     pills.forEach { (pillLabel, isGood, goodColor) ->
                         val c = if (isGood) goodColor else colorScheme.onSurfaceVariant
                         Surface(
@@ -944,7 +966,7 @@ internal fun GameUnlockerAddonDetailContent(
     editingRule?.let { currentEdit ->
         UnlockerRuleEditorDialog(
             rule = currentEdit,
-            isZygiskActive = engineHealth.zygiskActive,
+            engineHealth = engineHealth,
             supportedRates = supportedRates,
             onDismiss = { editingRule = null },
             onSave = { updated ->
@@ -1121,11 +1143,12 @@ private fun UnlockerRuleRowCard(
 @Composable
 private fun UnlockerRuleEditorDialog(
     rule: PerAppGraphicsRule,
-    isZygiskActive: Boolean,
+    engineHealth: UnlockerEngineHealth,
     supportedRates: List<Int>,
     onDismiss: () -> Unit,
     onSave: (PerAppGraphicsRule) -> Unit
 ) {
+    val isZygiskActive = engineHealth.zygiskActive
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
     val cardAccent = colorScheme.primary
@@ -1193,10 +1216,15 @@ private fun UnlockerRuleEditorDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = if (!isZygiskActive) {
-                        "Zygisk/ReZygisk belum aktif — aktifkan modul Zygisk lalu reboot 1× agar spoof perangkat bekerja di proses game."
-                    } else {
-                        "Mendukung 3-Tier Spoofing (Stealth DLCLOSE, Deep Native C++, hingga OpenGL GL_RENDERER) khusus proses game via Zygisk."
+                    text = when {
+                        engineHealth.zygiskNeedsReboot ->
+                            "Modul ${engineHealth.zygiskVariant} menunggu reboot — restart perangkat 1× agar spoof perangkat aktif di proses game."
+                        !engineHealth.zygiskRuntimeActive ->
+                            "Zygisk (Magisk / Zygisk Next / ReZygisk / NeoZygisk) belum aktif — aktifkan modul Zygisk lalu reboot 1× agar spoof perangkat bekerja di proses game."
+                        !engineHealth.moduleSoPresent ->
+                            "${engineHealth.zygiskVariant} aktif, tetapi file zygisk/*.so modul Lynx belum ditemukan — pasang ulang zip modul Lynx lalu reboot 1×."
+                        else ->
+                            "Mendukung 3-Tier Spoofing (Stealth DLCLOSE, Deep Native C++, hingga OpenGL GL_RENDERER) khusus proses game via Zygisk."
                     },
                     fontSize = 11.sp,
                     color = if (!isZygiskActive) semantic.warn else colorScheme.onSurfaceVariant
