@@ -632,67 +632,67 @@ internal object LynxGraphicsEngineRepository {
     val POPULAR_GAME_QUICK_PROFILES: List<PopularGameQuickProfile> = listOf(
         PopularGameQuickProfile(
             "com.tencent.ig", "PUBG Mobile Global", "s24u", 120, "Ultra Extreme 120 FPS",
-            maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Terverifikasi live PUBG 4.7.0: Smooth + Ultra Extreme (120 FPS) & HD + Extreme+ (90 FPS) via Tier 2. Opsi HDR/Ultra HDR masih mengikuti cek GPU/CPU asli."
+            maliPresetId = "x200pro", officialAndroidCapFps = 120, defaultTier = 2,
+            honestNote = "Uji live 4.7.0: Smooth 120 FPS & HD 90 FPS (Tier 2). HDR masih ikut GPU/CPU asli; risiko anti-cheat sedang."
         ),
         PopularGameQuickProfile(
             "com.pubg.krmobile", "PUBG Mobile KR", "s24u", 120, "Ultra Extreme 120 FPS",
-            maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Memakai profil S24 Ultra (Smooth + Ultra Extreme 120 FPS, HD + Extreme+ 90 FPS)."
+            maliPresetId = "x200pro", officialAndroidCapFps = 120, defaultTier = 2,
+            honestNote = "Memakai profil S24 Ultra (Tier 2). Risiko anti-cheat sedang."
         ),
         PopularGameQuickProfile(
             "com.rekoo.pubgm", "PUBG Mobile TW", "s24u", 120, "Ultra Extreme 120 FPS",
-            maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Memakai profil S24 Ultra (Smooth + Ultra Extreme 120 FPS, HD + Extreme+ 90 FPS)."
+            maliPresetId = "x200pro", officialAndroidCapFps = 120, defaultTier = 2,
+            honestNote = "Memakai profil S24 Ultra (Tier 2). Risiko anti-cheat sedang."
         ),
         PopularGameQuickProfile(
             "com.vng.pubgmobile", "PUBG Mobile VN", "s24u", 120, "Ultra Extreme 120 FPS",
-            maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Memakai profil S24 Ultra (Smooth + Ultra Extreme 120 FPS, HD + Extreme+ 90 FPS)."
+            maliPresetId = "x200pro", officialAndroidCapFps = 120, defaultTier = 2,
+            honestNote = "Memakai profil S24 Ultra (Tier 2). Risiko anti-cheat sedang."
         ),
         PopularGameQuickProfile(
             "com.mobile.legends", "Mobile Legends", "iqoo13", 120, "Ultra 120/144 FPS",
-            maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Whitelist esports tertinggi untuk grafis Ultra & frame rate tinggi (dibatasi maks layar)."
+            maliPresetId = "x200pro", officialAndroidCapFps = 120, defaultTier = 2,
+            honestNote = "Stabilitas hook tercatat di RC579; hasil menu 120/144 FPS belum diuji ulang di patch terbaru."
         ),
         PopularGameQuickProfile(
             "com.activision.callofduty.shooter", "Call of Duty Mobile", "redmagic10", 120, "Ultra 120 FPS BR/MP",
-            maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Membuka frame rate Ultra 120 FPS MP/BR (beberapa mode membatasi kombinasi kualitas grafis)."
+            maliPresetId = "x200pro", officialAndroidCapFps = 120, defaultTier = 2,
+            honestNote = "Target Ultra 120 FPS MP/BR (sesuai kebijakan mode CODM). Risiko anti-cheat sedang."
         ),
         PopularGameQuickProfile(
             "com.garena.game.codm", "CODM Garena", "redmagic10", 120, "Ultra 120 FPS BR/MP",
-            maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Membuka frame rate Ultra 120 FPS MP/BR (sesuai kebijakan kombinasi grafis CODM)."
+            maliPresetId = "x200pro", officialAndroidCapFps = 120, defaultTier = 2,
+            honestNote = "Target Ultra 120 FPS MP/BR (sesuai kebijakan mode CODM). Risiko anti-cheat sedang."
         ),
         PopularGameQuickProfile(
             "com.levelinfinite.sgameGlobal", "Honor of Kings", "iqoo13", 120, "Ultra 120 FPS",
-            maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Membuka grafis Ultra & frame rate tinggi di whitelist flagship iQOO 13."
+            maliPresetId = "x200pro", officialAndroidCapFps = 120, defaultTier = 2,
+            honestNote = "Membuka profil Ultra & FPS tinggi iQOO 13 (Tier 2). Pantau suhu & risiko anti-cheat."
         ),
         PopularGameQuickProfile(
             "com.miHoYo.GenshinImpact", "Genshin Impact", "s25u", 60, "Grafis Tertinggi · 60 resmi",
-            maliPresetId = "x200pro", officialAndroidCapFps = 60,
-            honestNote = "120 FPS resmi di Genshin hanya tersedia di iOS; spoof Android membuka profil grafis tertinggi & menjaga 60 FPS lebih stabil."
+            maliPresetId = "x200pro", officialAndroidCapFps = 60, defaultTier = 2,
+            honestNote = "Batas resmi Android 60 FPS (120 FPS hanya iOS). Anti-cheat HoYoverse ketat; pertimbangkan Tier 1 Stealth."
         ),
         PopularGameQuickProfile(
             "com.HoYoverse.hkrpgoversea", "Honkai: Star Rail", "s25u", 60, "Very High · 60 resmi",
-            maliPresetId = "x200pro", officialAndroidCapFps = 60,
-            honestNote = "Batas resmi Android di Honkai: Star Rail adalah 60 FPS; spoof membuka grafis Very High dari flagship terbaru."
+            maliPresetId = "x200pro", officialAndroidCapFps = 60, defaultTier = 2,
+            honestNote = "Batas resmi Android 60 FPS. Anti-cheat HoYoverse ketat; pertimbangkan Tier 1 Stealth."
         ),
         PopularGameQuickProfile(
             "com.kurogame.wutheringwaves.global", "Wuthering Waves", "rog9", 60, "Grafis Maks · 60 resmi",
-            maliPresetId = "x200pro", officialAndroidCapFps = 60,
-            honestNote = "Batas resmi Android saat ini 60 FPS (120 FPS resmi PC/sebagian iOS); spoof memakai profil SD 8 Elite tertinggi."
+            maliPresetId = "x200pro", officialAndroidCapFps = 60, defaultTier = 2,
+            honestNote = "Batas resmi Android 60 FPS (120 FPS di PC/sebagian iOS). Pantau suhu pada SoC menengah."
         ),
         PopularGameQuickProfile(
             "com.dts.freefiremax", "Free Fire MAX", "rog9", 120, "Max + High FPS",
-            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            maliPresetId = "x200pro", officialAndroidCapFps = 120, defaultTier = 2,
             honestNote = "Membuka profil grafis Max & High FPS flagship."
         ),
         PopularGameQuickProfile(
             "com.dts.freefireth", "Free Fire", "rog9", 120, "Max + High FPS",
-            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            maliPresetId = "x200pro", officialAndroidCapFps = 120, defaultTier = 2,
             honestNote = "Membuka profil grafis Max & High FPS flagship."
         )
     )

@@ -160,7 +160,7 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "game_unlocker",
         title = "Game Unlocker & FPS Boost",
-        subtitle = "Modul Zygisk 3 tingkat, profil perangkat & batas FPS game",
+        subtitle = "Profil grafis, FPS game & batas layar",
         category = LynxAddonCategory.GRAPHICS,
         icon = Icons.Default.SportsEsports,
         hasDetailScreen = true
@@ -205,7 +205,7 @@ internal fun countActiveAddons(prefs: HudPreferences, hasNotifAccess: Boolean = 
         (if (prefs.awakeAutoSession || prefs.brightnessLockAutoSession) 1 else 0)
 }
 
-internal fun addonDetailHeader(id: String?): Pair<String, String>? = when (id) {
+internal fun addonDetailHeader(id: String?, isEnglish: Boolean = false): Pair<String, String>? = when (id) {
     "autoskip" -> "Auto-Skip Dialog Game" to "Vision 2D Genshin & Rekam In-Game BETA"
     "glow" -> "Kilau Notifikasi (Edge Glow)" to "Cahaya Tepi Layar & Akses Notifikasi"
     "combo" -> "Kombo Sentuh Per Game" to "Foto Layar Presisi, Jeda/Tahan & Aturan Tiap Kombo"
@@ -214,7 +214,7 @@ internal fun addonDetailHeader(id: String?): Pair<String, String>? = when (id) {
     "focus_shield" -> "Mode Fokus & Blokir Notifikasi" to "Preferensi Sesi Game & Uji DND Aman"
     "awake_brightness" -> "Kunci Kecerahan & Tetap Menyala" to "Otomasi Layar Menyala Saat Sesi Game"
     "cooldown_timer" -> "Timer Pengingat Cooldown" to "Kustomisasi Slot Preset & Tes Getar"
-    "game_unlocker" -> "Game Unlocker & FPS Boost" to "Modul Zygisk 3 Tingkat & Batas FPS Game"
+    "game_unlocker" -> "Game Unlocker & FPS Boost" to if (isEnglish) "Game profiles, FPS & display limit" else "Profil grafis, FPS game & batas layar"
     "recorder" -> "Perekam Layar" to "Kualitas, Sumber Audio & Sembunyikan HUD"
     "floating" -> "Jendela Apung & Pintasan" to "Mesin Virtual, Batas Jendela & Daftar Dock"
     else -> null
@@ -682,15 +682,16 @@ private fun AddonsCatalogView(
                         "game_unlocker" -> {
                             val unlockRuleCount = uiState?.perAppGraphicsRules?.count {
                                 (it.fpsUnlockPreset.isNotBlank() && it.fpsUnlockPreset != "none") ||
-                                    it.unlockOverlayFps > 0
+                                    it.unlockOverlayFps > 0 ||
+                                    it.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")
                             } ?: 0
                             val forcedFps = uiState?.forcedFpsUnlockerHz ?: 0
                             val badge = when {
-                                !unlockerMasterOn && forcedFps == 0 -> "Stealth (Mati)"
-                                unlockRuleCount > 0 && forcedFps > 0 -> "$unlockRuleCount Game • ${forcedFps} FPS"
-                                forcedFps > 0 -> "Global ${forcedFps} FPS"
+                                !unlockerMasterOn && forcedFps == 0 -> "Dijeda"
+                                unlockRuleCount > 0 && forcedFps > 0 -> "$unlockRuleCount Game · $forcedFps Hz"
+                                forcedFps > 0 -> "Global $forcedFps Hz"
                                 unlockRuleCount > 0 -> "$unlockRuleCount Game Aktif"
-                                else -> "Zygisk v3 · Nonaktif"
+                                else -> "Nonaktif"
                             }
                             AddonCatalogDetailCard(
                                 item = item,

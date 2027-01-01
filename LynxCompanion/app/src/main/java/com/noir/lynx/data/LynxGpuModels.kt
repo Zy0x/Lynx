@@ -41,7 +41,8 @@ data class PopularGameQuickProfile(
     val badge: String,
     val maliPresetId: String = "x200pro",
     val officialAndroidCapFps: Int = 0,
-    val honestNote: String = ""
+    val honestNote: String = "",
+    val defaultTier: Int = 2
 )
 
 data class PerAppGraphicsRule(

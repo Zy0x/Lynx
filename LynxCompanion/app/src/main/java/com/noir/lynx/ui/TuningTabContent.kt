@@ -685,7 +685,12 @@ fun TuningTabContent(
                         } else {
                             // ── SUB-PAGE VIEW WITH PERMANENT STICKY PINNED HEADER ──
                             val cat = TuningCategory.fromId(currentCategory) ?: TuningCategory.CPU
-                            val addonHdr = if (currentCategory == "addons") com.noir.lynx.feature.hud.ui.addonDetailHeader(activeAddonId) else null
+                            val addonHdr = if (currentCategory == "addons") {
+                                com.noir.lynx.feature.hud.ui.addonDetailHeader(
+                                    activeAddonId,
+                                    isEnglish = com.noir.lynx.core.locale.AppLocale.isEnglish(context)
+                                )
+                            } else null
                             val topBarTitle = addonHdr?.first ?: cat.title
                             val topBarSubtitle = when {
                                 addonHdr != null -> addonHdr.second

@@ -550,8 +550,8 @@ fun LynxViewModel.savePerAppGraphicsRule(rule: PerAppGraphicsRule, context: Cont
             val rules = LynxRepository.readPerAppGraphicsRules(context)
             com.noir.lynx.service.LynxAppAutomationService.reloadRules()
             val statusSuffix = if (rule.fpsUnlockPreset != "none" || rule.unlockOverlayFps >= 60 || rule.unlockDownscaleFactor != "off") {
-                if (rule.autoRestartOnSave) " diterapkan — buka ulang game (tanpa reboot)"
-                else " disimpan — restart game untuk menerapkan"
+                if (rule.autoRestartOnSave) " disimpan — game ditutup paksa agar profil aktif saat dibuka kembali"
+                else " disimpan — buka ulang game untuk menerapkan"
             } else {
                 " disimpan"
             }

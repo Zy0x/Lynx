@@ -37,7 +37,12 @@ class LynxGameUnlockerCodecTest {
         assertNotNull(pubg)
         assertEquals("s24u", pubg!!.defaultPreset)
         assertEquals("x200pro", pubg.maliPresetId)
-        assertTrue(quick.any { it.packageName == "com.mobile.legends" })
+        assertEquals(2, pubg.defaultTier)
+        for (pkg in listOf("com.tencent.ig", "com.activision.callofduty.shooter", "com.garena.game.codm", "com.mobile.legends", "com.levelinfinite.sgameGlobal")) {
+            val item = quick.firstOrNull { it.packageName == pkg }
+            assertNotNull("Missing quick profile for $pkg", item)
+            assertEquals("Expected Tier 2 default for $pkg", 2, item!!.defaultTier)
+        }
         for (q in quick) {
             assertNotNull("Preset ${q.defaultPreset} for ${q.packageName} not found",
                 LynxGraphicsEngineRepository.findUnlockPreset(q.defaultPreset))
