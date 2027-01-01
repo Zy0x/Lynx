@@ -47,6 +47,7 @@ internal fun HudAutomationControls(
     onAutoPickupPauseWithOverlay: (Boolean) -> Unit = {},
     foregroundPkg: String = "",
     onStartBetaRecord: () -> Unit = {},
+    onClearBetaRecord: () -> Unit = {},
     dryRunResult: String? = null,
     onDryRunVisionPack: () -> Unit = {}
 ) {
@@ -251,6 +252,60 @@ internal fun HudAutomationControls(
                     }
                 }
                 if (stepCount > 0) {
+                    var confirmClear by remember(foregroundPkg, stepCount) { mutableStateOf(false) }
+                    if (!confirmClear) {
+                        Surface(
+                            onClick = { confirmClear = true },
+                            enabled = !busy,
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0x338C1D18),
+                            border = BorderStroke(0.7.dp, Color(0xFFF2B8B5).copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = "Hapus Rekaman",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFF2B8B5)
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                onClick = { confirmClear = false },
+                                enabled = !busy,
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF2B2930),
+                                modifier = Modifier.weight(1f).heightIn(min = 42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                                    Text("Batal", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFCAC4D0))
+                                }
+                            }
+                            Surface(
+                                onClick = {
+                                    confirmClear = false
+                                    onClearBetaRecord()
+                                },
+                                enabled = !busy,
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF8C1D18),
+                                modifier = Modifier.weight(1f).heightIn(min = 42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                                    Text("Ya, Hapus", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF9DEDC))
+                                }
+                            }
+                        }
+                    }
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(hudString(R.string.hud_skip_dialog), fontSize = 12.sp, color = Color.White)

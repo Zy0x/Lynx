@@ -1,3 +1,11 @@
+# Lynx [Auto-Skip BETA Sidebar Delete Recording] 7.0.0-RC649 / Companion v3.4.299
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.299` (`versionCode: 20261745`)
+
+### Hapus Rekaman Auto-Skip BETA Langsung dari Sidebar In-Game
+- Menambahkan tombol **`Hapus Rekaman`** dengan konfirmasi inline **`Batal` / `Ya, Hapus`** (aman di dalam overlay tanpa `AlertDialog`) tepat di bawah **`Rekam Ulang di Game`** pada Sidebar Lynx (`HudAutomationControls.kt`, `HudTools.kt`).
+- Menghapus langkah tersimpan beserta seluruh file thumbnail PNG di `filesDir/autoskip_patches/`, menjeda runner seketika (`PAUSED`), dan langsung menyinkronkan perubahan ke aplikasi utama via `HudPreferenceSync`.
+
 # Lynx [Auto-Skip BETA In-Game Recorder & Template Patch Matching] 7.0.0-RC649 / Companion v3.4.298
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.298` (`versionCode: 20261744`)

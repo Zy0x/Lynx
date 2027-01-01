@@ -129,6 +129,24 @@ internal fun HudTools(
                                 onAutoPickupPauseWithOverlay = onSetAutoPickupPauseWithOverlay,
                                 foregroundPkg = foregroundPkg,
                                 onStartBetaRecord = onStartBetaRecord,
+                                onClearBetaRecord = {
+                                    if (foregroundPkg.isNotBlank()) {
+                                        onSetAutoSkipMode(com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.PAUSED)
+                                        val current = com.noir.lynx.feature.hud.autoskip.AutoSkipBetaCodec
+                                            .readProfileForPackage(prefs.autoSkipBetaProfilesJson, foregroundPkg)
+                                        current.steps.forEach { step ->
+                                            step.patchPath?.let { path ->
+                                                runCatching { java.io.File(path).delete() }
+                                            }
+                                        }
+                                        store.setAutoSkipBetaProfile(foregroundPkg, current.copy(steps = emptyList()))
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "Rekaman Auto-Skip dihapus",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
                                 dryRunResult = dryRunResult,
                                 onDryRunVisionPack = onDryRunVisionPack
                             )
