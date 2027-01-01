@@ -293,7 +293,7 @@ fun EditAppRuleDialog(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Catatan: Driver Grafis Per-Aplikasi juga menyetel batas refresh rate untuk aplikasi ini. Nilai di sini akan diterapkan saat aplikasi dibuka.",
+                                text = "Catatan: Driver Grafis Per Aplikasi juga menyetel batas refresh rate untuk aplikasi ini. Nilai di sini akan diterapkan saat aplikasi dibuka.",
                                 color = sem.warn,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp,
@@ -482,7 +482,7 @@ fun EditAppRuleDialog(
     if (showDeleteConfirm) {
         LynxConfirmDialog(
             title = "Hapus aturan ${rule.appName}?",
-            message = "Pengaturan profil per-aplikasi ini akan dihapus dari daftar otomasi.",
+            message = "Pengaturan profil per aplikasi ini akan dihapus dari daftar otomasi.",
             confirmLabel = "Hapus",
             icon = Icons.Rounded.DeleteOutline,
             isDestructive = true,

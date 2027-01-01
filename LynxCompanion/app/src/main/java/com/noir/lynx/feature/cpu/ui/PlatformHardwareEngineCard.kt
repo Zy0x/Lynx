@@ -144,7 +144,7 @@ fun PlatformHardwareEngineCard(
                             }
                         }
                         Text(
-                            text = if (isExpanded) "Kontrol bus memori, respons sentuh, dan batas termal" else "Bus memori, respons sentuh, & proteksi suhu",
+                            text = if (isExpanded) "Kontrol bus memori, respons sentuh, dan batas termal" else "Bus memori, respons sentuh & proteksi suhu",
                             fontSize = 11.5.sp,
                             color = TextSecondary,
                             modifier = Modifier.padding(top = 2.dp)
@@ -448,9 +448,9 @@ fun PlatformHardwareEngineCard(
                     LynxSwitch(
                         label = "Akselerasi Respons Sentuhan (Touch Boost)",
                         subLabel = if (isMtk) {
-                            "Lonjakan instan frekuensi CPU & sensitivitas panel saat jari menyentuh layar"
+                            "Lonjakan cepat frekuensi CPU & sensitivitas panel saat disentuh"
                         } else {
-                            "Lonjakan frekuensi CPU seketika saat jari menyentuh panel layar (Input Boost)"
+                            "Lonjakan cepat frekuensi CPU saat layar disentuh (Input Boost)"
                         },
                         checked = touchBoostChecked,
                         onCheckedChange = { enabled ->
@@ -556,7 +556,7 @@ fun PlatformHardwareEngineCard(
                         )
 
                         LynxSwitch(
-                            label = "Sinkronisasi Thermal Policy Hardware",
+                            label = "Sinkronisasi Kebijakan Termal Hardware",
                             subLabel = if (isMtk) {
                                 "Kontrol CPU (PPM/EARA/FPSGO). Mode suhu global diatur di Termal & Pendinginan"
                             } else {
@@ -568,7 +568,7 @@ fun PlatformHardwareEngineCard(
                                 handleSwitchInfo(
                                     SwitchTweakInfo(
                                         id = "ppm_thermal_throttling",
-                                        title = "Sinkronisasi Thermal Policy Hardware",
+                                        title = "Sinkronisasi Kebijakan Termal Hardware",
                                         category = "Hardware Thermal Governor",
                                         description = if (isMtk) {
                                             "Mengontrol integrasi sensor suhu terhadap tabel frekuensi di tiga titik kernel: PPM_POLICY_THERMAL, EARA Thermal, serta batas suhu CPU pada FPSGO."

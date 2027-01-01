@@ -236,7 +236,7 @@ internal fun GameUnlockerAddonDetailContent(
     }
     val heroStatusText = when {
         !engineHealth.zygiskActive -> "Zygisk Tidak Aktif"
-        !isUnlockerMasterEnabled -> "Mode Stealth (Mati)"
+        !isUnlockerMasterEnabled -> "Mode Aman (Nonaktif)"
         else -> "Zygisk Aktif (${engineHealth.zygiskVariant})"
     }
 
@@ -315,7 +315,7 @@ internal fun GameUnlockerAddonDetailContent(
                     text = if (!engineHealth.zygiskActive) {
                         "Zygisk/ReZygisk belum terdeteksi aktif. Aktifkan dukungan Zygisk di manajer root & reboot 1x agar injeksi per-game bekerja penuh."
                     } else if (!isUnlockerMasterEnabled) {
-                        "Mode Stealth aktif — seluruh injeksi unlocker dicabut seketika tanpa reboot sambil menyimpan konfigurasi game Anda."
+                        "Mode Aman aktif — modul unlocker dicabut sementara tanpa restart sambil menyimpan konfigurasi game."
                     } else {
                         "Injeksi selektif hanya pada game terdaftar; layanan perbankan, Play Services & sistem otomatis dilewati (DLCLOSE)."
                     },
@@ -342,7 +342,7 @@ internal fun GameUnlockerAddonDetailContent(
                             colorScheme.primary
                         ),
                         Triple(
-                            if (engineHealth.debugLogEnabled) "Debug Logcat ON" else "Silent Stealth",
+                            if (engineHealth.debugLogEnabled) "Debug Logcat ON" else "Mode Aman",
                             !engineHealth.debugLogEnabled,
                             if (engineHealth.debugLogEnabled) semantic.warn else semantic.safe
                         )
@@ -385,7 +385,7 @@ internal fun GameUnlockerAddonDetailContent(
                     subLabel = if (isUnlockerMasterEnabled) {
                         "Aktif selektif untuk game terdaftar tanpa perlu reboot saat ubah preset"
                     } else {
-                        "Dimatikan instan (Mode Aman/Stealth) • Aturan per-game tetap disimpan"
+                        "Dimatikan sementara (Mode Aman) • Aturan per-game tetap disimpan"
                     },
                     checked = isUnlockerMasterEnabled,
                     onCheckedChange = { next ->
@@ -406,7 +406,7 @@ internal fun GameUnlockerAddonDetailContent(
                     subLabel = if (engineHealth.debugLogEnabled) {
                         "Mencatat tag LynxUnlock di logcat untuk diagnosa injeksi"
                     } else {
-                        "Silent Stealth (Default) • Tidak menulis log ke logcat"
+                        "Mode Aman (Bawaan) • Tidak menulis log ke logcat"
                     },
                     checked = engineHealth.debugLogEnabled,
                     onCheckedChange = { next ->

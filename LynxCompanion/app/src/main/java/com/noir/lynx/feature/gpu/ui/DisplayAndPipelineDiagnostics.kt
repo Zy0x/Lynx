@@ -330,7 +330,7 @@ fun CompositorPipelineCard(
                     text = if (clientPct == 0f) {
                         "Seluruh frame dikomposisikan langsung oleh Hardware Composer tanpa membebani GPU."
                     } else {
-                        "Sebagian buffer dikomposisikan via GPU Client Fallback (${String.format(Locale.US, "%.1f%%", clientPct)})."
+                        "Sebagian buffer dikomposisikan lewat GPU Cadangan (${String.format(Locale.US, "%.1f%%", clientPct)})."
                     },
                     color = TextTertiary,
                     fontSize = 11.sp,

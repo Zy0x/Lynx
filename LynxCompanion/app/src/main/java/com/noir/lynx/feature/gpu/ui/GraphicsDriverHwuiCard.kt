@@ -239,7 +239,7 @@ fun GraphicsDriverHwuiCard(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Terdeteksi Fallback Komposisi GLES 100% (CLIENT)",
+                            text = "Komposisi GLES Cadangan 100% Terdeteksi",
                             color = SemanticWarn,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
@@ -260,8 +260,8 @@ fun GraphicsDriverHwuiCard(
         // ── 3. SURFACEFLINGER SWAPCHAIN BUFFERING ──
         if (graphics.isSfLatchSupported) {
             LynxSwitch(
-                label = "Respon Sentuhan Cepat (Latch Unsignaled)",
-                subLabel = "Memangkas jeda respon sentuhan hingga 1 frame untuk interaksi langsung",
+                label = "Respons Sentuhan Cepat (Latch Unsignaled)",
+                subLabel = "Memangkas jeda respons sentuhan hingga 1 frame untuk interaksi langsung",
                 checked = graphics.surfaceFlingerLatchUnsignaled,
                 onCheckedChange = { onSetLatch(it) }
             )
@@ -279,7 +279,7 @@ fun GraphicsDriverHwuiCard(
         if (graphics.isSfDisableBackpressureSupported) {
             LynxSwitch(
                 label = "Bypass Antrean Frame Layar",
-                subLabel = "Mengurangi antrean buffer tampilan untuk respon visual langsung",
+                subLabel = "Mengurangi antrean buffer tampilan untuk respons visual langsung",
                 checked = graphics.surfaceFlingerDisableBackpressure,
                 onCheckedChange = { onSetDisableBackpressure(it) }
             )
@@ -313,7 +313,7 @@ fun GraphicsDriverHwuiCard(
     if (wrapInCard) {
         LynxCard(
             title = "Pengaturan Grafis & Driver Game",
-            subtitle = "Optimalisasi performa game, mesin render Vulkan, dan respon grafis",
+            subtitle = "Optimalisasi performa game, mesin render Vulkan, dan respons grafis",
             icon = Icons.Default.Speed,
             accentColor = cardAccent,
             modifier = modifier

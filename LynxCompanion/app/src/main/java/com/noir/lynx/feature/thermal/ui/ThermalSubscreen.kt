@@ -191,7 +191,7 @@ fun ThermalSwipeableSubscreen(
                 item(key = "thermal_section_sensors") {
                     LynxSectionHeader(
                         title = "Radar Sensor Temperatur",
-                        subtitle = "Telemetri real-time ${validZones.size} zona sensor fisik terdeteksi",
+                        subtitle = "Telemetri langsung ${validZones.size} zona sensor fisik terdeteksi",
                         badgeText = null,
                         accentColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -510,7 +510,7 @@ private fun ThermalFlexibleTuningSection(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Ambang mitigasi daemon termal kernel & vendor",
+                        text = "Ambang mitigasi layanan latar termal kernel & vendor",
                         color = colorScheme.onSurfaceVariant,
                         fontSize = 11.sp
                     )

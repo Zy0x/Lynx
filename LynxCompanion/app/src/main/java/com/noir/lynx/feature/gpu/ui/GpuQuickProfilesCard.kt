@@ -71,7 +71,7 @@ fun GpuQuickProfilesCard(
             GpuQuickProfileMode(
                 id = "extreme",
                 title = "Ekstrem",
-                description = "Mengunci frekuensi puncak tanpa batas. Gunakan pendingin eksternal untuk mencegah panas.",
+                description = "Mengunci frekuensi puncak penuh. Gunakan pendingin eksternal untuk mencegah panas.",
                 icon = Icons.Default.LocalFireDepartment,
                 isExtreme = true
             )

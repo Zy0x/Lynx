@@ -77,7 +77,7 @@ fun ProfilesAutomationScreen(
     if (showClearAllDialog) {
         LynxConfirmDialog(
             title = "Hapus Semua Aturan?",
-            message = "Seluruh konfigurasi profil aplikasi (${uiState.appProfileRules.size} aturan) akan dihapus. Anda dapat memindai ulang game kapan saja.",
+            message = "Seluruh konfigurasi profil aplikasi (${uiState.appProfileRules.size} aturan) akan dihapus. Daftar game bisa dipindai ulang kapan saja.",
             confirmLabel = "Hapus Semua",
             icon = Icons.Default.DeleteOutline,
             isDestructive = true,

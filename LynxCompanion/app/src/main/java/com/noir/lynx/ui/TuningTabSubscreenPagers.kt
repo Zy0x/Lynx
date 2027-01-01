@@ -37,7 +37,6 @@ import com.noir.lynx.feature.cpu.ui.CpuTabRow
 import com.noir.lynx.feature.cpu.ui.tuningCpuCategoryItems
 import com.noir.lynx.feature.gpu.ui.GpuDisplayTabRow
 import com.noir.lynx.feature.gpu.ui.tuningGpuCategoryItems
-import com.noir.lynx.feature.hud.ui.hudFloatingSettingsItems
 import com.noir.lynx.feature.hud.ui.rememberHudAppManagerState
 import com.noir.lynx.feature.memory.ui.MemoryStorageTabRow
 import com.noir.lynx.feature.memory.ui.MemorySubscreen

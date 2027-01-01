@@ -376,7 +376,7 @@ fun CpuTopologySpecCard(
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text("Daftar Lengkap Titik Frekuensi ($count OPP)", fontSize = 11.sp, color = TextTertiary, fontWeight = FontWeight.Medium)
                                             Text(
-                                                text = freqs.joinToString("  •  ") + " MHz",
+                                                text = freqs.joinToString(" · ") + " MHz",
                                                 fontSize = 11.sp,
                                                 fontFamily = FontFamily.Monospace,
                                                 color = TextSecondary,

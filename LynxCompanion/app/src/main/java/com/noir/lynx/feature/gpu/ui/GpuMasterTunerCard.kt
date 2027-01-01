@@ -45,7 +45,7 @@ fun GpuMasterTunerCard(
 
     LynxCard(
         title = "Kontrol Clock OPP & Beban GPU",
-        subtitle = "Grafik komputasi real-time dan batas frekuensi fisik GPU",
+        subtitle = "Grafik komputasi langsung dan batas frekuensi fisik GPU",
         icon = Icons.Default.SportsEsports,
         accentColor = cardAccent,
         modifier = modifier

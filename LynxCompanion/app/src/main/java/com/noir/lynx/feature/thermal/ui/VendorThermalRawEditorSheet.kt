@@ -40,8 +40,8 @@ fun VendorThermalRawEditorSheet(
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
 
     LynxModalBottomSheet(
-        title = "Editor Raw INI Konfigurasi Vendor",
-        subtitle = "Sunting langsung berkas konfigurasi termal OEM.",
+        title = "Editor Teks Konfigurasi Vendor",
+        subtitle = "Sunting langsung file konfigurasi termal OEM.",
         onDismiss = onDismiss,
         scrollableBody = true
     ) {
@@ -117,7 +117,7 @@ fun VendorThermalRawEditorSheet(
                         coroutineScope.launch {
                             val res = VendorThermalConfigManager.applyRawContent(textValue, isLive = true)
                             if (res.isSuccess) {
-                                feedbackMessage = "Perubahan berhasil diterapkan secara Live Bind Mount!"
+                                feedbackMessage = "Perubahan berhasil diterapkan sementara secara langsung!"
                                 kotlinx.coroutines.delay(800)
                                 onDismiss()
                             } else {

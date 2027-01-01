@@ -606,7 +606,7 @@ private fun CategoryMasterTuningSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StorageMetaBadge("OVERRIDE SESI AKTIF", SemanticWarn)
+                    StorageMetaBadge("Override Sesi Aktif", SemanticWarn)
                     Surface(
                         onClick = onRelockToMountX,
                         shape = RoundedCornerShape(8.dp),
@@ -664,7 +664,7 @@ private fun CategoryMasterTuningSection(
                             color = SemanticWarn
                         )
                         Text(
-                            text = "Parameter blok ini dijaga agar tidak menimpa setting I/O MountX. Buka Override Lanjutan untuk mengaturnya dari Lynx.",
+                            text = "Parameter blok ini dijaga agar tidak menimpa setelan I/O MountX. Buka Override Lanjutan untuk mengaturnya dari Lynx.",
                             fontSize = 11.sp,
                             color = TextSecondary,
                             lineHeight = 15.sp
@@ -1216,7 +1216,7 @@ private fun IoQueueTuningSection(
             subtitle = "Kapasitas data yang disiapkan lebih awal saat membaca file ($scopeLabel)",
             dialogTitle = "Ukuran Baca-Awal ($scopeLabel)",
             dialogHint = if (categoryId == "zram") {
-                "Untuk ZRAM, 0 KB sangat disarankan agar pembacaan memori tetap instan."
+                "Untuk ZRAM, 0 KB sangat disarankan agar pembacaan memori tetap cepat."
             } else {
                 "Nilai kecil cocok untuk buka aplikasi cepat; nilai besar mempercepat pemuatan file & game besar."
             },

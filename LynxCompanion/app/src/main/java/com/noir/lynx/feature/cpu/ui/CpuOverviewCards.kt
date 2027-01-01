@@ -231,7 +231,7 @@ fun CpuDashboardHeroCard(
             val peakStr = if (peakGhz > 0f) String.format(Locale.US, "%.2f GHz", peakGhz) else "--"
             val ceilingStr = when {
                 isThrottled -> "Dibatasi Suhu"
-                isExtremeActive -> "Tanpa Batas"
+                isExtremeActive -> "Penuh (Cooler)"
                 isGuardActive -> "Stabil Penuh"
                 else -> "Bawaan OEM"
             }

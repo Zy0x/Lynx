@@ -77,7 +77,7 @@ fun AdaptiveGpuHardwareCard(
         isMtk -> "Akselerasi MediaTek (${gpu.mtkGenType.replaceFirstChar { it.uppercase() }})"
         else -> "Akselerasi Hardware GPU"
     }
-    val subtitle = "Optimasi silikon hardware GPU & respon sentuhan"
+    val subtitle = "Optimasi silikon hardware GPU & respons sentuhan"
     val cardAccent = MaterialTheme.colorScheme.primary
 
     val cardContent = @Composable {
@@ -137,7 +137,7 @@ fun AdaptiveGpuHardwareCard(
                             ConfidenceRating.HIGH_CONFIDENCE -> "Verified HAL"
                             ConfidenceRating.READ_ONLY_LOCK -> "Read-Only"
                             ConfidenceRating.UNCERTAIN -> "Uncertain"
-                            ConfidenceRating.UNAVAILABLE -> "Fallback"
+                            ConfidenceRating.UNAVAILABLE -> "Cadangan"
                         }
                         Surface(
                             shape = RoundedCornerShape(6.dp),
@@ -477,8 +477,8 @@ fun AdaptiveGpuHardwareCard(
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.6.dp, modifier = Modifier.padding(vertical = 4.dp))
 
                     LynxSwitch(
-                        label = "Bypass GPU Thermal Throttling",
-                        subLabel = "Abaikan batas pwrlevel thermal throttling kernel Qualcomm",
+                        label = "Bypass Pembatasan Suhu GPU",
+                        subLabel = "Abaikan batas pwrlevel suhu kernel Qualcomm",
                         checked = gpu.isThrottlingBypassed,
                         onCheckedChange = { onSetThermalBypass(it) }
                     )
@@ -564,7 +564,7 @@ fun AdaptiveGpuHardwareCard(
                 } else if (isMtk) {
                     LynxSwitch(
                         label = "MediaTek FPSGO Frame Pacing",
-                        subLabel = "Sinkronisasi buffer frame real-time untuk frametime gameplay datar",
+                        subLabel = "Sinkronisasi buffer frame langsung untuk frametime stabil",
                         checked = gpu.isFramePacingActive,
                         onCheckedChange = { onSetFramePacing(it) }
                     )
@@ -573,7 +573,7 @@ fun AdaptiveGpuHardwareCard(
 
                     LynxSwitch(
                         label = "Pemulihan Frame (FPSGO Rescue)",
-                        subLabel = "Akselerasi frekuensi instan jika frame terancam drop di bawah target FPS",
+                        subLabel = "Akselerasi frekuensi cepat jika frame turun di bawah target FPS",
                         checked = gpu.isFpsgoUltraRescue,
                         onCheckedChange = { onSetFpsgoUltraRescue(it) }
                     )
@@ -581,8 +581,8 @@ fun AdaptiveGpuHardwareCard(
                     HorizontalDivider(color = BorderGlass.copy(alpha = 0.6f), thickness = 0.6.dp, modifier = Modifier.padding(vertical = 4.dp))
 
                     LynxSwitch(
-                        label = "Bypass GPU Thermal Throttling",
-                        subLabel = "Override pembatasan throttling thermal daemon MediaTek saat beban berat",
+                        label = "Bypass Pembatasan Suhu GPU",
+                        subLabel = "Abaikan batas suhu layanan latar MediaTek saat beban berat",
                         checked = gpu.isThrottlingBypassed,
                         onCheckedChange = { onSetThermalBypass(it) }
                     )
@@ -591,7 +591,7 @@ fun AdaptiveGpuHardwareCard(
 
                     Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
                         Text("Mali GED DVFS Margin (Sensitivitas Boost)", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Menaikkan sensitivitas GPU agar instan melompat ke clock tinggi", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+                        Text("Menaikkan sensitivitas GPU agar cepat naik ke clock tinggi", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
                         val marginOptions = listOf(
                             Pair(0, "0% (Bawaan)"),
                             Pair(10, "+10% (Responsif)"),

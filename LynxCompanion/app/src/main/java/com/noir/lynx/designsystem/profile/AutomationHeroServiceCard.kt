@@ -298,7 +298,7 @@ fun AutomationHeroServiceCard(
 
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "Pemantauan Per-App",
+                        text = "Pemantauan Per Aplikasi",
                         color = TextPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,

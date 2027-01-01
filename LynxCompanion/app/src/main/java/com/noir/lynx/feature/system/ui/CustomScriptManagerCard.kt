@@ -397,7 +397,7 @@ fun CustomScriptManagerCard(
     scriptToDelete?.let { target ->
         LynxConfirmDialog(
             title = "Hapus Skrip Shell?",
-            message = "Apakah Anda yakin ingin menghapus skrip '${target.name}'? Tindakan ini tidak dapat dibatalkan.",
+            message = "Yakin ingin menghapus skrip '${target.name}'? Tindakan ini tidak dapat dibatalkan.",
             confirmLabel = "Hapus",
             icon = Icons.Default.Delete,
             isDestructive = true,

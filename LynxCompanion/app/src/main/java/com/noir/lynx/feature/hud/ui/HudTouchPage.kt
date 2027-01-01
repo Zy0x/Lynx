@@ -279,7 +279,7 @@ internal fun HudTouchPage(
                 title = hudString(R.string.hud_lab_touch_title),
                 badge = if ((touchSample.rateHz ?: 0) > 0) "${touchSample.rateHz} Hz" else "Siap Uji",
                 accentColor = if ((touchSample.rateHz ?: 0) > 0) HudCyan else HudBlue,
-                info = "Pad Uji Sentuh Interaktif:\n\nSentuh, ketuk, atau geser beberapa jari bersamaan di dalam area pad untuk menguji responsivitas sampling layar (Hz), latensi interval (ms), dan kehalusan pelacakan posisi multi-touch secara real-time."
+                info = "Pad Uji Sentuh Interaktif:\n\nSentuh, ketuk, atau geser beberapa jari bersamaan di dalam area pad untuk menguji responsivitas sampling layar (Hz), latensi interval (ms), dan kehalusan pelacakan posisi multi-touch secara langsung."
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Scroll Lock Toggle Bar

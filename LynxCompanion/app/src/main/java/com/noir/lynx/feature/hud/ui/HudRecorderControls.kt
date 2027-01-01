@@ -576,7 +576,7 @@ private fun RecorderAudioCard(
         Triple(3, "Game + Mic", Icons.Default.Headphones)
     )
     val audioDesc = when (audio) {
-        0 -> "Video hening tanpa trek audio untuk ukuran berkas minimal."
+        0 -> "Video hening tanpa trek audio untuk ukuran file lebih kecil."
         1 -> "Merekam suara mikrofon eksternal saja."
         2 -> "Suara sistem game murni AAC 48 kHz tanpa kebisingan luar."
         else -> "Menggabungkan audio internal game dan komentar mikrofon."
@@ -789,7 +789,7 @@ private fun RecorderAdvancedCard(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "Stealth Overlay (Anti-Bocor)",
+                                    text = "Sembunyikan Overlay di Rekaman",
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colorScheme.onSurface

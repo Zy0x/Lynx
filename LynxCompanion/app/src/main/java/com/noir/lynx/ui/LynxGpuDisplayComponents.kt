@@ -308,7 +308,7 @@ fun PerAppGraphicsHubCard(
                                     color = colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Kini terpusat di Lynx Add-ons → Game Unlocker & FPS Boost",
+                                    text = "Kini terpusat di Ekstensi Game → Game Unlocker & FPS Boost",
                                     fontSize = 11.sp,
                                     color = colorScheme.onSurfaceVariant
                                 )

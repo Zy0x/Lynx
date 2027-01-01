@@ -818,7 +818,7 @@ internal fun ProfileEditorDialog(
                                         Column {
                                             Text("Layar & Sentuhan", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                             Text(
-                                                if (dispChecked) "Kunci refresh rate & respon sentuhan kustom" else "Mengikuti setelan sistem saat ini (tidak diubah)",
+                                                if (dispChecked) "Kunci refresh rate & respons sentuhan kustom" else "Mengikuti setelan sistem saat ini (tidak diubah)",
                                                 color = if (dispChecked) primaryAccent else TextSecondary,
                                                 fontSize = 11.sp,
                                                 lineHeight = 14.5.sp
@@ -858,7 +858,7 @@ internal fun ProfileEditorDialog(
                                             onSelect = { customSettings["display_touch.refresh_rate_lock"] = it }
                                         )
                                         SettingOptionChips(
-                                            title = "RESPON SENTUHAN (TOUCHBOOST)",
+                                            title = "Respons Sentuhan (Touch Boost)",
                                             currentValue = customSettings["display_touch.touchboost"] ?: "false",
                                             options = listOf(
                                                 "true" to "TouchBoost Aktif",
@@ -1337,8 +1337,8 @@ internal fun ProfileEditorDialog(
         val options = if (isCpu) {
             listOf(
                 PresetOption("powersave", "Hemat Daya", "Mode hemat konsumsi daya, batas frekuensi rendah", Icons.Default.BatteryChargingFull, primaryAccent),
-                PresetOption("balance", "Seimbang", "Rasio efisiensi & respon standar harian", Icons.Default.Tune, primaryAccent),
-                PresetOption("performance", "Performa", "Respon instan, frekuensi tinggi untuk multitasking", Icons.Default.Bolt, primaryAccent),
+                PresetOption("balance", "Seimbang", "Rasio efisiensi & respons standar harian", Icons.Default.Tune, primaryAccent),
+                PresetOption("performance", "Performa", "Respons cepat, frekuensi tinggi untuk multitasking", Icons.Default.Bolt, primaryAccent),
                 PresetOption("extreme", "Ekstrem", "Frekuensi maksimum tanpa batasan clock CPU", Icons.Default.LocalFireDepartment, SemanticDanger)
             )
         } else {
@@ -1538,7 +1538,7 @@ internal fun ProfileEditorDialog(
 
                     val resolvedSourceName = displayProfileName(source)
                     Text(
-                        text = "Anda dapat menimpa profil bawaan ($resolvedSourceName) atau menyimpannya sebagai profil kustom baru.",
+                        text = "Bisa menimpa profil bawaan ($resolvedSourceName) atau menyimpannya sebagai profil kustom baru.",
                         color = TextSecondary,
                         fontSize = 12.sp,
                         lineHeight = 16.sp

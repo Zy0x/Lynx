@@ -172,7 +172,7 @@ fun GpuSiliconIdentityCard(
                         )
                     }
                     Text(
-                        text = "Modul eksternal memalsukan getprop userspace. Lynx mengisolasi driver kernel fisik demi kestabilan hardware.",
+                        text = "Modul eksternal memalsukan properti sistem. Lynx tetap memakai driver kernel asli demi kestabilan perangkat.",
                         color = TextSecondary,
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp,
@@ -197,7 +197,7 @@ fun GpuSiliconIdentityCard(
                             }
                             HorizontalDivider(color = BorderGlass, modifier = Modifier.padding(vertical = 2.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Identitas Tiruan (Userspace)", color = TextSecondary, fontSize = 11.sp)
+                                Text("Identitas Tiruan (Sistem)", color = TextSecondary, fontSize = 11.sp)
                                 Text(caps.spoofedSoc ?: "Qualcomm / Generic", color = AccentOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

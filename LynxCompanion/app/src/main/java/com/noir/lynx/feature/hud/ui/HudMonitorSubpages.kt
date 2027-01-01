@@ -211,7 +211,7 @@ private fun HudFpsDetailSubpage(snapshot: HudSnapshot) {
             )
             SubpageDetailRow(
                 label = hudString(R.string.hud_subpage_collector_latency),
-                value = "${snapshot.collectionMs} ms (Sub-30ms Real-Time Ingestion)",
+                value = "${snapshot.collectionMs} ms (Pembacaan Langsung Sub-30 ms)",
                 accentColor = Color(0xFF00E676)
             )
         }
@@ -221,7 +221,7 @@ private fun HudFpsDetailSubpage(snapshot: HudSnapshot) {
     SubpageGuideCard(
         title = hudString(R.string.hud_subpage_edu_fps_title),
         description = hudString(R.string.hud_info_fps_desc) + "\n\n" +
-            "• 1% Low: Mengukur persentil 1% frame terlambat. Jika FPS rata-rata 60 namun 1% Low drop ke 25, Anda akan merasakan micro-stuttering yang mengganggu.\n\n" +
+            "• 1% Low: Mengukur persentil 1% frame terlambat. Jika FPS rata-rata 60 namun 1% Low drop ke 25, stuttering mikro akan terasa mengganggu.\n\n" +
             "• Frame Time Pacing: Konsistensi render antar frame. Grafik datar (flat line) menandakan sinkronisasi GPU dan Display HWC sempurna."
     )
 }

@@ -248,7 +248,7 @@ fun ProfileGrid(
     pendingExtremeProfile?.let { selected ->
         LynxConfirmDialog(
             title = "Profil Acuan Ekstrem",
-            message = "Profil ini menggunakan templat acuan Ekstrem dengan pelepasan batas termal. Pastikan perangkat Anda memiliki pendinginan eksternal yang cukup guna mencegah overheat.",
+            message = "Profil ini menggunakan templat acuan Ekstrem dengan pelepasan batas termal. Pastikan perangkat memakai pendingin eksternal yang cukup guna mencegah overheat.",
             confirmLabel = "Lanjutkan",
             onConfirm = {
                 pendingExtremeProfile = null

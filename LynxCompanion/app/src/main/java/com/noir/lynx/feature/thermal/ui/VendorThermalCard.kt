@@ -65,7 +65,7 @@ fun VendorThermalCard(
 
     LynxCard(
         title = "Konfigurasi Termal Vendor",
-        subtitle = "Bind-mount file HAL vendor & profil batas aman perangkat",
+        subtitle = "Pasang sementara file HAL vendor & profil batas aman",
         icon = Icons.Default.Layers,
         accentColor = primaryAccent,
         action = {
@@ -265,7 +265,7 @@ fun VendorThermalCard(
                             )
                         ) {
                             Text(
-                                text = if (state.isLiveBindMounted) "LIVE BIND MOUNT" else if (state.isOverlayActive) "OVERLAY AKTIF" else "BASELINE OEM",
+                                text = if (state.isLiveBindMounted) "Pasang Langsung" else if (state.isOverlayActive) "Overlay Aktif" else "Bawaan Pabrik",
                                 color = if (isMounted) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -386,7 +386,7 @@ fun VendorThermalCard(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Editor Raw INI",
+                            text = "Editor Teks Konfigurasi",
                             color = colorScheme.onPrimaryContainer,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -401,8 +401,8 @@ fun VendorThermalCard(
 
     if (showResetConfirmDialog) {
         LynxConfirmDialog(
-            title = "Reset Konfigurasi Thermal OEM?",
-            message = "Semua penyesuaian bind-mount dan suntingan manual konfigurasi termal vendor akan dihapus dan dikembalikan ke bawaan pabrik.",
+            title = "Reset Konfigurasi Termal OEM?",
+            message = "Semua penyesuaian sementara dan suntingan manual konfigurasi termal vendor akan dihapus dan dikembalikan ke bawaan pabrik.",
             confirmLabel = "Reset OEM",
             dismissLabel = "Batal",
             icon = Icons.Default.Restore,

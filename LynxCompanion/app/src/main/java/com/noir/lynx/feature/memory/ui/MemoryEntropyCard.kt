@@ -277,7 +277,7 @@ fun MemoryEntropyCard(
                                 "conservative" to "Multitasking",
                                 "balanced" to "Seimbang",
                                 "gaming" to "Mode Gaming",
-                                "aggressive" to "Lega Maksimal"
+                                "aggressive" to "Agresif (Hemat RAM)"
                             )
 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

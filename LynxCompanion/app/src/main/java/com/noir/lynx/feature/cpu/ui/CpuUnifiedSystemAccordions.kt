@@ -160,7 +160,7 @@ fun CpuSchedulerAccordion(
                             Text("Gaya Penjadwalan", fontSize = 11.5.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
                             val archModes = buildList {
                                 add(Triple("hmp", "Klasik (HMP)", primaryAccent))
-                                add(Triple("eas", "Cerdas (EAS)", primaryAccent))
+                                add(Triple("eas", "Adaptif (EAS)", primaryAccent))
                                 if (schedInfo.isHybridSupported) add(Triple("hybrid", "Hybrid", primaryAccent))
                             }
                             val currentArch = schedInfo.activeArchitectureMode.lowercase()

@@ -165,7 +165,7 @@ fun SystemGsiTabContent(
     if (showPermissiveWarningDialog) {
         LynxConfirmDialog(
             title = "Peringatan Keamanan SELinux",
-            message = "Mengubah SELinux ke mode Permissive menonaktifkan penegakan akses wajib Android sehingga perlindungan partisi sistem terhadap eksploitasi menurun.\n\nApakah Anda yakin ingin melanjutkan?",
+            message = "Mengubah SELinux ke mode Permissive menonaktifkan penegakan akses wajib Android sehingga perlindungan partisi sistem terhadap eksploitasi menurun.\n\nYakin ingin melanjutkan?",
             confirmLabel = "Tetap Ubah ke Permissive",
             icon = Icons.Default.WarningAmber,
             isDestructive = true,
@@ -542,7 +542,7 @@ fun GsiTrebleFrameworkCard(
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            text = "Pemilihan mode lengkap (speed-profile, speed, everything, reset) dan daftar per-aplikasi kini terpusat di Alat → Pemeliharaan Sistem.",
+            text = "Pemilihan mode lengkap (speed-profile, speed, everything, reset) dan daftar per aplikasi kini terpusat di Alat → Pemeliharaan Sistem.",
             color = TextSecondary,
             fontSize = 11.sp,
             lineHeight = 15.sp
@@ -633,7 +633,7 @@ fun GsiTrebleFrameworkCard(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Kontrol presisi 2 desimal (via ikon pensil) & baseline OEM terpusat di Tab Opsi Dev.",
+                        text = "Kontrol presisi 2 desimal (via ikon pensil) & bawaan pabrik terpusat di Tab Opsi Dev.",
                         color = TextSecondary,
                         fontSize = 11.sp,
                         lineHeight = 14.sp
@@ -1395,7 +1395,7 @@ fun DeepSysfsTabContent(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Sentuh tombol 'Pindai Sysfs' di atas untuk mendeteksi seluruh parameter kernel, OEM, dan vendor yang tersedia secara adaptif di perangkat Anda.",
+                    text = "Sentuh tombol 'Pindai Sysfs' di atas untuk mendeteksi seluruh parameter kernel, OEM, dan vendor yang tersedia secara adaptif di perangkat ini.",
                     color = TextSecondary,
                     fontSize = 11.5.sp,
                     textAlign = TextAlign.Center,
@@ -1573,7 +1573,7 @@ fun KernelToolsTabContent(
     // 4. Pintasan ke Pusat Log & Diagnostik (single source of truth di Alat)
     LynxToolsShortcutCard(
         title = "Pusat Log & Diagnostik",
-        subtitle = "Catatan kernel (dmesg) real-time, crash/ANR, logcat & ekspor arsip .zip lengkap.",
+        subtitle = "Catatan kernel (dmesg) langsung, crash/ANR, logcat & ekspor arsip .zip lengkap.",
         icon = Icons.Default.Terminal,
         onClick = { onNavigateToTool(ToolsCategory.LOG_CENTER.id, null) }
     )
@@ -1990,7 +1990,7 @@ fun KernelQuickMaintenanceCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = "Optimasi cepat dan pemulihan instan subsistem kernel tanpa perlu me-reboot perangkat.",
+                text = "Optimasi cepat dan pemulihan cepat subsistem kernel tanpa perlu me-reboot perangkat.",
                 color = TextSecondary,
                 fontSize = 11.5.sp,
                 lineHeight = 15.sp,

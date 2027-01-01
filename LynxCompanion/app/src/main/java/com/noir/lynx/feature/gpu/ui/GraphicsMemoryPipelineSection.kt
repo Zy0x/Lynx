@@ -164,7 +164,7 @@ fun GraphicsMemoryPipelineSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(imageVector = Icons.Default.Verified, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                    Text("Sistem Bersih: Tidak ada daemon pembatas performa vendor aktif", color = TextSecondary, fontSize = 11.5.sp)
+                    Text("Sistem Bersih: Tidak ada layanan latar pembatas performa vendor aktif", color = TextSecondary, fontSize = 11.5.sp)
                 }
             }
         }

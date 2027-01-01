@@ -251,29 +251,42 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
                     }
                     // Skip applying stale target if another transition already superseded this one
                     if (nextGamePkg != null && gen == scopeGeneration.get() && !closed) {
+                        val hasCustom = perGameStore.hasCustomConfig(nextGamePkg)
                         val cfg = perGameStore.load(nextGamePkg)
-                        zoneTouch.applyForGame(nextGamePkg, cfg.touchEsportsEnabled, cfg.touchSamplingBoost)
-                        networkTurbo.applyForGame(nextGamePkg, cfg.netTurboEnabled, cfg.netCellularStandby, cfg.netTcpTuning)
+                        val globalPrefs = com.noir.lynx.feature.hud.data.HudPreferencesStore(context).read()
+                        val useTouchEsports = if (hasCustom) cfg.touchEsportsEnabled else globalPrefs.touchEsportsEnabled
+                        val useTouchSampling = if (hasCustom) cfg.touchSamplingBoost else globalPrefs.touchSamplingBoost
+                        val useNetTurbo = if (hasCustom) cfg.netTurboEnabled else globalPrefs.netTurboEnabled
+                        val useNetCellular = if (hasCustom) cfg.netCellularStandby else globalPrefs.netCellularStandby
+                        val useNetTcp = if (hasCustom) cfg.netTcpTuning else globalPrefs.netTcpTuning
+                        val useFocusAuto = if (hasCustom) cfg.focusAutoSession else globalPrefs.focusAutoSession
+                        val useFocusLevel = if (hasCustom) cfg.focusAutoLevel else globalPrefs.focusAutoLevel
+                        val useFocusBlockHu = if (hasCustom) cfg.focusBlockHeadsUp else globalPrefs.focusBlockHeadsUp
+                        val useAwakeAuto = if (hasCustom) cfg.awakeAutoSession else globalPrefs.awakeAutoSession
+                        val useBrightLockAuto = if (hasCustom) cfg.brightnessLockAutoSession else globalPrefs.brightnessLockAutoSession
+
+                        zoneTouch.applyForGame(nextGamePkg, useTouchEsports, useTouchSampling)
+                        networkTurbo.applyForGame(nextGamePkg, useNetTurbo, useNetCellular, useNetTcp)
                         if (cfg.kernelTouchBoost) touch.set(true)
                         if (cfg.bypassChargingEnabled) bypass.set(true)
-                        if (cfg.focusAutoSession) {
-                            focus.set("zen_mode", cfg.focusAutoLevel.coerceIn(1, 3))
-                            if (cfg.focusBlockHeadsUp) focus.set("heads_up_notifications_enabled", 0)
+                        if (useFocusAuto) {
+                            focus.set("zen_mode", useFocusLevel.coerceIn(1, 3))
+                            if (useFocusBlockHu) focus.set("heads_up_notifications_enabled", 0)
                             focused = true
                         }
-                        if (cfg.awakeAutoSession) console.setAwake(true)
-                        if (cfg.brightnessLockAutoSession) console.setBrightnessLock(true)
+                        if (useAwakeAuto) console.setAwake(true)
+                        if (useBrightLockAuto) console.setBrightnessLock(true)
                         // Persist crash-safe HUD session journal so lynxd can reconcile if :hud dies unexpectedly
                         runCatching {
                             val j = org.json.JSONObject().apply {
                                 put("pkg", nextGamePkg)
                                 put("ts", System.currentTimeMillis())
                                 put("kernel_touch", cfg.kernelTouchBoost)
-                                put("touch_esports", cfg.touchEsportsEnabled)
-                                put("touch_sampling", cfg.touchSamplingBoost)
-                                put("net_turbo", cfg.netTurboEnabled)
+                                put("touch_esports", useTouchEsports)
+                                put("touch_sampling", useTouchSampling)
+                                put("net_turbo", useNetTurbo)
                                 put("bypass_chg", cfg.bypassChargingEnabled)
-                                put("focus_auto", cfg.focusAutoSession)
+                                put("focus_auto", useFocusAuto)
                             }.toString()
                             com.topjohnwu.superuser.Shell.cmd(
                                 "printf '%s\\n' ${com.noir.lynx.core.shell.ShellEscape.quote(j)} > /dev/lynx_hud_session.json.tmp && chmod 644 /dev/lynx_hud_session.json.tmp && mv -f /dev/lynx_hud_session.json.tmp /dev/lynx_hud_session.json"

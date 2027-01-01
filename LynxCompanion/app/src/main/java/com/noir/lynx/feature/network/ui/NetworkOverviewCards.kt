@@ -503,7 +503,7 @@ internal fun NetworkPresetCard(
 
     LynxCard(
         title = "Mode Jaringan Cepat",
-        subtitle = "Pilih profil optimasi instan sesuai aktivitas Anda",
+        subtitle = "Pilih profil optimasi cepat sesuai kebutuhan",
         icon = Icons.Default.Tune,
         accentColor = primary,
         modifier = modifier

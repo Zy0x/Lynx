@@ -315,17 +315,31 @@ fun TuningTabContent(
                                         // ── GROUP 1: Otomasi & overlay ──
                                         if (showGrpAuto) {
                                             item(key = "hub_grp_auto") {
-                                                val hasNotifAccess = remember(context, hudAddonPrefs.glowEnabled) {
+                                                val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                                                var resumeTick by remember { mutableIntStateOf(0) }
+                                                DisposableEffect(lifecycleOwner) {
+                                                    val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                                                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumeTick++
+                                                    }
+                                                    lifecycleOwner.lifecycle.addObserver(obs)
+                                                    onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+                                                }
+                                                val hasNotifAccess = remember(context, hudAddonPrefs.glowEnabled, resumeTick) {
                                                     com.noir.lynx.feature.hud.ui.hasNotificationListenerAccess(context)
                                                 }
+                                                val unlockerHasRules = uiState.forcedFpsUnlockerHz > 0 ||
+                                                    uiState.perAppGraphicsRules.any {
+                                                        (it.fpsUnlockPreset.isNotBlank() && it.fpsUnlockPreset != "none") ||
+                                                            it.unlockOverlayFps > 0
+                                                    }
                                                 val addonActiveCount = com.noir.lynx.feature.hud.ui.countActiveAddons(
                                                     prefs = hudAddonPrefs,
                                                     hasNotifAccess = hasNotifAccess
-                                                )
+                                                ) + (if (unlockerHasRules) 1 else 0)
                                                 val autoSkipSummary = if (hudAddonPrefs.autoSkipEnabled) {
                                                     "Auto-skip ${hudAddonPrefs.autoSkipSpeedMs} ms"
                                                 } else {
-                                                    "Auto-skip siaga"
+                                                    "Auto-skip mati"
                                                 }
                                                 val profileVal = formatTuningHubTitleCase(
                                                     com.noir.lynx.core.locale.AppLocale.profileBadgeLabel(context, state.activeProfile)
@@ -338,7 +352,7 @@ fun TuningTabContent(
                                                     if (showProfiles) {
                                                         TuningHubRow(
                                                             title = TuningCategory.PROFILES.title,
-                                                            subtitle = "${uiState.kernelProfileCatalog.profiles.size} profil · ${uiState.appProfileRules.size} aturan app",
+                                                            subtitle = "${uiState.kernelProfileCatalog.profiles.size} profil · ${uiState.appProfileRules.size} aturan",
                                                             icon = TuningCategory.PROFILES.icon,
                                                             trailingText = profileVal,
                                                             trailingColor = if (isExtremeProfile) sem.warn else cs.onSurfaceVariant,
@@ -352,7 +366,7 @@ fun TuningTabContent(
                                                         if (needDiv) SettingsInsetDivider(startPadding = dividerPad)
                                                         TuningHubRow(
                                                             title = TuningCategory.HUD.title,
-                                                            subtitle = if (uiState.hudPinMiniFps) "Monitor OSD tersemat" else "Laci samping in-game",
+                                                            subtitle = if (uiState.hudPinMiniFps) "Monitor OSD tersemat" else "Sidebar in-game",
                                                             icon = TuningCategory.HUD.icon,
                                                             trailingText = if (uiState.isGameHudActive) "Aktif" else "Nonaktif",
                                                             trailingColor = if (uiState.isGameHudActive) sem.safe else cs.onSurfaceVariant,
@@ -366,9 +380,9 @@ fun TuningTabContent(
                                                         if (needDiv) SettingsInsetDivider(startPadding = dividerPad)
                                                         TuningHubRow(
                                                             title = TuningCategory.ADDONS.title,
-                                                            subtitle = "$autoSkipSummary · ${com.noir.lynx.feature.hud.ui.addonModuleCount()} modul",
+                                                            subtitle = "$autoSkipSummary · ${com.noir.lynx.feature.hud.ui.addonModuleCount()} ekstensi · 1 pintasan",
                                                             icon = TuningCategory.ADDONS.icon,
-                                                            trailingText = if (addonActiveCount > 0) "$addonActiveCount aktif" else "Siaga",
+                                                            trailingText = if (addonActiveCount > 0) "$addonActiveCount aktif" else "Nonaktif",
                                                             trailingColor = if (addonActiveCount > 0) sem.safe else cs.onSurfaceVariant,
                                                             isTonal = isTonalIcons,
                                                             tone = if (addonActiveCount > 0) TuningIconTone.OK else TuningIconTone.NORMAL,
@@ -558,7 +572,7 @@ fun TuningTabContent(
                                                 val systemDetail1 = if (uiState.isPrintkSilent) "Log kernel senyap" else "Log kernel aktif"
                                                 val systemDetail2 = when {
                                                     uiState.customScripts.isNotEmpty() -> "${uiState.customScripts.size} skrip"
-                                                    uiState.devOptsState.baselineCaptured -> "Baseline OEM"
+                                                    uiState.devOptsState.baselineCaptured -> "Bawaan Pabrik"
                                                     else -> "GSI & Opsi Dev"
                                                 }
 
@@ -703,7 +717,7 @@ fun TuningTabContent(
                                             }
                                         },
                                         backContentDescription = if (currentCategory == "addons" && activeAddonId != null) {
-                                            "Kembali ke Lynx Add-ons"
+                                            "Kembali ke Ekstensi Game"
                                         } else {
                                             "Kembali ke Pusat Tuning"
                                         },

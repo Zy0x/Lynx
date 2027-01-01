@@ -11,10 +11,10 @@ enum class TuningCategory(
     val subtitle: String,
     val icon: ImageVector
 ) {
-    PROFILES("profiles", "Profil Performa", "Manajemen Profil & Otomasi Per-Aplikasi", Icons.Default.Speed),
-    HUD("hud", "Overlay Game (HUD)", "Overlay Game & Telemetri Real-Time", Icons.Default.Visibility),
-    ADDONS("addons", "Ekstensi Game", "Auto-Skip, Smart Combo & Pengaya In-Game", Icons.Default.Extension),
-    CPU("cpu", "CPU & Penjadwal", "Kluster, Respon Daya & Penjadwal", Icons.Default.Memory),
+    PROFILES("profiles", "Profil Performa", "Manajemen Profil & Otomasi Per Aplikasi", Icons.Default.Speed),
+    HUD("hud", "Overlay Game (HUD)", "Overlay Game & Telemetri Langsung", Icons.Default.Visibility),
+    ADDONS("addons", "Ekstensi Game", "Auto-Skip, Kombo Sentuh & Ekstensi Game", Icons.Default.Extension),
+    CPU("cpu", "CPU & Penjadwal", "Kluster, Respons Daya & Penjadwal", Icons.Default.Memory),
     GPU("gpu", "GPU & Layar", "Clock GPU, Driver Boost & Refresh Rate", Icons.Default.SportsEsports),
     THERMAL("thermal", "Termal & Pendinginan", "Sensor Langsung, Trip Points & Bypass", Icons.Default.LocalFireDepartment),
     CHARGING("charging", "Baterai & Pengisian", "Bypass Pengisian & Arus Cepat", Icons.Default.BatteryChargingFull),

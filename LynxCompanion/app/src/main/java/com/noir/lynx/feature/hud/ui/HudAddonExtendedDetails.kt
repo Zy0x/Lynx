@@ -291,11 +291,12 @@ internal fun ComboAddonDetailContent(
                     }
                 }
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    combos.take(5).forEach { combo ->
+                    combos.forEach { combo ->
                         val isSelected = combo.id == activeCombo.id
                         Surface(
                             onClick = { selectedId = combo.id },
@@ -544,7 +545,7 @@ private data class LiveCanvasStroke(
     val trail: List<Offset>
 )
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ZoneTouchAddonDetailContent(
     prefs: HudPreferences,
@@ -573,7 +574,7 @@ internal fun ZoneTouchAddonDetailContent(
     ) {
         AddonDetailHeroCard(
             icon = Icons.Default.Gamepad,
-            title = "Zone Touch & Boost",
+            title = "Zona Sentuh & Respons",
             subtitle = "Kurangi debounce hardware layar sentuh dan tingkatkan prioritas pipeline sentuhan Android saat HUD berjalan.",
             statusLabel = when {
                 !prefs.touchEsportsEnabled -> "Nonaktif • Mode bawaan OEM"
@@ -853,7 +854,7 @@ internal fun NetworkAddonDetailContent(
                 )
                 HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
                 AddonToggleOptionRow(
-                    title = "Tuning TCP Anti-Bufferbloat",
+                    title = "Penstabil TCP Anti-Antrean",
                     subtitle = "Menerapkan profil gaming pada engine jaringan saat Turbo menyala",
                     checked = prefs.netTcpTuning,
                     onCheckedChange = store::setNetTcpTuning
@@ -996,10 +997,10 @@ internal fun MagicBoxAddonDetailContent(
     ) {
         AddonDetailHeroCard(
             icon = Icons.Default.AutoFixHigh,
-            title = "Magic Box & Lab Overlay",
-            subtitle = "Atur rangkaian koordinat tap siklis dengan jeda milidetik yang dijalankan aman per jendela aplikasi target.",
-            statusLabel = "${points.size} titik aktif • Interval ${prefs.magicIntervalMs} ms",
-            active = true
+            title = "Ketuk Otomatis (Auto-Tap)",
+            subtitle = "Atur rangkaian titik ketuk dan jeda milidetik. Pemicu jalan hanya lewat Sidebar HUD → Combo.",
+            statusLabel = "${points.size} titik tersimpan · Interval ${prefs.magicIntervalMs} ms",
+            active = false
         )
 
         Surface(
@@ -1022,7 +1023,7 @@ internal fun MagicBoxAddonDetailContent(
                     OutlinedTextField(
                         value = nameDraft,
                         onValueChange = { nameDraft = it.take(30) },
-                        label = { Text("Nama Preset Magic Box") },
+                        label = { Text("Nama Preset Ketuk Otomatis") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )

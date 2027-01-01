@@ -229,7 +229,7 @@ fun CpuSetsManualMatrixSheet(
         Triple("top-app", "Top-App (Game & Aplikasi Aktif)", primaryAccent),
         Triple("foreground", "Foreground (Aplikasi Latar Depan)", primaryAccent),
         Triple("background", "Background (Tugas Latar Belakang)", primaryAccent),
-        Triple("system-background", "System Background (Daemon Kernel)", primaryAccent)
+        Triple("system-background", "System Background (Layanan Kernel)", primaryAccent)
     )
 
     LynxModalBottomSheet(

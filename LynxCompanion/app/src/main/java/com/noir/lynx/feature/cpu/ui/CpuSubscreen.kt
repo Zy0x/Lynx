@@ -163,7 +163,7 @@ fun CpuSubscreen(
             LynxConfirmDialog(
                 title = stringResource(R.string.reset_section_title, sectionTitle),
                 message = stringResource(R.string.reset_section_message, sectionTitle),
-                confirmLabel = "Reset ke Default",
+                confirmLabel = "Reset ke Bawaan",
                 onConfirm = {
                     when (sectionKey) {
                         "cpuset" -> viewModel.resetCpuSetsToOem(context)
@@ -515,7 +515,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                     LynxConfirmDialog(
                         title = stringResource(R.string.reset_section_title, "Penjadwal Tugas"),
                         message = stringResource(R.string.reset_section_message, "Penjadwal Tugas"),
-                        confirmLabel = "Reset ke Default",
+                        confirmLabel = "Reset ke Bawaan",
                         onConfirm = {
                             viewModel.resetSchedulerTunablesToOem(context)
                             pendingReset = false
@@ -559,7 +559,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                     LynxConfirmDialog(
                         title = stringResource(R.string.reset_section_title, "Efisiensi Daya & C-States"),
                         message = stringResource(R.string.reset_section_message, "Efisiensi Daya & C-States"),
-                        confirmLabel = "Reset ke Default",
+                        confirmLabel = "Reset ke Bawaan",
                         onConfirm = {
                             viewModel.resetCpuIdleToOem(context)
                             pendingReset = false
@@ -601,7 +601,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tuningCpuCategoryItems(
                     LynxConfirmDialog(
                         title = stringResource(R.string.reset_section_title, "Isolasi Tugas & CPU Sets"),
                         message = stringResource(R.string.reset_section_message, "Isolasi Tugas & CPU Sets"),
-                        confirmLabel = "Reset ke Default",
+                        confirmLabel = "Reset ke Bawaan",
                         onConfirm = {
                             viewModel.resetCpuSetsToOem(context)
                             pendingReset = false

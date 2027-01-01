@@ -156,8 +156,8 @@ fun DisplayRefreshRateTouchCard(
     }
 
     LynxCard(
-        title = "Refresh Rate & Respon Layar",
-        subtitle = "Kelancaran animasi visual dan respon sentuhan panel",
+        title = "Refresh Rate & Respons Layar",
+        subtitle = "Kelancaran animasi visual dan respons sentuhan panel",
         icon = Icons.Default.Smartphone,
         accentColor = cardAccent,
         modifier = modifier
@@ -179,7 +179,7 @@ fun DisplayRefreshRateTouchCard(
             // Minimalist Digital Real-Time Metric
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "REAL-TIME",
+                    text = "Langsung",
                     color = cardAccent.copy(alpha = 0.85f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,

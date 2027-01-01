@@ -86,8 +86,8 @@ private data class LynxAddonCatalogItem(
 private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "autoskip",
-        title = "Auto-Skip Genshin & Dialog",
-        subtitle = "Deteksi dialog 2D otomatis, slider interval kustom & target game",
+        title = "Auto-Skip Dialog Game",
+        subtitle = "Deteksi dialog 2D otomatis, interval kustom & target game",
         category = LynxAddonCategory.AUTOMATION,
         icon = Icons.Default.FastForward,
         hasDetailScreen = true
@@ -102,24 +102,24 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     ),
     LynxAddonCatalogItem(
         id = "combo",
-        title = "Smart Combo & Macro",
-        subtitle = "Kelola preset macro, loop delay, & impor/ekspor kode TouchShare",
+        title = "Kombo & Makro Sentuh",
+        subtitle = "Kelola preset makro, jeda ulang & impor/ekspor kode TouchShare",
         category = LynxAddonCategory.AUTOMATION,
         icon = Icons.Default.TouchApp,
         hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
         id = "zonetouch",
-        title = "Zone Touch & Boost",
-        subtitle = "Tingkatkan sampling rate layar & uji sentuh real-time di dalam menu",
+        title = "Zona Sentuh & Respons",
+        subtitle = "Naikkan laju baca layar & uji sentuh langsung di menu ini",
         category = LynxAddonCategory.AUTOMATION,
         icon = Icons.Default.Gamepad,
         hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
         id = "focus_shield",
-        title = "Mode Fokus & Blokir Heads-Up",
-        subtitle = "Auto-aktif khusus saat game berjalan & uji DND 3 detik aman",
+        title = "Mode Fokus & Blokir Notifikasi",
+        subtitle = "Aktif saat game berjalan (bawaan global) & uji DND 3 detik",
         category = LynxAddonCategory.FOCUS,
         icon = Icons.Default.NotificationsOff,
         hasDetailScreen = true
@@ -127,7 +127,7 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "awake_brightness",
         title = "Kunci Kecerahan & Tetap Menyala",
-        subtitle = "Jaga layar tetap aktif & kunci brightness otomatis selama sesi HUD",
+        subtitle = "Jaga layar menyala & kunci kecerahan saat sesi game berjalan",
         category = LynxAddonCategory.FOCUS,
         icon = Icons.Default.BrightnessHigh,
         hasDetailScreen = true
@@ -135,15 +135,15 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "net_stabilizer",
         title = "Penstabil Jaringan & Wi-Fi",
-        subtitle = "Wi-Fi latensi rendah, TCP anti-bufferbloat & uji ping langsung",
+        subtitle = "Wi-Fi latensi rendah, TCP anti-antrean & uji ping langsung",
         category = LynxAddonCategory.NETWORK_POWER,
         icon = Icons.Default.NetworkCheck,
         hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
         id = "bypass_session",
-        title = "Bypass Charging In-Game",
-        subtitle = "Pintasan langsung ke Kontrol Pengisian Daya & Bypass Hardware",
+        title = "Bypass Charging (Pintasan)",
+        subtitle = "Buka pengaturan Bypass & arus di Baterai & Pengisian",
         category = LynxAddonCategory.NETWORK_POWER,
         icon = Icons.Default.BatteryChargingFull,
         hasDetailScreen = false
@@ -159,15 +159,15 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "game_unlocker",
         title = "Game Unlocker & FPS Boost",
-        subtitle = "Injeksi Zygisk 3-Tier, Spoof GPU/Perangkat & Buka Limit FPS Game",
+        subtitle = "Modul Zygisk 3 tingkat, profil perangkat & batas FPS game",
         category = LynxAddonCategory.GRAPHICS,
         icon = Icons.Default.SportsEsports,
         hasDetailScreen = true
     ),
     LynxAddonCatalogItem(
         id = "magic_box",
-        title = "Magic Box & Lab Overlay",
-        subtitle = "Atur koordinat tap otomatis, nama preset, & interval milidetik",
+        title = "Ketuk Otomatis (Auto-Tap)",
+        subtitle = "Atur titik ketuk & interval (jalankan lewat Sidebar → Combo)",
         category = LynxAddonCategory.UTILITIES,
         icon = Icons.Default.AutoFixHigh,
         hasDetailScreen = true
@@ -175,7 +175,7 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "recorder",
         title = "Perekam Layar",
-        subtitle = "Rekam gameplay 720p–Asli, audio game/mic & mode stealth",
+        subtitle = "Rekam gameplay 720p–Asli, audio game/mic & sembunyikan HUD",
         category = LynxAddonCategory.UTILITIES,
         icon = Icons.Default.Videocam,
         hasDetailScreen = true
@@ -190,7 +190,7 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     )
 )
 
-internal fun addonModuleCount(): Int = BUILTIN_ADDON_CATALOG.size
+internal fun addonModuleCount(): Int = BUILTIN_ADDON_CATALOG.count { it.hasDetailScreen }
 
 internal fun hasNotificationListenerAccess(context: Context): Boolean = runCatching {
     NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
@@ -208,17 +208,17 @@ internal fun countActiveAddons(prefs: HudPreferences, hasNotifAccess: Boolean = 
 }
 
 internal fun addonDetailHeader(id: String?): Pair<String, String>? = when (id) {
-    "autoskip" -> "Auto-Skip Genshin & Dialog" to "Kecepatan Ketukan, Narasi & Game Target"
+    "autoskip" -> "Auto-Skip Dialog Game" to "Kecepatan Ketukan, Narasi & Game Target"
     "glow" -> "Kilau Notifikasi (Edge Glow)" to "Cahaya Tepi Layar & Akses Notifikasi"
-    "combo" -> "Smart Combo & Macro" to "Preset Macro, Loop Delay & TouchShare"
-    "zonetouch" -> "Zone Touch & Boost" to "Kernel Input Boost & Uji Sentuh Langsung"
-    "net_stabilizer" -> "Penstabil Jaringan & Wi-Fi" to "Wi-Fi Low-Latency, TCP Tuning & Uji Ping"
-    "magic_box" -> "Magic Box & Lab Overlay" to "Titik Tap Otomatis & Interval Siklus"
-    "focus_shield" -> "Mode Fokus & Blokir Heads-Up" to "Preferensi Sesi Game & Uji DND Aman"
-    "awake_brightness" -> "Kunci Kecerahan & Tetap Menyala" to "Otomasi Layar Terjurnal Selama Sesi HUD"
+    "combo" -> "Kombo & Makro Sentuh" to "Preset Makro, Jeda Ulang & TouchShare"
+    "zonetouch" -> "Zona Sentuh & Respons" to "Respons Sentuh & Uji Sentuh Langsung"
+    "net_stabilizer" -> "Penstabil Jaringan & Wi-Fi" to "Wi-Fi Latensi Rendah, TCP & Uji Ping"
+    "magic_box" -> "Ketuk Otomatis (Auto-Tap)" to "Titik Ketuk Otomatis & Interval Siklus"
+    "focus_shield" -> "Mode Fokus & Blokir Notifikasi" to "Preferensi Sesi Game & Uji DND Aman"
+    "awake_brightness" -> "Kunci Kecerahan & Tetap Menyala" to "Otomasi Layar Menyala Saat Sesi Game"
     "cooldown_timer" -> "Timer Pengingat Cooldown" to "Kustomisasi Slot Preset & Tes Getar"
-    "game_unlocker" -> "Game Unlocker & FPS Boost" to "Injeksi Zygisk 3-Tier & Buka Limit FPS Game"
-    "recorder" -> "Perekam Layar" to "Kualitas, Sumber Audio & Mode Stealth"
+    "game_unlocker" -> "Game Unlocker & FPS Boost" to "Modul Zygisk 3 Tingkat & Batas FPS Game"
+    "recorder" -> "Perekam Layar" to "Kualitas, Sumber Audio & Sembunyikan HUD"
     "floating" -> "Jendela Apung & Pintasan" to "Mesin Virtual, Batas Jendela & Daftar Dock"
     else -> null
 }
@@ -328,6 +328,13 @@ fun AddonsHubSubscreen(
                         "cooldown_timer" -> TimerAddonDetailContent(prefs = prefs, store = store, context = context)
                         "game_unlocker" -> if (uiState != null && viewModel != null) {
                             GameUnlockerAddonDetailContent(uiState = uiState, viewModel = viewModel, context = context)
+                        } else {
+                            Text(
+                                text = "Data sistem belum siap. Kembali ke katalog lalu buka ulang modul ini.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
                         }
                         "recorder" -> HudRecorderMasterCard(context = context)
                         "floating" -> HudFloatingSettings(prefs = prefs, store = store)
@@ -441,13 +448,13 @@ private fun AddonsCatalogView(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Katalog Add-on & Pengaya",
+                                text = "Katalog Ekstensi",
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colorScheme.onSurface
                             )
                             Text(
-                                text = "$activeConfiguredCount add-on aktif • ${BUILTIN_ADDON_CATALOG.size} modul tersedia",
+                                text = "$activeConfiguredCount aktif · ${addonModuleCount()} ekstensi · 1 pintasan",
                                 fontSize = 11.5.sp,
                                 color = colorScheme.onSurfaceVariant
                             )
@@ -612,7 +619,7 @@ private fun AddonsCatalogView(
                         "zonetouch" -> AddonCatalogInteractiveCard(
                             item = item,
                             checked = prefs.touchEsportsEnabled,
-                            statusPill = if (prefs.touchEsportsEnabled) "Esports Aktif • Uji Sentuh" else "Nonaktif",
+                            statusPill = if (prefs.touchEsportsEnabled) "Aktif · Uji Sentuh" else "Nonaktif",
                             highlighted = prefs.touchEsportsEnabled,
                             onCheckedChange = store::setTouchEsportsEnabled,
                             onOpenDetail = { onOpenAddon("zonetouch") }
@@ -620,7 +627,7 @@ private fun AddonsCatalogView(
                         "net_stabilizer" -> AddonCatalogInteractiveCard(
                             item = item,
                             checked = prefs.netTurboEnabled,
-                            statusPill = if (prefs.netTurboEnabled) "Turbo Aktif • Uji Ping" else "Siaga • Uji Ping",
+                            statusPill = if (prefs.netTurboEnabled) "Turbo Aktif · Uji Ping" else "Nonaktif · Uji Ping",
                             highlighted = prefs.netTurboEnabled,
                             onCheckedChange = store::setNetTurboEnabled,
                             onOpenDetail = { onOpenAddon("net_stabilizer") }
@@ -668,7 +675,7 @@ private fun AddonsCatalogView(
                                 unlockRuleCount > 0 && forcedFps > 0 -> "$unlockRuleCount Game • ${forcedFps} FPS"
                                 forcedFps > 0 -> "Global ${forcedFps} FPS"
                                 unlockRuleCount > 0 -> "$unlockRuleCount Game Aktif"
-                                else -> "Zygisk v3 • Siaga"
+                                else -> "Zygisk v3 · Nonaktif"
                             }
                             AddonCatalogDetailCard(
                                 item = item,
@@ -1216,7 +1223,11 @@ private fun AutoSkipHeroCard(
     )
 
     val totalTargets = GenshinSkipEngine.SUPPORTED_PACKAGES.size + prefs.autoSkipCustomPackages.size
-    val choiceLabel = if (prefs.autoSkipChoiceBottom) "Opsi Bawah" else "Opsi Atas"
+    val choiceLabel = when {
+        prefs.autoSkipChoiceBottom || prefs.autoSkipChoiceRank == 0 -> "Opsi Bawah"
+        prefs.autoSkipChoiceRank in 2..5 -> "Opsi #${prefs.autoSkipChoiceRank}"
+        else -> "Opsi Atas"
+    }
 
     Surface(
         shape = RoundedCornerShape(20.dp),

@@ -1,3 +1,23 @@
+# Lynx [Tuning Copywriting Total Polish & Game Extensions Split-Brain Fix] 7.0.0-RC649 / Companion v3.4.291
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.291` (`versionCode: 20261737`)
+
+### Audit Penempatan & Perbaikan Menyeluruh `Ekstensi Game`
+- **Sinkronisasi Runtime Global ↔ Per Game (`HudGamingAddins`)**:
+  - Memperbaiki *split-brain* di mana toggle `Ekstensi Game` (`Zona Sentuh`, `Penstabil Jaringan`, `Mode Fokus`, `Tetap Menyala`, `Kunci Kecerahan`) sebelumnya menulis ke `lynx_hud_prefs` sementara layanan hanya membaca `lynx_hud_per_game_v1`. Kini konfigurasi global berlaku sebagai bawaan saat game belum memiliki profil khusus, sementara profil per game tetap terisolasi penuh.
+- **Perbaikan Default & Akurasi Status Hub `Tuning`**:
+  - Mengubah nilai awal `touchEsportsEnabled`, `touchSamplingBoost`, `netCellularStandby`, dan `netTcpTuning` di `HudPreferences` menjadi `false` agar tidak lagi memunculkan badge palsu `"1 aktif"` pada instalasi baru.
+  - Memperbarui `addonModuleCount()` agar menghitung **12 ekstensi nyata** (terpisah dari `1 pintasan` `Bypass Charging`), memperhitungkan aturan aktif `Game Unlocker` pada badge hub `Tuning`, dan menyegarkan izin akses notifikasi saat `ON_RESUME`.
+- **Perbaikan Bug & Kejujuran UI di `Ekstensi Game`**:
+  - Menghapus pemotongan `.take(5)` pada slot `Kombo & Makro Sentuh` (menggunakan `FlowRow` agar slot 6–10 tetap tampil), memperbaiki label pilihan dialog `Auto-Skip` untuk opsi `#2`–`#5`, menambahkan pesan ramah bila data `Game Unlocker` belum siap, serta meluruskan status `Ketuk Otomatis (Auto-Tap)` (sebelumnya `Magic Box & Lab Overlay` dengan status `active = true` meski pemicu berada di `Sidebar HUD → Combo`).
+  - Memperbarui sisa nama lama `"Lynx Add-ons"` di `TuningTabContent` dan `LynxGpuDisplayComponents` menjadi `"Ekstensi Game"`, serta menghapus impor tidak terpakai `hudFloatingSettingsItems`.
+
+### Penyeragaman Penulisan, Istilah & Keterbacaan Seluruh Halaman `Tuning`
+- **Konsistensi Bahasa Baku & Pembersihan Jargon**:
+  - Menyeragamkan `respon` → `respons`, `Thermal` → `Termal` (teks UI), `Reset ke Default` → `Reset ke Bawaan`, `setting` → `setelan`, `berkas` → `file` (area Tuning), `per-1%`/`per-aplikasi`/`Per-App` → `per 1%`/`per aplikasi`/`Per Aplikasi`, serta menghapus spasi ganda dan koma sebelum `&`.
+  - Mengganti istilah kaku/teknis/ambigu menjadi bahasa yang jelas: `Siaga Bangun` → `Terjaga (Layar Mati)`, `Lega Maksimal` → `Agresif (Hemat RAM)`, `Penjaga Anti-Klik / Pop Codec` → `Cegah Bunyi Pop/Klik Audio`, `Penjaga Stabilitas A2DP (Anti-Patah)` → `Stabilitas Bluetooth (A2DP)`, `LIVE BIND MOUNT`/`BASELINE OEM`/`Editor Raw INI` → `Pasang Langsung`/`Bawaan Pabrik`/`Editor Teks Konfigurasi`, `daemon` → `layanan latar`, `Client Fallback`/`Fallback` → `Cadangan`, `getprop userspace` → `properti sistem`, `Mode Stealth`/`Silent Stealth` → `Mode Aman`, `Laci samping` → `Sidebar`, `Magic Box` → `Ketuk Otomatis (Auto-Tap)`, `Pengaya` → `Ekstensi`, dan `Zone Touch & Boost` → `Zona Sentuh & Respons`.
+  - Menghapus kata ganti formal `"Anda"`, merapikan sisa label `ALL CAPS` (`RESPON SENTUHAN`, `OVERRIDE SESI AKTIF`, `REAL-TIME`, `MODUL + APP`), serta mengurangi kata hiperbola (`instan`, `seketika`, `tanpa batas`, `Cerdas (EAS)` → `Adaptif (EAS)`).
+
 # Lynx [Tuning Real-Device Visual Polish, Uptime & Bypass Truthfulness Fix] 7.0.0-RC649 / Companion v3.4.290
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.290` (`versionCode: 20261736`)

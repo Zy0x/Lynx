@@ -1179,7 +1179,7 @@ private fun OsdPositionSubTab(
                 ) {
                     Icon(Icons.Rounded.Info, contentDescription = null, tint = Color(0xFFF6D8A2), modifier = Modifier.size(16.dp))
                     Text(
-                        text = "Anda sedang mengatur posisi ${if (isPortrait) "Potret" else "Lanskap"}, sementara layar aktif sekarang ${if (deviceIsPortrait) "Potret" else "Lanskap"}. Overlay aktif baru mengikuti setelah layar diputar.",
+                        text = "Sedang mengatur posisi ${if (isPortrait) "Potret" else "Lanskap"}, sementara layar aktif sekarang ${if (deviceIsPortrait) "Potret" else "Lanskap"}. Overlay aktif baru mengikuti setelah layar diputar.",
                         fontSize = 11.sp,
                         color = Color(0xFFF6D8A2),
                         lineHeight = 15.sp

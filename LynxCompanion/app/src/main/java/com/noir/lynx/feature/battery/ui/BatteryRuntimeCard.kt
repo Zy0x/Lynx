@@ -272,7 +272,7 @@ fun BatteryRuntimeCard(
                                 modifier = Modifier.weight(1f)
                             )
                             RuntimeBreakdownTile(
-                                label = "Siaga Bangun",
+                                label = "Terjaga (Layar Mati)",
                                 value = stats.screenOffAwakeTimeText,
                                 detail = awakeDetail,
                                 accent = awakeAccent,
@@ -318,7 +318,7 @@ fun BatteryRuntimeCard(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(awakeAccent))
                                             Spacer(Modifier.width(5.dp))
-                                            Text("Siaga Bangun", fontSize = 11.5.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("Terjaga (Layar Mati)", fontSize = 11.5.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                         Spacer(Modifier.height(2.dp))
                                         Text(

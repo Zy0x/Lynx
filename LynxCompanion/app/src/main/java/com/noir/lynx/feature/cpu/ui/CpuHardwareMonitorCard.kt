@@ -448,7 +448,7 @@ fun CpuTelemetryHeroCard(
         LynxConfirmDialog(
             title = if (willTurnOff) "Parkir Inti CPU ${core.coreId}?" else "Aktifkan Inti CPU ${core.coreId}?",
             message = if (willTurnOff) {
-                "Inti CPU ${core.coreId} akan dinonaktifkan sementara untuk menghemat konsumsi daya. Anda dapat mengaktifkannya kembali kapan saja."
+                "Inti CPU ${core.coreId} akan dinonaktifkan sementara untuk menghemat konsumsi daya. Bisa diaktifkan kembali kapan saja."
             } else {
                 "Inti CPU ${core.coreId} akan diaktifkan kembali ke status siaga untuk memproses beban kerja komputasi."
             },

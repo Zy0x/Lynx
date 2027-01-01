@@ -115,7 +115,7 @@ internal fun PrivateDnsCatalogBottomSheet(
 
     LynxModalBottomSheet(
         title = "Katalog Private DNS (DoT)",
-        subtitle = "${PRIVATE_DNS_CATALOG.size} resolver terenkripsi Port 853 • Uji latensi real-time",
+        subtitle = "${PRIVATE_DNS_CATALOG.size} resolver terenkripsi Port 853 • Uji latensi langsung",
         onDismiss = onDismiss
     ) {
         Column(

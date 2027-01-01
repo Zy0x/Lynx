@@ -499,7 +499,7 @@ internal fun MountXIntegrationCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val modeText = when (storage.mountxMode) {
-                        "module+app" -> "MODUL + APP"
+                        "module+app" -> "Modul + App"
                         "module" -> "MODUL ROOT"
                         else -> "APP ONLY"
                     }
@@ -628,7 +628,7 @@ internal fun MountXIntegrationCard(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Lynx mengunci pengubahan otomatis agar pengaturan I/O MountX tidak tertimpa. Anda tetap bisa membuka override manual jika ingin menguji dari Lynx.",
+                                text = "Lynx mengunci pengubahan otomatis agar pengaturan I/O MountX tidak tertimpa. Override manual tetap bisa dibuka untuk pengujian dari Lynx.",
                                 fontSize = 11.sp,
                                 color = TextSecondary,
                                 lineHeight = 15.sp
@@ -738,7 +738,7 @@ internal fun MountXOverrideConfirmDialog(
                         }
                         val ra = storage.configuredReadAheadKb ?: storage.currentReadAheadKb
                         val sch = storage.configuredScheduler.ifBlank { storage.currentScheduler }
-                        Text("• Setting MountX: RA $ra KB | Scheduler $sch", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = TextPrimary)
+                        Text("· Setelan MountX: RA $ra KB | Scheduler $sch", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = TextPrimary)
                     }
                 }
                 Text(

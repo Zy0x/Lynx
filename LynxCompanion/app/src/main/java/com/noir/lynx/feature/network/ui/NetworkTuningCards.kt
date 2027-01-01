@@ -48,7 +48,7 @@ internal fun RadioEngineCard(
     }
     val radioDesc = when (engine.radioVendor) {
         "mediatek_proc" -> "Tingkatkan daya tangkap & kecepatan paket Wi-Fi pada chip MediaTek"
-        "qualcomm_cnss" -> "Matikan mode tidur driver Wi-Fi Qualcomm agar respon lebih instan"
+        "qualcomm_cnss" -> "Matikan mode tidur driver Wi-Fi Qualcomm agar respons lebih cepat"
         "broadcom_dhd" -> "Aktifkan mode performa tinggi pada chip Wi-Fi Broadcom"
         "exynos_scsc" -> "Kurangi jeda tidur radio Wi-Fi pada chip Exynos / Tensor"
         "unisoc_sprd" -> "Matikan penghemat daya radio pada chip Wi-Fi Unisoc"
@@ -57,7 +57,7 @@ internal fun RadioEngineCard(
 
     LynxCard(
         title = "Optimasi Sinyal & Radio Wi-Fi",
-        subtitle = "Stabilkan respon sinyal, redam gangguan scan & siaga seluler",
+        subtitle = "Stabilkan respons sinyal, redam gangguan pindai & siaga seluler",
         icon = Icons.Default.Router,
         accentColor = primary,
         modifier = modifier

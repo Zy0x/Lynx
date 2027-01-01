@@ -149,7 +149,7 @@ private fun AudioPipelineGamingTab(
                     )
                     Text(
                         text = if (state.audio.deepBufferBypass) {
-                            "Aliran langsung waktu-nyata tanpa antrean buffer panjang"
+                            "Aliran audio langsung tanpa antrean buffer panjang"
                         } else {
                             "Aliran AudioFlinger standar dengan buffering seimbang"
                         },
@@ -282,7 +282,7 @@ private fun AudioPipelineGamingTab(
 
                 LynxSwitch(
                     label = "Lewati Deep Buffer Media",
-                    subLabel = "Matikan antrean buffer besar agar suara game dan video diputar secara waktu-nyata.",
+                    subLabel = "Matikan antrean buffer besar agar suara game dan video diputar langsung.",
                     checked = state.audio.deepBufferBypass,
                     onCheckedChange = { viewModel.setAudioDeepBufferBypass(it) },
                 )
@@ -316,7 +316,7 @@ private fun AudioPipelineGamingTab(
                 HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
                 LynxSwitch(
-                    label = "Penjaga Anti-Klik / Pop Codec",
+                    label = "Cegah Bunyi Pop/Klik Audio",
                     subLabel = if (audioTelem.hasAsocPmdownNode) {
                         "Tahan codec ALSA/ASoC agar tidak tidur mendadak saat jeda sehingga bebas bunyi 'pop/klik'."
                     } else {
@@ -549,7 +549,7 @@ private fun AudioBluetoothDevTab(
                 HorizontalDivider(color = BorderGlass.copy(alpha = 0.55f), thickness = 0.7.dp)
 
                 LynxSwitch(
-                    label = "Penjaga Stabilitas A2DP (Anti-Patah)",
+                    label = "Stabilitas Bluetooth (A2DP)",
                     subLabel = "Jaga sinkronisasi paket A2DP & naikkan prioritas proses Bluetooth agar audio TWS tidak patah-patah.",
                     checked = audio.btCrackleGuard,
                     onCheckedChange = { viewModel.setAudioBtCrackleGuard(it) }

@@ -212,10 +212,10 @@ fun LazyListScope.tuningGpuCategoryItems(
             // ── 6. DRIVER GRAFIS PER-APLIKASI (ACCORDION) ──
             item(key = "gpu_accordion_per_app_hub") {
                 GpuCollapsibleSection(
-                    title = "Driver Grafis Per-Aplikasi",
+                    title = "Driver Grafis Per Aplikasi",
                     subtitle = "Driver game, ANGLE & kunci Hz",
                     accentColor = MaterialTheme.colorScheme.primary,
-                    badge = "PER-APP",
+                    badge = "Per App",
                     defaultExpanded = false
                 ) {
                     PerAppGraphicsHubCard(

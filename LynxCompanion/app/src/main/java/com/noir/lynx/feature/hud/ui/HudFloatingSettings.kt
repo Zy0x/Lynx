@@ -335,7 +335,7 @@ private fun FloatingDisabledNoticeBanner(visible: Boolean) {
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Jendela Apung sedang nonaktif. Anda tetap dapat menyiapkan ukuran & daftar Dock di bawah.",
+                    text = "Jendela Apung sedang nonaktif. Ukuran & daftar Dock tetap bisa disiapkan di bawah.",
                     fontSize = 11.5.sp,
                     color = colorScheme.onSurface,
                     lineHeight = 15.5.sp

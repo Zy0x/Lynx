@@ -486,7 +486,7 @@ fun SystemDevOptsTabContent(
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = if (devOpts.baselineCaptured) {
-                            "Baseline OEM aktif • ${devOpts.baselineKeysCount} kunci tercatat"
+                            "Bawaan Pabrik aktif • ${devOpts.baselineKeysCount} kunci tercatat"
                         } else {
                             "Belum ada perubahan Opsi Pengembang — snapshot otomatis dibuat sebelum ubahan pertama"
                         },
