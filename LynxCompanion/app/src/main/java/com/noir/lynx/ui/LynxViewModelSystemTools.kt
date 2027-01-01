@@ -91,19 +91,25 @@ fun LynxViewModel.setDisplayRefreshRate(hz: Int, isAuto: Boolean = false) {
 
 fun LynxViewModel.setForcedFpsUnlocker(hz: Int) {
     recordStateMutation()
-    _uiState.update { it.copy(forcedFpsUnlockerHz = hz) }
+    val prevHz = _uiState.value.forcedFpsUnlockerHz
     viewModelScope.launch(Dispatchers.IO) {
         val ok = LynxRepository.setForcedFpsUnlocker(hz)
         if (ok) {
             _uiState.update {
                 it.copy(
                     forcedFpsUnlockerHz = hz,
-                    successMessage = if (hz > 0) "Force Peak FPS diatur ke ${hz} FPS — batas game dibuka"
-                                     else "Force Peak FPS Unlocker dimatikan (mode standar)"
+                    successMessage = if (hz > 0) "Batas FPS global disetel ke $hz Hz (snapshot asli tersimpan)"
+                                     else "Dikembalikan ke nilai awal ROM (snapshot dipulihkan)"
                 )
             }
         } else {
-            _uiState.update { it.copy(errorMessage = "Gagal mengatur Force FPS Unlocker") }
+            _uiState.update {
+                it.copy(
+                    forcedFpsUnlockerHz = prevHz,
+                    errorMessage = if (hz > 0) "$hz Hz melebihi batas fisik layar atau gagal diterapkan"
+                                   else "Gagal memulihkan batas FPS bawaan ROM"
+                )
+            }
         }
     }
 }

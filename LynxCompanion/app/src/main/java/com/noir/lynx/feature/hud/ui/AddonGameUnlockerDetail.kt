@@ -5,12 +5,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -33,6 +34,7 @@ import com.noir.lynx.data.AppInfo
 import com.noir.lynx.data.LynxGraphicsEngineRepository
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.data.PerAppGraphicsRule
+import com.noir.lynx.data.PopularGameQuickProfile
 import com.noir.lynx.data.UnlockerEngineHealth
 import com.noir.lynx.designsystem.controls.LynxConfirmDialog
 import com.noir.lynx.designsystem.controls.LynxSearchField
@@ -50,23 +52,41 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private fun cleanAppLabel(raw: String, fallback: String = ""): String =
+    raw.replace('\u00A0', ' ').trim().ifBlank { fallback }
+
+private fun isUnlockRuleActive(rule: PerAppGraphicsRule?): Boolean =
+    rule != null && (
+        (rule.fpsUnlockPreset.isNotBlank() && rule.fpsUnlockPreset != "none") ||
+            rule.unlockOverlayFps > 0 ||
+            rule.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")
+        )
+
 /**
- * Shared App Picker Modal used by both Add-On Game Unlocker and Pure AOSP Driver Per-App Hub.
+ * Shared App Picker Modal used by both Game Unlocker and Pure AOSP Driver Per-App Hub.
+ * Defaults to games only so system/downloader apps don't clutter the top of the list.
  */
 @Composable
 fun LynxPerAppPickerDialog(
     installedApps: List<AppInfo>,
     onDismiss: () -> Unit,
-    onSelectApp: (AppInfo) -> Unit
+    onSelectApp: (AppInfo) -> Unit,
+    gamesOnlyDefault: Boolean = true
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val semantic = LocalLynxSemanticColors.current
     var searchQuery by remember { mutableStateOf("") }
-    val filteredApps = remember(searchQuery, installedApps) {
-        if (searchQuery.isBlank()) {
-            installedApps
+    var showAllApps by remember { mutableStateOf(!gamesOnlyDefault) }
+
+    val filteredApps = remember(searchQuery, installedApps, showAllApps) {
+        val base = if (showAllApps) {
+            installedApps.sortedWith(compareByDescending<AppInfo> { it.isGame }.thenBy { cleanAppLabel(it.label, it.packageName).lowercase() })
         } else {
-            installedApps.filter {
-                it.label.contains(searchQuery, ignoreCase = true) ||
+            installedApps.filter { it.isGame }.sortedBy { cleanAppLabel(it.label, it.packageName).lowercase() }
+        }
+        if (searchQuery.isBlank()) base else {
+            base.filter {
+                cleanAppLabel(it.label).contains(searchQuery, ignoreCase = true) ||
                     it.packageName.contains(searchQuery, ignoreCase = true)
             }
         }
@@ -76,7 +96,7 @@ fun LynxPerAppPickerDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                "Pilih Aplikasi / Game",
+                text = if (showAllApps) "Pilih Aplikasi / Game" else "Pilih Game",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = colorScheme.onSurface
@@ -86,17 +106,39 @@ fun LynxPerAppPickerDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = 440.dp)
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 LynxSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = "Cari nama game atau paket...",
+                    placeholder = if (showAllApps) "Cari nama aplikasi atau paket..." else "Cari nama game...",
                     modifier = Modifier.fillMaxWidth(),
                     accentColor = colorScheme.primary
                 )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { showAllApps = !showAllApps }
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Tampilkan semua aplikasi (non-game)",
+                        fontSize = 12.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    Switch(
+                        checked = showAllApps,
+                        onCheckedChange = { showAllApps = it }
+                    )
+                }
 
                 if (filteredApps.isEmpty()) {
                     Box(
@@ -105,7 +147,13 @@ fun LynxPerAppPickerDialog(
                             .padding(vertical = 24.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Aplikasi tidak ditemukan", fontSize = 12.sp, color = colorScheme.onSurfaceVariant)
+                        Text(
+                            text = if (!showAllApps) "Tidak ada game cocok. Aktifkan opsi di atas untuk lihat semua aplikasi."
+                            else "Aplikasi tidak ditemukan",
+                            fontSize = 12.sp,
+                            color = colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 } else {
                     val pickerListState = rememberLazyListState()
@@ -122,49 +170,51 @@ fun LynxPerAppPickerDialog(
                             key = { it.packageName },
                             contentType = { "addon_app_picker_row" }
                         ) { app ->
+                            val cleanLabel = cleanAppLabel(app.label, app.packageName)
                             Surface(
-                                onClick = { onSelectApp(app) },
-                                shape = RoundedCornerShape(10.dp),
+                                onClick = { onSelectApp(app.copy(label = cleanLabel)) },
+                                shape = RoundedCornerShape(12.dp),
                                 color = colorScheme.surfaceContainerHigh,
-                                border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.75f)),
+                                border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 48.dp)
+                                    .defaultMinSize(minHeight = 52.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Box(
+                                    AppIconImage(
+                                        packageName = app.packageName,
                                         modifier = Modifier
                                             .size(32.dp)
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(if (app.isGame) colorScheme.primary.copy(alpha = 0.14f) else BgSurfaceLowest),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        AppIconImage(
-                                            packageName = app.packageName,
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .clip(RoundedCornerShape(6.dp))
-                                        )
-                                    }
+                                            .clip(RoundedCornerShape(8.dp))
+                                    )
                                     Column(Modifier.weight(1f)) {
                                         Text(
-                                            text = app.label.ifBlank { app.packageName },
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            text = cleanLabel,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
                                             color = colorScheme.onSurface,
-                                            softWrap = true
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = app.packageName,
                                             fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
                                             color = colorScheme.onSurfaceVariant,
-                                            softWrap = true
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
+                                    Text(
+                                        text = if (app.isGame) "Game" else "Non-game",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (app.isGame) semantic.safe else semantic.warn
+                                    )
                                 }
                             }
                         }
@@ -185,9 +235,9 @@ fun LynxPerAppPickerDialog(
 }
 
 /**
- * Detail View for Lynx Add-ons -> Game Unlocker & FPS Boost.
- * Houses Zygisk Deep Unlocker v3 (device/GPU spoofing, hook proof, kill-switch)
- * and System-wide Force Peak FPS Unlocker (90/120/144/240 FPS bypass).
+ * Clean, calm, anti-AI-slop detail screen for Game Unlocker & FPS Boost.
+ * Simple 2-tap setup on the front; full 16-preset, Custom Profile, 3-Tier Zygisk,
+ * GPU Override, Debug Logcat & Hook Proof preserved under Mode Ahli.
  */
 @Composable
 internal fun GameUnlockerAddonDetailContent(
@@ -201,9 +251,9 @@ internal fun GameUnlockerAddonDetailContent(
 
     var engineHealth by remember { mutableStateOf(UnlockerEngineHealth()) }
     var isUnlockerMasterEnabled by remember { mutableStateOf(true) }
-    var showHookProof by remember { mutableStateOf(false) }
+    var showExpertPanel by remember { mutableStateOf(false) }
     var showAppPicker by remember { mutableStateOf(false) }
-    var editingRule by remember { mutableStateOf<PerAppGraphicsRule?>(null) }
+    var editingContext by remember { mutableStateOf<Pair<PerAppGraphicsRule, Boolean>?>(null) } // (rule, isGame)
     var pendingDeleteRule by remember { mutableStateOf<PerAppGraphicsRule?>(null) }
 
     LaunchedEffect(Unit) {
@@ -218,197 +268,116 @@ internal fun GameUnlockerAddonDetailContent(
 
     val rules = uiState.perAppGraphicsRules
     val installedApps = uiState.installedAppList
-    val supportedRates = uiState.supportedRefreshRates.ifEmpty {
-        listOf(uiState.displayRefreshRate.takeIf { it > 0 } ?: 60)
+    val supportedRates = remember(uiState.supportedRefreshRates, uiState.displayRefreshRate) {
+        uiState.supportedRefreshRates.ifEmpty {
+            listOf(uiState.displayRefreshRate.takeIf { it > 0 } ?: 60)
+        }.distinct().sorted()
     }
-    val unlockRules = remember(rules) {
-        rules.filter {
-            (it.fpsUnlockPreset.isNotBlank() && it.fpsUnlockPreset != "none") ||
-                it.unlockOverlayFps > 0 ||
-                it.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")
-        }
+    val maxPanelHz = remember(supportedRates) { supportedRates.maxOrNull() ?: 60 }
+
+    val activeUnlockRules = remember(rules) { rules.filter(::isUnlockRuleActive) }
+    val appByPkg = remember(installedApps) { installedApps.associateBy { it.packageName } }
+    val quickProfileByPkg = remember {
+        LynxGraphicsEngineRepository.POPULAR_GAME_QUICK_PROFILES.associateBy { it.packageName }
     }
 
-    val statusColor = when {
-        engineHealth.zygiskNeedsReboot -> semantic.warn
-        !engineHealth.zygiskRuntimeActive -> semantic.warn
-        !engineHealth.moduleSoPresent -> semantic.warn
+    // Unified clean game rows: detected popular games + any other configured unlock rule.
+    val gameRows = remember(installedApps, rules) {
+        val seen = LinkedHashSet<String>()
+        val result = mutableListOf<GameRowEntry>()
+        for (qg in LynxGraphicsEngineRepository.POPULAR_GAME_QUICK_PROFILES) {
+            val app = appByPkg[qg.packageName] ?: continue
+            val existing = rules.firstOrNull { it.packageName == qg.packageName }
+            seen += qg.packageName
+            result += GameRowEntry(
+                packageName = qg.packageName,
+                displayName = cleanAppLabel(app.label, qg.displayName),
+                isGame = true,
+                quickProfile = qg,
+                rule = existing
+            )
+        }
+        for (r in rules.filter(::isUnlockRuleActive)) {
+            if (seen.add(r.packageName)) {
+                val app = appByPkg[r.packageName]
+                result += GameRowEntry(
+                    packageName = r.packageName,
+                    displayName = cleanAppLabel(app?.label ?: r.appName, r.packageName),
+                    isGame = app?.isGame ?: true,
+                    quickProfile = quickProfileByPkg[r.packageName],
+                    rule = r
+                )
+            }
+        }
+        result
+    }
+
+    val statusDotColor = when {
+        engineHealth.zygiskNeedsReboot || !engineHealth.zygiskRuntimeActive || !engineHealth.moduleSoPresent -> semantic.warn
         !isUnlockerMasterEnabled -> colorScheme.onSurfaceVariant
         else -> semantic.safe
     }
-    val heroStatusText = when {
-        engineHealth.zygiskNeedsReboot -> "Menunggu Reboot (${engineHealth.zygiskVariant})"
-        !engineHealth.zygiskRuntimeActive -> "Zygisk Tidak Aktif"
-        !engineHealth.moduleSoPresent -> "Library Modul Belum Terpasang"
-        !isUnlockerMasterEnabled -> "Mode Aman (Nonaktif)"
-        else -> "Zygisk Aktif (${engineHealth.zygiskVariant})"
+    val statusTitle = when {
+        engineHealth.zygiskNeedsReboot -> "Menunggu restart"
+        !engineHealth.zygiskRuntimeActive -> "Menunggu Zygisk"
+        !engineHealth.moduleSoPresent -> "Library modul hilang"
+        !isUnlockerMasterEnabled -> "Dijeda sementara"
+        else -> "Siap dipakai"
+    }
+    val statusSubtitle = when {
+        engineHealth.zygiskNeedsReboot ->
+            "${engineHealth.zygiskVariant} terpasang. Restart perangkat 1× agar pengaturan game aktif."
+        !engineHealth.zygiskRuntimeActive ->
+            "Aktifkan Zygisk lalu restart 1× agar profil perangkat bekerja. Aturan tetap bisa disimpan sekarang."
+        !engineHealth.moduleSoPresent ->
+            "File library unlocker tidak ditemukan pada modul Lynx. Pasang ulang zip modul lalu restart."
+        !isUnlockerMasterEnabled ->
+            "Mode aman aktif. Semua aturan game tersimpan tanpa dihapus."
+        else ->
+            "Hanya aktif pada game yang Anda atur. Aplikasi lain dan perbankan tidak disentuh."
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // 1. Hero Card + Zygisk Health Strip
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(
-                if (engineHealth.zygiskActive && isUnlockerMasterEnabled) 1.dp else 0.8.dp,
-                if (engineHealth.zygiskActive && isUnlockerMasterEnabled) {
-                    semantic.safe.copy(alpha = 0.45f)
-                } else {
-                    colorScheme.outlineVariant.copy(alpha = 0.8f)
-                }
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = statusColor.copy(alpha = 0.14f),
-                        border = BorderStroke(0.8.dp, statusColor.copy(alpha = 0.35f)),
-                        modifier = Modifier.size(46.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (engineHealth.zygiskActive) Icons.Default.VerifiedUser else Icons.Default.Warning,
-                                contentDescription = null,
-                                tint = statusColor,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Zygisk Deep Unlocker v3",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = heroStatusText,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statusColor
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f))
-                    ) {
-                        Text(
-                            text = "${unlockRules.size} Game",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-
-                Text(
-                    text = when {
-                        engineHealth.zygiskNeedsReboot ->
-                            "Modul ${engineHealth.zygiskVariant} sudah terpasang tetapi menunggu reboot. Restart perangkat 1× agar injeksi per-game aktif."
-                        !engineHealth.zygiskRuntimeActive ->
-                            "Zygisk (Magisk / Zygisk Next / ReZygisk / NeoZygisk) belum terdeteksi aktif. Aktifkan dukungan Zygisk di manajer root & reboot 1× agar injeksi per-game bekerja penuh."
-                        !engineHealth.moduleSoPresent ->
-                            "${engineHealth.zygiskVariant} terdeteksi aktif, tetapi file zygisk/*.so pada modul Lynx belum ditemukan. Pasang ulang zip modul Lynx terbaru lalu reboot 1×."
-                        !isUnlockerMasterEnabled ->
-                            "Mode Aman aktif — modul unlocker dicabut sementara tanpa restart sambil menyimpan konfigurasi game."
-                        else ->
-                            "Injeksi selektif hanya pada game terdaftar; layanan perbankan, Play Services & sistem otomatis dilewati (DLCLOSE)."
-                    },
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
-                    color = colorScheme.onSurfaceVariant
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val pills = buildList {
-                        add(
-                            Triple(
-                                when {
-                                    engineHealth.zygiskNeedsReboot -> "Engine: ${engineHealth.zygiskVariant} (Reboot)"
-                                    engineHealth.zygiskRuntimeActive -> "Engine: ${engineHealth.zygiskVariant}"
-                                    else -> "Engine: Nonaktif"
-                                },
-                                engineHealth.zygiskRuntimeActive,
-                                semantic.safe
-                            )
-                        )
-                        if (engineHealth.zygiskRuntimeActive && !engineHealth.moduleSoPresent) {
-                            add(Triple("Library .so: Hilang", true, semantic.warn))
-                        }
-                        add(
-                            Triple(
-                                if (engineHealth.watchdogActive) "Watchdog Aktif" else "Tanpa Watchdog",
-                                engineHealth.watchdogActive,
-                                colorScheme.primary
-                            )
-                        )
-                        add(
-                            Triple(
-                                if (engineHealth.debugLogEnabled) "Debug Logcat ON" else "Mode Aman",
-                                !engineHealth.debugLogEnabled,
-                                if (engineHealth.debugLogEnabled) semantic.warn else semantic.safe
-                            )
-                        )
-                    }
-                    pills.forEach { (pillLabel, isGood, goodColor) ->
-                        val c = if (isGood) goodColor else colorScheme.onSurfaceVariant
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = c.copy(alpha = 0.12f),
-                            border = BorderStroke(0.7.dp, c.copy(alpha = 0.35f))
-                        ) {
-                            Text(
-                                text = pillLabel,
-                                color = c,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. Controls Card (Master Switch, Debug Switch & Hook Proof)
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // 1. Calm Status + Master Switch
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.8f)),
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                LynxSwitch(
-                    label = "Injeksi Game Unlocker (Master ON/OFF)",
-                    subLabel = if (isUnlockerMasterEnabled) {
-                        "Aktif selektif untuk game terdaftar tanpa perlu reboot saat ubah preset"
-                    } else {
-                        "Dimatikan sementara (Mode Aman) • Aturan per-game tetap disimpan"
-                    },
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(statusDotColor)
+                        )
+                        Text(
+                            text = statusTitle,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                    }
+                    Text(
+                        text = statusSubtitle,
+                        fontSize = 12.sp,
+                        lineHeight = 16.5.sp,
+                        color = colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
                     checked = isUnlockerMasterEnabled,
                     onCheckedChange = { next ->
                         val prev = isUnlockerMasterEnabled
@@ -418,181 +387,404 @@ internal fun GameUnlockerAddonDetailContent(
                             if (!ok) isUnlockerMasterEnabled = prev
                             engineHealth = LynxGraphicsEngineRepository.readUnlockerEngineHealth()
                         }
-                    }
-                )
-
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
-
-                LynxSwitch(
-                    label = "Mode Debug Logcat (unlocker_debug)",
-                    subLabel = if (engineHealth.debugLogEnabled) {
-                        "Mencatat tag LynxUnlock di logcat untuk diagnosa injeksi"
-                    } else {
-                        "Mode Aman (Bawaan) • Tidak menulis log ke logcat"
                     },
-                    checked = engineHealth.debugLogEnabled,
-                    onCheckedChange = { next ->
-                        val prev = engineHealth.debugLogEnabled
-                        engineHealth = engineHealth.copy(debugLogEnabled = next)
-                        scope.launch {
-                            val ok = LynxGraphicsEngineRepository.setUnlockerDebugEnabled(next)
-                            if (!ok) engineHealth = engineHealth.copy(debugLogEnabled = prev)
-                        }
-                    }
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
+            }
+        }
 
-                // Collapsible Live Hook Proof
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = BgSurfaceLowest,
-                    border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                    modifier = Modifier.fillMaxWidth()
+        // 2. Game Anda (Hairline list rows — simple 2-tap setup)
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    Column {
+                        Text(
+                            text = "Game Anda",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Ketuk Atur untuk membuka kualitas & FPS tertinggi",
+                            fontSize = 11.5.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = "${activeUnlockRules.size} aktif",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (activeUnlockRules.isNotEmpty()) semantic.safe else colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (gameRows.isEmpty()) {
+                    Text(
+                        text = "Belum ada game populer terdeteksi. Ketuk tombol di bawah untuk memilih game.",
+                        fontSize = 12.sp,
+                        lineHeight = 16.5.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                } else {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clickable {
-                                    val nextExpand = !showHookProof
-                                    showHookProof = nextExpand
-                                    if (nextExpand) {
-                                        scope.launch {
-                                            engineHealth = LynxGraphicsEngineRepository.readUnlockerEngineHealth()
-                                        }
-                                    }
-                                }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.History,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Bukti Hook Live (${engineHealth.recentHooks.size} entri)",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colorScheme.onSurface
+                        gameRows.forEachIndexed { idx, row ->
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                    thickness = 0.7.dp
                                 )
                             }
-                            Icon(
-                                imageVector = if (showHookProof) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
+                            GameQuickRow(
+                                entry = row,
+                                onConfigure = {
+                                    val baseRule = row.rule ?: PerAppGraphicsRule(
+                                        packageName = row.packageName,
+                                        appName = row.displayName,
+                                        driverType = "default",
+                                        fpsUnlockPreset = "none",
+                                        unlockDeepProps = true,
+                                        unlockMainProcessOnly = true
+                                    )
+                                    editingContext = baseRule to row.isGame
+                                },
+                                onDelete = if (isUnlockRuleActive(row.rule)) {
+                                    { pendingDeleteRule = row.rule }
+                                } else null
+                            )
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { showAppPicker = true },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.85f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Tambah game lain",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface
+                    )
+                }
+            }
+        }
+
+        // 3. Honest Global FPS Limit (Snapshot-safe & hardware-gated)
+        val forcedFpsUnlockerHz = uiState.forcedFpsUnlockerHz
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = "Batas FPS Global",
+                            color = colorScheme.onSurface,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Mengikuti batas fisik layar (maks $maxPanelHz Hz)",
+                            color = colorScheme.onSurfaceVariant,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                    Text(
+                        text = if (forcedFpsUnlockerHz > 0) "$forcedFpsUnlockerHz Hz" else "Bawaan ROM",
+                        color = if (forcedFpsUnlockerHz > 0) colorScheme.primary else colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                val fpsChoices = listOf(0, 60, 90, 120, 144, 240)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    fpsChoices.chunked(3).forEach { rowHz ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowHz.forEach { hz ->
+                                val supported = hz == 0 || hz <= maxPanelHz
+                                val selected = forcedFpsUnlockerHz == hz
+                                Surface(
+                                    onClick = { viewModel.setForcedFpsUnlocker(hz) },
+                                    enabled = supported,
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                                    border = BorderStroke(
+                                        if (selected) 1.1.dp else 0.7.dp,
+                                        if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.65f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 50.dp)
+                                        .alpha(if (supported) 1f else 0.5f)
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = if (hz == 0) "Bawaan" else "$hz Hz",
+                                            color = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                            fontSize = 12.sp,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = when {
+                                                hz == 0 -> "Snapshot asli"
+                                                supported -> "Didukung"
+                                                else -> "Tidak Support"
+                                            },
+                                            color = if (selected) colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else colorScheme.onSurfaceVariant,
+                                            fontSize = 10.5.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = "Snapshot refresh rate asli disimpan otomatis dan dipulihkan saat Anda memilih Bawaan.",
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.5.sp,
+                    color = colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // 4. Collapsible Mode Ahli (Diagnostics, Debug Logcat, Live Hook Proof)
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp)
+                        .clickable {
+                            val next = !showExpertPanel
+                            showExpertPanel = next
+                            if (next) {
+                                scope.launch {
+                                    engineHealth = LynxGraphicsEngineRepository.readUnlockerEngineHealth()
+                                }
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = "Mode Ahli",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Diagnostik engine, log debug, dan bukti injeksi",
+                            fontSize = 11.5.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = if (showExpertPanel) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                AnimatedVisibility(visible = showExpertPanel) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                        // Engine Diagnostics Table
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(BgSurfaceLowest)
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            DiagnosticRow(
+                                label = "Engine Zygisk",
+                                value = when {
+                                    engineHealth.zygiskNeedsReboot -> "${engineHealth.zygiskVariant} (Reboot)"
+                                    engineHealth.zygiskRuntimeActive -> engineHealth.zygiskVariant
+                                    else -> "Tidak aktif"
+                                },
+                                valueColor = if (engineHealth.zygiskRuntimeActive && !engineHealth.zygiskNeedsReboot) semantic.safe else semantic.warn
+                            )
+                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.35f))
+                            DiagnosticRow(
+                                label = "Library modul",
+                                value = if (engineHealth.moduleSoPresent) "Terpasang" else "Tidak ditemukan",
+                                valueColor = if (engineHealth.moduleSoPresent) semantic.safe else semantic.warn
+                            )
+                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.35f))
+                            DiagnosticRow(
+                                label = "Watchdog boot",
+                                value = if (engineHealth.watchdogActive) "Aktif" else "Tidak terpasang (opsional)",
+                                valueColor = colorScheme.onSurfaceVariant
                             )
                         }
 
-                        AnimatedVisibility(visible = showHookProof) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                        LynxSwitch(
+                            label = "Catat log debug (logcat)",
+                            subLabel = "Mati secara bawaan agar senyap. Aktifkan hanya saat mendiagnosa game.",
+                            checked = engineHealth.debugLogEnabled,
+                            onCheckedChange = { next ->
+                                val prev = engineHealth.debugLogEnabled
+                                engineHealth = engineHealth.copy(debugLogEnabled = next)
+                                scope.launch {
+                                    val ok = LynxGraphicsEngineRepository.setUnlockerDebugEnabled(next)
+                                    if (!ok) engineHealth = engineHealth.copy(debugLogEnabled = prev)
+                                }
+                            }
+                        )
+
+                        // Live Hook Proof
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Surface(
+                                Text(
+                                    text = "Bukti injeksi terakhir (${engineHealth.recentHooks.size})",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.onSurface
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(
                                         onClick = {
                                             scope.launch {
                                                 engineHealth = LynxGraphicsEngineRepository.readUnlockerEngineHealth()
                                             }
                                         },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = colorScheme.primaryContainer,
-                                        border = BorderStroke(0.8.dp, colorScheme.primary.copy(alpha = 0.6f)),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 44.dp)
+                                        modifier = Modifier.heightIn(min = 44.dp)
                                     ) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                            Text(
-                                                "Muat Ulang Log",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colorScheme.onPrimaryContainer
-                                            )
-                                        }
+                                        Text("Muat ulang", fontSize = 11.5.sp)
                                     }
-                                    Surface(
+                                    TextButton(
                                         onClick = {
                                             scope.launch {
                                                 LynxGraphicsEngineRepository.clearUnlockerRuntimeLog()
                                                 engineHealth = LynxGraphicsEngineRepository.readUnlockerEngineHealth()
                                             }
                                         },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = colorScheme.surfaceContainerHigh,
-                                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.8f)),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 44.dp)
+                                        modifier = Modifier.heightIn(min = 44.dp)
                                     ) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                            Text(
-                                                "Bersihkan",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        Text("Bersihkan", fontSize = 11.5.sp, color = colorScheme.onSurfaceVariant)
                                     }
                                 }
+                            }
 
-                                if (engineHealth.recentHooks.isEmpty()) {
+                            if (engineHealth.recentHooks.isEmpty()) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = BgSurfaceLowest,
+                                    border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
                                     Text(
-                                        text = "Belum ada injeksi tercatat. Buka game yang sudah dikonfigurasi lalu ketuk Muat Ulang Log.",
-                                        fontSize = 11.sp,
+                                        text = "Belum ada injeksi tercatat. Buka game yang sudah aktif lalu ketuk Muat ulang.",
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 16.sp,
                                         color = colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(vertical = 4.dp)
+                                        modifier = Modifier.padding(12.dp)
                                     )
-                                } else {
+                                }
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     engineHealth.recentHooks.take(8).forEach { ev ->
-                                        val timeStr = try {
+                                        val timeStr = runCatching {
                                             SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(ev.epochSec * 1000L))
-                                        } catch (_: Exception) {
-                                            "--:--:--"
-                                        }
+                                        }.getOrDefault("--:--:--")
                                         val tierTag = when {
-                                            (ev.flags and 4) != 0 -> "Tier 3 GPU GL"
+                                            (ev.flags and 4) != 0 -> "Tier 3 GPU"
                                             (ev.flags and 2) != 0 -> "Tier 2 Deep"
                                             else -> "Tier 1 Stealth"
                                         }
                                         Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = colorScheme.surfaceContainerHigh,
-                                            border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = BgSurfaceLowest,
+                                            border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.55f)),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
                                                 Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
                                                     Text(
                                                         text = "${ev.packageName} (PID ${ev.pid})",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.SemiBold,
                                                         color = colorScheme.onSurface,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     Text(
-                                                        text = "${ev.presetId} • ${ev.model} • $tierTag" +
-                                                            (if (ev.dlclosed) " • DLCLOSE" else "") +
-                                                            (if (ev.gpuRenderer.isNotBlank()) " • ${ev.gpuRenderer}" else ""),
+                                                        text = "${ev.presetId} · ${ev.model} · $tierTag" +
+                                                            (if (ev.dlclosed) " · DLCLOSE" else "") +
+                                                            (if (ev.gpuRenderer.isNotBlank()) " · ${ev.gpuRenderer}" else ""),
                                                         fontSize = 11.sp,
                                                         color = if (ev.dlclosed) semantic.safe else colorScheme.primary
                                                     )
@@ -613,335 +805,34 @@ internal fun GameUnlockerAddonDetailContent(
                 }
             }
         }
-
-        // 3. Global Force Peak FPS Unlocker (Moved out of Display tab)
-        val forcedFpsUnlockerHz = uiState.forcedFpsUnlockerHz
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.8f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Speed,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "Buka Limit FPS Game (Global)",
-                                color = colorScheme.onSurface,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Override kemampuan frame rate terdeteksi oleh game",
-                                color = colorScheme.onSurfaceVariant,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (forcedFpsUnlockerHz > 0) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(
-                            0.7.dp,
-                            if (forcedFpsUnlockerHz > 0) colorScheme.primary.copy(alpha = 0.6f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
-                        )
-                    ) {
-                        Text(
-                            text = if (forcedFpsUnlockerHz > 0) "${forcedFpsUnlockerHz} FPS" else "Standar",
-                            color = if (forcedFpsUnlockerHz > 0) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-
-                // Clean uniform 2-row selector grid (No oversized green block)
-                val isStdSelected = forcedFpsUnlockerHz == 0
-                Surface(
-                    onClick = { viewModel.setForcedFpsUnlocker(0) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isStdSelected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(
-                        if (isStdSelected) 1.1.dp else 0.75.dp,
-                        if (isStdSelected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.8f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = "Standar (Limit Sistem Android)",
-                                color = if (isStdSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                                fontWeight = if (isStdSelected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 12.sp
-                            )
-                            Text(
-                                text = "Ikuti batas frame rate asli dari panel perangkat",
-                                color = if (isStdSelected) colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else colorScheme.onSurfaceVariant,
-                                fontSize = 11.sp
-                            )
-                        }
-                        if (isStdSelected) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(90, 120, 144, 240).chunked(2).forEach { rowFps ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rowFps.forEach { fps ->
-                                val isSel = forcedFpsUnlockerHz == fps
-                                Surface(
-                                    onClick = { viewModel.setForcedFpsUnlocker(fps) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                                    border = BorderStroke(
-                                        if (isSel) 1.1.dp else 0.75.dp,
-                                        if (isSel) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.8f)
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
-                                    ) {
-                                        Text(
-                                            text = "$fps FPS",
-                                            color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
-                                            fontSize = 12.5.sp
-                                        )
-                                        Text(
-                                            text = "Paksa Terbuka",
-                                            color = if (isSel) colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else colorScheme.onSurfaceVariant,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 4. Per-Game Spoofer & Unlocker Rules Card
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainerLow,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.8f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "Aturan Injeksi & Spoof Per-Game",
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface
-                )
-
-                // Quick-add installed popular games
-                val installedPkgSet = remember(installedApps) { installedApps.map { it.packageName }.toSet() }
-                val configuredPkgSet = remember(unlockRules) { unlockRules.map { it.packageName }.toSet() }
-                val quickGames = remember(installedPkgSet, configuredPkgSet) {
-                    LynxGraphicsEngineRepository.POPULAR_GAME_QUICK_PROFILES
-                        .filter { it.packageName in installedPkgSet && it.packageName !in configuredPkgSet }
-                }
-                if (quickGames.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Terdeteksi di Perangkat (Ketuk 1× untuk Unlock Cepat):",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onSurfaceVariant
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            quickGames.forEach { qg ->
-                                val appLabel = installedApps.firstOrNull { it.packageName == qg.packageName }?.label?.ifBlank { qg.displayName } ?: qg.displayName
-                                val existingRule = rules.firstOrNull { it.packageName == qg.packageName }
-                                Surface(
-                                    onClick = {
-                                        editingRule = (existingRule ?: PerAppGraphicsRule(
-                                            packageName = qg.packageName,
-                                            appName = appLabel,
-                                            driverType = "default"
-                                        )).copy(
-                                            fpsUnlockPreset = qg.defaultPreset,
-                                            unlockDeepProps = true,
-                                            unlockGpuSpoof = false,
-                                            unlockMainProcessOnly = true,
-                                            unlockOverlayFps = qg.recommendedFps,
-                                            unlockDownscaleFactor = "off",
-                                            autoRestartOnSave = true
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = colorScheme.primaryContainer.copy(alpha = 0.65f),
-                                    border = BorderStroke(0.8.dp, colorScheme.primary.copy(alpha = 0.45f)),
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.AddCircleOutline,
-                                            contentDescription = null,
-                                            tint = colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Column {
-                                            Text(
-                                                text = appLabel,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = qg.badge,
-                                                fontSize = 11.sp,
-                                                color = colorScheme.primary
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (unlockRules.isEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = null,
-                                tint = colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Belum ada aturan spoof/unlocker aktif. Tambahkan game untuk membuka preset grafis Ultra/120 FPS via Zygisk.",
-                                color = colorScheme.onSurfaceVariant,
-                                fontSize = 11.5.sp,
-                                lineHeight = 16.sp
-                            )
-                        }
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        unlockRules.forEach { rule ->
-                            UnlockerRuleRowCard(
-                                rule = rule,
-                                onEdit = { editingRule = rule },
-                                onDelete = { pendingDeleteRule = rule }
-                            )
-                        }
-                    }
-                }
-
-                Button(
-                    onClick = { showAppPicker = true },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colorScheme.primaryContainer,
-                        contentColor = colorScheme.onPrimaryContainer
-                    ),
-                    border = BorderStroke(0.8.dp, colorScheme.primary.copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Tambah Game / Aturan Spoof", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
     }
 
     if (showAppPicker) {
         LynxPerAppPickerDialog(
             installedApps = installedApps,
+            gamesOnlyDefault = true,
             onDismiss = { showAppPicker = false },
             onSelectApp = { app ->
                 showAppPicker = false
                 val existing = rules.find { it.packageName == app.packageName }
-                editingRule = existing ?: PerAppGraphicsRule(
+                val baseRule = existing ?: PerAppGraphicsRule(
                     packageName = app.packageName,
-                    appName = app.label,
+                    appName = cleanAppLabel(app.label, app.packageName),
                     driverType = "default",
-                    fpsUnlockPreset = "rog8",
+                    fpsUnlockPreset = "none",
                     unlockDeepProps = true,
                     unlockMainProcessOnly = true
                 )
+                editingContext = baseRule to app.isGame
             }
         )
     }
 
     pendingDeleteRule?.let { target ->
         LynxConfirmDialog(
-            title = "Hapus Injeksi Unlocker?",
-            message = "Spoofing Zygisk dan target FPS game untuk ${target.appName.ifBlank { target.packageName }} akan dinonaktifkan.",
-            confirmLabel = "Hapus Aturan",
+            title = "Kembalikan ke Standar?",
+            message = "Pengaturan spoof dan target FPS untuk ${cleanAppLabel(target.appName, target.packageName)} akan dinonaktifkan.",
+            confirmLabel = "Nonaktifkan",
             isDestructive = true,
             accentColor = SemanticDanger,
             onConfirm = {
@@ -963,195 +854,184 @@ internal fun GameUnlockerAddonDetailContent(
         )
     }
 
-    editingRule?.let { currentEdit ->
+    editingContext?.let { (currentEdit, isGame) ->
         UnlockerRuleEditorDialog(
             rule = currentEdit,
+            isGame = isGame,
+            quickProfile = quickProfileByPkg[currentEdit.packageName],
             engineHealth = engineHealth,
             supportedRates = supportedRates,
-            onDismiss = { editingRule = null },
+            maxPanelHz = maxPanelHz,
+            onDismiss = { editingContext = null },
             onSave = { updated ->
-                viewModel.savePerAppGraphicsRule(updated, context)
-                editingRule = null
+                if (!isUnlockRuleActive(updated) && updated.driverType == "default" && !updated.useAngle && updated.targetRefreshRate == 0) {
+                    viewModel.deletePerAppGraphicsRule(updated.packageName, context)
+                } else {
+                    viewModel.savePerAppGraphicsRule(updated, context)
+                }
+                editingContext = null
             }
         )
     }
 }
 
+private data class GameRowEntry(
+    val packageName: String,
+    val displayName: String,
+    val isGame: Boolean,
+    val quickProfile: PopularGameQuickProfile?,
+    val rule: PerAppGraphicsRule?
+)
+
 @Composable
-private fun UnlockerRuleRowCard(
-    rule: PerAppGraphicsRule,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+private fun GameQuickRow(
+    entry: GameRowEntry,
+    onConfigure: () -> Unit,
+    onDelete: (() -> Unit)?
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
-
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = BgSurfaceLowest,
-        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.75f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(colorScheme.primary.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AppIconImage(
-                            packageName = rule.packageName,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = rule.appName.ifBlank { rule.packageName },
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface,
-                            softWrap = true
-                        )
-                        Text(
-                            text = rule.packageName,
-                            fontSize = 11.sp,
-                            color = colorScheme.onSurfaceVariant,
-                            softWrap = true
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = localizedUiText("Edit Aturan"),
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = localizedUiText("Hapus Aturan"),
-                            tint = SemanticDanger,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+    val active = isUnlockRuleActive(entry.rule)
+    val subtitleText = if (active && entry.rule != null) {
+        val presetName = when (entry.rule.fpsUnlockPreset) {
+            "custom" -> entry.rule.customModel.ifBlank { "Kustom" }
+            "none" -> "Overlay saja"
+            else -> LynxGraphicsEngineRepository.findUnlockPreset(entry.rule.fpsUnlockPreset)?.label
+                ?: entry.rule.fpsUnlockPreset
+        }
+        val extra = buildList {
+            if (entry.rule.targetRefreshRate > 0) add("${entry.rule.targetRefreshRate} Hz")
+            else if (entry.rule.unlockOverlayFps > 0) add("${entry.rule.unlockOverlayFps} FPS")
+            if (entry.rule.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")) {
+                add("Scale ${((entry.rule.unlockDownscaleFactor.toFloatOrNull() ?: 1f) * 100).toInt()}%")
             }
+        }.joinToString(" · ")
+        if (extra.isNotBlank()) "$presetName · $extra" else presetName
+    } else {
+        entry.quickProfile?.badge?.let { "Standar · $it" } ?: "Standar"
+    }
 
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 60.dp)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        AppIconImage(
+            packageName = entry.packageName,
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(10.dp))
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (rule.fpsUnlockPreset.isNotBlank() && rule.fpsUnlockPreset != "none") {
-                    val presetLabel = if (rule.fpsUnlockPreset == "custom") {
-                        "Kustom (${rule.customModel.ifBlank { "Custom" }})"
-                    } else {
-                        LynxGraphicsEngineRepository.findUnlockPreset(rule.fpsUnlockPreset)?.label ?: rule.fpsUnlockPreset
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = semantic.safe.copy(alpha = 0.14f),
-                        border = BorderStroke(0.6.dp, semantic.safe.copy(alpha = 0.4f))
-                    ) {
-                        Text(
-                            text = "Unlock: $presetLabel",
-                            color = semantic.safe,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                    val (tierText, tierColor) = when {
-                        rule.unlockGpuSpoof -> "Full + GPU GL" to semantic.warn
-                        rule.unlockDeepProps -> "Deep Native" to colorScheme.primary
-                        else -> "Stealth • DLCLOSE" to semantic.safe
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = tierColor.copy(alpha = 0.12f),
-                        border = BorderStroke(0.6.dp, tierColor.copy(alpha = 0.35f))
-                    ) {
-                        Text(
-                            text = tierText,
-                            color = tierColor,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-                if (rule.unlockOverlayFps > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(0.6.dp, colorScheme.outlineVariant.copy(alpha = 0.7f))
-                    ) {
-                        Text(
-                            text = "Overlay ${rule.unlockOverlayFps} FPS",
-                            color = colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-                if (rule.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")) {
-                    val scalePct = when (rule.unlockDownscaleFactor) {
-                        "0.9" -> "90%"
-                        "0.85" -> "85%"
-                        else -> "75%"
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(0.6.dp, colorScheme.outlineVariant.copy(alpha = 0.7f))
-                    ) {
-                        Text(
-                            text = "Scale $scalePct",
-                            color = colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
+                Text(
+                    text = entry.displayName,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (!entry.isGame) {
+                    Text(
+                        text = "Non-game",
+                        fontSize = 10.5.sp,
+                        color = semantic.warn,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
+            Text(
+                text = subtitleText,
+                fontSize = 11.5.sp,
+                color = if (active) semantic.safe else colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
+        if (onDelete != null) {
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = localizedUiText("Nonaktifkan"),
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        OutlinedButton(
+            onClick = onConfigure,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(
+                0.8.dp,
+                if (active) colorScheme.primary.copy(alpha = 0.6f) else colorScheme.outlineVariant.copy(alpha = 0.8f)
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+            modifier = Modifier.heightIn(min = 44.dp)
+        ) {
+            Text(
+                text = if (active) "Ubah" else "Atur",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (active) colorScheme.primary else colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticRow(
+    label: String,
+    value: String,
+    valueColor: Color
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor,
+            textAlign = TextAlign.End
+        )
     }
 }
 
 @Composable
 private fun UnlockerRuleEditorDialog(
     rule: PerAppGraphicsRule,
+    isGame: Boolean,
+    quickProfile: PopularGameQuickProfile?,
     engineHealth: UnlockerEngineHealth,
     supportedRates: List<Int>,
+    maxPanelHz: Int,
     onDismiss: () -> Unit,
     onSave: (PerAppGraphicsRule) -> Unit
 ) {
-    val isZygiskActive = engineHealth.zygiskActive
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
-    val cardAccent = colorScheme.primary
+    val bestPresetId = quickProfile?.defaultPreset ?: "rog9"
+    val bestPresetObj = remember(bestPresetId) { LynxGraphicsEngineRepository.findUnlockPreset(bestPresetId) }
 
     var selectedRefreshRate by remember { mutableStateOf(rule.targetRefreshRate) }
     var selectedUnlockPreset by remember { mutableStateOf(rule.fpsUnlockPreset.ifBlank { "none" }) }
@@ -1168,6 +1048,20 @@ private fun UnlockerRuleEditorDialog(
     var unlockOverlayFps by remember { mutableStateOf(rule.unlockOverlayFps) }
     var unlockDownscaleFactor by remember { mutableStateOf(rule.unlockDownscaleFactor.ifBlank { "off" }) }
     var autoRestartOnSave by remember { mutableStateOf(rule.autoRestartOnSave) }
+    var showExpertInEditor by remember { mutableStateOf(false) }
+    var presetMenuOpen by remember { mutableStateOf(false) }
+
+    val simpleMode = remember(selectedUnlockPreset, selectedRefreshRate, maxPanelHz, bestPresetId) {
+        when {
+            selectedUnlockPreset == "none" && unlockOverlayFps == 0 -> "none"
+            selectedUnlockPreset == bestPresetId && selectedRefreshRate == maxPanelHz -> "max"
+            selectedUnlockPreset == bestPresetId && selectedRefreshRate == 0 -> "recommended"
+            else -> "custom"
+        }
+    }
+
+    val presets = LynxGraphicsEngineRepository.GAME_UNLOCK_PRESETS
+    val activePresetObj = presets.firstOrNull { it.id == selectedUnlockPreset }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1176,33 +1070,28 @@ private fun UnlockerRuleEditorDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
+                AppIconImage(
+                    packageName = rule.packageName,
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(cardAccent.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AppIconImage(
-                        packageName = rule.packageName,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                    )
-                }
-                Column {
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                )
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Konfigurasi Spoof & Unlocker",
-                        fontSize = 14.sp,
+                        text = cleanAppLabel(rule.appName, rule.packageName),
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSurface
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = rule.appName.ifBlank { rule.packageName },
-                        fontSize = 11.5.sp,
-                        color = cardAccent,
-                        fontWeight = FontWeight.SemiBold,
-                        softWrap = true
+                        text = rule.packageName,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1215,265 +1104,291 @@ private fun UnlockerRuleEditorDialog(
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = when {
-                        engineHealth.zygiskNeedsReboot ->
-                            "Modul ${engineHealth.zygiskVariant} menunggu reboot — restart perangkat 1× agar spoof perangkat aktif di proses game."
-                        !engineHealth.zygiskRuntimeActive ->
-                            "Zygisk (Magisk / Zygisk Next / ReZygisk / NeoZygisk) belum aktif — aktifkan modul Zygisk lalu reboot 1× agar spoof perangkat bekerja di proses game."
-                        !engineHealth.moduleSoPresent ->
-                            "${engineHealth.zygiskVariant} aktif, tetapi file zygisk/*.so modul Lynx belum ditemukan — pasang ulang zip modul Lynx lalu reboot 1×."
-                        else ->
-                            "Mendukung 3-Tier Spoofing (Stealth DLCLOSE, Deep Native C++, hingga OpenGL GL_RENDERER) khusus proses game via Zygisk."
-                    },
-                    fontSize = 11.sp,
-                    color = if (!isZygiskActive) semantic.warn else colorScheme.onSurfaceVariant
-                )
-
-                val presets = LynxGraphicsEngineRepository.GAME_UNLOCK_PRESETS
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    presets.chunked(2).forEach { rowPresets ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            rowPresets.forEach { preset ->
-                                val isSel = selectedUnlockPreset == preset.id
-                                Surface(
-                                    onClick = { selectedUnlockPreset = preset.id },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                                    border = BorderStroke(
-                                        if (isSel) 1.dp else 0.75.dp,
-                                        if (isSel) cardAccent else colorScheme.outlineVariant.copy(alpha = 0.8f)
-                                    )
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                        Text(
-                                            text = preset.label,
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
-                                }
-                            }
-                            if (rowPresets.size == 1) Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-
-                val activePresetObj = presets.firstOrNull { it.id == selectedUnlockPreset }
-                if (selectedUnlockPreset == "custom") {
+                if (!isGame) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.8.dp, cardAccent.copy(alpha = 0.45f)),
+                        color = semantic.warn.copy(alpha = 0.1f),
+                        border = BorderStroke(0.7.dp, semantic.warn.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "Identitas Perangkat Kustom",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cardAccent
-                            )
-                            OutlinedTextField(
-                                value = customModel,
-                                onValueChange = { customModel = it },
-                                label = { Text("Model Perangkat (wajib)", fontSize = 11.sp) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedTextField(
-                                    value = customManufacturer,
-                                    onValueChange = { customManufacturer = it },
-                                    label = { Text("Manufacturer", fontSize = 11.sp) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = customBrand,
-                                    onValueChange = { customBrand = it },
-                                    label = { Text("Brand", fontSize = 11.sp) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedTextField(
-                                    value = customDevice,
-                                    onValueChange = { customDevice = it },
-                                    label = { Text("Device", fontSize = 11.sp) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                OutlinedTextField(
-                                    value = customSocModel,
-                                    onValueChange = { customSocModel = it },
-                                    label = { Text("SoC (SM8750)", fontSize = 11.sp) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            OutlinedTextField(
-                                value = customGpuRenderer,
-                                onValueChange = { customGpuRenderer = it },
-                                label = { Text("GPU Renderer (opsional)", fontSize = 11.sp) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                } else if (activePresetObj != null && activePresetObj.id != "none") {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = BgSurfaceLowest,
-                        border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = "${activePresetObj.model} • ${activePresetObj.category.ifBlank { activePresetObj.socModel }}" +
-                                    (if (activePresetObj.gpuRenderer.isNotBlank()) " • ${activePresetObj.gpuRenderer}" else ""),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = semantic.safe
-                            )
-                            if (activePresetObj.recommendedFor.isNotBlank()) {
-                                Text(
-                                    text = "Cocok untuk: ${activePresetObj.recommendedFor}",
-                                    fontSize = 11.sp,
-                                    color = colorScheme.onSurface
-                                )
-                            }
-                            Text(
-                                text = activePresetObj.note,
-                                fontSize = 11.sp,
-                                color = colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = "Aplikasi ini bukan terdeteksi sebagai game. Hindari spoof pada aplikasi sistem, perbankan, atau SSO.",
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.5.sp,
+                            color = semantic.warn,
+                            modifier = Modifier.padding(10.dp)
+                        )
                     }
                 }
 
-                if (selectedUnlockPreset != "none") {
-                    val selectedTier = when {
-                        unlockGpuSpoof -> 3
-                        unlockDeepProps -> 2
-                        else -> 1
+                if (!engineHealth.zygiskActive) {
+                    Text(
+                        text = if (engineHealth.zygiskNeedsReboot)
+                            "${engineHealth.zygiskVariant} menunggu restart 1× agar profil aktif di game."
+                        else
+                            "Zygisk belum aktif — konfigurasi tetap disimpan dan aktif setelah Zygisk menyala.",
+                        fontSize = 11.5.sp,
+                        color = semantic.warn
+                    )
+                }
+
+                // Simple 3-Choice Mode
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Pilih mode untuk game ini",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface
+                    )
+                    SimpleModeOption(
+                        title = "Standar",
+                        subtitle = "Ikuti bawaan game tanpa modifikasi.",
+                        selected = simpleMode == "none",
+                        onClick = {
+                            selectedUnlockPreset = "none"
+                            unlockGpuSpoof = false
+                            unlockOverlayFps = 0
+                            unlockDownscaleFactor = "off"
+                            selectedRefreshRate = 0
+                        }
+                    )
+                    SimpleModeOption(
+                        title = "Rekomendasi Tertinggi",
+                        subtitle = buildString {
+                            append("Pakai profil ${bestPresetObj?.label ?: "flagship terbaru"}, aman login Google.")
+                            if (quickProfile?.honestNote?.isNotBlank() == true) {
+                                append(" ${quickProfile.honestNote}")
+                            }
+                        },
+                        selected = simpleMode == "recommended",
+                        onClick = {
+                            selectedUnlockPreset = bestPresetId
+                            unlockDeepProps = true
+                            unlockGpuSpoof = false
+                            unlockMainProcessOnly = true
+                            unlockOverlayFps = (quickProfile?.recommendedFps ?: maxPanelHz).coerceAtMost(maxPanelHz)
+                            selectedRefreshRate = 0
+                            autoRestartOnSave = true
+                        }
+                    )
+                    SimpleModeOption(
+                        title = "FPS Maksimal ($maxPanelHz Hz)",
+                        subtitle = "Profil flagship tertinggi + kunci layar sementara ke $maxPanelHz Hz & target FPS maksimal layar saat game aktif.",
+                        selected = simpleMode == "max",
+                        onClick = {
+                            selectedUnlockPreset = bestPresetId
+                            unlockDeepProps = true
+                            unlockGpuSpoof = false
+                            unlockMainProcessOnly = true
+                            unlockOverlayFps = maxPanelHz
+                            selectedRefreshRate = maxPanelHz
+                            autoRestartOnSave = true
+                        }
+                    )
+                }
+
+                // Honest capability note for games officially capped on Android (e.g., Genshin / HSR / WuWa)
+                if (quickProfile != null && quickProfile.officialAndroidCapFps in 1..60 && simpleMode == "max") {
+                    Text(
+                        text = "Catatan jujur: batas resmi Android di ${cleanAppLabel(rule.appName, quickProfile.displayName)} adalah ${quickProfile.officialAndroidCapFps} FPS. Spoof membuka kualitas grafis tertinggi & menjaga frame time stabil; layar dikunci ke $maxPanelHz Hz untuk respons sentuh optimal.",
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = semantic.warn
+                    )
+                }
+
+                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                // Collapsible Opsi Ahli Game Ini (ALL 16 presets + Custom + 3-Tier + GPU + Downscale + Hz)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 46.dp)
+                        .clickable { showExpertInEditor = !showExpertInEditor },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = "Opsi Ahli Game Ini",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = "16 preset HP, profil kustom, 3 tingkat injeksi, GPU & skala",
+                            fontSize = 11.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Tingkat Injeksi Zygisk (3-Tier)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
-                                Triple(1, "1. Stealth", "DLCLOSE tanpa jejak"),
-                                Triple(2, "2. Deep Native", "SysProp + libcutils"),
-                                Triple(3, "3. Full + GPU", "Bypass GL_RENDERER")
-                            ).forEach { (tier, titleLabel, descLabel) ->
-                                val isSel = selectedTier == tier
-                                Surface(
-                                    onClick = {
-                                        when (tier) {
-                                            1 -> { unlockDeepProps = false; unlockGpuSpoof = false }
-                                            2 -> { unlockDeepProps = true; unlockGpuSpoof = false }
-                                            3 -> { unlockDeepProps = true; unlockGpuSpoof = true }
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 54.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                                    border = BorderStroke(
-                                        if (isSel) 1.dp else 0.75.dp,
-                                        if (isSel) cardAccent else colorScheme.outlineVariant.copy(alpha = 0.8f)
-                                    )
+                    Icon(
+                        imageVector = if (showExpertInEditor) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                AnimatedVisibility(visible = showExpertInEditor) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Clean Dropdown for ALL 16 Presets (no giant wall of buttons!)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Profil perangkat (spoof)", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
+                            Box {
+                                OutlinedButton(
+                                    onClick = { presetMenuOpen = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                 ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
-                                    ) {
-                                        Text(
-                                            text = titleLabel,
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
-                                            color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                                            textAlign = TextAlign.Center
-                                        )
-                                        Text(
-                                            text = descLabel,
-                                            fontSize = 11.sp,
-                                            color = if (isSel) colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else colorScheme.onSurfaceVariant,
-                                            textAlign = TextAlign.Center,
-                                            lineHeight = 13.sp
+                                    Text(
+                                        text = activePresetObj?.label ?: "Pilih preset...",
+                                        fontSize = 12.sp,
+                                        color = colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                        textAlign = TextAlign.Start
+                                    )
+                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = colorScheme.onSurfaceVariant)
+                                }
+                                DropdownMenu(
+                                    expanded = presetMenuOpen,
+                                    onDismissRequest = { presetMenuOpen = false },
+                                    modifier = Modifier.heightIn(max = 320.dp)
+                                ) {
+                                    presets.forEach { preset ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(preset.label, fontSize = 12.5.sp, fontWeight = if (preset.id == selectedUnlockPreset) FontWeight.Bold else FontWeight.Normal)
+                                                    if (preset.id != "none" && preset.category.isNotBlank()) {
+                                                        Text(preset.category, fontSize = 10.5.sp, color = colorScheme.onSurfaceVariant)
+                                                    }
+                                                }
+                                            },
+                                            onClick = {
+                                                selectedUnlockPreset = preset.id
+                                                presetMenuOpen = false
+                                            }
                                         )
                                     }
                                 }
                             }
-                        }
-                    }
-
-                    if (unlockGpuSpoof) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = semantic.warn.copy(alpha = 0.08f),
-                            border = BorderStroke(0.7.dp, semantic.warn.copy(alpha = 0.35f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
+                            if (activePresetObj != null && activePresetObj.id != "none" && activePresetObj.id != "custom") {
                                 Text(
-                                    text = "GPU Renderer Spoof (Pilih Sesuai GPU)",
+                                    text = "${activePresetObj.model} · ${activePresetObj.category} · ${activePresetObj.gpuRenderer}",
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = semantic.warn
+                                    color = colorScheme.onSurfaceVariant
                                 )
-                                val gpuChoices = listOf("" to "Ikut Preset") + LynxGraphicsEngineRepository.GPU_RENDERER_SAFE_PRESETS
-                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    gpuChoices.chunked(2).forEach { rowChoices ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            }
+                        }
+
+                        if (selectedUnlockPreset == "custom") {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = BgSurfaceLowest,
+                                border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = customModel,
+                                        onValueChange = { customModel = it },
+                                        label = { Text("Model Perangkat (wajib)", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedTextField(
+                                            value = customManufacturer,
+                                            onValueChange = { customManufacturer = it },
+                                            label = { Text("Manufacturer", fontSize = 11.sp) },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        OutlinedTextField(
+                                            value = customBrand,
+                                            onValueChange = { customBrand = it },
+                                            label = { Text("Brand", fontSize = 11.sp) },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedTextField(
+                                            value = customDevice,
+                                            onValueChange = { customDevice = it },
+                                            label = { Text("Device", fontSize = 11.sp) },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        OutlinedTextField(
+                                            value = customSocModel,
+                                            onValueChange = { customSocModel = it },
+                                            label = { Text("SoC (SM8750)", fontSize = 11.sp) },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = customGpuRenderer,
+                                        onValueChange = { customGpuRenderer = it },
+                                        label = { Text("GPU Renderer (opsional)", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+
+                        if (selectedUnlockPreset != "none") {
+                            val selectedTier = when {
+                                unlockGpuSpoof -> 3
+                                unlockDeepProps -> 2
+                                else -> 1
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Tingkat injeksi Zygisk", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(1 to "1. Stealth", 2 to "2. Deep", 3 to "3. + GPU").forEach { (tier, lbl) ->
+                                        val isSel = selectedTier == tier
+                                        Surface(
+                                            onClick = {
+                                                when (tier) {
+                                                    1 -> { unlockDeepProps = false; unlockGpuSpoof = false }
+                                                    2 -> { unlockDeepProps = true; unlockGpuSpoof = false }
+                                                    3 -> { unlockDeepProps = true; unlockGpuSpoof = true }
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                                            border = BorderStroke(if (isSel) 1.dp else 0.7.dp, if (isSel) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.7f))
                                         ) {
-                                            rowChoices.forEach { (gpuSpec, gpuLabel) ->
-                                                val isSel = unlockGpuRendererOverride == gpuSpec
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                                Text(lbl, fontSize = 11.5.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium, color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurface)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (unlockGpuSpoof) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("GPU Renderer Override (pilih sesuai keluarga GPU)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = semantic.warn)
+                                    val gpuChoices = listOf("" to "Ikut Preset") + LynxGraphicsEngineRepository.GPU_RENDERER_SAFE_PRESETS
+                                    gpuChoices.chunked(2).forEach { rowChoices ->
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            rowChoices.forEach { (spec, lbl) ->
+                                                val isSel = unlockGpuRendererOverride == spec
                                                 Surface(
-                                                    onClick = { unlockGpuRendererOverride = gpuSpec },
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .heightIn(min = 44.dp),
+                                                    onClick = { unlockGpuRendererOverride = spec },
+                                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                                                     shape = RoundedCornerShape(8.dp),
                                                     color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                                                    border = BorderStroke(
-                                                        if (isSel) 1.dp else 0.7.dp,
-                                                        if (isSel) cardAccent else colorScheme.outlineVariant.copy(alpha = 0.8f)
-                                                    )
+                                                    border = BorderStroke(if (isSel) 1.dp else 0.7.dp, if (isSel) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.7f))
                                                 ) {
-                                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                                                        Text(
-                                                            text = gpuLabel,
-                                                            fontSize = 11.sp,
-                                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                                            color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                                                            textAlign = TextAlign.Center
-                                                        )
+                                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                                                        Text(lbl, fontSize = 10.5.sp, textAlign = TextAlign.Center, color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant)
                                                     }
                                                 }
                                             }
@@ -1482,116 +1397,91 @@ private fun UnlockerRuleEditorDialog(
                                     }
                                 }
                             }
+
+                            LynxSwitch(
+                                label = "Lewati proses login & notifikasi",
+                                subLabel = "Abaikan :webview / :push agar login Google tetap stabil",
+                                checked = unlockMainProcessOnly,
+                                onCheckedChange = { unlockMainProcessOnly = it }
+                            )
                         }
-                    }
 
-                    LynxSwitch(
-                        label = "Hanya Proses Utama (Skip WebView/Push)",
-                        subLabel = "Otomatis lewati :webview/:push agar login Google/SSO stabil",
-                        checked = unlockMainProcessOnly,
-                        onCheckedChange = { unlockMainProcessOnly = it }
-                    )
-                }
-
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f))
-
-                // Target Overlay FPS + Render Downscale + Target Panel Refresh Rate
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Target FPS Game Overlay (Android)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(0 to "Auto", 60 to "60", 90 to "90", 120 to "120", 144 to "144").forEach { (fpsVal, fpsLabel) ->
-                            val isSel = unlockOverlayFps == fpsVal
-                            Surface(
-                                onClick = { unlockOverlayFps = fpsVal },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 44.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                                border = BorderStroke(if (isSel) 1.dp else 0.75.dp, if (isSel) cardAccent else colorScheme.outlineVariant.copy(alpha = 0.8f))
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-                                    Text(
-                                        text = fpsLabel,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Render Downscale (Game Mode)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("off" to "100%", "0.9" to "90%", "0.85" to "85%", "0.75" to "75%").forEach { (scaleVal, scaleLabel) ->
-                            val isSel = unlockDownscaleFactor == scaleVal
-                            Surface(
-                                onClick = { unlockDownscaleFactor = scaleVal },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 44.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                                border = BorderStroke(if (isSel) 1.dp else 0.75.dp, if (isSel) cardAccent else colorScheme.outlineVariant.copy(alpha = 0.8f))
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-                                    Text(
-                                        text = scaleLabel,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                val refreshOptions = listOf(0 to "Bawaan") + supportedRates.map { it to "$it Hz" }
-                if (refreshOptions.size > 1) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Kunci Refresh Rate Panel Saat Game Aktif", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
-                        refreshOptions.chunked(3).forEach { rowItems ->
+                        // Target FPS Overlay (clamped to physical panel max Hz — zero fake options!)
+                        val overlayChoices = listOf(0) + listOf(60, 90, 120, 144).filter { it <= maxPanelHz }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Target FPS Game Mode (Android)", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                rowItems.forEach { (hz, label) ->
-                                    val isSel = selectedRefreshRate == hz
+                                overlayChoices.forEach { fpsVal ->
+                                    val isSel = unlockOverlayFps == fpsVal
                                     Surface(
-                                        onClick = { selectedRefreshRate = hz },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 44.dp),
+                                        onClick = { unlockOverlayFps = fpsVal },
+                                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                                         shape = RoundedCornerShape(8.dp),
                                         color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                                        border = BorderStroke(if (isSel) 1.dp else 0.75.dp, if (isSel) cardAccent else colorScheme.outlineVariant.copy(alpha = 0.8f))
+                                        border = BorderStroke(if (isSel) 1.dp else 0.7.dp, if (isSel) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.7f))
                                     ) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
-                                            Text(
-                                                text = label,
-                                                fontSize = 11.sp,
-                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                                                textAlign = TextAlign.Center
-                                            )
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(if (fpsVal == 0) "Auto" else "$fpsVal", fontSize = 11.5.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
-                                repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
+
+                        // Render Downscale
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Skala resolusi render", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("off" to "100%", "0.9" to "90%", "0.85" to "85%", "0.75" to "75%").forEach { (v, lbl) ->
+                                    val isSel = unlockDownscaleFactor == v
+                                    Surface(
+                                        onClick = { unlockDownscaleFactor = v },
+                                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                                        border = BorderStroke(if (isSel) 1.dp else 0.7.dp, if (isSel) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.7f))
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(lbl, fontSize = 11.5.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Panel Refresh Rate Lock
+                        val refreshChoices = listOf(0 to "Bawaan") + supportedRates.map { it to "$it Hz" }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Kunci refresh rate panel saat game", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
+                            refreshChoices.chunked(3).forEach { rowItems ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    rowItems.forEach { (hz, lbl) ->
+                                        val isSel = selectedRefreshRate == hz
+                                        Surface(
+                                            onClick = { selectedRefreshRate = hz },
+                                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isSel) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                                            border = BorderStroke(if (isSel) 1.dp else 0.7.dp, if (isSel) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.7f))
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(lbl, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal, color = if (isSel) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    }
+                                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
+
+                        LynxSwitch(
+                            label = "Tutup paksa game saat simpan",
+                            subLabel = "Agar preset baru langsung aktif pada pembukaan berikutnya",
+                            checked = autoRestartOnSave,
+                            onCheckedChange = { autoRestartOnSave = it }
+                        )
                     }
                 }
-
-                LynxSwitch(
-                    label = "Terapkan Langsung Tanpa Reboot",
-                    subLabel = "Otomatis force-stop aplikasi saat simpan agar preset baru aktif saat game dibuka kembali",
-                    checked = autoRestartOnSave,
-                    onCheckedChange = { autoRestartOnSave = it }
-                )
             }
         },
         confirmButton = {
@@ -1619,13 +1509,9 @@ private fun UnlockerRuleEditorDialog(
                         )
                     )
                 },
-                modifier = Modifier.heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = cardAccent,
-                    contentColor = colorScheme.onPrimary
-                )
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Simpan Konfigurasi", fontWeight = FontWeight.Bold)
+                Text("Simpan", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -1635,4 +1521,50 @@ private fun UnlockerRuleEditorDialog(
         },
         containerColor = BgModalSheet
     )
+}
+
+@Composable
+private fun SimpleModeOption(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) colorScheme.primaryContainer.copy(alpha = 0.55f) else BgSurfaceLowest,
+        border = BorderStroke(
+            if (selected) 1.2.dp else 0.7.dp,
+            if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.65f)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            RadioButton(
+                selected = selected,
+                onClick = null,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.5.sp,
+                    color = colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
 }

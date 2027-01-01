@@ -465,35 +465,65 @@ internal object LynxDisplayRepository {
         }
     }
 
+    private const val FPS_UNLOCKER_ORIG_REFRESH = "/dev/lynx_fps_unlocker_orig_refresh"
+
     suspend fun setForcedFpsUnlocker(hz: Int): Boolean = withContext(Dispatchers.IO) {
         try {
             val prefs = LynxApp.instance.getSharedPreferences("lynx_display_prefs", Context.MODE_PRIVATE)
-            prefs.edit().putInt("forced_fps_unlocker_hz", hz).apply()
-
             if (hz > 0) {
-                val safeHz = hz.coerceIn(48, 240)
+                val panelMax = readSupportedRefreshRates().maxOrNull() ?: readDisplayRefreshRate().takeIf { it > 0 } ?: 120
+                if (hz > panelMax) {
+                    return@withContext false
+                }
+                val safeHz = hz.coerceIn(48, panelMax)
                 val script = """
+                    if [ ! -f "$FPS_UNLOCKER_ORIG_REFRESH" ]; then
+                        : > "$FPS_UNLOCKER_ORIG_REFRESH"
+                        for pair in system:min_refresh_rate system:peak_refresh_rate system:user_refresh_rate secure:user_refresh_rate global:min_refresh_rate global:peak_refresh_rate global:user_refresh_rate; do
+                            ns="${'$'}{pair%%:*}"
+                            k="${'$'}{pair#*:}"
+                            ov=${'$'}(settings get "${'$'}ns" "${'$'}k" 2>/dev/null | tr -d '\r\n')
+                            [ "${'$'}ov" = "null" ] || [ -z "${'$'}ov" ] && ov="__UNSET__"
+                            printf '%s|%s|%s\n' "${'$'}ns" "${'$'}k" "${'$'}ov" >> "$FPS_UNLOCKER_ORIG_REFRESH"
+                        done
+                        chmod 600 "$FPS_UNLOCKER_ORIG_REFRESH" 2>/dev/null
+                    fi
                     applied=0
                     settings put system peak_refresh_rate $safeHz.0 2>/dev/null && applied=1
                     settings put system min_refresh_rate $safeHz.0 2>/dev/null && applied=1
+                    settings put system user_refresh_rate $safeHz 2>/dev/null && applied=1
                     settings put secure user_refresh_rate $safeHz 2>/dev/null && applied=1
+                    settings put global min_refresh_rate $safeHz.0 2>/dev/null && applied=1
+                    settings put global peak_refresh_rate $safeHz.0 2>/dev/null && applied=1
                     settings put global user_refresh_rate $safeHz 2>/dev/null && applied=1
                     [ "${'$'}applied" = "1" ] && echo ok
                 """.trimIndent()
                 val r = Shell.cmd(script).exec()
-                r.isSuccess && r.out.any { it.trim() == "ok" }
+                val ok = r.isSuccess && r.out.any { it.trim() == "ok" }
+                if (ok) prefs.edit().putInt("forced_fps_unlocker_hz", safeHz).apply()
+                ok
             } else {
+                // Restore exact snapshot with </dev/null so cmd settings never fails Binder stdin transaction.
                 val script = """
-                    applied=0
-                    settings delete system peak_refresh_rate 2>/dev/null && applied=1
-                    settings delete system min_refresh_rate 2>/dev/null && applied=1
-                    settings delete secure user_refresh_rate 2>/dev/null && applied=1
-                    [ "${'$'}applied" = "1" ] && echo ok
+                    if [ -f "$FPS_UNLOCKER_ORIG_REFRESH" ]; then
+                        while IFS='|' read -r ns key val; do
+                            [ -z "${'$'}ns" ] || [ -z "${'$'}key" ] && continue
+                            if [ "${'$'}val" = "__UNSET__" ] || [ -z "${'$'}val" ]; then
+                                settings delete "${'$'}ns" "${'$'}key" </dev/null 2>/dev/null
+                            else
+                                settings put "${'$'}ns" "${'$'}key" "${'$'}val" </dev/null 2>/dev/null
+                            fi
+                        done < "$FPS_UNLOCKER_ORIG_REFRESH"
+                        rm -f "$FPS_UNLOCKER_ORIG_REFRESH" 2>/dev/null
+                    fi
+                    echo ok
                 """.trimIndent()
                 val r = Shell.cmd(script).exec()
-                r.isSuccess && r.out.any { it.trim() == "ok" }
+                val ok = r.isSuccess && r.out.any { it.trim() == "ok" }
+                if (ok) prefs.edit().putInt("forced_fps_unlocker_hz", 0).apply()
+                ok
             }
-        } catch (e: Exception) { false }
+        } catch (_: Exception) { false }
     }
 
     suspend fun readForcedFpsUnlocker(): Int = withContext(Dispatchers.IO) {

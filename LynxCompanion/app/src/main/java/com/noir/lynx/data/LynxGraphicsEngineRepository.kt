@@ -630,19 +630,71 @@ internal object LynxGraphicsEngineRepository {
     )
 
     val POPULAR_GAME_QUICK_PROFILES: List<PopularGameQuickProfile> = listOf(
-        PopularGameQuickProfile("com.tencent.ig", "PUBG Mobile Global", "rog8", 120, "120 FPS UE4"),
-        PopularGameQuickProfile("com.pubg.krmobile", "PUBG Mobile KR", "rog8", 120, "120 FPS UE4"),
-        PopularGameQuickProfile("com.rekoo.pubgm", "PUBG Mobile TW", "rog8", 120, "120 FPS UE4"),
-        PopularGameQuickProfile("com.vng.pubgmobile", "PUBG Mobile VN", "rog8", 120, "120 FPS UE4"),
-        PopularGameQuickProfile("com.mobile.legends", "Mobile Legends", "xiaomi14", 120, "120Hz Ultra"),
-        PopularGameQuickProfile("com.activision.callofduty.shooter", "Call of Duty Mobile", "redmagic9", 120, "120Hz BR/MP"),
-        PopularGameQuickProfile("com.garena.game.codm", "CODM Garena", "redmagic9", 120, "120Hz BR/MP"),
-        PopularGameQuickProfile("com.levelinfinite.sgameGlobal", "Honor of Kings", "iqoo12", 120, "120Hz Ultra"),
-        PopularGameQuickProfile("com.miHoYo.GenshinImpact", "Genshin Impact", "s24u", 60, "Metal/Ultra"),
-        PopularGameQuickProfile("com.HoYoverse.hkrpgoversea", "Honkai: Star Rail", "s24u", 60, "Very High"),
-        PopularGameQuickProfile("com.kurogame.wutheringwaves.global", "Wuthering Waves", "rog9", 120, "60/120Hz"),
-        PopularGameQuickProfile("com.dts.freefiremax", "Free Fire MAX", "s24u", 120, "High FPS"),
-        PopularGameQuickProfile("com.dts.freefireth", "Free Fire", "s24u", 120, "High FPS")
+        PopularGameQuickProfile(
+            "com.tencent.ig", "PUBG Mobile Global", "rog9", 120, "Ultra Extreme 120 FPS",
+            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            honestNote = "Membuka whitelist flagship tertinggi (Smooth + Ultra Extreme 120 FPS; kualitas tertinggi HDR/Ultra HDR sesuai whitelist game)."
+        ),
+        PopularGameQuickProfile(
+            "com.pubg.krmobile", "PUBG Mobile KR", "rog9", 120, "Ultra Extreme 120 FPS",
+            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            honestNote = "Membuka whitelist flagship tertinggi (Smooth + Ultra Extreme 120 FPS)."
+        ),
+        PopularGameQuickProfile(
+            "com.rekoo.pubgm", "PUBG Mobile TW", "rog9", 120, "Ultra Extreme 120 FPS",
+            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            honestNote = "Membuka whitelist flagship tertinggi (Smooth + Ultra Extreme 120 FPS)."
+        ),
+        PopularGameQuickProfile(
+            "com.vng.pubgmobile", "PUBG Mobile VN", "rog9", 120, "Ultra Extreme 120 FPS",
+            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            honestNote = "Membuka whitelist flagship tertinggi (Smooth + Ultra Extreme 120 FPS)."
+        ),
+        PopularGameQuickProfile(
+            "com.mobile.legends", "Mobile Legends", "iqoo13", 120, "Ultra 120/144 FPS",
+            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            honestNote = "Whitelist esports tertinggi untuk grafis Ultra & frame rate tinggi (dibatasi maks layar)."
+        ),
+        PopularGameQuickProfile(
+            "com.activision.callofduty.shooter", "Call of Duty Mobile", "redmagic10", 120, "Ultra 120 FPS BR/MP",
+            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            honestNote = "Membuka frame rate Ultra 120 FPS MP/BR (beberapa mode membatasi kombinasi kualitas grafis)."
+        ),
+        PopularGameQuickProfile(
+            "com.garena.game.codm", "CODM Garena", "redmagic10", 120, "Ultra 120 FPS BR/MP",
+            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            honestNote = "Membuka frame rate Ultra 120 FPS MP/BR (sesuai kebijakan kombinasi grafis CODM)."
+        ),
+        PopularGameQuickProfile(
+            "com.levelinfinite.sgameGlobal", "Honor of Kings", "iqoo13", 120, "Ultra 120 FPS",
+            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            honestNote = "Membuka grafis Ultra & frame rate tinggi di whitelist flagship iQOO 13."
+        ),
+        PopularGameQuickProfile(
+            "com.miHoYo.GenshinImpact", "Genshin Impact", "s25u", 60, "Grafis Tertinggi · 60 resmi",
+            maliPresetId = "x200pro", officialAndroidCapFps = 60,
+            honestNote = "120 FPS resmi di Genshin hanya tersedia di iOS; spoof Android membuka profil grafis tertinggi & menjaga 60 FPS lebih stabil."
+        ),
+        PopularGameQuickProfile(
+            "com.HoYoverse.hkrpgoversea", "Honkai: Star Rail", "s25u", 60, "Very High · 60 resmi",
+            maliPresetId = "x200pro", officialAndroidCapFps = 60,
+            honestNote = "Batas resmi Android di Honkai: Star Rail adalah 60 FPS; spoof membuka grafis Very High dari flagship terbaru."
+        ),
+        PopularGameQuickProfile(
+            "com.kurogame.wutheringwaves.global", "Wuthering Waves", "rog9", 60, "Grafis Maks · 60 resmi",
+            maliPresetId = "x200pro", officialAndroidCapFps = 60,
+            honestNote = "Batas resmi Android saat ini 60 FPS (120 FPS resmi PC/sebagian iOS); spoof memakai profil SD 8 Elite tertinggi."
+        ),
+        PopularGameQuickProfile(
+            "com.dts.freefiremax", "Free Fire MAX", "rog9", 120, "Max + High FPS",
+            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            honestNote = "Membuka profil grafis Max & High FPS flagship."
+        ),
+        PopularGameQuickProfile(
+            "com.dts.freefireth", "Free Fire", "rog9", 120, "Max + High FPS",
+            maliPresetId = "x200pro", officialAndroidCapFps = 120,
+            honestNote = "Membuka profil grafis Max & High FPS flagship."
+        )
     )
 
     internal data class ParsedUnlockerConf(
@@ -1217,14 +1269,38 @@ echo "ZYG_MAPS=${'$'}ZYG_MAPS"
             val r = activeOverlayRules[oldPkg]
             if (r == null || formatGameOverlayValue(r) == null) {
                 overlayCmds.append("device_config delete game_overlay '").append(oldPkg).append("' 2>/dev/null\n")
+                overlayCmds.append("cmd game reset '").append(oldPkg).append("' 2>/dev/null || true\n")
+                overlayCmds.append("cmd game mode standard '").append(oldPkg).append("' 2>/dev/null || true\n")
+            }
+        }
+        // Reset Android 14 custom mode interventions for any rule cleared via UI (even without device_config entry).
+        for (r in cleanRules) {
+            val pkg = r.packageName.trim()
+            if (formatGameOverlayValue(r) == null) {
+                overlayCmds.append("cmd game reset '").append(pkg).append("' 2>/dev/null || true\n")
+                overlayCmds.append("cmd game mode standard '").append(pkg).append("' 2>/dev/null || true\n")
             }
         }
         for (r in cleanRules) {
             val pkg = r.packageName.trim()
             val overlayVal = formatGameOverlayValue(r) ?: continue
-            overlayCmds.append("device_config put game_overlay '").append(pkg)
-                .append("' '").append(overlayVal).append("' 2>/dev/null\n")
-            overlayCmds.append("cmd game mode performance '").append(pkg).append("' 2>/dev/null\n")
+            val validScale = r.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")
+            val effectiveFps = when {
+                r.unlockOverlayFps > 0 -> r.unlockOverlayFps
+                r.targetRefreshRate > 0 -> r.targetRefreshRate
+                else -> 0
+            }
+            // Android 13/14+ `cmd game set` accepts only --downscale and --fps (no --mode flag).
+            val setArgs = StringBuilder("cmd game set")
+            setArgs.append(" --downscale ").append(if (validScale) r.unlockDownscaleFactor else "disable")
+            setArgs.append(" --fps ").append(if (effectiveFps > 0) effectiveFps else 0)
+            setArgs.append(" '").append(pkg).append("'")
+            overlayCmds.append("if ").append(setArgs).append(" 2>/dev/null; then\n")
+            overlayCmds.append("  cmd game mode custom '").append(pkg).append("' 2>/dev/null || true\n")
+            overlayCmds.append("else\n")
+            overlayCmds.append("  device_config put game_overlay '").append(pkg).append("' '").append(overlayVal).append("' 2>/dev/null\n")
+            overlayCmds.append("  cmd game mode custom '").append(pkg).append("' 2>/dev/null || cmd game mode performance '").append(pkg).append("' 2>/dev/null || true\n")
+            overlayCmds.append("fi\n")
         }
 
         val script = """
@@ -1293,7 +1369,15 @@ LYNX_UNLOCK_EOF
     suspend fun deletePerAppGraphicsRule(packageName: String, context: Context): Boolean = withContext(Dispatchers.IO) {
         try {
             val current = readPerAppGraphicsRules(context).filter { it.packageName != packageName }
-            persistPerAppGraphicsRules(current, context)
+            val ok = persistPerAppGraphicsRules(current, context)
+            val safePkg = packageName.trim()
+            if (ok && Regex("^[A-Za-z0-9._-]+$").matches(safePkg)) {
+                val qPkg = com.noir.lynx.core.shell.ShellEscape.quote(safePkg)
+                Shell.cmd(
+                    "device_config delete game_overlay $qPkg 2>/dev/null; cmd game reset $qPkg 2>/dev/null || true; cmd game mode standard $qPkg 2>/dev/null || true"
+                ).exec()
+            }
+            ok
         } catch (e: Exception) {
             false
         }
