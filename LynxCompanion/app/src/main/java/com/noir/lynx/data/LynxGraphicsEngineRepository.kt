@@ -352,8 +352,8 @@ internal object LynxGraphicsEngineRepository {
             socModel = "SM8650",
             fingerprint = "asus/WW_AI2401/ASUS_AI2401:14/UKQ1.230917.001/34.1420.1420.388:user/release-keys",
             category = "SD 8 Gen 3 Gaming",
-            recommendedFor = "PUBGM, MLBB, CODM, HoK",
-            note = "Rekomendasi universal PUBGM 90/120 FPS, MLBB 120Hz Ultra, CODM & HoK",
+            recommendedFor = "MLBB, CODM, HoK (PUBG 4.7.0: mentok Ultra)",
+            note = "ASUS_AI2401 belum lolos whitelist 120 FPS PUBG 4.7.0 (uji live: mentok Ultra 40 FPS); gunakan S24 Ultra/X200 Pro untuk PUBG",
             gpuVendor = "Qualcomm",
             gpuRenderer = "Adreno (TM) 750"
         ),
@@ -371,8 +371,8 @@ internal object LynxGraphicsEngineRepository {
             socModel = "SM8750",
             fingerprint = "asus/WW_AI2501/ASUS_AI2501:15/AQ3A.240829.003/35.1810.1810.220:user/release-keys",
             category = "SD 8 Elite Gaming",
-            recommendedFor = "PUBGM 120, Genshin, WuWa, HSR",
-            note = "Flagship 185Hz generasi terbaru — membuka 120 FPS Ultra di game rilis baru",
+            recommendedFor = "Genshin, WuWa, HSR (PUBG 4.7.0: mentok Ultra)",
+            note = "ASUS_AI2501 belum lolos whitelist 120 FPS PUBG 4.7.0 (uji live: mentok Ultra 40 FPS); gunakan S24 Ultra/X200 Pro untuk PUBG",
             gpuVendor = "Qualcomm",
             gpuRenderer = "Adreno (TM) 830"
         ),
@@ -485,8 +485,8 @@ internal object LynxGraphicsEngineRepository {
             socModel = "SM8750",
             fingerprint = "Xiaomi/haotian/haotian:15/AQ3A.240627.003/OS2.0.10.0:user/release-keys",
             category = "SD 8 Elite HyperOS",
-            recommendedFor = "MLBB, HoK, WuWa, Genshin",
-            note = "Alternatif Xiaomi terbaru untuk game China/Global 120 FPS",
+            recommendedFor = "MLBB, HoK, WuWa, Genshin (PUBG 4.7.0: mentok Ultra)",
+            note = "24101PNB7C belum lolos whitelist 120 FPS PUBG 4.7.0 (uji live: mentok Ultra 40 FPS); gunakan Xiaomi 14 Pro untuk PUBG",
             gpuVendor = "Qualcomm",
             gpuRenderer = "Adreno (TM) 830"
         ),
@@ -631,24 +631,24 @@ internal object LynxGraphicsEngineRepository {
 
     val POPULAR_GAME_QUICK_PROFILES: List<PopularGameQuickProfile> = listOf(
         PopularGameQuickProfile(
-            "com.tencent.ig", "PUBG Mobile Global", "rog9", 120, "Ultra Extreme 120 FPS",
+            "com.tencent.ig", "PUBG Mobile Global", "s24u", 120, "Ultra Extreme 120 FPS",
             maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Membuka whitelist flagship tertinggi (Smooth + Ultra Extreme 120 FPS; kualitas tertinggi HDR/Ultra HDR sesuai whitelist game)."
+            honestNote = "Terverifikasi live PUBG 4.7.0: Smooth + Ultra Extreme (120 FPS) & HD + Extreme+ (90 FPS) via Tier 2. Opsi HDR/Ultra HDR masih mengikuti cek GPU/CPU asli."
         ),
         PopularGameQuickProfile(
-            "com.pubg.krmobile", "PUBG Mobile KR", "rog9", 120, "Ultra Extreme 120 FPS",
+            "com.pubg.krmobile", "PUBG Mobile KR", "s24u", 120, "Ultra Extreme 120 FPS",
             maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Membuka whitelist flagship tertinggi (Smooth + Ultra Extreme 120 FPS)."
+            honestNote = "Memakai profil S24 Ultra (Smooth + Ultra Extreme 120 FPS, HD + Extreme+ 90 FPS)."
         ),
         PopularGameQuickProfile(
-            "com.rekoo.pubgm", "PUBG Mobile TW", "rog9", 120, "Ultra Extreme 120 FPS",
+            "com.rekoo.pubgm", "PUBG Mobile TW", "s24u", 120, "Ultra Extreme 120 FPS",
             maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Membuka whitelist flagship tertinggi (Smooth + Ultra Extreme 120 FPS)."
+            honestNote = "Memakai profil S24 Ultra (Smooth + Ultra Extreme 120 FPS, HD + Extreme+ 90 FPS)."
         ),
         PopularGameQuickProfile(
-            "com.vng.pubgmobile", "PUBG Mobile VN", "rog9", 120, "Ultra Extreme 120 FPS",
+            "com.vng.pubgmobile", "PUBG Mobile VN", "s24u", 120, "Ultra Extreme 120 FPS",
             maliPresetId = "x200pro", officialAndroidCapFps = 120,
-            honestNote = "Membuka whitelist flagship tertinggi (Smooth + Ultra Extreme 120 FPS)."
+            honestNote = "Memakai profil S24 Ultra (Smooth + Ultra Extreme 120 FPS, HD + Extreme+ 90 FPS)."
         ),
         PopularGameQuickProfile(
             "com.mobile.legends", "Mobile Legends", "iqoo13", 120, "Ultra 120/144 FPS",

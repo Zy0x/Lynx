@@ -33,7 +33,10 @@ class LynxGameUnlockerCodecTest {
     @Test
     fun quick_profiles_map_to_valid_presets() {
         val quick = LynxGraphicsEngineRepository.POPULAR_GAME_QUICK_PROFILES
-        assertTrue(quick.any { it.packageName == "com.tencent.ig" })
+        val pubg = quick.firstOrNull { it.packageName == "com.tencent.ig" }
+        assertNotNull(pubg)
+        assertEquals("s24u", pubg!!.defaultPreset)
+        assertEquals("x200pro", pubg.maliPresetId)
         assertTrue(quick.any { it.packageName == "com.mobile.legends" })
         for (q in quick) {
             assertNotNull("Preset ${q.defaultPreset} for ${q.packageName} not found",

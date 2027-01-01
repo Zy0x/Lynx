@@ -1,6 +1,8 @@
 package com.noir.lynx.feature.hud.ui
 
 import android.content.Context
+import android.hardware.display.DisplayManager
+import android.view.Display
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -268,10 +270,22 @@ internal fun GameUnlockerAddonDetailContent(
 
     val rules = uiState.perAppGraphicsRules
     val installedApps = uiState.installedAppList
-    val supportedRates = remember(uiState.supportedRefreshRates, uiState.displayRefreshRate) {
-        uiState.supportedRefreshRates.ifEmpty {
-            listOf(uiState.displayRefreshRate.takeIf { it > 0 } ?: 60)
-        }.distinct().sorted()
+    val syncPanelRates = remember(context) {
+        try {
+            val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+            @Suppress("DEPRECATION")
+            val modes = dm?.getDisplay(Display.DEFAULT_DISPLAY)?.supportedModes.orEmpty()
+            modes.map { kotlin.math.round(it.refreshRate).toInt() }.filter { it > 0 }.distinct().sorted()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    val supportedRates = remember(uiState.supportedRefreshRates, uiState.displayRefreshRate, syncPanelRates) {
+        uiState.supportedRefreshRates
+            .ifEmpty { syncPanelRates }
+            .ifEmpty { listOf(uiState.displayRefreshRate.takeIf { it > 0 } ?: 60) }
+            .distinct()
+            .sorted()
     }
     val maxPanelHz = remember(supportedRates) { supportedRates.maxOrNull() ?: 60 }
 
@@ -1051,11 +1065,10 @@ private fun UnlockerRuleEditorDialog(
     var showExpertInEditor by remember { mutableStateOf(false) }
     var presetMenuOpen by remember { mutableStateOf(false) }
 
-    val simpleMode = remember(selectedUnlockPreset, selectedRefreshRate, maxPanelHz, bestPresetId) {
+    val simpleMode = remember(selectedUnlockPreset, unlockOverlayFps, unlockDownscaleFactor, bestPresetId) {
         when {
-            selectedUnlockPreset == "none" && unlockOverlayFps == 0 -> "none"
-            selectedUnlockPreset == bestPresetId && selectedRefreshRate == maxPanelHz -> "max"
-            selectedUnlockPreset == bestPresetId && selectedRefreshRate == 0 -> "recommended"
+            selectedUnlockPreset == "none" && unlockOverlayFps == 0 && unlockDownscaleFactor !in setOf("0.9", "0.85", "0.75") -> "none"
+            selectedUnlockPreset == bestPresetId && !unlockGpuSpoof && unlockDeepProps && unlockMainProcessOnly -> "active"
             else -> "custom"
         }
     }
@@ -1132,7 +1145,7 @@ private fun UnlockerRuleEditorDialog(
                     )
                 }
 
-                // Simple 3-Choice Mode
+                // Simple 2-Choice Mode + Optional Panel Hz Lock Switch
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Pilih mode untuk game ini",
@@ -1153,44 +1166,65 @@ private fun UnlockerRuleEditorDialog(
                         }
                     )
                     SimpleModeOption(
-                        title = "Rekomendasi Tertinggi",
+                        title = "Aktif (Preset Tertinggi)",
                         subtitle = buildString {
-                            append("Pakai profil ${bestPresetObj?.label ?: "flagship terbaru"}, aman login Google.")
+                            append("Pakai profil ${bestPresetObj?.label ?: "flagship terbaik"}, aman login Google.")
                             if (quickProfile?.honestNote?.isNotBlank() == true) {
                                 append(" ${quickProfile.honestNote}")
                             }
                         },
-                        selected = simpleMode == "recommended",
+                        selected = simpleMode == "active",
                         onClick = {
                             selectedUnlockPreset = bestPresetId
                             unlockDeepProps = true
                             unlockGpuSpoof = false
                             unlockMainProcessOnly = true
                             unlockOverlayFps = (quickProfile?.recommendedFps ?: maxPanelHz).coerceAtMost(maxPanelHz)
-                            selectedRefreshRate = 0
                             autoRestartOnSave = true
                         }
                     )
-                    SimpleModeOption(
-                        title = "FPS Maksimal ($maxPanelHz Hz)",
-                        subtitle = "Profil flagship tertinggi + kunci layar sementara ke $maxPanelHz Hz & target FPS maksimal layar saat game aktif.",
-                        selected = simpleMode == "max",
-                        onClick = {
-                            selectedUnlockPreset = bestPresetId
-                            unlockDeepProps = true
-                            unlockGpuSpoof = false
-                            unlockMainProcessOnly = true
-                            unlockOverlayFps = maxPanelHz
-                            selectedRefreshRate = maxPanelHz
-                            autoRestartOnSave = true
+                    if (simpleMode == "custom") {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = colorScheme.primaryContainer.copy(alpha = 0.35f),
+                            border = BorderStroke(0.7.dp, colorScheme.primary.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Pengaturan khusus aktif (${activePresetObj?.label ?: selectedUnlockPreset}). Buka Opsi Ahli di bawah untuk menyesuaikan.",
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.5.sp,
+                                color = colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
                         }
-                    )
+                    }
+
+                    if (simpleMode != "none" && maxPanelHz > 60) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = BgSurfaceLowest,
+                            border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                                LynxSwitch(
+                                    label = "Kunci layar $maxPanelHz Hz saat game",
+                                    subLabel = "Cegah layar turun ke 60/90 Hz saat bermain (kembali ke bawaan setelah keluar).",
+                                    checked = selectedRefreshRate == maxPanelHz,
+                                    onCheckedChange = { locked ->
+                                        selectedRefreshRate = if (locked) maxPanelHz else 0
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Honest capability note for games officially capped on Android (e.g., Genshin / HSR / WuWa)
-                if (quickProfile != null && quickProfile.officialAndroidCapFps in 1..60 && simpleMode == "max") {
+                if (quickProfile != null && quickProfile.officialAndroidCapFps in 1..60 && simpleMode != "none") {
                     Text(
-                        text = "Catatan jujur: batas resmi Android di ${cleanAppLabel(rule.appName, quickProfile.displayName)} adalah ${quickProfile.officialAndroidCapFps} FPS. Spoof membuka kualitas grafis tertinggi & menjaga frame time stabil; layar dikunci ke $maxPanelHz Hz untuk respons sentuh optimal.",
+                        text = "Catatan jujur: batas resmi Android di ${cleanAppLabel(rule.appName, quickProfile.displayName)} adalah ${quickProfile.officialAndroidCapFps} FPS. Spoof membuka kualitas grafis tertinggi & menjaga frame time stabil.",
                         fontSize = 11.sp,
                         lineHeight = 15.sp,
                         color = semantic.warn
