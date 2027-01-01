@@ -2163,14 +2163,14 @@
     <string name="hud_timer_done">Done!</string>
     <string name="hud_timer_reset">Reset</string>
     <string name="hud_autoskip_title">Smart Trigger · Auto-Skip Dialogue</string>
-    <string name="hud_autoskip_desc">Accelerate story dialogue and auto-select conversation options in Genshin Impact &amp; Hoyo RPGs</string>
+    <string name="hud_autoskip_desc">Separate per-game profiles: Genshin Impact 2D Vision &amp; custom tap pins for other games</string>
     <string name="hud_autoskip_switch">Enable Floating Auto-Skip Trigger</string>
     <string name="hud_autoskip_speed_fast">Fast</string>
     <string name="hud_autoskip_speed_normal">Normal</string>
     <string name="hud_autoskip_speed_slow">Relaxed</string>
     <string name="hud_autoskip_choice_top">Choice 1 (Top)</string>
     <string name="hud_autoskip_choice_bottom">Bottom Choice</string>
-    <string name="hud_autoskip_supported_games">Genshin Impact • Honkai Star Rail • ZZZ • WuWa</string>
+    <string name="hud_autoskip_supported_games">Genshin Impact (2D Vision) • HSR / ZZZ / WuWa / HI3 / Custom (Manual)</string>
     <string name="hud_autoskip_pill_idle">Auto-Skip</string>
     <string name="hud_autoskip_pill_active">Skipping...</string>
     <string name="hud_autoskip_pill_paused">Paused</string>

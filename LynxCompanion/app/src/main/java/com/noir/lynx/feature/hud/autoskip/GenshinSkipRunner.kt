@@ -159,6 +159,27 @@ class GenshinSkipRunner(
     var autoPickupPauseWithOverlay: Boolean = true
 
     @Volatile
+    var manualUseTwoPins: Boolean = true
+
+    @Volatile
+    var manualPin1X: Float = 0.90f
+
+    @Volatile
+    var manualPin1Y: Float = 0.13f
+
+    @Volatile
+    var manualPin2X: Float = 0.50f
+
+    @Volatile
+    var manualPin2Y: Float = 0.78f
+
+    @Volatile
+    var manualTouchYield: Boolean = true
+
+    private fun isGenshinVisionActive(): Boolean =
+        GameSkipProfileRegistry.isGenshinVision(currentForegroundPackage)
+
+    @Volatile
     var screenWidth: Int = 2460
 
     @Volatile
@@ -215,10 +236,12 @@ class GenshinSkipRunner(
 
     private fun syncTouchWatcherState() {
         val activeLoop = tapJob?.isActive == true
+        val genshin = isGenshinVisionActive()
         val needTouchWatcher = activeLoop && isEnabled && (
-            modeState.value == SkipMode.AUTO ||
-                (autoPickupEnabled && autoPickupTouchYield &&
-                    (modeState.value != SkipMode.PAUSED || !autoPickupPauseWithOverlay))
+            (genshin && modeState.value == SkipMode.AUTO) ||
+                (genshin && autoPickupEnabled && autoPickupTouchYield &&
+                    (modeState.value != SkipMode.PAUSED || !autoPickupPauseWithOverlay)) ||
+                (!genshin && manualTouchYield && modeState.value == SkipMode.MANUAL)
         )
         if (needTouchWatcher) touchWatcher.start() else touchWatcher.stop()
     }
@@ -266,7 +289,13 @@ class GenshinSkipRunner(
         autoPickupEnabled: Boolean = false,
         autoPickupCollectAll: Boolean = true,
         autoPickupTouchYield: Boolean = true,
-        autoPickupPauseWithOverlay: Boolean = true
+        autoPickupPauseWithOverlay: Boolean = true,
+        manualUseTwoPins: Boolean = true,
+        manualPin1X: Float = 0.90f,
+        manualPin1Y: Float = 0.13f,
+        manualPin2X: Float = 0.50f,
+        manualPin2Y: Float = 0.78f,
+        manualTouchYield: Boolean = true
     ) {
         this.currentForegroundPackage = pkg
         this.isHudOpen = isHudOpen
@@ -276,10 +305,17 @@ class GenshinSkipRunner(
         this.speedMs = speedMs.coerceAtLeast(45L)
         this.targetChoiceBottom = (choiceRank == 0) || targetChoiceBottom
         this.choiceRank = choiceRank.coerceIn(0, 5)
-        this.autoPickupEnabled = autoPickupEnabled
+        val isGenshin = GameSkipProfileRegistry.isGenshinVision(pkg)
+        this.autoPickupEnabled = isGenshin && autoPickupEnabled
         this.autoPickupCollectAll = autoPickupCollectAll
         this.autoPickupTouchYield = autoPickupTouchYield
         this.autoPickupPauseWithOverlay = autoPickupPauseWithOverlay
+        this.manualUseTwoPins = manualUseTwoPins
+        this.manualPin1X = GameSkipProfileRegistry.clampPinX(manualPin1X)
+        this.manualPin1Y = GameSkipProfileRegistry.clampPinY(manualPin1Y)
+        this.manualPin2X = GameSkipProfileRegistry.clampPinX(manualPin2X)
+        this.manualPin2Y = GameSkipProfileRegistry.clampPinY(manualPin2Y)
+        this.manualTouchYield = manualTouchYield
         this.skipNarrationScreens = skipNarrationScreens
         this.hapticEnabled = hapticEnabled
         this.manualTimeoutSec = manualTimeoutSec.coerceIn(15, 300)
@@ -292,7 +328,7 @@ class GenshinSkipRunner(
         val inSupportedGame = GenshinSkipEngine.isGameSupported(pkg, customPackages)
         val keepPausedLoop = AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(
             isEnabled = enabled,
-            autoPickupEnabled = autoPickupEnabled,
+            autoPickupEnabled = this.autoPickupEnabled,
             pauseWithOverlay = autoPickupPauseWithOverlay
         ) && inSupportedGame
         if (!enabled || (pkg.isNotBlank() && !inSupportedGame)) {
@@ -300,6 +336,8 @@ class GenshinSkipRunner(
                 setMode(SkipMode.PAUSED)
             }
             cancelTapLoop()
+        } else if (!isGenshin && modeState.value == SkipMode.AUTO) {
+            setMode(SkipMode.MANUAL)
         } else if (keepPausedLoop && modeState.value == SkipMode.PAUSED && tapJob?.isActive != true) {
             launchTapLoop()
         } else if (!keepPausedLoop && modeState.value == SkipMode.PAUSED && tapJob?.isActive == true) {
@@ -397,6 +435,16 @@ class GenshinSkipRunner(
      * [SkipMode.AUTO] -> [SkipMode.PAUSED] -> [SkipMode.MANUAL] (NonStop) -> [SkipMode.PAUSED] -> [SkipMode.AUTO] ...
      */
     fun toggle() {
+        if (!isGenshinVisionActive()) {
+            when (modeState.value) {
+                SkipMode.PAUSED -> setMode(SkipMode.MANUAL)
+                else -> {
+                    lastActiveMode = SkipMode.MANUAL
+                    setMode(SkipMode.PAUSED)
+                }
+            }
+            return
+        }
         when (modeState.value) {
             SkipMode.AUTO -> {
                 lastActiveMode = SkipMode.AUTO
@@ -417,7 +465,7 @@ class GenshinSkipRunner(
     }
 
     fun start() {
-        setMode(SkipMode.AUTO)
+        setMode(if (isGenshinVisionActive()) SkipMode.AUTO else SkipMode.MANUAL)
     }
 
     fun stop() {
@@ -425,16 +473,21 @@ class GenshinSkipRunner(
     }
 
     fun setMode(mode: SkipMode) {
+        val effectiveMode = if (mode == SkipMode.AUTO && !isGenshinVisionActive()) {
+            SkipMode.MANUAL
+        } else {
+            mode
+        }
         val inSupportedGame = currentForegroundPackage.isBlank() ||
             GenshinSkipEngine.isGameSupported(currentForegroundPackage, customPackages)
         val keepPausedLoop = AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(
             isEnabled = isEnabled,
-            autoPickupEnabled = autoPickupEnabled,
+            autoPickupEnabled = isGenshinVisionActive() && autoPickupEnabled,
             pauseWithOverlay = autoPickupPauseWithOverlay
         ) && inSupportedGame
-        if (modeState.value == mode && (tapJob?.isActive == true || (mode == SkipMode.PAUSED && !keepPausedLoop))) return
-        modeState.value = mode
-        when (mode) {
+        if (modeState.value == effectiveMode && (tapJob?.isActive == true || (effectiveMode == SkipMode.PAUSED && !keepPausedLoop))) return
+        modeState.value = effectiveMode
+        when (effectiveMode) {
             SkipMode.PAUSED -> {
                 activeState.value = false
                 pausedState.value = true
@@ -758,10 +811,13 @@ class GenshinSkipRunner(
                     continue
                 }
 
-                val current = modeState.value
+                val genshinVision = isGenshinVisionActive()
+                val current = if (!genshinVision && modeState.value == SkipMode.AUTO) SkipMode.MANUAL else modeState.value
 
-                // Walking / Camera Gesture Shield: never inject synthetic Auto-Skip taps or screencaps while a thumb holds the screen
-                if (current == SkipMode.AUTO && touchWatcher.isPhysicalFingerDown()) {
+                // Walking / Camera Gesture Shield: yield whenever physical finger holds the screen
+                if (((current == SkipMode.AUTO && genshinVision) || (current == SkipMode.MANUAL && !genshinVision && manualTouchYield)) &&
+                    touchWatcher.isPhysicalFingerDown()
+                ) {
                     executingState.value = false
                     pickingUpState.value = false
                     burstCountRemaining = 0
@@ -970,6 +1026,22 @@ class GenshinSkipRunner(
                     activeSceneType == GenshinSkipEngine.SceneType.SPECIAL_NARRATION
                 ) {
                     rawCoords.narration
+                } else if (current == SkipMode.MANUAL && !genshinVision) {
+                    GameSkipProfileRegistry.computeManualTapTarget(
+                        spec = ManualTapSpec(
+                            pin1X = manualPin1X,
+                            pin1Y = manualPin1Y,
+                            pin2X = manualPin2X,
+                            pin2Y = manualPin2Y,
+                            useTwoPins = manualUseTwoPins,
+                            touchYield = manualTouchYield,
+                            speedMs = effSpeed,
+                            manualTimeoutSec = manualTimeoutSec
+                        ),
+                        cycleIndex = cycleIndex,
+                        screenWidth = screenWidth,
+                        screenHeight = screenHeight
+                    )
                 } else if (current == SkipMode.MANUAL) {
                     val choiceTarget = if (targetChoiceBottom || choiceRank == 0) {
                         rawCoords.choice4
@@ -996,7 +1068,9 @@ class GenshinSkipRunner(
                     rawTarget, activeOverlays, screenWidth, screenHeight, padPx
                 )
 
-                if (current == SkipMode.AUTO && touchWatcher.isPhysicalFingerDown()) {
+                if (((current == SkipMode.AUTO && genshinVision) || (current == SkipMode.MANUAL && !genshinVision && manualTouchYield)) &&
+                    touchWatcher.isPhysicalFingerDown()
+                ) {
                     burstCountRemaining = 0
                     pendingConfirmScene = null
                     executingState.value = false

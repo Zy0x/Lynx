@@ -2187,14 +2187,14 @@
     <string name="hud_timer_done">Selesai!</string>
     <string name="hud_timer_reset">Reset</string>
     <string name="hud_autoskip_title">Pemicu Pintar · Auto-Skip Dialog</string>
-    <string name="hud_autoskip_desc">Akselerasi dialog cerita dan pemilihan opsi otomatis pada Genshin Impact &amp; game RPG Hoyo</string>
+    <string name="hud_autoskip_desc">Profil terpisah per game: Vision 2D Genshin Impact &amp; titik ketuk kustom untuk game lain</string>
     <string name="hud_autoskip_switch">Aktifkan Tombol Melayang Auto-Skip</string>
     <string name="hud_autoskip_speed_fast">Cepat</string>
     <string name="hud_autoskip_speed_normal">Alami</string>
     <string name="hud_autoskip_speed_slow">Santai</string>
     <string name="hud_autoskip_choice_top">Opsi 1 (Atas)</string>
     <string name="hud_autoskip_choice_bottom">Opsi Terakhir</string>
-    <string name="hud_autoskip_supported_games">Genshin Impact • Honkai Star Rail • ZZZ • WuWa</string>
+    <string name="hud_autoskip_supported_games">Genshin Impact (Vision 2D) • HSR / ZZZ / WuWa / HI3 / Kustom (Manual)</string>
     <string name="hud_autoskip_pill_idle">Auto-Skip</string>
     <string name="hud_autoskip_pill_active">Skipping...</string>
     <string name="hud_autoskip_pill_paused">Jeda</string>

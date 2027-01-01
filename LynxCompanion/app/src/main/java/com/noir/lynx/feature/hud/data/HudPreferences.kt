@@ -142,7 +142,8 @@ data class HudPreferences(
     val autoDimIdle: Boolean = false,
     val pauseOnClosed: Boolean = true,
     val osdLiveTestActive: Boolean = false,
-    val osdSuppressLive: Boolean = false
+    val osdSuppressLive: Boolean = false,
+    val autoSkipProfilesJson: String = "{}"
 )
 
 class HudPreferencesStore(context: Context) {
@@ -168,7 +169,7 @@ class HudPreferencesStore(context: Context) {
             } }
         }.getOrDefault(emptyMap())
         val autoSkip = prefs.getBoolean("hud_autoskip_enabled", false)
-        val autoSkipSpeed = prefs.getLong("hud_autoskip_speed_ms", 200L).coerceIn(45L, 600L)
+        val autoSkipSpeed = prefs.getLong("hud_autoskip_speed_ms", 200L).coerceIn(45L, 1000L)
         val autoSkipBottom = prefs.getBoolean("hud_autoskip_choice_bottom", false)
         val autoSkipChoiceRank = if (prefs.contains("hud_autoskip_choice_rank")) {
             prefs.getInt("hud_autoskip_choice_rank", 1).coerceIn(0, 5)
@@ -273,6 +274,7 @@ class HudPreferencesStore(context: Context) {
         val pauseOnClosed = prefs.getBoolean("hud_osd_pause_on_closed", true)
         val osdLiveTestActive = prefs.getBoolean("hud_osd_live_test_active", false)
         val osdSuppressLive = prefs.getBoolean("hud_osd_suppress_live", false)
+        val autoSkipProfilesJson = prefs.getString("hud_autoskip_profiles_v1", "{}") ?: "{}"
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom, autoSkipChoiceRank, autoPickupEnabled, autoPickupCollectAll,
@@ -295,7 +297,8 @@ class HudPreferencesStore(context: Context) {
             handleSingleTapAction, handleLongPressAction, handleSwipeInAction,
             handleFreeFloat, handleFreeXLand, handleFreeXPort, handleLocked, handleHideOnIme, handleDockSide,
             drawerBgOpacityPct, drawerHiddenTilesCsv, osdAutoContrastMode,
-            telemetryPollMs, autoHideLauncher, autoDimIdle, pauseOnClosed, osdLiveTestActive, osdSuppressLive
+            telemetryPollMs, autoHideLauncher, autoDimIdle, pauseOnClosed, osdLiveTestActive, osdSuppressLive,
+            autoSkipProfilesJson
         )
     }
 
@@ -379,7 +382,7 @@ class HudPreferencesStore(context: Context) {
     }
 
     fun setAutoSkipSpeed(speedMs: Long) {
-        prefs.edit().putLong("hud_autoskip_speed_ms", speedMs.coerceIn(45L, 600L)).apply()
+        prefs.edit().putLong("hud_autoskip_speed_ms", speedMs.coerceIn(45L, 1000L)).apply()
     }
 
     fun setAutoSkipChoiceBottom(bottom: Boolean) {
@@ -427,6 +430,13 @@ class HudPreferencesStore(context: Context) {
 
     fun setAutoSkipCustomPackages(packages: Set<String>) {
         prefs.edit().putStringSet("hud_autoskip_custom_packages", packages.filter { it.isNotBlank() }.toSet()).apply()
+    }
+
+    fun setAutoSkipProfileSync(packageName: String, profileJson: JSONObject?) {
+        val current = prefs.getString("hud_autoskip_profiles_v1", "{}") ?: "{}"
+        val next = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry
+            .upsertSyncedProfileJson(current, packageName, profileJson)
+        prefs.edit().putString("hud_autoskip_profiles_v1", next).apply()
     }
 
     fun hasCustomAutoSkipPillPosition(): Boolean {

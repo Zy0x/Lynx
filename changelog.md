@@ -1,3 +1,19 @@
+# Lynx [Per-Game Auto-Skip Profiles, Draggable Tap Pins & Info Sheets] 7.0.0-RC649 / Companion v3.4.296
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.296` (`versionCode: 20261742`)
+
+### Pemisahan Profil `Auto-Skip Dialog Game` per Game
+- **Registry Profil Modular (`GameSkipProfile.kt`)**: Memisahkan strategi `VISION_GENSHIN` (khusus Genshin Impact Global/CN) dari `MANUAL_CUSTOM` (Honkai: Star Rail, Zenless Zone Zero, Wuthering Waves, Honkai Impact 3rd, dan game kustom).
+- **1 Pintu Katalog, Pengaturan Terpisah (`HudAutoSkipPerGameUi.kt`)**:
+  - Menampilkan **`Terpasang di Perangkat`** (termasuk game kustom via **`+ Tambah`**), **`Profil Siap Pakai`**, dan **`Pil Pemicu In-Game (Bersama)`**.
+  - **Halaman `Genshin Impact`**: penuh dengan deteksi Vision 2D, pilihan `#1–#5 / Bawah`, skip narasi layar hitam, batas waktu manual nonstop, dan **`Auto Pick-Up Barang`** berlabel **`Khusus Genshin`**.
+  - **Halaman Non-Genshin / Game Kustom**: status jujur **`Profil deteksi 2D belum tersedia` (`Manual Kustom`)** tanpa opsi `Auto Pick-Up` Genshin, dilengkapi editor **1–2 pin titik ketuk lanskap** yang bisa digeser langsung (`PointerEventPass.Initial`), `Gunakan 2 Titik Bergantian`, preset cepat, interval `60–1000 ms`, `Berhenti Saat Jari Menyentuh`, serta tombol **`Simpan Sampel`** ke `/sdcard/Lynx/scenes/<game>/`.
+- **Ikon Info `(i)` Menyeluruh**: Menambahkan `12` tombol info `(i)` dengan dialog penjelasan detail dan tips praktis di setiap bagian.
+- **Sinkronisasi Real-Time Lintas Proses & Hemat CPU**:
+  - Menambahkan field Auto-Skip & pin per game di `HudPerGameConfigStore` dengan sinkronisasi otomatis ke `:hud` lewat kunci `hud_autoskip_profiles_v1` di `HudPreferences`.
+  - Memastikan `GenshinSkipRunner` **tidak menjalankan `screencap`** untuk game non-Genshin (`MANUAL_CUSTOM`) dan mematikan `Auto Pick-Up` di luar Genshin.
+- **Perapian Bahasa**: Memperbarui placeholder pencarian katalog `Ekstensi Game` menjadi `"Cari ekstensi (Auto-Skip, Kombo, Kilau...)"`, menyelaraskan string `hud_autoskip_desc` / `hud_autoskip_supported_games` (`values`, `values-id`, `values-en`), dan menghapus komponen lama `AutoSkip*` dari `HudAddonSettings.kt`.
+
 # Lynx [HUD Option A Clarity & Transient Live Preview Fix] 7.0.0-RC649 / Companion v3.4.295
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.295` (`versionCode: 20261741`)

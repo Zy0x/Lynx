@@ -33,7 +33,18 @@ data class HudPerGameConfig(
     val autoSkipEnabled: Boolean? = null,
     val autoSkipSpeedMs: Long? = null,
     val autoSkipChoiceRank: Int? = null,
+    val autoSkipNarration: Boolean? = null,
+    val autoSkipManualTimeoutSec: Int? = null,
+    val autoSkipUseTwoPins: Boolean? = null,
+    val autoSkipPin1X: Float? = null,
+    val autoSkipPin1Y: Float? = null,
+    val autoSkipPin2X: Float? = null,
+    val autoSkipPin2Y: Float? = null,
+    val autoSkipTouchYield: Boolean? = null,
     val autoPickupEnabled: Boolean? = null,
+    val autoPickupCollectAll: Boolean? = null,
+    val autoPickupTouchYield: Boolean? = null,
+    val autoPickupPauseWithOverlay: Boolean? = null,
     val macroCombosRaw: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
@@ -53,10 +64,40 @@ data class HudPerGameConfig(
         put("awake_auto", awakeAutoSession)
         put("bright_lock_auto", brightnessLockAutoSession)
         if (autoSkipEnabled != null) put("autoskip_en", autoSkipEnabled)
-        if (autoSkipSpeedMs != null) put("autoskip_spd", autoSkipSpeedMs.coerceIn(45L, 600L))
+        if (autoSkipSpeedMs != null) put("autoskip_spd", autoSkipSpeedMs.coerceIn(45L, 1000L))
         if (autoSkipChoiceRank != null) put("autoskip_rank", autoSkipChoiceRank.coerceIn(0, 5))
+        if (autoSkipNarration != null) put("autoskip_narr", autoSkipNarration)
+        if (autoSkipManualTimeoutSec != null) put("autoskip_timeout", autoSkipManualTimeoutSec.coerceIn(15, 300))
+        if (autoSkipUseTwoPins != null) put("autoskip_2pins", autoSkipUseTwoPins)
+        if (autoSkipPin1X != null) put("autoskip_p1x", autoSkipPin1X.coerceIn(0.05f, 0.95f).toDouble())
+        if (autoSkipPin1Y != null) put("autoskip_p1y", autoSkipPin1Y.coerceIn(0.08f, 0.92f).toDouble())
+        if (autoSkipPin2X != null) put("autoskip_p2x", autoSkipPin2X.coerceIn(0.05f, 0.95f).toDouble())
+        if (autoSkipPin2Y != null) put("autoskip_p2y", autoSkipPin2Y.coerceIn(0.08f, 0.92f).toDouble())
+        if (autoSkipTouchYield != null) put("autoskip_touch_yield", autoSkipTouchYield)
         if (autoPickupEnabled != null) put("autopickup_en", autoPickupEnabled)
+        if (autoPickupCollectAll != null) put("autopickup_all", autoPickupCollectAll)
+        if (autoPickupTouchYield != null) put("autopickup_yield", autoPickupTouchYield)
+        if (autoPickupPauseWithOverlay != null) put("autopickup_pause_ov", autoPickupPauseWithOverlay)
         if (macroCombosRaw != null) put("combos_v2", macroCombosRaw)
+    }
+
+    /** Compact JSON subset containing only Auto-Skip & Auto-Pickup overrides for cross-process sync. */
+    fun toAutoSkipSyncJson(): JSONObject = JSONObject().apply {
+        if (autoSkipEnabled != null) put("autoskip_en", autoSkipEnabled)
+        if (autoSkipSpeedMs != null) put("autoskip_spd", autoSkipSpeedMs.coerceIn(45L, 1000L))
+        if (autoSkipChoiceRank != null) put("autoskip_rank", autoSkipChoiceRank.coerceIn(0, 5))
+        if (autoSkipNarration != null) put("autoskip_narr", autoSkipNarration)
+        if (autoSkipManualTimeoutSec != null) put("autoskip_timeout", autoSkipManualTimeoutSec.coerceIn(15, 300))
+        if (autoSkipUseTwoPins != null) put("autoskip_2pins", autoSkipUseTwoPins)
+        if (autoSkipPin1X != null) put("autoskip_p1x", autoSkipPin1X.coerceIn(0.05f, 0.95f).toDouble())
+        if (autoSkipPin1Y != null) put("autoskip_p1y", autoSkipPin1Y.coerceIn(0.08f, 0.92f).toDouble())
+        if (autoSkipPin2X != null) put("autoskip_p2x", autoSkipPin2X.coerceIn(0.05f, 0.95f).toDouble())
+        if (autoSkipPin2Y != null) put("autoskip_p2y", autoSkipPin2Y.coerceIn(0.08f, 0.92f).toDouble())
+        if (autoSkipTouchYield != null) put("autoskip_touch_yield", autoSkipTouchYield)
+        if (autoPickupEnabled != null) put("autopickup_en", autoPickupEnabled)
+        if (autoPickupCollectAll != null) put("autopickup_all", autoPickupCollectAll)
+        if (autoPickupTouchYield != null) put("autopickup_yield", autoPickupTouchYield)
+        if (autoPickupPauseWithOverlay != null) put("autopickup_pause_ov", autoPickupPauseWithOverlay)
     }
 
     companion object {
@@ -77,9 +118,20 @@ data class HudPerGameConfig(
             awakeAutoSession = json.optBoolean("awake_auto", false),
             brightnessLockAutoSession = json.optBoolean("bright_lock_auto", false),
             autoSkipEnabled = if (json.has("autoskip_en") && !json.isNull("autoskip_en")) json.optBoolean("autoskip_en") else null,
-            autoSkipSpeedMs = if (json.has("autoskip_spd") && !json.isNull("autoskip_spd")) json.optLong("autoskip_spd", 200L).coerceIn(45L, 600L) else null,
+            autoSkipSpeedMs = if (json.has("autoskip_spd") && !json.isNull("autoskip_spd")) json.optLong("autoskip_spd", 200L).coerceIn(45L, 1000L) else null,
             autoSkipChoiceRank = if (json.has("autoskip_rank") && !json.isNull("autoskip_rank")) json.optInt("autoskip_rank", 1).coerceIn(0, 5) else null,
+            autoSkipNarration = if (json.has("autoskip_narr") && !json.isNull("autoskip_narr")) json.optBoolean("autoskip_narr") else null,
+            autoSkipManualTimeoutSec = if (json.has("autoskip_timeout") && !json.isNull("autoskip_timeout")) json.optInt("autoskip_timeout", 60).coerceIn(15, 300) else null,
+            autoSkipUseTwoPins = if (json.has("autoskip_2pins") && !json.isNull("autoskip_2pins")) json.optBoolean("autoskip_2pins") else null,
+            autoSkipPin1X = if (json.has("autoskip_p1x") && !json.isNull("autoskip_p1x")) json.optDouble("autoskip_p1x", 0.90).toFloat().coerceIn(0.05f, 0.95f) else null,
+            autoSkipPin1Y = if (json.has("autoskip_p1y") && !json.isNull("autoskip_p1y")) json.optDouble("autoskip_p1y", 0.13).toFloat().coerceIn(0.08f, 0.92f) else null,
+            autoSkipPin2X = if (json.has("autoskip_p2x") && !json.isNull("autoskip_p2x")) json.optDouble("autoskip_p2x", 0.50).toFloat().coerceIn(0.05f, 0.95f) else null,
+            autoSkipPin2Y = if (json.has("autoskip_p2y") && !json.isNull("autoskip_p2y")) json.optDouble("autoskip_p2y", 0.78).toFloat().coerceIn(0.08f, 0.92f) else null,
+            autoSkipTouchYield = if (json.has("autoskip_touch_yield") && !json.isNull("autoskip_touch_yield")) json.optBoolean("autoskip_touch_yield") else null,
             autoPickupEnabled = if (json.has("autopickup_en") && !json.isNull("autopickup_en")) json.optBoolean("autopickup_en") else null,
+            autoPickupCollectAll = if (json.has("autopickup_all") && !json.isNull("autopickup_all")) json.optBoolean("autopickup_all") else null,
+            autoPickupTouchYield = if (json.has("autopickup_yield") && !json.isNull("autopickup_yield")) json.optBoolean("autopickup_yield") else null,
+            autoPickupPauseWithOverlay = if (json.has("autopickup_pause_ov") && !json.isNull("autopickup_pause_ov")) json.optBoolean("autopickup_pause_ov") else null,
             macroCombosRaw = if (json.has("combos_v2") && !json.isNull("combos_v2")) json.optString("combos_v2") else null,
         )
 

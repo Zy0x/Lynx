@@ -471,19 +471,21 @@ class HudController(private val context: Context, private val scope: CoroutineSc
     ) {
         scope.launch(Dispatchers.IO) {
             val pkg = currentPackage ?: skipContext?.pkg ?: "unknown"
+            val isGenshin = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry.isGenshinVision(pkg)
             val mode = skipRunner.currentMode.value.name
-            val scene = skipRunner.probeScene()
-            val isNarrationScene = scene.sceneType == GenshinSkipEngine.SceneType.BLACK_INTERSTITIAL ||
-                scene.sceneType == GenshinSkipEngine.SceneType.SPECIAL_NARRATION
+            val scene = if (isGenshin) skipRunner.probeScene() else null
+            val isNarrationScene = scene?.sceneType == GenshinSkipEngine.SceneType.BLACK_INTERSTITIAL ||
+                scene?.sceneType == GenshinSkipEngine.SceneType.SPECIAL_NARRATION
             val result = GenshinSkipEngine.captureSceneSnapshotDetailed(
                 context = context,
                 screenWidth = skipRunner.screenWidth,
                 screenHeight = skipRunner.screenHeight,
                 packageName = pkg,
                 mode = mode,
-                matchingPixels = if (isNarrationScene) scene.goldMatches else scene.dialogueMatches,
+                matchingPixels = if (isNarrationScene) scene?.goldMatches ?: 0 else scene?.dialogueMatches ?: 0,
                 sceneClassification = scene,
-                category = category
+                category = category,
+                customSubFolder = if (isGenshin) null else com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry.sanitizeSceneSlug(pkg)
             )
             withContext(Dispatchers.Main) {
                 lastSceneSnapshot.value = result
@@ -505,24 +507,44 @@ class HudController(private val context: Context, private val scope: CoroutineSc
 
     private fun syncSkipRunner(forceDisabled: Boolean = false) {
         val state = skipContext ?: return
-        val gameCfg = gaming.activeScopedPackage?.let { gaming.perGameStore.load(it) }
+        val effectivePkg = state.pkg.ifBlank { gaming.activeScopedPackage.orEmpty() }
+        val syncedJson = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry
+            .readSyncedProfileJson(state.prefs.autoSkipProfilesJson, effectivePkg)
+        val gameCfg = when {
+            syncedJson != null && effectivePkg.isNotBlank() ->
+                com.noir.lynx.feature.hud.data.HudPerGameConfig.fromJson(effectivePkg, syncedJson)
+            effectivePkg.isNotBlank() && gaming.perGameStore.hasCustomConfig(effectivePkg) ->
+                gaming.perGameStore.load(effectivePkg)
+            else -> null
+        }
+        val builtIn = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry.resolveBuiltInByPackage(effectivePkg)
+        val isGenshin = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry.isGenshinVision(effectivePkg)
+        val defaultEnabled = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry
+            .defaultEnabledWhenUnset(effectivePkg, state.prefs.autoSkipCustomPackages)
+        val enabledForPkg = state.prefs.autoSkipEnabled && (gameCfg?.autoSkipEnabled ?: defaultEnabled)
         skipRunner.syncState(
             pkg = state.pkg,
             isHudOpen = state.open,
             width = state.width,
             height = state.height,
-            enabled = (gameCfg?.autoSkipEnabled ?: state.prefs.autoSkipEnabled) && !gaming.magic.running.value && !forceDisabled,
-            speedMs = gameCfg?.autoSkipSpeedMs ?: state.prefs.autoSkipSpeedMs,
+            enabled = enabledForPkg && !gaming.magic.running.value && !forceDisabled,
+            speedMs = gameCfg?.autoSkipSpeedMs ?: (if (isGenshin) state.prefs.autoSkipSpeedMs else builtIn?.defaultSpeedMs ?: state.prefs.autoSkipSpeedMs),
             targetChoiceBottom = state.prefs.autoSkipChoiceBottom,
-            skipNarrationScreens = state.prefs.autoSkipNarration,
+            skipNarrationScreens = gameCfg?.autoSkipNarration ?: state.prefs.autoSkipNarration,
             hapticEnabled = state.prefs.autoSkipHaptic,
-            manualTimeoutSec = state.prefs.autoSkipManualTimeoutSec,
+            manualTimeoutSec = gameCfg?.autoSkipManualTimeoutSec ?: state.prefs.autoSkipManualTimeoutSec,
             customPackages = state.prefs.autoSkipCustomPackages,
             choiceRank = gameCfg?.autoSkipChoiceRank ?: state.prefs.autoSkipChoiceRank,
-            autoPickupEnabled = gameCfg?.autoPickupEnabled ?: state.prefs.autoPickupEnabled,
-            autoPickupCollectAll = state.prefs.autoPickupCollectAll,
-            autoPickupTouchYield = state.prefs.autoPickupTouchYield,
-            autoPickupPauseWithOverlay = state.prefs.autoPickupPauseWithOverlay
+            autoPickupEnabled = isGenshin && (gameCfg?.autoPickupEnabled ?: state.prefs.autoPickupEnabled),
+            autoPickupCollectAll = gameCfg?.autoPickupCollectAll ?: state.prefs.autoPickupCollectAll,
+            autoPickupTouchYield = gameCfg?.autoPickupTouchYield ?: state.prefs.autoPickupTouchYield,
+            autoPickupPauseWithOverlay = gameCfg?.autoPickupPauseWithOverlay ?: state.prefs.autoPickupPauseWithOverlay,
+            manualUseTwoPins = gameCfg?.autoSkipUseTwoPins ?: builtIn?.defaultTwoPins ?: true,
+            manualPin1X = gameCfg?.autoSkipPin1X ?: builtIn?.defaultPin1X ?: 0.90f,
+            manualPin1Y = gameCfg?.autoSkipPin1Y ?: builtIn?.defaultPin1Y ?: 0.13f,
+            manualPin2X = gameCfg?.autoSkipPin2X ?: builtIn?.defaultPin2X ?: 0.50f,
+            manualPin2Y = gameCfg?.autoSkipPin2Y ?: builtIn?.defaultPin2Y ?: 0.78f,
+            manualTouchYield = gameCfg?.autoSkipTouchYield ?: true
         )
     }
 

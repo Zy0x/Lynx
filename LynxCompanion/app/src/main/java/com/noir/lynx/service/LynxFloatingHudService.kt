@@ -886,9 +886,18 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             if (pkg.isNotBlank() && controller.skipRunner.currentForegroundPackage != pkg) {
                 controller.skipRunner.currentForegroundPackage = pkg
             }
-            val perGameEnabled = if (pkg.isNotBlank()) perGameStore.load(pkg).autoSkipEnabled else null
+            val syncedJson = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry
+                .readSyncedProfileJson(prefs.autoSkipProfilesJson, pkg)
+            val perGameEnabled = when {
+                syncedJson != null && pkg.isNotBlank() && syncedJson.has("autoskip_en") && !syncedJson.isNull("autoskip_en") ->
+                    syncedJson.optBoolean("autoskip_en")
+                pkg.isNotBlank() -> perGameStore.load(pkg).autoSkipEnabled
+                else -> null
+            }
             val supported = GenshinSkipEngine.isGameSupported(pkg, prefs.autoSkipCustomPackages)
-            val enabledForPkg = perGameEnabled ?: (prefs.autoSkipEnabled && supported)
+            val defaultEnabled = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry
+                .defaultEnabledWhenUnset(pkg, prefs.autoSkipCustomPackages)
+            val enabledForPkg = prefs.autoSkipEnabled && supported && (perGameEnabled ?: defaultEnabled)
             enabledForPkg && isInteractive && pkg.isNotBlank() && !isLauncherOrSystemPackage(pkg)
         }.distinctUntilChanged()
         autoSkipWindow = HudAutoSkipWindow(

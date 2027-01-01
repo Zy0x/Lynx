@@ -707,7 +707,8 @@ object GenshinSkipEngine {
         mode: String,
         matchingPixels: Int,
         sceneClassification: SceneClassification? = null,
-        category: SceneCaptureCategory? = null
+        category: SceneCaptureCategory? = null,
+        customSubFolder: String? = null
     ): SceneSnapshotResult? {
         val width = max(screenWidth, screenHeight).coerceAtLeast(1280)
         val height = min(screenWidth, screenHeight).coerceAtLeast(720)
@@ -722,11 +723,15 @@ object GenshinSkipEngine {
             ?: (matchingPixels >= threshold)
 
         val baseRoot = File("/sdcard/Lynx/scenes")
-        val subDir = if (category != null) File(baseRoot, category.folderName) else baseRoot
+        val resolvedFolder = customSubFolder
+            ?.takeIf { it.isNotBlank() }
+            ?.let { GameSkipProfileRegistry.sanitizeSceneSlug(it) }
+            ?: category?.folderName
+        val subDir = if (resolvedFolder != null) File(baseRoot, resolvedFolder) else baseRoot
         val dir = subDir.apply { if (!exists()) mkdirs() }
         val targetDir = if (dir.canWrite()) dir else {
             val ext = context.getExternalFilesDir("scenes") ?: dir
-            if (category != null) File(ext, category.folderName).apply { if (!exists()) mkdirs() } else ext
+            if (resolvedFolder != null) File(ext, resolvedFolder).apply { if (!exists()) mkdirs() } else ext
         }
         if (!targetDir.exists()) targetDir.mkdirs()
 
