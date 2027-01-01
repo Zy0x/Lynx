@@ -532,33 +532,41 @@ static jstring JNICALL hook_jni_gles10_get_string(JNIEnv *env, jclass clazz, jin
     return nullptr;
 }
 
+static constexpr uint32_t kSymPropGet = 1u << 0;
+static constexpr uint32_t kSymPropCb  = 1u << 1;
+static constexpr uint32_t kSymCutils  = 1u << 2;
+static constexpr uint32_t kSymGlStr   = 1u << 3;
+
 struct MapTarget {
     dev_t dev;
     ino_t ino;
+    uint32_t sym_mask;
+    char path[128];
 };
 
-static bool line_matches_target_lib(const char *path_start, const char *line_end) {
-    static constexpr const char *kLibs[] = {
-        "/libandroid_runtime.so",
-        "/libhwui.so",
-        "/libgui.so",
-        "/libui.so",
-        "/libcutils.so",
-        "/libbase.so",
-        "/libart.so",
-        "/libEGL.so",
-        "/libGLESv2.so",
-        "/libGLESv3.so",
-        nullptr
+static uint32_t match_target_lib_mask(const char *path_start, const char *line_end) {
+    struct LibSpec {
+        const char *suffix;
+        uint32_t mask;
+    };
+    static constexpr LibSpec kSpecs[] = {
+        {"/libandroid_runtime.so", kSymPropGet | kSymPropCb | kSymCutils | kSymGlStr},
+        {"/libcutils.so",          kSymPropGet | kSymPropCb | kSymCutils},
+        {"/libhwui.so",            kSymPropGet | kSymPropCb | kSymGlStr},
+        {"/libbase.so",            kSymPropGet | kSymPropCb},
+        {"/libart.so",             kSymPropGet},
+        {"/libgui.so",             kSymPropCb},
+        {"/libui.so",              kSymPropGet},
+        {nullptr,                  0u}
     };
     size_t plen = static_cast<size_t>(line_end - path_start);
-    for (int i = 0; kLibs[i] != nullptr; ++i) {
-        size_t llen = std::strlen(kLibs[i]);
-        if (plen >= llen && std::memcmp(line_end - llen, kLibs[i], llen) == 0) {
-            return true;
+    for (int i = 0; kSpecs[i].suffix != nullptr; ++i) {
+        size_t llen = std::strlen(kSpecs[i].suffix);
+        if (plen >= llen && std::memcmp(line_end - llen, kSpecs[i].suffix, llen) == 0) {
+            return kSpecs[i].mask;
         }
     }
-    return false;
+    return 0u;
 }
 
 static size_t collect_target_elfs(MapTarget *out, size_t max_entries) {
@@ -589,7 +597,8 @@ static size_t collect_target_elfs(MapTarget *out, size_t max_entries) {
                 while (path < nl && is_space(*path)) ++path;
                 const char *end = nl;
                 while (end > path && is_space(end[-1])) --end;
-                if (end > path && line_matches_target_lib(path, end)) {
+                uint32_t sym_mask = (end > path) ? match_target_lib_mask(path, end) : 0u;
+                if (sym_mask != 0u) {
                     dev_t dev = makedev(maj, min);
                     bool seen = false;
                     for (size_t i = 0; i < count; ++i) {
@@ -599,7 +608,15 @@ static size_t collect_target_elfs(MapTarget *out, size_t max_entries) {
                         }
                     }
                     if (!seen) {
-                        out[count++] = MapTarget{dev, static_cast<ino_t>(ino)};
+                        MapTarget mt{};
+                        mt.dev = dev;
+                        mt.ino = static_cast<ino_t>(ino);
+                        mt.sym_mask = sym_mask;
+                        size_t plen = static_cast<size_t>(end - path);
+                        if (plen >= sizeof(mt.path)) plen = sizeof(mt.path) - 1;
+                        std::memcpy(mt.path, path, plen);
+                        mt.path[plen] = '\0';
+                        out[count++] = mt;
                     }
                 }
             }
@@ -616,16 +633,6 @@ static size_t collect_target_elfs(MapTarget *out, size_t max_entries) {
 
     close(fd);
     return count;
-}
-
-template <typename FnPtr>
-static FnPtr first_non_null(void *const *slots, size_t n) {
-    for (size_t i = 0; i < n; ++i) {
-        if (slots[i] != nullptr) {
-            return reinterpret_cast<FnPtr>(slots[i]);
-        }
-    }
-    return nullptr;
 }
 
 static void set_build_field(JNIEnv *env, jclass build_cls, const char *name, const char *value) {
@@ -650,8 +657,29 @@ static void set_build_field(JNIEnv *env, jclass build_cls, const char *name, con
     }
 }
 
+template <typename FnPtr>
+static FnPtr first_non_null(void *const *slots, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+        if (slots[i] != nullptr) {
+            return reinterpret_cast<FnPtr>(slots[i]);
+        }
+    }
+    return nullptr;
+}
+
+static size_t count_non_null(void *const *slots, size_t n) {
+    size_t c = 0;
+    for (size_t i = 0; i < n; ++i) {
+        if (slots[i] != nullptr) ++c;
+    }
+    return c;
+}
+
 static void install_hooks(zygisk::Api *api, JNIEnv *env, bool need_deep, bool need_gpu) {
     if (!api || !env || (!need_deep && !need_gpu)) return;
+
+    struct timeval tv_start{};
+    gettimeofday(&tv_start, nullptr);
 
     if (need_deep) {
         JNINativeMethod jni_two_args[] = {
@@ -709,39 +737,37 @@ static void install_hooks(zygisk::Api *api, JNIEnv *env, bool need_deep, bool ne
     void *orig_cb_slots[kMaxTargets] = {};
     void *orig_cutils_slots[kMaxTargets] = {};
     void *orig_gl_slots[kMaxTargets] = {};
+    size_t n_reg = 0;
 
     for (size_t i = 0; i < n_targets; ++i) {
+        const uint32_t m = targets[i].sym_mask;
         if (need_deep) {
-            api->pltHookRegister(
-                targets[i].dev, targets[i].ino,
-                "__system_property_get",
-                reinterpret_cast<void *>(hook_system_property_get),
-                &orig_get_slots[i]
-            );
-            api->pltHookRegister(
-                targets[i].dev, targets[i].ino,
-                "__system_property_read_callback",
-                reinterpret_cast<void *>(hook_system_property_read_callback),
-                &orig_cb_slots[i]
-            );
-            api->pltHookRegister(
-                targets[i].dev, targets[i].ino,
-                "property_get",
-                reinterpret_cast<void *>(hook_cutils_property_get),
-                &orig_cutils_slots[i]
-            );
+            if ((m & kSymPropGet) != 0u) {
+                api->pltHookRegister(targets[i].dev, targets[i].ino, "__system_property_get",
+                                     reinterpret_cast<void *>(hook_system_property_get), &orig_get_slots[i]);
+                ++n_reg;
+            }
+            if ((m & kSymPropCb) != 0u) {
+                api->pltHookRegister(targets[i].dev, targets[i].ino, "__system_property_read_callback",
+                                     reinterpret_cast<void *>(hook_system_property_read_callback), &orig_cb_slots[i]);
+                ++n_reg;
+            }
+            if ((m & kSymCutils) != 0u) {
+                api->pltHookRegister(targets[i].dev, targets[i].ino, "property_get",
+                                     reinterpret_cast<void *>(hook_cutils_property_get), &orig_cutils_slots[i]);
+                ++n_reg;
+            }
         }
-        if (need_gpu) {
-            api->pltHookRegister(
-                targets[i].dev, targets[i].ino,
-                "glGetString",
-                reinterpret_cast<void *>(hook_gl_get_string),
-                &orig_gl_slots[i]
-            );
+        if (need_gpu && (m & kSymGlStr) != 0u) {
+            api->pltHookRegister(targets[i].dev, targets[i].ino, "glGetString",
+                                 reinterpret_cast<void *>(hook_gl_get_string), &orig_gl_slots[i]);
+            ++n_reg;
         }
     }
 
-    bool committed = (n_targets > 0) ? api->pltHookCommit() : false;
+    // Single fast batch commit (Zygisk Next applies all matching slots even if an optional symbol is absent on a vendor lib).
+    bool batch_ok = (n_reg > 0) ? api->pltHookCommit() : false;
+
     if (need_deep) {
         g_orig_prop_get = first_non_null<PropGetFn>(orig_get_slots, n_targets);
         g_orig_prop_read_cb = first_non_null<PropReadCbFn>(orig_cb_slots, n_targets);
@@ -751,15 +777,31 @@ static void install_hooks(zygisk::Api *api, JNIEnv *env, bool need_deep, bool ne
         g_orig_gl_get_string = first_non_null<GlGetStringFn>(orig_gl_slots, n_targets);
     }
 
-    LOGD("Hooks active (pkg=%s preset=%s flags=%u elfs=%zu plt=%d jni2=%d jni1=%d gpu_plt=%d)",
+    size_t plt_hits = count_non_null(orig_get_slots, n_targets)
+                    + count_non_null(orig_cb_slots, n_targets)
+                    + count_non_null(orig_cutils_slots, n_targets)
+                    + count_non_null(orig_gl_slots, n_targets);
+
+    struct timeval tv_end{};
+    gettimeofday(&tv_end, nullptr);
+    long long elapsed_ms = (static_cast<long long>(tv_end.tv_sec - tv_start.tv_sec) * 1000LL)
+                         + (static_cast<long long>(tv_end.tv_usec - tv_start.tv_usec) / 1000LL);
+
+    LOGD("Hooks active (pkg=%s preset=%s flags=%u elfs=%zu reg=%zu hits=%zu batch_ok=%d jni2=%d jni1=%d prop_get=%d prop_cb=%d cutils=%d gpu_plt=%d ms=%lld)",
          g_active_rule.pkg,
          g_active_rule.preset,
          g_active_rule.flags,
          n_targets,
-         committed ? 1 : 0,
+         n_reg,
+         plt_hits,
+         batch_ok ? 1 : 0,
          g_orig_jni_native_get != nullptr ? 1 : 0,
          g_orig_jni_native_get_single != nullptr ? 1 : 0,
-         g_orig_gl_get_string != nullptr ? 1 : 0);
+         g_orig_prop_get != nullptr ? 1 : 0,
+         g_orig_prop_read_cb != nullptr ? 1 : 0,
+         g_orig_cutils_prop_get != nullptr ? 1 : 0,
+         g_orig_gl_get_string != nullptr ? 1 : 0,
+         elapsed_ms);
 }
 
 static bool has_module_flag_file(zygisk::Api *api, const char *filename, const char *fallback_path) {
