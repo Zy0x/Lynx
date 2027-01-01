@@ -1446,6 +1446,8 @@ impl HardwareTranslator {
         // ── 3. Scheduler, EAS & UClamp Translation ──────────────────────────
         let eff_uclamp_pct = if profile.name == "performance" {
             tier.performance_uclamp_min_percent(profile.scheduler.uclamp_min_percent)
+        } else if matches!(profile.name, "balance" | "balanced") {
+            crate::subsystems::SchedulerGuardian::configured_balance_uclamp_min_pct() as u8
         } else {
             profile.scheduler.uclamp_min_percent
         };

@@ -944,17 +944,23 @@ impl ClusterController {
             "performance" => if tier.is_low_end_ram { "100" } else { "150" },
             _ => "0",
         };
+        let cfg_balance_min = if matches!(current_profile, "balance" | "balanced") {
+            Some(crate::subsystems::SchedulerGuardian::configured_balance_uclamp_min_pct())
+        } else {
+            None
+        };
         let idle_uclamp_pct_val = if let Some(floor_pct) =
-            crate::subsystems::SchedulerGuardian::resolve_uclamp_floor_pct(
+            crate::subsystems::SchedulerGuardian::resolve_uclamp_floor_pct_with_balance(
                 current_profile,
                 false,
                 None,
+                cfg_balance_min,
                 &tier,
             )
         {
             floor_pct
         } else if let Some(prof) = crate::profile::get_profile_by_name(current_profile) {
-            if current_profile == "powersave" {
+            if matches!(current_profile, "powersave" | "dormant" | "balance" | "balanced") {
                 0
             } else {
                 prof.scheduler.uclamp_min_percent.min(25) as u32

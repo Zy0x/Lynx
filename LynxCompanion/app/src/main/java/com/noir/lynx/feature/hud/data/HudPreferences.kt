@@ -145,6 +145,7 @@ data class HudPreferences(
     val osdSuppressLive: Boolean = false,
     val autoSkipProfilesJson: String = "{}",
     val autoSkipBetaProfilesJson: String = "{}",
+    val comboGameProfilesJson: String? = null,
     val autoSkipVisionPacksRev: Int = 0
 )
 
@@ -199,6 +200,7 @@ class HudPreferencesStore(context: Context) {
         val netCellular = prefs.getBoolean("hud_net_cellular_standby", false)
         val netTcp = prefs.getBoolean("hud_net_tcp_tuning", false)
         val macroCombos = prefs.getString("hud_macro_combos_v2", null)
+        val comboGameProfiles = prefs.getString("hud_combo_games_json", null)
         val magicName = prefs.getString("hud_magic_name", "Kombo Cepat 1") ?: "Kombo Cepat 1"
         val magicInterval = prefs.getInt("hud_magic_interval", 1000).coerceIn(100, 5000)
         val magicPoints = prefs.getString("hud_magic_points", null)
@@ -303,6 +305,7 @@ class HudPreferencesStore(context: Context) {
             drawerBgOpacityPct, drawerHiddenTilesCsv, osdAutoContrastMode,
             telemetryPollMs, autoHideLauncher, autoDimIdle, pauseOnClosed, osdLiveTestActive, osdSuppressLive,
             autoSkipProfilesJson, autoSkipBetaProfilesJson,
+            comboGameProfiles,
             autoSkipVisionPacksRev
         )
     }
@@ -505,6 +508,16 @@ class HudPreferencesStore(context: Context) {
 
     fun setMacroCombosRaw(raw: String) {
         prefs.edit().putString("hud_macro_combos_v2", raw).apply()
+    }
+
+    fun setComboGameProfilesJson(raw: String) {
+        prefs.edit().putString("hud_combo_games_json", raw).apply()
+    }
+
+    fun setGameComboConfig(packageName: String, config: com.noir.lynx.feature.hud.combo.GameComboConfig?) {
+        val current = prefs.getString("hud_combo_games_json", null)
+        val updated = com.noir.lynx.feature.hud.combo.MacroComboCodec.upsertGameConfig(current, packageName, config)
+        prefs.edit().putString("hud_combo_games_json", updated).apply()
     }
 
     fun setMagicComboName(name: String) {

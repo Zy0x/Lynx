@@ -24,8 +24,8 @@ pub fn get_profile() -> Profile {
         scheduler: SchedulerPolicy {
             prefer_latency: false,
             prefer_power: false,
-            // 10% mild top-app uclamp floor avoids 24/7 idle big-core energy waste while keeping SurfaceFlinger responsive.
-            uclamp_min_percent: 10,
+            // 15% mild top-app uclamp floor keeps 120Hz UI touch/scroll snappy on Big cores while dropping to 0% on Screen OFF.
+            uclamp_min_percent: 15,
         },
     }
 }

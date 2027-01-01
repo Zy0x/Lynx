@@ -4,24 +4,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
-import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.view.MotionEvent
 import android.view.InputDevice
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.noir.lynx.feature.hud.touch.ZoneTouchHardwareEngine
-import com.noir.lynx.feature.hud.touch.ZoneTouchHardwareState
-import kotlinx.coroutines.CoroutineScope
-import java.util.Locale
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,22 +20,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,16 +39,19 @@ import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.feature.hud.addins.HudFocusSession
 import com.noir.lynx.feature.hud.addins.HudGameConsole
-import com.noir.lynx.feature.hud.addins.HudTapPoint
 import com.noir.lynx.feature.hud.addins.MagicPointCodec
 import com.noir.lynx.feature.hud.combo.ExecutionMode
 import com.noir.lynx.feature.hud.combo.MacroComboCodec
 import com.noir.lynx.feature.hud.combo.TouchShareParser
 import com.noir.lynx.feature.hud.data.*
+import com.noir.lynx.feature.hud.touch.ZoneTouchHardwareEngine
+import com.noir.lynx.feature.hud.touch.ZoneTouchHardwareState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import kotlin.math.roundToInt
 
 // ============================================================
@@ -230,390 +215,10 @@ internal fun ComboAddonDetailContent(
     store: HudPreferencesStore,
     context: Context
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val combos = remember(prefs.macroCombosRaw) { MacroComboCodec.parseList(prefs.macroCombosRaw) }
-    var selectedId by rememberSaveable { mutableStateOf(combos.firstOrNull()?.id ?: "c1") }
-    val activeCombo = combos.firstOrNull { it.id == selectedId } ?: combos.first()
-    var nameDraft by rememberSaveable(activeCombo.id, activeCombo.name) { mutableStateOf(activeCombo.name) }
-    var shareInput by rememberSaveable(activeCombo.id) { mutableStateOf("") }
-
-    fun commitCombos(updated: List<com.noir.lynx.feature.hud.combo.MacroCombo>) {
-        store.setMacroCombosRaw(MacroComboCodec.encodeList(updated))
-    }
-
-    fun updateActive(next: com.noir.lynx.feature.hud.combo.MacroCombo) {
-        val list = combos.toMutableList()
-        val idx = list.indexOfFirst { it.id == next.id }
-        if (idx >= 0) list[idx] = next else list.add(next)
-        commitCombos(list)
-    }
-
-    val enabledCount = combos.count { it.enabled }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        AddonDetailHeroCard(
-            icon = Icons.Default.TouchApp,
-            title = "Kombo & Makro Sentuh",
-            subtitle = "Kelola preset makro, jeda ulang, dan kode TouchShare; rekam koordinat langsung dari game lewat Sidebar HUD.",
-            statusLabel = if (enabledCount > 0) "$enabledCount kombo aktif di HUD · ${combos.size} tersimpan" else "Semua pemicu nonaktif · ${combos.size} preset",
-            active = enabledCount > 0
-        )
-
-        val legacyPoints = remember(prefs.magicPointsRaw) { MagicPointCodec.parsePoints(prefs.magicPointsRaw) }
-        if (legacyPoints.isNotEmpty() && !prefs.magicPointsRaw.isNullOrBlank()) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = colorScheme.secondaryContainer.copy(alpha = 0.55f),
-                border = BorderStroke(0.8.dp, colorScheme.secondary.copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Titik Ketuk Tersimpan Lama (${legacyPoints.size} titik)",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSecondaryContainer
-                    )
-                    Text(
-                        text = "Ketuk Otomatis (Auto-Tap) kini digabung ke Kombo & Makro Sentuh. Pindahkan titik lama (interval ${prefs.magicIntervalMs} ms) ke slot kombo baru agar bisa dijalankan lewat Sidebar → Combo.",
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        color = colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                val nextBase = MacroComboCodec.nextCombo(combos)
-                                val migratedTaps = legacyPoints.mapIndexed { idx, pt ->
-                                    com.noir.lynx.feature.hud.combo.RecordedTouch(
-                                        xRatio = pt.xRatio.coerceIn(0.01f, 0.99f),
-                                        yRatio = pt.yRatio.coerceIn(0.01f, 0.99f),
-                                        delayBeforeMs = if (idx == 0) 0L else prefs.magicIntervalMs.toLong().coerceIn(50L, 30_000L)
-                                    )
-                                }
-                                val migrated = nextBase.copy(
-                                    name = prefs.magicComboName.ifBlank { nextBase.name },
-                                    loopDelayMs = prefs.magicIntervalMs.toLong().coerceIn(50L, 30_000L),
-                                    taps = migratedTaps
-                                )
-                                commitCombos(combos + migrated)
-                                selectedId = migrated.id
-                                store.setMagicPointsRaw("")
-                            },
-                            enabled = combos.size < 10,
-                            shape = CircleShape,
-                            modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                        ) {
-                            Text("Pindahkan ke Slot Kombo", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        OutlinedButton(
-                            onClick = { store.setMagicPointsRaw("") },
-                            shape = CircleShape,
-                            modifier = Modifier.heightIn(min = 44.dp)
-                        ) {
-                            Text("Abaikan", fontSize = 11.5.sp)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Slot Selector + Add Button
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Slot Kombo (${combos.size})",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSurface
-                    )
-                    FilledTonalButton(
-                        onClick = {
-                            val next = MacroComboCodec.nextCombo(combos)
-                            commitCombos(combos + next)
-                            selectedId = next.id
-                        },
-                        enabled = combos.size < 10,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 44.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Tambah Slot", fontSize = 11.5.sp)
-                    }
-                }
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    combos.forEach { combo ->
-                        val isSelected = combo.id == activeCombo.id
-                        Surface(
-                            onClick = { selectedId = combo.id },
-                            shape = CircleShape,
-                            color = if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(
-                                if (isSelected) 1.dp else 0.7.dp,
-                                if (isSelected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.6f)
-                            ),
-                            modifier = Modifier.heightIn(min = 44.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Text(
-                                    text = combo.displayBadge,
-                                    fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface
-                                )
-                                if (combo.enabled) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(LocalLynxSemanticColors.current.safe)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Active Combo Editor
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Konfigurasi ${activeCombo.displayBadge}",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSurface
-                    )
-                    Surface(shape = CircleShape, color = colorScheme.surfaceContainerHigh) {
-                        Text(
-                            text = "${activeCombo.taps.size} titik tap",
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-
-                AddonToggleOptionRow(
-                    title = "Tampilkan Pemicu ${activeCombo.displayBadge} di Game",
-                    subtitle = "Tombol mengambang aktif saat HUD berjalan",
-                    checked = activeCombo.enabled,
-                    onCheckedChange = { updateActive(activeCombo.copy(enabled = it)) }
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = nameDraft,
-                        onValueChange = { nameDraft = it.take(24) },
-                        label = { Text("Nama Kombo") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilledTonalButton(
-                        onClick = { updateActive(activeCombo.copy(name = nameDraft.trim().ifBlank { activeCombo.name })) },
-                        enabled = nameDraft.isNotBlank() && nameDraft.trim() != activeCombo.name,
-                        shape = CircleShape,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Simpan", fontSize = 11.5.sp)
-                    }
-                }
-
-                // Execution Mode
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        ExecutionMode.ONE_SHOT to "Sekali Jalan",
-                        ExecutionMode.HOLD_LOOP to "Tahan Ulang"
-                    ).forEach { (mode, label) ->
-                        val chosen = activeCombo.executionMode == mode
-                        Surface(
-                            onClick = { updateActive(activeCombo.copy(executionMode = mode)) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (chosen) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(
-                                if (chosen) 1.dp else 0.7.dp,
-                                if (chosen) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.6f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 46.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) {
-                                Text(
-                                    text = label,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (chosen) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (activeCombo.executionMode == ExecutionMode.HOLD_LOOP) {
-                    LynxSlider(
-                        label = "Jeda Antar Ulang (Loop)",
-                        value = activeCombo.loopDelayMs.toFloat().coerceIn(50f, 1000f),
-                        onValueChange = { updateActive(activeCombo.copy(loopDelayMs = it.roundToInt().toLong())) },
-                        valueRange = 50f..1000f,
-                        displayValue = "${activeCombo.loopDelayMs} ms",
-                        formatDisplay = { "${it.roundToInt()} ms" },
-                        accentColor = colorScheme.primary
-                    )
-                }
-
-                if (combos.size > 1) {
-                    OutlinedButton(
-                        onClick = {
-                            val remaining = combos.filterNot { it.id == activeCombo.id }
-                            commitCombos(remaining)
-                            selectedId = remaining.first().id
-                        },
-                        shape = CircleShape,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalLynxSemanticColors.current.danger),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 44.dp)
-                    ) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Hapus Slot ${activeCombo.displayBadge}", fontSize = 12.sp)
-                    }
-                }
-            }
-        }
-
-        // TouchShare Import / Export
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "TouchShare (Ekspor & Impor)",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface
-                )
-                FilledTonalButton(
-                    onClick = {
-                        val exported = TouchShareParser.exportToString(activeCombo)
-                        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                            ClipData.newPlainText("Lynx Combo", exported)
-                        )
-                        Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Kode ${activeCombo.displayBadge} disalin"), Toast.LENGTH_SHORT).show()
-                    },
-                    enabled = activeCombo.taps.isNotEmpty(),
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 46.dp)
-                ) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Salin Kode TouchShare", fontSize = 12.sp)
-                }
-
-                OutlinedTextField(
-                    value = shareInput,
-                    onValueChange = { shareInput = it },
-                    label = { Text("Tempel Kode LYNX-COMBO#1#...") },
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Button(
-                    onClick = {
-                        val imported = TouchShareParser.importFromString(shareInput, activeCombo.id)
-                        if (imported != null) {
-                            updateActive(imported)
-                            shareInput = ""
-                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Kombo berhasil diimpor"), Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Kode TouchShare tidak valid"), Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    enabled = shareInput.isNotBlank(),
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 46.dp)
-                ) {
-                    Text("Terapkan Kode ke ${activeCombo.displayBadge}", fontSize = 12.sp)
-                }
-            }
-        }
-    }
+    ComboPerGameScreen(prefs = prefs, store = store, context = context)
 }
 
-// ============================================================
-// EXCLUSIVE DETAIL 4: ZONE TOUCH & LIVE SAMPLING CANVAS
+// ============================================================\r\n// EXCLUSIVE DETAIL 4: ZONE TOUCH & LIVE SAMPLING CANVAS
 // ============================================================
 
 @OptIn(ExperimentalLayoutApi::class)

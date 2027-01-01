@@ -76,6 +76,7 @@ import com.noir.lynx.feature.deviceinfo.model.DeviceInfoTab
 import com.noir.lynx.feature.deviceinfo.model.ExportPhase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -535,11 +536,33 @@ fun DeviceInfoHubScreen(
         } else {
             pageListStates.getValue(tabs[pagerState.currentPage.coerceIn(0, tabs.lastIndex)])
         }
-        val showScrollTop by remember(activeListState) {
+        val isScrolledDown by remember(activeListState) {
             derivedStateOf {
                 activeListState.firstVisibleItemIndex >= 2 ||
                     (activeListState.firstVisibleItemIndex >= 1 && activeListState.firstVisibleItemScrollOffset > 200)
             }
+        }
+        var showScrollTop by remember(activeListState) { mutableStateOf(false) }
+        LaunchedEffect(activeListState, isScrolledDown) {
+            if (!isScrolledDown) {
+                showScrollTop = false
+                return@LaunchedEffect
+            }
+            snapshotFlow {
+                Triple(
+                    activeListState.isScrollInProgress,
+                    activeListState.firstVisibleItemIndex,
+                    activeListState.firstVisibleItemScrollOffset
+                )
+            }
+                .distinctUntilChanged()
+                .collectLatest { (scrolling, _, _) ->
+                    showScrollTop = true
+                    if (!scrolling) {
+                        delay(3500L)
+                        showScrollTop = false
+                    }
+                }
         }
         val isImeOpen = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
 

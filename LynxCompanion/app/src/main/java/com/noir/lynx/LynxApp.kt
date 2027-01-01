@@ -46,6 +46,13 @@ class LynxApp : Application() {
         )
         com.noir.lynx.data.LynxRepository.appContext = this
 
+        // Connect cross-process preference sync from millisecond 0 in both UI and :hud processes
+        // so background receivers/tiles never cache stale lynx_hud_prefs and miss live :hud combo writes.
+        com.noir.lynx.feature.hud.data.HudPreferenceSync.connect(
+            this,
+            getSharedPreferences("lynx_hud_prefs", android.content.Context.MODE_PRIVATE)
+        )
+
         // Secondary processes (e.g. :hud overlay) must not spawn duplicate root startup jobs
         // or compete with the main process / LynxBootReceiver during cold boot or package updates.
         if (!isMainProcess()) return

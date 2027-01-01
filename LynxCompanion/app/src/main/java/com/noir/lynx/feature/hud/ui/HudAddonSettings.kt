@@ -103,8 +103,8 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     ),
     LynxAddonCatalogItem(
         id = "combo",
-        title = "Kombo & Makro Sentuh",
-        subtitle = "Kelola preset makro, jeda ulang & impor/ekspor kode TouchShare",
+        title = "Kombo Sentuh Per Game",
+        subtitle = "Rekam langsung di game, foto layar presisi & aturan tiap kombo",
         category = LynxAddonCategory.AUTOMATION,
         icon = Icons.Default.TouchApp,
         hasDetailScreen = true
@@ -190,7 +190,12 @@ internal fun hasNotificationListenerAccess(context: Context): Boolean = runCatch
 }.getOrDefault(false)
 
 internal fun countActiveAddons(prefs: HudPreferences, hasNotifAccess: Boolean = true): Int {
-    val activeCombos = MacroComboCodec.parseList(prefs.macroCombosRaw).count { it.enabled }
+    val perGameCombos = MacroComboCodec.readAllGames(prefs.comboGameProfilesJson)
+        .values.sumOf { cfg -> if (cfg.masterEnabled) cfg.combos.count { it.enabled } else 0 }
+    val legacyCombos = if (prefs.comboGameProfilesJson.isNullOrBlank() && !prefs.macroCombosRaw.isNullOrBlank()) {
+        MacroComboCodec.parseList(prefs.macroCombosRaw).count { it.enabled }
+    } else 0
+    val activeCombos = perGameCombos + legacyCombos
     return (if (prefs.autoSkipEnabled) 1 else 0) +
         (if (prefs.glowEnabled && hasNotifAccess) 1 else 0) +
         (if (activeCombos > 0) 1 else 0) +
@@ -203,7 +208,7 @@ internal fun countActiveAddons(prefs: HudPreferences, hasNotifAccess: Boolean = 
 internal fun addonDetailHeader(id: String?): Pair<String, String>? = when (id) {
     "autoskip" -> "Auto-Skip Dialog Game" to "Vision 2D Genshin & Rekam In-Game BETA"
     "glow" -> "Kilau Notifikasi (Edge Glow)" to "Cahaya Tepi Layar & Akses Notifikasi"
-    "combo" -> "Kombo & Makro Sentuh" to "Preset Makro, Jeda Ulang & TouchShare"
+    "combo" -> "Kombo Sentuh Per Game" to "Foto Layar Presisi, Jeda/Tahan & Aturan Tiap Kombo"
     "zonetouch" -> "Zona Sentuh & Respons" to "Respons Sentuh & Uji Sentuh Langsung"
     "net_stabilizer" -> "Penstabil Jaringan & Wi-Fi" to "Wi-Fi Latensi Rendah, TCP & Uji Ping"
     "focus_shield" -> "Mode Fokus & Blokir Notifikasi" to "Preferensi Sesi Game & Uji DND Aman"
@@ -417,8 +422,11 @@ private fun AddonsCatalogView(
             }
     }
 
-    val combos = remember(prefs.macroCombosRaw) { MacroComboCodec.parseList(prefs.macroCombosRaw) }
-    val activeCombosCount = combos.count { it.enabled }
+    val comboGamesMap = remember(prefs.comboGameProfilesJson) {
+        MacroComboCodec.readAllGames(prefs.comboGameProfilesJson)
+    }
+    val comboGamesCount = comboGamesMap.size
+    val activeCombosCount = comboGamesMap.values.sumOf { cfg -> if (cfg.masterEnabled) cfg.combos.count { it.enabled } else 0 }
     val activeConfiguredCount = countActiveAddons(prefs = prefs, hasNotifAccess = hasNotifAccess)
 
     LazyColumn(
@@ -645,7 +653,11 @@ private fun AddonsCatalogView(
                         )
                         "combo" -> AddonCatalogDetailCard(
                             item = item,
-                            badgeText = if (activeCombosCount > 0) "$activeCombosCount aktif • ${combos.size} slot" else "${combos.size} slot tersimpan",
+                            badgeText = when {
+                                activeCombosCount > 0 -> "$activeCombosCount aktif · $comboGamesCount game"
+                                comboGamesCount > 0 -> "$comboGamesCount game tersimpan"
+                                else -> "Pilih game dulu"
+                            },
                             highlighted = activeCombosCount > 0,
                             isShortcut = false,
                             onClick = { onOpenAddon("combo") }

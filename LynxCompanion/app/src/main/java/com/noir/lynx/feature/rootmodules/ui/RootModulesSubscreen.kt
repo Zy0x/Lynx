@@ -22,8 +22,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -130,7 +128,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RootModulesSubscreen(
     onBack: () -> Unit,
@@ -739,9 +736,12 @@ fun RootModulesSubscreen(
                                             )
                                         }
 
-                                        FlowRow(
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             when {
                                                 mod.isPendingRemove -> ModPill(t("Hapus saat restart", "Remove on reboot"), sem.danger)
@@ -1122,10 +1122,14 @@ fun RootModulesSubscreen(
                         }
                     }
                     Text(t("Komponen arsip (${insp.hooks.size})", "Archive hooks (${insp.hooks.size})"), color = cs.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         insp.hooks.forEach { h ->
                             Surface(shape = RoundedCornerShape(8.dp), color = settingsControlTrackColor()) {
-                                Text(h, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                                Text(h, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
                             }
                         }
                     }
@@ -1215,11 +1219,15 @@ fun RootModulesSubscreen(
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     if (list.isEmpty()) Text("—", color = cs.onSurfaceVariant, fontSize = 11.sp)
                                     else list.forEach { m ->
                                         Surface(shape = RoundedCornerShape(7.dp), color = settingsControlTrackColor()) {
-                                            Text(m.id, fontFamily = FontFamily.Monospace, fontSize = 10.4.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                                            Text(m.id, fontFamily = FontFamily.Monospace, fontSize = 10.4.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
                                         }
                                     }
                                 }

@@ -3,11 +3,10 @@ package com.noir.lynx.feature.rootmodules.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -56,7 +55,6 @@ import com.noir.lynx.feature.settings.ui.SettingsInsetDivider
 import com.noir.lynx.feature.settings.ui.settingsControlTrackColor
 import com.noir.lynx.feature.settings.ui.settingsSheetCardColor
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RootEcosystemCard(
     report: RootEnvironmentReport,
@@ -74,8 +72,6 @@ internal fun RootEcosystemCard(
     val susfsSub = susfsSummaryLine(report.susfs, en)
 
     val summaryChips = report.items.filter { it.key != "kernel_fs" }
-    val visibleChips = summaryChips.take(6)
-    val extraCount = (summaryChips.size - visibleChips.size).coerceAtLeast(0)
 
     Surface(
         onClick = onOpenDetail,
@@ -133,16 +129,17 @@ internal fun RootEcosystemCard(
                 badgeColor = susfsColor
             )
 
-            if (visibleChips.isNotEmpty()) {
+            if (summaryChips.isNotEmpty()) {
                 SettingsInsetDivider(startPadding = 14.dp)
-                FlowRow(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    visibleChips.forEach { item ->
+                    summaryChips.forEach { item ->
                         val chipColor = when (item.tone) {
                             EcosystemTone.ACTIVE -> sem.safe
                             EcosystemTone.INFO -> cs.primary
@@ -188,27 +185,12 @@ internal fun RootEcosystemCard(
                             }
                         }
                     }
-                    if (extraCount > 0) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = settingsControlTrackColor()
-                        ) {
-                            Text(
-                                text = "+$extraCount ${t("lainnya", "more")}",
-                                color = cs.onSurfaceVariant,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RootEnvironmentOverlay(
     report: RootEnvironmentReport,
@@ -349,13 +331,22 @@ internal fun RootEnvironmentOverlay(
                     if (report.metaModule.hooks.isNotEmpty()) {
                         SettingsInsetDivider(startPadding = 14.dp)
                         Column(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(t("Hook terdeteksi", "Detected hooks"), color = cs.onSurfaceVariant, fontSize = 11.sp)
-                            FlowRow(
+                            Text(
+                                t("Hook terdeteksi", "Detected hooks"),
+                                color = cs.onSurfaceVariant,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 14.dp)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 14.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 report.metaModule.hooks.forEach { h ->
                                     Surface(shape = RoundedCornerShape(7.dp), color = settingsControlTrackColor()) {
@@ -364,6 +355,7 @@ internal fun RootEnvironmentOverlay(
                                             fontFamily = FontFamily.Monospace,
                                             fontSize = 10.2.sp,
                                             color = cs.onSurface,
+                                            maxLines = 1,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
@@ -459,7 +451,7 @@ internal fun RootEnvironmentOverlay(
                     if (report.susfs.enabledFeatures.isNotEmpty()) {
                         SettingsInsetDivider(startPadding = 14.dp)
                         Column(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
@@ -468,11 +460,16 @@ internal fun RootEnvironmentOverlay(
                                     "Enabled features (${report.susfs.enabledFeatures.size})"
                                 ),
                                 color = cs.onSurfaceVariant,
-                                fontSize = 11.sp
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 14.dp)
                             )
-                            FlowRow(
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 14.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 report.susfs.enabledFeatures.forEach { feat ->
                                     Surface(shape = RoundedCornerShape(7.dp), color = cs.primary.copy(alpha = 0.11f)) {
@@ -482,6 +479,7 @@ internal fun RootEnvironmentOverlay(
                                             fontSize = 9.8.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = cs.primary,
+                                            maxLines = 1,
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                         )
                                     }

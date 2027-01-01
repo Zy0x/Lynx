@@ -457,6 +457,16 @@ impl DaemonRunner {
                         ChargingRegulator::set_game_charging_context(false);
                         ChargingRegulator::apply_from_config();
                         std::thread::spawn(move || {
+                            if matches!(prof_for_screen.as_str(), "balance" | "balanced") {
+                                for p in [
+                                    crate::subsystems::SchedulerGuardian::CPUCTL_TOP_UCLAMP_MIN,
+                                    crate::subsystems::SchedulerGuardian::CG2_TOP_UCLAMP_MIN,
+                                ] {
+                                    if std::path::Path::new(p).exists() {
+                                        let _ = std::fs::write(p, "0");
+                                    }
+                                }
+                            }
                             crate::subsystems::NetworkController::on_screen_state_changed(false, &prof_for_screen);
                             let ufs_cg = std::path::Path::new("/sys/devices/platform/bootdevice/clkgate_enable");
                             if ufs_cg.exists() {

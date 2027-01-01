@@ -127,10 +127,21 @@ impl SchedulerGuardian {
         Some((top_boost, target_ta_boost, fg_boost, enforce_high_cap, threshold))
     }
 
-    pub(crate) fn resolve_uclamp_floor_pct(
+    /// Reads configured balance-profile top-app `uclamp.min` percent from `config.json`
+    /// (`uclamp.balance_min_ratio`), clamped to `0..=25` with a default of `15`.
+    pub(crate) fn configured_balance_uclamp_min_pct() -> u32 {
+        crate::state::ConfigStore::get("uclamp.balance_min_ratio")
+            .or_else(|| crate::state::ConfigStore::get("balance_min_ratio"))
+            .and_then(|v| v.parse::<u32>().ok())
+            .map(|v| v.min(25))
+            .unwrap_or(15)
+    }
+
+    pub(crate) fn resolve_uclamp_floor_pct_with_balance(
         active_profile: &str,
         game_active: bool,
         configured_game_min: Option<u32>,
+        configured_balance_min: Option<u32>,
         tier: &crate::hardware::DeviceTier,
     ) -> Option<u32> {
         if game_active && matches!(active_profile, "performance" | "extreme") {
@@ -139,8 +150,27 @@ impl SchedulerGuardian {
         match active_profile {
             "extreme" => Some(80),
             "performance" => Some(tier.performance_uclamp_min_percent(50) as u32),
+            "balance" | "balanced" => {
+                let pct = configured_balance_min.unwrap_or(15).min(25);
+                if pct > 0 { Some(pct) } else { None }
+            }
             _ => None,
         }
+    }
+
+    pub(crate) fn resolve_uclamp_floor_pct(
+        active_profile: &str,
+        game_active: bool,
+        configured_game_min: Option<u32>,
+        tier: &crate::hardware::DeviceTier,
+    ) -> Option<u32> {
+        Self::resolve_uclamp_floor_pct_with_balance(
+            active_profile,
+            game_active,
+            configured_game_min,
+            None,
+            tier,
+        )
     }
 
     fn read_uclamp_pct(path: &str) -> Option<f64> {
@@ -186,13 +216,23 @@ impl SchedulerGuardian {
         let game_active = Path::new("/dev/lynx_active_game").exists();
         let cfg_game_min = if game_active {
             crate::state::ConfigStore::get("game_min_ratio")
+                .or_else(|| crate::state::ConfigStore::get("uclamp.game_min_ratio"))
                 .and_then(|v| v.parse::<u32>().ok())
         } else {
             None
         };
-        if let Some(target_uclamp) =
-            Self::resolve_uclamp_floor_pct(active_profile, game_active, cfg_game_min, &tier)
-        {
+        let cfg_balance_min = if matches!(active_profile, "balance" | "balanced") {
+            Some(Self::configured_balance_uclamp_min_pct())
+        } else {
+            None
+        };
+        if let Some(target_uclamp) = Self::resolve_uclamp_floor_pct_with_balance(
+            active_profile,
+            game_active,
+            cfg_game_min,
+            cfg_balance_min,
+            &tier,
+        ) {
             let probe_node = if Path::new(Self::CPUCTL_TOP_UCLAMP_MIN).exists() {
                 Self::CPUCTL_TOP_UCLAMP_MIN
             } else {
@@ -389,7 +429,15 @@ mod tests {
         assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("extreme", false, None, &flagship), Some(80));
         assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("performance", false, None, &flagship), Some(40));
         assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("performance", false, None, &low_end), Some(25));
-        assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("balance", false, None, &flagship), None);
+        assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("balance", false, None, &flagship), Some(15));
+        assert_eq!(
+            SchedulerGuardian::resolve_uclamp_floor_pct_with_balance("balance", false, None, Some(0), &flagship),
+            None
+        );
+        assert_eq!(
+            SchedulerGuardian::resolve_uclamp_floor_pct_with_balance("balance", false, None, Some(40), &flagship),
+            Some(25)
+        );
         assert_eq!(SchedulerGuardian::resolve_uclamp_floor_pct("powersave", false, None, &flagship), None);
     }
 

@@ -71,7 +71,23 @@ internal class RootTapPipeClient(private val scope: CoroutineScope) {
         }
     }
 
-    fun executeSingleTapSync(tapBin: String, x: Int, y: Int): Long {
+    fun executeSingleTapSync(tapBin: String, x: Int, y: Int): Long =
+        executeCommandSync("$tapBin $x $y")
+
+    /** Executes an exact hold (`swipe x y x y durMs`) when [holdMs] >= 100ms, else a fast tap. */
+    fun executeTapOrHoldSync(apiLevel: Int, x: Int, y: Int, holdMs: Long): Long {
+        val safeHold = holdMs.coerceIn(0L, 15_000L)
+        val cmd = if (safeHold >= 100L) {
+            if (apiLevel >= 29) "cmd input swipe $x $y $x $y $safeHold"
+            else "input swipe $x $y $x $y $safeHold"
+        } else {
+            if (apiLevel >= 29) "cmd input tap $x $y"
+            else "input tap $x $y"
+        }
+        return executeCommandSync(cmd)
+    }
+
+    fun executeCommandSync(command: String): Long {
         val start = SystemClock.uptimeMillis()
         lastTapStartedMs = start
         tapInFlight = true
@@ -80,7 +96,7 @@ internal class RootTapPipeClient(private val scope: CoroutineScope) {
             synchronized(tapLock) {
                 val writer = tapWriter ?: return 0L
                 val reader = tapReader ?: return 0L
-                writer.write("$tapBin $x $y >/dev/null 2>&1; echo $TAP_SENTINEL\n")
+                writer.write("$command >/dev/null 2>&1; echo $TAP_SENTINEL\n")
                 writer.flush()
                 while (true) {
                     val line = reader.readLine() ?: run {
