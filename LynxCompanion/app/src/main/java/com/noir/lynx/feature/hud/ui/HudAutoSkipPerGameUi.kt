@@ -1,9 +1,13 @@
 package com.noir.lynx.feature.hud.ui
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -14,21 +18,17 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,9 +46,14 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -57,49 +62,47 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
+import com.noir.lynx.feature.hud.autoskip.AutoSkipBetaCodec
+import com.noir.lynx.feature.hud.autoskip.AutoSkipBetaProfileData
+import com.noir.lynx.feature.hud.autoskip.AutoSkipBetaStep
 import com.noir.lynx.feature.hud.autoskip.GameSkipBuiltInDef
 import com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry
 import com.noir.lynx.feature.hud.autoskip.GameSkipProfileType
 import com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine
+import com.noir.lynx.feature.hud.autoskip.InstalledVisionPack
+import com.noir.lynx.feature.hud.autoskip.VisionPackStore
 import com.noir.lynx.feature.hud.data.HudAppCatalog
 import com.noir.lynx.feature.hud.data.HudPerGameConfig
 import com.noir.lynx.feature.hud.data.HudPerGameConfigStore
@@ -108,7 +111,8 @@ import com.noir.lynx.feature.hud.data.HudPreferencesStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.hypot
+import java.io.File
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private data class AutoSkipInfoTopic(
@@ -122,25 +126,25 @@ private val AUTO_SKIP_INFO_TOPICS: Map<String, AutoSkipInfoTopic> = mapOf(
     "hub_summary" to AutoSkipInfoTopic(
         title = "Ringkasan Profil",
         tag = "Daftar Game",
-        body = "Semua game tetap berada di dalam satu menu Auto-Skip Dialog Game supaya katalog Ekstensi Game tidak penuh. Meski satu pintu, pengaturan tiap game disimpan terpisah dan tidak saling memengaruhi.",
-        tip = "Vision 2D membaca elemen dialog di layar secara otomatis, sedangkan Manual mengetuk titik yang ditentukan sendiri tanpa pembacaan layar."
+        body = "Tetap satu pintu di katalog Ekstensi Game. Genshin Impact memakai deteksi 2D penuh, sedangkan game lain berstatus BETA dan memakai rekaman in-game + pencocokan area kecil.",
+        tip = "Tiap game disimpan terpisah sehingga pengaturan dan hasil rekaman tidak saling bertabrakan."
     ),
     "hub_installed" to AutoSkipInfoTopic(
         title = "Terpasang di Perangkat",
         tag = "Prioritas Utama",
-        body = "Game yang terdeteksi terpasang di ponsel ditampilkan paling atas agar cepat diatur. Gunakan tombol Tambah untuk memasukkan game RPG, gacha, atau visual novel lain sebagai profil Manual Kustom.",
-        tip = "Sakelar di sebelah kanan mengaktifkan atau mematikan profil game tersebut saja tanpa memengaruhi game lain."
+        body = "Game yang terpasang muncul paling atas. Game non-Genshin berlabel BETA karena deteksi otomatis penuhnya belum dikalibrasi secara bawaan.",
+        tip = "Ketuk Tambah untuk memasukkan game lain (RPG, gacha, atau visual novel) dengan metode rekam in-game."
     ),
     "hub_presets" to AutoSkipInfoTopic(
         title = "Profil Siap Pakai",
         tag = "Belum Terpasang",
-        body = "Daftar profil bawaan untuk game yang saat ini belum terpasang di ponsel. Profil boleh diatur lebih dulu dan akan langsung siap dipakai begitu gamenya dipasang nanti.",
-        tip = "HSR, ZZZ, WuWa, dan HI3 memakai profil Manual Kustom sampai ada kalibrasi deteksi 2D dari tangkapan layar asli."
+        body = "Daftar profil bawaan untuk game yang saat ini belum terpasang di ponsel. Profil boleh disiapkan dulu dan langsung dipakai setelah gamenya terpasang.",
+        tip = "HSR, ZZZ, WuWa, dan HI3 berstatus BETA dan menggunakan rekaman langsung dari dalam game lewat Sidebar Lynx."
     ),
     "hub_pill" to AutoSkipInfoTopic(
         title = "Pil Pemicu In-Game (Bersama)",
         tag = "Kontrol Saat Bermain",
-        body = "Pil mengambang kecil hanya muncul saat game target berada di layar penuh. Ketuk pil untuk berganti mode: Siaga, Otomatis (untuk profil Vision 2D), atau Manual.",
+        body = "Pil mengambang kecil hanya muncul saat game target berada di layar penuh. Ketuk pil untuk berganti mode: Siaga, Otomatis (khusus Vision 2D Genshin), atau Jalankan (rekaman BETA).",
         tip = "Pil bisa digeser bebas saat bermain. Jika terlalu ke pinggir atau tergeser tidak sengaja, tekan Reset Posisi."
     ),
     "genshin_profile" to AutoSkipInfoTopic(
@@ -167,29 +171,47 @@ private val AUTO_SKIP_INFO_TOPICS: Map<String, AutoSkipInfoTopic> = mapOf(
         body = "Skip Narasi Layar Hitam otomatis melewati layar cerita bertuliskan Ketuk untuk lanjutkan. Batas Waktu Mode Manual Nonstop menghentikan ketukan terus-menerus secara otomatis agar aman bila lupa dijeda.",
         tip = "Gunakan 30 atau 60 detik bila sering memakai mode Manual di cutscene panjang."
     ),
-    "manual_status" to AutoSkipInfoTopic(
-        title = "Profil Deteksi 2D Belum Tersedia",
+    "beta_banner" to AutoSkipInfoTopic(
+        title = "Mengapa Berlabel BETA?",
         tag = "Status Jujur",
-        body = "Tampilan UI, posisi tombol Skip, dan warna dialog game ini berbeda dari Genshin Impact sehingga deteksi 2D Genshin tidak akurat dipakai di sini.",
-        tip = "Mode Manual Kustom jauh lebih ringan karena tidak menjalankan screencap berulang, sehingga CPU dan baterai tetap hemat. Auto Pick-Up khusus Genshin disembunyikan agar tidak membingungkan."
+        body = "Game ini belum memiliki profil deteksi otomatis penuh seperti Genshin Impact. Untuk menghindari ketukan meleset atau geser pin di atas kotak polos, gunakan Rekam di Game langsung.",
+        tip = "Satu kali rekaman (mis. tombol Skip lalu Konfirmasi) sudah cukup dipakai berulang kali selama posisi tombol tidak berubah."
     ),
-    "manual_pins" to AutoSkipInfoTopic(
-        title = "Posisi Titik Ketuk (Lanskap)",
-        tag = "Koordinat Persentase",
-        body = "Geser Pin 1 ke lokasi tombol Skip atau area lanjut dialog pada layar lanskap. Posisi disimpan dalam persentase layar agar tetap akurat di berbagai resolusi dan rasio layar.",
-        tip = "Matikan 2 Titik bila game cukup menekan satu tombol Skip saja. Aktifkan 2 Titik bila setelah Skip masih perlu menekan konfirmasi atau lanjut di area bawah."
+    "beta_guide" to AutoSkipInfoTopic(
+        title = "Cara Rekam Lewat Sidebar Lynx",
+        tag = "Alur In-Game",
+        body = "1. Pastikan Overlay Game (HUD) aktif. 2. Buka game dari tombol Buka Game. 3. Saat dialog muncul di game, geser tepi layar untuk membuka Sidebar Lynx → Auto-Skip → Rekam di Game.",
+        tip = "Sidebar otomatis menutup selama perekaman agar tidak menghalangi tombol game, lalu muncul kembali setelah menekan Selesai."
     ),
-    "manual_safety" to AutoSkipInfoTopic(
-        title = "Interval & Pengaman",
-        tag = "Mode Manual Kustom",
-        body = "Mengatur jeda antar ketukan (60–1000 ms), jeda otomatis saat jari sedang menyentuh kontrol game, dan batas waktu berhenti otomatis untuk mode nonstop.",
-        tip = "Untuk dialog dengan animasi fade-in, interval 220–400 ms biasanya paling stabil dan tidak melewatkan tombol."
+    "beta_steps" to AutoSkipInfoTopic(
+        title = "Langkah Rekaman & Potongan Asli",
+        tag = "Wajib Rekam In-Game",
+        body = "Perekaman tidak dijalankan dari halaman setelan. Buka game dulu dengan Overlay HUD aktif, lalu tekan Rekam di Game dari dalam Sidebar Lynx saat adegan dialog benar-benar tampil.",
+        tip = "Setiap langkah menyimpan koordinat, jeda waktu asli (ms), dan potongan gambar mini di sekitar tombol (maksimal 8 langkah)."
+    ),
+    "beta_match" to AutoSkipInfoTopic(
+        title = "Cocokkan Gambar Sebelum Ketuk",
+        tag = "Tahan Animasi 3D",
+        body = "Sistem tidak membandingkan satu layar penuh (karena karakter dan latar 3D selalu bergerak). Hanya potongan kecil di sekitar lokasi tombol yang diperiksa sebelum mengetuk.",
+        tip = "Ambang 82%–88% biasanya paling seimbang: cukup ketat agar tidak salah ketuk saat cutscene selesai, namun tetap tahan efek cahaya/animasi halus."
+    ),
+    "beta_safety" to AutoSkipInfoTopic(
+        title = "Pengaman & Batas Waktu",
+        tag = "Kontrol Otomatis",
+        body = "Berhenti Saat Jari Menyentuh menahan ketukan sementara saat jari sedang mengontrol game. Batas Waktu Nonstop otomatis menjeda rekaman bila lupa dimatikan.",
+        tip = "Gunakan jeda ulang siklus 400–800 ms agar tombol sempat berpindah scene tanpa membebani CPU."
     ),
     "manual_sample" to AutoSkipInfoTopic(
         title = "Bantu Kalibrasi Deteksi 2D",
         tag = "Simpanan Lokal",
         body = "Menyimpan satu tangkapan layar beserta info resolusi secara lokal di folder /sdcard/Lynx/scenes/<game>/ untuk bahan pembuatan profil deteksi 2D khusus game ini di pembaruan mendatang.",
         tip = "File hanya tersimpan di penyimpanan internal ponsel dan tidak dikirim ke mana pun secara otomatis."
+    ),
+    "vision_pack" to AutoSkipInfoTopic(
+        title = "Vision Pack (Add-on Rule Deklaratif)",
+        tag = "Schema v1 · Aman Tanpa Kode",
+        body = "Format standar berbasis JSON (atau bundel .zip berisi rules.json + patches/*.png) agar pengembang maupun komunitas dapat menambahkan deteksi Native Vision untuk game lain tanpa rebuild APK.",
+        tip = "Template resmi, JSON Schema, contoh HSR/Genshin, dan prompt AI tersedia di folder repo docs/autoskip-vision-sdk/. Gunakan tombol Uji Dry-Run di Sidebar Lynx saat game terbuka untuk memeriksa kecocokan tanpa mengetuk layar."
     )
 )
 
@@ -290,7 +312,7 @@ private fun saveGameConfig(
 
 /**
  * Per-game Auto-Skip hub & dedicated profile editors matching the approved 1:1 HTML design.
- * Keeps one clean catalog door while isolating Vision 2D (Genshin) from Manual Custom tap-pin profiles.
+ * Keeps one clean catalog door while isolating Vision 2D (Genshin) from BETA in-game recorded patch profiles.
  */
 @Composable
 internal fun AutoSkipPerGameScreen(
@@ -298,17 +320,77 @@ internal fun AutoSkipPerGameScreen(
     store: HudPreferencesStore,
     context: Context,
     hasCustomPillPos: Boolean,
-    onResetPillPos: () -> Unit
+    onResetPillPos: () -> Unit,
+    isHudActive: Boolean = false,
+    onToggleHud: (Boolean) -> Unit = {}
 ) {
     val perGameStore = remember(context) { HudPerGameConfigStore(context) }
+    val coroutineScope = rememberCoroutineScope()
     var configVersion by remember { mutableIntStateOf(0) }
     var selectedGameId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddGameDialog by remember { mutableStateOf(false) }
     var activeInfoKey by remember { mutableStateOf<String?>(null) }
     var confirmRemoveEntry by remember { mutableStateOf<AutoSkipGameEntry?>(null) }
+    var packImportMessage by remember { mutableStateOf<Pair<String, String>?>(null) }
 
-    val entries = remember(context, prefs.autoSkipCustomPackages) {
-        buildGameEntries(context, prefs.autoSkipCustomPackages)
+    val installedPacks = remember(context, prefs.autoSkipVisionPacksRev) {
+        VisionPackStore.listInstalled(context)
+    }
+    val packPackages = remember(installedPacks) {
+        installedPacks.flatMap { it.pack.packages }.toSet()
+    }
+    val packByPkg = remember(installedPacks) {
+        buildMap<String, InstalledVisionPack> {
+            installedPacks.forEach { inst ->
+                inst.pack.packages.forEach { pkg ->
+                    put(pkg.lowercase(), inst)
+                }
+            }
+        }
+    }
+
+    val importPackLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                VisionPackStore.importFromUri(context, uri)
+            }
+            if (result.ok && result.pack != null) {
+                val p = result.pack
+                store.bumpVisionPacksRev()
+                // Ensure imported pack packages appear in Hub even if not built-in
+                val missingCustom = p.packages.filter { pkg ->
+                    GameSkipProfileRegistry.resolveBuiltInByPackage(pkg) == null
+                }
+                if (missingCustom.isNotEmpty()) {
+                    store.setAutoSkipCustomPackages(prefs.autoSkipCustomPackages + missingCustom)
+                }
+                val warnSuffix = if (result.warnings.isNotEmpty()) {
+                    "\n\nCatatan:\n• " + result.warnings.joinToString("\n• ")
+                } else ""
+                packImportMessage = "Vision Pack Terpasang" to
+                    "${p.name} v${p.version} (${p.rules.size} rule, ${p.excludeWhen.size} guard) siap diuji via Uji Dry-Run di Sidebar Lynx.$warnSuffix"
+                configVersion += 1
+            } else {
+                val details = result.errors.take(6).joinToString("\n• ")
+                packImportMessage = "Impor Gagal" to
+                    "File tidak memenuhi skema Lynx Vision Pack v1:\n• $details"
+            }
+        }
+    }
+
+    val launchPackImporter: () -> Unit = {
+        runCatching {
+            importPackLauncher.launch(arrayOf("application/json", "application/zip", "application/octet-stream"))
+        }.onFailure {
+            Toast.makeText(context, "Tidak dapat membuka pemilih file", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val entries = remember(context, prefs.autoSkipCustomPackages, packPackages) {
+        buildGameEntries(context, prefs.autoSkipCustomPackages + packPackages)
     }
     val selectedEntry = remember(entries, selectedGameId) {
         entries.firstOrNull { it.id == selectedGameId }
@@ -336,6 +418,7 @@ internal fun AutoSkipPerGameScreen(
                 entries = entries,
                 prefs = prefs,
                 perGameStore = perGameStore,
+                packByPkg = packByPkg,
                 configVersion = configVersion,
                 hasCustomPillPos = hasCustomPillPos,
                 onMasterToggle = store::setAutoSkipEnabled,
@@ -348,6 +431,7 @@ internal fun AutoSkipPerGameScreen(
                 },
                 onOpenGame = { selectedGameId = it.id },
                 onOpenAddDialog = { showAddGameDialog = true },
+                onImportPack = launchPackImporter,
                 onToggleHaptic = store::setAutoSkipHaptic,
                 onResetPillPos = onResetPillPos,
                 onOpenInfo = { activeInfoKey = it }
@@ -377,16 +461,41 @@ internal fun AutoSkipPerGameScreen(
                     onOpenInfo = { activeInfoKey = it }
                 )
             } else {
-                ManualCustomProfileDetail(
+                val betaData = remember(activeEntry.primaryPackage, prefs.autoSkipBetaProfilesJson) {
+                    AutoSkipBetaCodec.readProfileForPackage(
+                        prefs.autoSkipBetaProfilesJson,
+                        activeEntry.primaryPackage
+                    )
+                }
+                BetaInGameProfileDetail(
                     entry = activeEntry,
-                    cfg = currentCfg,
-                    globalPrefs = prefs,
+                    betaData = betaData,
+                    installedPack = packByPkg[activeEntry.primaryPackage.lowercase()],
                     context = context,
                     enabledForGame = enabledForGame,
+                    isHudActive = isHudActive,
+                    onToggleHud = onToggleHud,
                     onBack = { selectedGameId = null },
-                    onUpdate = { transform ->
-                        saveGameConfig(activeEntry, perGameStore, store, transform)
+                    onToggleEnabled = { next ->
+                        saveGameConfig(activeEntry, perGameStore, store) { it.copy(autoSkipEnabled = next) }
                         configVersion += 1
+                        if (next && !prefs.autoSkipEnabled) {
+                            store.setAutoSkipEnabled(true)
+                        }
+                    },
+                    onSaveBeta = { nextData ->
+                        activeEntry.packages.forEach { pkg ->
+                            store.setAutoSkipBetaProfile(pkg, nextData)
+                        }
+                        configVersion += 1
+                    },
+                    onImportPack = launchPackImporter,
+                    onRemovePack = { packId ->
+                        if (VisionPackStore.removePack(context, packId)) {
+                            store.bumpVisionPacksRev()
+                            configVersion += 1
+                            Toast.makeText(context, "Vision Pack dihapus", Toast.LENGTH_SHORT).show()
+                        }
                     },
                     onRequestRemove = if (activeEntry.isCustom) {
                         { confirmRemoveEntry = activeEntry }
@@ -423,6 +532,26 @@ internal fun AutoSkipPerGameScreen(
         }
     }
 
+    packImportMessage?.let { (title, message) ->
+        AlertDialog(
+            onDismissRequest = { packImportMessage = null },
+            title = { Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = message,
+                    fontSize = 12.6.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 17.5.sp
+                )
+            },
+            confirmButton = {
+                FilledTonalButton(onClick = { packImportMessage = null }, shape = CircleShape) {
+                    Text("Mengerti", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
     confirmRemoveEntry?.let { victim ->
         AlertDialog(
             onDismissRequest = { confirmRemoveEntry = null },
@@ -436,6 +565,14 @@ internal fun AutoSkipPerGameScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
+                    val existingBeta = AutoSkipBetaCodec.readProfileForPackage(
+                        prefs.autoSkipBetaProfilesJson,
+                        victim.primaryPackage
+                    )
+                    existingBeta.steps.forEach { step ->
+                        step.patchPath?.let { path -> runCatching { File(path).delete() } }
+                    }
+                    store.setAutoSkipBetaProfile(victim.primaryPackage, null)
                     store.setAutoSkipCustomPackages(prefs.autoSkipCustomPackages - victim.primaryPackage)
                     store.setAutoSkipProfileSync(victim.primaryPackage, null)
                     perGameStore.update(victim.primaryPackage) {
@@ -469,12 +606,14 @@ private fun AutoSkipPerGameHub(
     entries: List<AutoSkipGameEntry>,
     prefs: HudPreferences,
     perGameStore: HudPerGameConfigStore,
+    packByPkg: Map<String, InstalledVisionPack>,
     configVersion: Int,
     hasCustomPillPos: Boolean,
     onMasterToggle: (Boolean) -> Unit,
     onToggleGame: (AutoSkipGameEntry, Boolean) -> Unit,
     onOpenGame: (AutoSkipGameEntry) -> Unit,
     onOpenAddDialog: () -> Unit,
+    onImportPack: () -> Unit,
     onToggleHaptic: (Boolean) -> Unit,
     onResetPillPos: () -> Unit,
     onOpenInfo: (String) -> Unit
@@ -485,7 +624,7 @@ private fun AutoSkipPerGameHub(
     val installedEntries = remember(entries) { entries.filter { it.installed || it.isCustom } }
     val presetEntries = remember(entries) { entries.filter { !it.installed && !it.isCustom } }
     val visionCount = remember(entries) { entries.count { it.profileType == GameSkipProfileType.VISION_GENSHIN } }
-    val manualCount = entries.size - visionCount
+    val betaCount = entries.size - visionCount
     val activeCount = remember(entries, configVersion, prefs.autoSkipProfilesJson, prefs.autoSkipCustomPackages) {
         entries.count { entry ->
             val cfg = loadEffectiveGameConfig(entry, perGameStore, prefs)
@@ -570,14 +709,14 @@ private fun AutoSkipPerGameHub(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     StatusPillChip(
-                        label = "$visionCount Vision 2D",
+                        label = "$visionCount Penuh",
                         bg = semantic.safeContainer.copy(alpha = 0.6f),
                         fg = semantic.onSafeContainer,
                         border = semantic.safe.copy(alpha = 0.4f),
                         modifier = Modifier.weight(1f)
                     )
                     StatusPillChip(
-                        label = "$manualCount Manual",
+                        label = "$betaCount BETA",
                         bg = semantic.warnContainer.copy(alpha = 0.6f),
                         fg = semantic.onWarnContainer,
                         border = semantic.warn.copy(alpha = 0.4f),
@@ -590,6 +729,23 @@ private fun AutoSkipPerGameHub(
                         border = colorScheme.outlineVariant.copy(alpha = 0.6f),
                         modifier = Modifier.weight(1f)
                     )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilledTonalButton(
+                        onClick = onImportPack,
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                    ) {
+                        Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Impor Vision Pack (.json / .zip)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    AutoSkipInfoIconButton("vision_pack", "Vision Pack", onOpenInfo)
                 }
             }
         }
@@ -636,7 +792,7 @@ private fun AutoSkipPerGameHub(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Belum ada profil game bawaan yang terdeteksi terpasang. Ketuk Tambah untuk memilih game lain sebagai profil Manual Kustom.",
+                        text = "Belum ada profil game bawaan yang terdeteksi terpasang. Ketuk Tambah untuk memilih game lain sebagai profil BETA (Rekam In-Game).",
                         fontSize = 11.5.sp,
                         color = colorScheme.onSurfaceVariant,
                         lineHeight = 16.sp,
@@ -656,6 +812,7 @@ private fun AutoSkipPerGameHub(
                         entry = entry,
                         cfg = cfg,
                         prefs = prefs,
+                        installedPack = packByPkg[entry.primaryPackage.lowercase()],
                         masterOn = prefs.autoSkipEnabled,
                         gameEnabled = enabled,
                         onToggle = { onToggleGame(entry, it) },
@@ -694,6 +851,7 @@ private fun AutoSkipPerGameHub(
                         entry = entry,
                         cfg = cfg,
                         prefs = prefs,
+                        installedPack = packByPkg[entry.primaryPackage.lowercase()],
                         masterOn = prefs.autoSkipEnabled,
                         gameEnabled = enabled,
                         onToggle = { onToggleGame(entry, it) },
@@ -770,6 +928,7 @@ private fun AutoSkipGameRowCard(
     entry: AutoSkipGameEntry,
     cfg: HudPerGameConfig,
     prefs: HudPreferences,
+    installedPack: InstalledVisionPack? = null,
     masterOn: Boolean,
     gameEnabled: Boolean,
     onToggle: (Boolean) -> Unit,
@@ -778,14 +937,28 @@ private fun AutoSkipGameRowCard(
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
     val isGenshin = entry.profileType == GameSkipProfileType.VISION_GENSHIN
+    val hasPack = !isGenshin && installedPack != null
     val highlighted = masterOn && gameEnabled
     val speedMs = cfg.autoSkipSpeedMs ?: if (isGenshin) prefs.autoSkipSpeedMs else (entry.builtInDef?.defaultSpeedMs ?: 220L)
-    val twoPins = cfg.autoSkipUseTwoPins ?: (entry.builtInDef?.defaultTwoPins ?: true)
-    val extraMeta = if (isGenshin) {
-        val pickOn = cfg.autoPickupEnabled ?: prefs.autoPickupEnabled
-        if (pickOn) "Auto Pick-Up aktif" else "Vision 2D"
-    } else {
-        "${if (twoPins) "2 titik" else "1 titik"} · $speedMs ms"
+    val betaData = remember(isGenshin, entry.primaryPackage, prefs.autoSkipBetaProfilesJson) {
+        if (isGenshin) AutoSkipBetaProfileData()
+        else AutoSkipBetaCodec.readProfileForPackage(prefs.autoSkipBetaProfilesJson, entry.primaryPackage)
+    }
+    val extraMeta = when {
+        isGenshin -> {
+            val pickOn = cfg.autoPickupEnabled ?: prefs.autoPickupEnabled
+            if (pickOn) "Auto Pick-Up aktif" else "$speedMs ms"
+        }
+        hasPack -> {
+            val p = installedPack!!.pack
+            "${p.rules.size} rule · ${p.excludeWhen.size} guard"
+        }
+        betaData.steps.isNotEmpty() -> {
+            val count = betaData.steps.size
+            if (betaData.matchPatch) "$count langkah · cocok ${betaData.similarityPct}%"
+            else "$count langkah · posisi saja"
+        }
+        else -> "Belum direkam"
     }
     val initials = remember(entry.displayName) {
         entry.displayName.trim().take(2).uppercase()
@@ -842,13 +1015,30 @@ private fun AutoSkipGameRowCard(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = if (isGenshin) semantic.safeContainer else semantic.warnContainer
+                        color = when {
+                            isGenshin -> semantic.safeContainer
+                            hasPack && !installedPack!!.pack.draft -> colorScheme.primaryContainer
+                            else -> semantic.warnContainer
+                        },
+                        border = if (isGenshin) null else BorderStroke(
+                            0.6.dp,
+                            (if (hasPack && !installedPack!!.pack.draft) colorScheme.primary else semantic.warn).copy(alpha = 0.4f)
+                        )
                     ) {
                         Text(
-                            text = if (isGenshin) "Penuh · Vision 2D" else "Manual Kustom",
+                            text = when {
+                                isGenshin -> "Penuh · Vision 2D"
+                                hasPack && installedPack!!.pack.draft -> "Vision Pack · Draft"
+                                hasPack -> "Vision Pack"
+                                else -> "BETA"
+                            },
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isGenshin) semantic.onSafeContainer else semantic.onWarnContainer,
+                            fontWeight = if (isGenshin) FontWeight.SemiBold else FontWeight.Bold,
+                            color = when {
+                                isGenshin -> semantic.onSafeContainer
+                                hasPack && !installedPack!!.pack.draft -> colorScheme.onPrimaryContainer
+                                else -> semantic.onWarnContainer
+                            },
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             maxLines = 1
                         )
@@ -1189,37 +1379,29 @@ private fun GenshinProfileDetail(
 }
 
 @Composable
-private fun ManualCustomProfileDetail(
+private fun BetaInGameProfileDetail(
     entry: AutoSkipGameEntry,
-    cfg: HudPerGameConfig,
-    globalPrefs: HudPreferences,
+    betaData: AutoSkipBetaProfileData,
+    installedPack: InstalledVisionPack? = null,
     context: Context,
     enabledForGame: Boolean,
+    isHudActive: Boolean,
+    onToggleHud: (Boolean) -> Unit,
     onBack: () -> Unit,
-    onUpdate: ((HudPerGameConfig) -> HudPerGameConfig) -> Unit,
+    onToggleEnabled: (Boolean) -> Unit,
+    onSaveBeta: (AutoSkipBetaProfileData) -> Unit,
+    onImportPack: () -> Unit = {},
+    onRemovePack: (String) -> Unit = {},
     onRequestRemove: (() -> Unit)?,
     onOpenInfo: (String) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
     val scope = rememberCoroutineScope()
-    val def = entry.builtInDef
     val slug = remember(entry.primaryPackage) { GameSkipProfileRegistry.sanitizeSceneSlug(entry.primaryPackage) }
-
-    val speedMs = (cfg.autoSkipSpeedMs ?: def?.defaultSpeedMs ?: 220L).coerceIn(60L, 1000L)
-    val manualTimeoutSec = cfg.autoSkipManualTimeoutSec ?: globalPrefs.autoSkipManualTimeoutSec
-    val touchYield = cfg.autoSkipTouchYield ?: true
-    val twoPins = cfg.autoSkipUseTwoPins ?: def?.defaultTwoPins ?: true
-    val savedP1X = cfg.autoSkipPin1X ?: def?.defaultPin1X ?: 0.90f
-    val savedP1Y = cfg.autoSkipPin1Y ?: def?.defaultPin1Y ?: 0.13f
-    val savedP2X = cfg.autoSkipPin2X ?: def?.defaultPin2X ?: 0.50f
-    val savedP2Y = cfg.autoSkipPin2Y ?: def?.defaultPin2Y ?: 0.78f
-
-    var pin1X by remember(entry.id, savedP1X) { mutableFloatStateOf(savedP1X) }
-    var pin1Y by remember(entry.id, savedP1Y) { mutableFloatStateOf(savedP1Y) }
-    var pin2X by remember(entry.id, savedP2X) { mutableFloatStateOf(savedP2X) }
-    var pin2Y by remember(entry.id, savedP2Y) { mutableFloatStateOf(savedP2Y) }
+    val hasSteps = betaData.steps.isNotEmpty()
     var savingSample by remember { mutableStateOf(false) }
+    var showPackRules by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1227,14 +1409,138 @@ private fun ManualCustomProfileDetail(
     ) {
         ProfileDetailBackHeader(
             title = entry.displayName,
-            subtitle = "Manual Kustom · Tanpa Vision 2D",
+            subtitle = if (installedPack != null) {
+                "Vision Pack v${installedPack.pack.version} · ${installedPack.pack.rules.size} rule"
+            } else {
+                "BETA · Rekam In-Game"
+            },
             enabled = enabledForGame,
             onBack = onBack,
-            onToggleEnabled = { next -> onUpdate { it.copy(autoSkipEnabled = next) } }
+            onToggleEnabled = onToggleEnabled
         )
 
-        // Honest status banner
+        // Declarative Vision Pack v1 add-on card
         Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(
+                0.9.dp,
+                if (installedPack != null) colorScheme.primary.copy(alpha = 0.45f)
+                else colorScheme.outlineVariant.copy(alpha = 0.7f)
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Vision Pack (Rule Add-on)",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    AutoSkipInfoIconButton("vision_pack", "Vision Pack", onOpenInfo)
+                    if (installedPack != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (installedPack.pack.draft) semantic.warnContainer else colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = if (installedPack.pack.draft) "Draft" else "Aktif",
+                                fontSize = 9.8.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (installedPack.pack.draft) semantic.onWarnContainer else colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+                if (installedPack == null) {
+                    Text(
+                        text = "Belum ada add-on rule deklaratif untuk ${entry.displayName}. Impor file rules.json atau .lynxskip.zip (template di docs/autoskip-vision-sdk/).",
+                        fontSize = 10.9.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        lineHeight = 15.sp
+                    )
+                    FilledTonalButton(
+                        onClick = onImportPack,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    ) {
+                        Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Impor Vision Pack (.json / .zip)", fontSize = 11.6.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    val p = installedPack.pack
+                    Text(
+                        text = "${p.name} v${p.version} · oleh ${p.author} · ${p.coordinateMode.wireName}",
+                        fontSize = 11.2.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${p.rules.size} rule deteksi · ${p.excludeWhen.size} guard anti salah ketuk · uji Dry-Run dari Sidebar Lynx saat game terbuka.",
+                        fontSize = 10.6.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        lineHeight = 14.5.sp
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = { showPackRules = !showPackRules },
+                            shape = CircleShape,
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                        ) {
+                            Icon(
+                                if (showPackRules) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (showPackRules) "Tutup Rule" else "Lihat Rule", fontSize = 11.2.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        FilledTonalButton(
+                            onClick = { onRemovePack(p.id) },
+                            shape = CircleShape,
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(15.dp), tint = colorScheme.error)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Hapus", fontSize = 11.2.sp, color = colorScheme.error, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (showPackRules) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            p.rules.forEach { r ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "p=${r.priority} · ${r.id} (${r.scene.wireName} → ${r.action.type.wireName})",
+                                        fontSize = 10.2.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Amber BETA banner (shown only when no Vision Pack is installed, avoiding visual clutter)
+        if (installedPack == null) Surface(
             shape = RoundedCornerShape(16.dp),
             color = semantic.warnContainer.copy(alpha = 0.25f),
             border = BorderStroke(0.9.dp, semantic.warn.copy(alpha = 0.48f)),
@@ -1247,36 +1553,31 @@ private fun ManualCustomProfileDetail(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
+                    Surface(shape = CircleShape, color = semantic.warn) {
                         Text(
-                            text = "Profil deteksi 2D belum tersedia",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = semantic.warn,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        AutoSkipInfoIconButton("manual_status", "Status Profil", onOpenInfo)
-                    }
-                    Surface(shape = CircleShape, color = semantic.warnContainer) {
-                        Text(
-                            text = "Manual Kustom",
+                            text = "BETA",
                             fontSize = 9.8.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = semantic.onWarnContainer,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = semantic.onWarn,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             maxLines = 1
                         )
                     }
+                    Text(
+                        text = "Belum didukung penuh otomatis",
+                        fontSize = 12.2.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = semantic.warn,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    AutoSkipInfoIconButton("beta_banner", "Status BETA", onOpenInfo)
                 }
                 Text(
-                    text = "Memakai titik ketuk kustom tanpa screencap sehingga ringan di CPU dan baterai. Opsi Auto Pick-Up khusus Genshin tidak ditampilkan di sini.",
+                    text = "Perekaman hanya bisa dilakukan saat berada di dalam game lewat Sidebar Lynx agar posisi, jeda, dan potongan gambar tombol sesuai kondisi nyata.",
                     fontSize = 11.sp,
                     color = colorScheme.onSurface.copy(alpha = 0.88f),
                     lineHeight = 15.sp
@@ -1284,7 +1585,7 @@ private fun ManualCustomProfileDetail(
             }
         }
 
-        // Interactive landscape tap-pin editor
+        // Strict in-game recording 3-step guide + open game CTA
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainer,
@@ -1296,112 +1597,369 @@ private fun ManualCustomProfileDetail(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Posisi Titik Ketuk (Lanskap)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
-                    AutoSkipInfoIconButton("manual_pins", "Posisi Titik Ketuk", onOpenInfo)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Panduan Rekam di Dalam Game",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Harus dibuka lewat HUD/Sidebar Lynx saat game tampil.",
+                            fontSize = 11.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                    AutoSkipInfoIconButton("beta_guide", "Panduan Sidebar", onOpenInfo)
                 }
-                Text(
-                    text = "Geser pin langsung ke tombol Skip atau area lanjut dialog.",
-                    fontSize = 11.sp,
-                    color = colorScheme.onSurfaceVariant
-                )
 
-                ManualTapPinStage(
-                    pin1X = pin1X,
-                    pin1Y = pin1Y,
-                    pin2X = pin2X,
-                    pin2Y = pin2Y,
-                    twoPins = twoPins,
-                    onPin1Changed = { x, y ->
-                        pin1X = x
-                        pin1Y = y
-                    },
-                    onPin1Commit = { x, y ->
-                        onUpdate { it.copy(autoSkipPin1X = x, autoSkipPin1Y = y) }
-                    },
-                    onPin2Changed = { x, y ->
-                        pin2X = x
-                        pin2Y = y
-                    },
-                    onPin2Commit = { x, y ->
-                        onUpdate { it.copy(autoSkipPin2X = x, autoSkipPin2Y = y) }
-                    }
-                )
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(shape = RoundedCornerShape(10.dp), color = colorScheme.surfaceContainerHigh, modifier = Modifier.weight(1f)) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                // Step 1: live HUD toggle row
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(if (isHudActive) semantic.safeContainer else semantic.warnContainer),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text("Pin 1", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorScheme.primary)
-                            Text("${(pin1X * 100).roundToInt()}%, ${(pin1Y * 100).roundToInt()}%", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = colorScheme.onSurface)
-                        }
-                    }
-                    Surface(shape = RoundedCornerShape(10.dp), color = colorScheme.surfaceContainerHigh.copy(alpha = if (twoPins) 1f else 0.5f), modifier = Modifier.weight(1f)) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Pin 2", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = semantic.safe)
                             Text(
-                                if (twoPins) "${(pin2X * 100).roundToInt()}%, ${(pin2Y * 100).roundToInt()}%" else "Mati",
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = colorScheme.onSurface
+                                text = "1",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isHudActive) semantic.onSafeContainer else semantic.onWarnContainer
                             )
                         }
+                        Text(
+                            text = if (isHudActive) "Overlay Game (HUD) sudah aktif" else "Aktifkan Overlay Game (HUD) dulu",
+                            fontSize = 11.4.sp,
+                            color = colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            onClick = { onToggleHud(!isHudActive) },
+                            shape = CircleShape,
+                            color = if (isHudActive) semantic.safeContainer.copy(alpha = 0.7f) else semantic.warn,
+                            modifier = Modifier.heightIn(min = 36.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 11.dp)
+                            ) {
+                                Text(
+                                    text = if (isHudActive) "Aktif" else "Aktifkan",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isHudActive) semantic.onSafeContainer else semantic.onWarn
+                                )
+                            }
+                        }
                     }
                 }
 
-                AutoSkipSwitchRow(
-                    title = "Gunakan 2 Titik Bergantian",
-                    subtitle = "Contoh: Pin 1 tombol Skip, Pin 2 tombol konfirmasi atau lanjut.",
-                    checked = twoPins,
-                    onCheckedChange = { next -> onUpdate { it.copy(autoSkipUseTwoPins = next) } }
-                )
+                // Step 2
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(22.dp).clip(CircleShape).background(colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("2", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colorScheme.onPrimaryContainer)
+                        }
+                        Text(
+                            text = "Buka ${entry.displayName} sampai adegan dialog muncul",
+                            fontSize = 11.4.sp,
+                            color = colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AutoSkipChoiceChip(
-                        label = "Skip Kanan",
-                        selected = false,
-                        onClick = {
-                            pin1X = 0.90f; pin1Y = 0.13f; pin2X = 0.50f; pin2Y = 0.78f
-                            onUpdate { it.copy(autoSkipPin1X = 0.90f, autoSkipPin1Y = 0.13f, autoSkipPin2X = 0.50f, autoSkipPin2Y = 0.78f) }
-                        },
-                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                    )
-                    AutoSkipChoiceChip(
-                        label = "Area Lanjut",
-                        selected = false,
-                        onClick = {
-                            pin1X = 0.50f; pin1Y = 0.78f; pin2X = 0.72f; pin2Y = 0.56f
-                            onUpdate { it.copy(autoSkipPin1X = 0.50f, autoSkipPin1Y = 0.78f, autoSkipPin2X = 0.72f, autoSkipPin2Y = 0.56f) }
-                        },
-                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                    )
-                    AutoSkipChoiceChip(
-                        label = "Reset Pin",
-                        selected = false,
-                        onClick = {
-                            val rx1 = def?.defaultPin1X ?: 0.90f
-                            val ry1 = def?.defaultPin1Y ?: 0.13f
-                            val rx2 = def?.defaultPin2X ?: 0.50f
-                            val ry2 = def?.defaultPin2Y ?: 0.78f
-                            pin1X = rx1; pin1Y = ry1; pin2X = rx2; pin2Y = ry2
-                            onUpdate { it.copy(autoSkipPin1X = rx1, autoSkipPin1Y = ry1, autoSkipPin2X = rx2, autoSkipPin2Y = ry2) }
-                        },
-                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                // Step 3
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(22.dp).clip(CircleShape).background(colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("3", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colorScheme.onPrimaryContainer)
+                        }
+                        Text(
+                            text = "Geser tepi layar → Sidebar Lynx → Rekam di Game",
+                            fontSize = 11.4.sp,
+                            color = colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        if (!isHudActive) {
+                            onToggleHud(true)
+                            Toast.makeText(
+                                context,
+                                "HUD diaktifkan otomatis sebelum membuka game",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        val launchIntent = context.packageManager.getLaunchIntentForPackage(entry.primaryPackage)
+                        if (launchIntent != null) {
+                            runCatching {
+                                context.startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }.onFailure {
+                                Toast.makeText(context, "Gagal membuka ${entry.displayName}", Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "${entry.displayName} belum terpasang di perangkat",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Buka ${entry.displayName} (Siapkan HUD)",
+                        fontSize = 12.2.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
 
-        // Interval & safety
+        // Recorded steps & real cropped patch thumbnails
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (hasSteps) "Rekaman In-Game Tersimpan" else "Belum Ada Rekaman",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (hasSteps) {
+                                "Siap dijalankan dari Sidebar atau pil in-game saat ${entry.displayName} terbuka."
+                            } else {
+                                "Rekam dari Sidebar Lynx setelah masuk ke dalam game."
+                            },
+                            fontSize = 11.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                    AutoSkipInfoIconButton("beta_steps", "Langkah Rekaman", onOpenInfo)
+                }
+
+                if (hasSteps) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        betaData.steps.forEachIndexed { idx, step ->
+                            BetaStepRowCard(
+                                index = idx + 1,
+                                step = step,
+                                onDelete = {
+                                    step.patchPath?.let { path -> runCatching { File(path).delete() } }
+                                    val remaining = betaData.steps.toMutableList().apply { removeAt(idx) }
+                                    onSaveBeta(betaData.copy(steps = remaining))
+                                }
+                            )
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        FilledTonalButton(
+                            onClick = {
+                                betaData.steps.forEach { step ->
+                                    step.patchPath?.let { path -> runCatching { File(path).delete() } }
+                                }
+                                onSaveBeta(betaData.copy(steps = emptyList()))
+                                Toast.makeText(context, "Rekaman dihapus", Toast.LENGTH_SHORT).show()
+                            },
+                            shape = CircleShape,
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp), tint = colorScheme.error)
+                            Spacer(Modifier.width(5.dp))
+                            Text("Hapus Rekaman", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.error)
+                        }
+                    }
+                } else {
+                    val dashColor = colorScheme.outlineVariant.copy(alpha = 0.7f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colorScheme.surfaceContainerLowest)
+                            .drawBehind {
+                                drawRoundRect(
+                                    color = dashColor,
+                                    cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                                    style = Stroke(
+                                        width = 1.dp.toPx(),
+                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
+                                    )
+                                )
+                            }
+                            .padding(horizontal = 14.dp, vertical = 18.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "Menunggu rekaman dari dalam game",
+                                fontSize = 11.8.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "Buka ${entry.displayName} dulu lalu pilih Rekam di Game dari Sidebar Lynx.",
+                                fontSize = 10.4.sp,
+                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Template patch matching toggle & similarity threshold slider
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Cocokkan Gambar Tombol",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.onSurface
+                            )
+                            AutoSkipInfoIconButton("beta_match", "Cocokkan Gambar", onOpenInfo)
+                        }
+                        Text(
+                            text = "Hanya memeriksa area kecil sekitar tombol (aman walau latar 3D bergerak).",
+                            fontSize = 10.8.sp,
+                            color = colorScheme.onSurfaceVariant,
+                            lineHeight = 14.5.sp
+                        )
+                    }
+                    Switch(
+                        checked = betaData.matchPatch,
+                        onCheckedChange = { next -> onSaveBeta(betaData.copy(matchPatch = next)) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+
+                if (betaData.matchPatch) {
+                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.45f), thickness = 0.7.dp)
+                    LynxSlider(
+                        label = "Ambang kemiripan minimum",
+                        value = betaData.similarityPct.toFloat(),
+                        onValueChange = { v ->
+                            val snapped = v.roundToInt().coerceIn(
+                                AutoSkipBetaCodec.MIN_SIMILARITY_PCT,
+                                AutoSkipBetaCodec.MAX_SIMILARITY_PCT
+                            )
+                            onSaveBeta(betaData.copy(similarityPct = snapped))
+                        },
+                        valueRange = AutoSkipBetaCodec.MIN_SIMILARITY_PCT.toFloat()..AutoSkipBetaCodec.MAX_SIMILARITY_PCT.toFloat(),
+                        displayValue = "${betaData.similarityPct}%",
+                        formatDisplay = { "${it.roundToInt()}%" },
+                        accentColor = colorScheme.primary
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("60% (Longgar)", fontSize = 10.sp, color = colorScheme.onSurfaceVariant)
+                        Text("85% (Disarankan)", fontSize = 10.sp, color = colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        Text("98% (Ketat)", fontSize = 10.sp, color = colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = semantic.warnContainer.copy(alpha = 0.35f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Mode posisi & jeda saja aktif: tidak mengecek gambar tombol sebelum mengetuk.",
+                            fontSize = 10.8.sp,
+                            color = semantic.onWarnContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Safety & loop delay card
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainer,
@@ -1413,65 +1971,51 @@ private fun ManualCustomProfileDetail(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Interval & Pengaman", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
-                        AutoSkipInfoIconButton("manual_safety", "Interval & Pengaman", onOpenInfo)
-                    }
-                    Surface(shape = CircleShape, color = colorScheme.primaryContainer) {
-                        Text(
-                            text = "$speedMs ms",
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                        )
-                    }
+                    Text(
+                        text = "Pengaman & Jeda Ulang",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface
+                    )
+                    AutoSkipInfoIconButton("beta_safety", "Pengaman", onOpenInfo)
                 }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(120L to "Cepat\n120 ms", 220L to "Normal\n220 ms", 400L to "Santai\n400 ms").forEach { (ms, label) ->
-                        AutoSkipChoiceChip(
-                            label = label,
-                            selected = speedMs == ms,
-                            onClick = { onUpdate { it.copy(autoSkipSpeedMs = ms) } },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        )
-                    }
-                }
+                AutoSkipSwitchRow(
+                    title = "Berhenti Saat Jari Menyentuh",
+                    subtitle = "Jeda otomatis saat tangan aktif bermain.",
+                    checked = betaData.touchYield,
+                    onCheckedChange = { next -> onSaveBeta(betaData.copy(touchYield = next)) }
+                )
 
                 LynxSlider(
-                    label = "Interval Ketukan",
-                    value = speedMs.toFloat(),
+                    label = "Jeda ulang siklus",
+                    value = betaData.loopDelayMs.toFloat(),
                     onValueChange = { v ->
-                        val snapped = ((v / 10f).roundToInt() * 10L).coerceIn(60L, 1000L)
-                        onUpdate { it.copy(autoSkipSpeedMs = snapped) }
+                        val snapped = ((v / 50f).roundToInt() * 50L).coerceIn(200L, 2000L)
+                        onSaveBeta(betaData.copy(loopDelayMs = snapped))
                     },
-                    valueRange = 60f..1000f,
-                    displayValue = "$speedMs ms",
+                    valueRange = 200f..2000f,
+                    displayValue = "${betaData.loopDelayMs} ms",
                     formatDisplay = { "${it.roundToInt()} ms" },
                     accentColor = colorScheme.primary
                 )
 
-                AutoSkipSwitchRow(
-                    title = "Berhenti Saat Jari Menyentuh",
-                    subtitle = "Jeda ketukan otomatis sementara agar tidak mengganggu kontrol.",
-                    checked = touchYield,
-                    onCheckedChange = { next -> onUpdate { it.copy(autoSkipTouchYield = next) } }
+                Text(
+                    text = "Batas Waktu Nonstop",
+                    fontSize = 12.2.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurface
                 )
-
-                Text("Batas Waktu Nonstop", fontSize = 12.2.sp, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(30 to "30 dtk", 60 to "60 dtk", 120 to "120 dtk").forEach { (sec, label) ->
                         AutoSkipChoiceChip(
                             label = label,
-                            selected = manualTimeoutSec == sec,
+                            selected = betaData.manualTimeoutSec == sec,
                             shape = CircleShape,
-                            onClick = { onUpdate { it.copy(autoSkipManualTimeoutSec = sec) } },
+                            onClick = { onSaveBeta(betaData.copy(manualTimeoutSec = sec)) },
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                         )
                     }
@@ -1479,7 +2023,7 @@ private fun ManualCustomProfileDetail(
             }
         }
 
-        // Calibration sample saver
+        // Calibration sample saver (retained for building real 2D profiles later)
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainer,
@@ -1517,7 +2061,7 @@ private fun ManualCustomProfileDetail(
                                     screenWidth = dm.widthPixels,
                                     screenHeight = dm.heightPixels,
                                     packageName = entry.primaryPackage,
-                                    mode = "MANUAL_SAMPLE",
+                                    mode = "BETA_SAMPLE",
                                     matchingPixels = 0,
                                     customSubFolder = slug
                                 )
@@ -1568,178 +2112,103 @@ private fun ManualCustomProfileDetail(
     }
 }
 
-/**
- * Interactive 16:9 landscape pin-tap stage using PointerEventPass.Initial + consume() +
- * requestDisallowInterceptTouchEvent so dragging pins inside LazyColumn never drops or scrolls the page.
- */
 @Composable
-private fun ManualTapPinStage(
-    pin1X: Float,
-    pin1Y: Float,
-    pin2X: Float,
-    pin2Y: Float,
-    twoPins: Boolean,
-    onPin1Changed: (Float, Float) -> Unit,
-    onPin1Commit: (Float, Float) -> Unit,
-    onPin2Changed: (Float, Float) -> Unit,
-    onPin2Commit: (Float, Float) -> Unit
+private fun BetaStepRowCard(
+    index: Int,
+    step: AutoSkipBetaStep,
+    onDelete: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val semantic = LocalLynxSemanticColors.current
-    val hostView = LocalView.current
-    val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
-
-    val latestTwoPins by rememberUpdatedState(twoPins)
-    val latestP1X by rememberUpdatedState(pin1X)
-    val latestP1Y by rememberUpdatedState(pin1Y)
-    val latestP2X by rememberUpdatedState(pin2X)
-    val latestP2Y by rememberUpdatedState(pin2Y)
-    val latestOnP1 by rememberUpdatedState(onPin1Changed)
-    val latestCommitP1 by rememberUpdatedState(onPin1Commit)
-    val latestOnP2 by rememberUpdatedState(onPin2Changed)
-    val latestCommitP2 by rememberUpdatedState(onPin2Commit)
-
-    var activePin by remember { mutableIntStateOf(0) }
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF1B2434), Color(0xFF202A3C), Color(0xFF121722))
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    var draggingPin = 0
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val w = size.width.toFloat().coerceAtLeast(1f)
-                        val h = size.height.toFloat().coerceAtLeast(1f)
-                        val pressed = event.changes.firstOrNull { it.pressed }
-                        if (pressed != null) {
-                            val pos = pressed.position
-                            if (draggingPin == 0) {
-                                val d1 = hypot(pos.x - latestP1X * w, pos.y - latestP1Y * h)
-                                val d2 = if (latestTwoPins) hypot(pos.x - latestP2X * w, pos.y - latestP2Y * h) else Float.MAX_VALUE
-                                val hitRadiusPx = with(density) { 42.dp.toPx() }
-                                draggingPin = when {
-                                    d1 <= hitRadiusPx && d1 <= d2 -> 1
-                                    d2 <= hitRadiusPx -> 2
-                                    else -> 0
-                                }
-                                if (draggingPin != 0) {
-                                    activePin = draggingPin
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            }
-                            if (draggingPin != 0) {
-                                hostView.parent?.requestDisallowInterceptTouchEvent(true)
-                                event.changes.forEach { it.consume() }
-                                val nx = GameSkipProfileRegistry.clampPinX(pos.x / w)
-                                val ny = GameSkipProfileRegistry.clampPinY(pos.y / h)
-                                if (draggingPin == 1) latestOnP1(nx, ny) else latestOnP2(nx, ny)
-                            }
-                        } else if (draggingPin != 0) {
-                            hostView.parent?.requestDisallowInterceptTouchEvent(false)
-                            if (draggingPin == 1) latestCommitP1(latestP1X, latestP1Y)
-                            else latestCommitP2(latestP2X, latestP2Y)
-                            draggingPin = 0
-                            activePin = 0
-                        }
-                    }
-                }
-            }
+    val thumb = remember(step.patchPath) {
+        step.patchPath?.let { path ->
+            runCatching {
+                val f = File(path)
+                if (f.exists() && f.length() > 0L) BitmapFactory.decodeFile(path)?.asImageBitmap() else null
+            }.getOrNull()
+        }
+    }
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = colorScheme.surfaceContainerHigh,
+        border = BorderStroke(0.6.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        val stageWPx = with(density) { maxWidth.toPx() }
-        val stageHPx = with(density) { maxHeight.toPx() }
-        val pinDp = 36.dp
-        val halfPinPx = with(density) { (pinDp / 2).toPx() }
-
-        // Mock "Skip >>" indicator in top-right
-        Surface(
-            shape = CircleShape,
-            color = Color.White.copy(alpha = 0.10f),
-            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.28f)),
-            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "Skip >>",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-            )
-        }
-
-        // Mock dialogue box silhouette near bottom
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 10.dp)
-                .height(44.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color.Black.copy(alpha = 0.45f))
-                .border(0.7.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Box(Modifier.width(52.dp).height(5.dp).clip(CircleShape).background(Color(0xFFF9BD48).copy(alpha = 0.75f)))
-                Box(Modifier.fillMaxWidth(0.74f).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.42f)))
-                Box(Modifier.fillMaxWidth(0.46f).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
-            }
-        }
-
-        // Pin 1
-        Box(
-            modifier = Modifier
-                .offset {
-                    IntOffset(
-                        (pin1X * stageWPx - halfPinPx).roundToInt(),
-                        (pin1Y * stageHPx - halfPinPx).roundToInt()
-                    )
-                }
-                .size(pinDp)
-                .clip(CircleShape)
-                .background(colorScheme.primary)
-                .border(
-                    width = if (activePin == 1) 3.dp else 2.dp,
-                    color = if (activePin == 1) Color.White else colorScheme.onPrimary,
-                    shape = CircleShape
-                )
-                .semantics { contentDescription = "Pin ketuk 1" },
-            contentAlignment = Alignment.Center
-        ) {
-            Text("1", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = colorScheme.onPrimary)
-        }
-
-        // Pin 2 (optional)
-        if (twoPins) {
             Box(
                 modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            (pin2X * stageWPx - halfPinPx).roundToInt(),
-                            (pin2Y * stageHPx - halfPinPx).roundToInt()
-                        )
-                    }
-                    .size(pinDp)
-                    .clip(CircleShape)
-                    .background(semantic.safe)
-                    .border(
-                        width = if (activePin == 2) 3.dp else 2.dp,
-                        color = if (activePin == 2) Color.White else semantic.onSafe,
-                        shape = CircleShape
-                    )
-                    .semantics { contentDescription = "Pin ketuk 2" },
+                    .width(64.dp)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colorScheme.surfaceContainerLowest),
                 contentAlignment = Alignment.Center
             ) {
-                Text("2", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = semantic.onSafe)
+                if (thumb != null) {
+                    Image(
+                        bitmap = thumb,
+                        contentDescription = "Potongan ${step.label}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.TouchApp,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(18.dp).clip(CircleShape).background(colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "$index",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colorScheme.onPrimary
+                        )
+                    }
+                    Text(
+                        text = step.label,
+                        fontSize = 12.2.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                val delayLabel = if (step.delayBeforeMs >= 1000L) {
+                    String.format(Locale.US, "%.1f dtk", step.delayBeforeMs / 1000f)
+                } else {
+                    "${step.delayBeforeMs} ms"
+                }
+                Text(
+                    text = "${(step.xRatio * 100f).roundToInt()}%, ${(step.yRatio * 100f).roundToInt()}% · jeda $delayLabel",
+                    fontSize = 10.4.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Hapus langkah $index",
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
@@ -1995,7 +2464,7 @@ private fun AddCustomAutoSkipGameDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Tambah Game Kustom", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("Otomatis memakai profil Manual Kustom", fontSize = 11.5.sp, color = colorScheme.onSurfaceVariant)
+                Text("Otomatis memakai profil BETA (Rekam In-Game)", fontSize = 11.5.sp, color = colorScheme.onSurfaceVariant)
             }
         },
         text = {

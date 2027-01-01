@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "id": "genshin_reference_v1",
+  "name": "Genshin Impact (Referensi Deklaratif)",
+  "author": "Lynx Reference",
+  "version": "1.0.0",
+  "draft": false,
+  "description": "Referensi konseptual aturan deteksi dialog Genshin Impact ke format Vision Pack v1. Untuk Genshin asli, engine native bawaan Lynx tetap dipakai sebagai prioritas utama.",
+  "packages": [
+    "com.miHoYo.GenshinImpact",
+    "com.miHoYo.Yuanshen"
+  ],
+  "coordinate_mode": "safe_16_9",
+  "anchors": {
+    "safe_advance": { "x": 0.34, "y": 0.72 },
+    "narration": { "x": 0.50, "y": 0.88 },
+    "choice_top": { "x": 0.72, "y": 0.50 }
+  },
+  "exclude_when": [
+    {
+      "id": "white_loading",
+      "description": "Abaikan layar loading putih.",
+      "match": {
+        "all": [
+          {
+            "type": "luma_band",
+            "roi": { "x": 0.15, "y": 0.15, "w": 0.70, "h": 0.70 },
+            "min_luma": 0.92,
+            "max_luma": 1.00,
+            "min_ratio": 0.93,
+            "max_ratio": 1.00
+          }
+        ]
+      }
+    },
+    {
+      "id": "open_world_bottom_hp_bar",
+      "description": "Contoh guard negatif: hentikan skip jika bar HP hijau terang tampak di area bawah.",
+      "match": {
+        "all": [
+          {
+            "type": "color_ratio",
+            "roi": { "x": 0.38, "y": 0.88, "w": 0.24, "h": 0.05 },
+            "min_r": 95,  "max_r": 165,
+            "min_g": 195, "max_g": 255,
+            "min_b": 60,  "max_b": 135,
+            "min_ratio": 0.22,
+            "max_ratio": 0.85
+          }
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "choice_pills_visible",
+      "priority": 100,
+      "scene": "choice_list",
+      "match": {
+        "all": [
+          {
+            "type": "pill_stack",
+            "roi": { "x": 0.56, "y": 0.38, "w": 0.32, "h": 0.38 },
+            "min_luma": 0.10,
+            "max_luma": 0.45,
+            "min_pills": 1,
+            "max_pills": 6,
+            "min_row_width_ratio": 0.45
+          }
+        ]
+      },
+      "action": {
+        "type": "tap",
+        "anchor": "choice_top"
+      },
+      "guard": {
+        "confirm_frames": 2,
+        "cooldown_ms": 220,
+        "max_burst": 1,
+        "require_quiet_touch": true
+      }
+    },
+    {
+      "id": "standard_dialogue_header_cream",
+      "priority": 80,
+      "scene": "dialogue_text",
+      "match": {
+        "all": [
+          {
+            "type": "color_ratio",
+            "roi": { "x": 0.02, "y": 0.01, "w": 0.18, "h": 0.10 },
+            "min_r": 215, "max_r": 255,
+            "min_g": 205, "max_g": 248,
+            "min_b": 168, "max_b": 220,
+            "min_ratio": 0.04,
+            "max_ratio": 0.55
+          },
+          {
+            "type": "color_ratio",
+            "roi": { "x": 0.38, "y": 0.72, "w": 0.24, "h": 0.12 },
+            "min_r": 205, "max_r": 255,
+            "min_g": 165, "max_g": 225,
+            "min_b": 60,  "max_b": 135,
+            "min_ratio": 0.01,
+            "max_ratio": 0.35
+          }
+        ]
+      },
+      "action": {
+        "type": "tap",
+        "anchor": "safe_advance"
+      },
+      "guard": {
+        "confirm_frames": 2,
+        "cooldown_ms": 200,
+        "max_burst": 4,
+        "require_quiet_touch": true
+      }
+    },
+    {
+      "id": "black_narration_screen",
+      "priority": 60,
+      "scene": "black_narration",
+      "match": {
+        "all": [
+          {
+            "type": "luma_band",
+            "roi": { "x": 0.12, "y": 0.12, "w": 0.76, "h": 0.62 },
+            "min_luma": 0.00,
+            "max_luma": 0.06,
+            "min_ratio": 0.88,
+            "max_ratio": 1.00
+          }
+        ]
+      },
+      "action": {
+        "type": "tap",
+        "anchor": "narration"
+      },
+      "guard": {
+        "confirm_frames": 2,
+        "cooldown_ms": 260,
+        "max_burst": 3,
+        "require_quiet_touch": true
+      }
+    }
+  ]
+}

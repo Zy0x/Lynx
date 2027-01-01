@@ -47,6 +47,7 @@ import com.noir.lynx.data.LynxGraphicsEngineRepository
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.ui.LynxViewModel
 import com.noir.lynx.ui.loadPerAppGraphicsRules
+import com.noir.lynx.ui.toggleGameHud
 import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.controls.LynxSlider
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
@@ -87,7 +88,7 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "autoskip",
         title = "Auto-Skip Dialog Game",
-        subtitle = "Profil terpisah per game: Vision 2D Genshin & titik ketuk kustom",
+        subtitle = "Vision 2D Genshin & rekam in-game BETA per game",
         category = LynxAddonCategory.AUTOMATION,
         icon = Icons.Default.FastForward,
         hasDetailScreen = true
@@ -200,7 +201,7 @@ internal fun countActiveAddons(prefs: HudPreferences, hasNotifAccess: Boolean = 
 }
 
 internal fun addonDetailHeader(id: String?): Pair<String, String>? = when (id) {
-    "autoskip" -> "Auto-Skip Dialog Game" to "Profil Terpisah Per Game & Titik Ketuk Kustom"
+    "autoskip" -> "Auto-Skip Dialog Game" to "Vision 2D Genshin & Rekam In-Game BETA"
     "glow" -> "Kilau Notifikasi (Edge Glow)" to "Cahaya Tepi Layar & Akses Notifikasi"
     "combo" -> "Kombo & Makro Sentuh" to "Preset Makro, Jeda Ulang & TouchShare"
     "zonetouch" -> "Zona Sentuh & Respons" to "Respons Sentuh & Uji Sentuh Langsung"
@@ -245,12 +246,20 @@ fun AddonsHubSubscreen(
         mutableStateOf(hasNotificationListenerAccess(context))
     }
     var hasCustomPillPos by remember { mutableStateOf(store.hasCustomAutoSkipPillPosition()) }
+    var liveHudActive by remember {
+        mutableStateOf(isHudActive || com.noir.lynx.service.LynxFloatingHudService.isHudProcessAlive(context))
+    }
+
+    LaunchedEffect(isHudActive) {
+        liveHudActive = isHudActive || com.noir.lynx.service.LynxFloatingHudService.isHudProcessAlive(context)
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasNotifAccess = hasNotificationListenerAccess(context)
                 hasCustomPillPos = store.hasCustomAutoSkipPillPosition()
+                liveHudActive = isHudActive || com.noir.lynx.service.LynxFloatingHudService.isHudProcessAlive(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -294,6 +303,11 @@ fun AddonsHubSubscreen(
                             onResetPillPos = {
                                 store.resetAutoSkipPillPosition()
                                 hasCustomPillPos = false
+                            },
+                            isHudActive = liveHudActive,
+                            onToggleHud = { next ->
+                                liveHudActive = next
+                                viewModel?.toggleGameHud(context, next)
                             }
                         )
                         "glow" -> NotificationGlowDetailContent(
@@ -339,7 +353,7 @@ fun AddonsHubSubscreen(
                 prefs = prefs,
                 store = store,
                 hasNotifAccess = hasNotifAccess,
-                isHudActive = isHudActive,
+                isHudActive = liveHudActive,
                 onOpenEngine = onOpenEngine,
                 onOpenCharging = onOpenCharging,
                 onOpenAddon = onSelectAddon,

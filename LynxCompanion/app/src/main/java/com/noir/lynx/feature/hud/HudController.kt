@@ -464,6 +464,26 @@ class HudController(private val context: Context, private val scope: CoroutineSc
     fun stopAutoSkip() { skipRunner.stop() }
 
     val lastSceneSnapshot = MutableStateFlow<GenshinSkipEngine.SceneSnapshotResult?>(null)
+    val lastVisionDryRun = MutableStateFlow<String?>(null)
+    private var cachedPacksRev: Int = -1
+    private var cachedVisionPacks: List<com.noir.lynx.feature.hud.autoskip.InstalledVisionPack> = emptyList()
+
+    fun triggerVisionPackDryRun() {
+        scope.launch(Dispatchers.IO) {
+            val pkg = currentPackage ?: skipContext?.pkg.orEmpty()
+            val pack = com.noir.lynx.feature.hud.autoskip.VisionPackStore.findForPackage(context, pkg)
+            if (pack == null) {
+                withContext(Dispatchers.Main) {
+                    lastVisionDryRun.value = "Belum ada Vision Pack untuk game ini"
+                }
+                return@launch
+            }
+            val result = skipRunner.probeVisionPack(pack)
+            withContext(Dispatchers.Main) {
+                lastVisionDryRun.value = result.formatDryRunLabel()
+            }
+        }
+    }
 
     fun triggerSceneSnapshot(
         category: GenshinSkipEngine.SceneCaptureCategory? = GenshinSkipEngine.SceneCaptureCategory.NON_DIALOG,
@@ -519,6 +539,16 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         }
         val builtIn = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry.resolveBuiltInByPackage(effectivePkg)
         val isGenshin = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry.isGenshinVision(effectivePkg)
+        val betaProfile = com.noir.lynx.feature.hud.autoskip.AutoSkipBetaCodec
+            .readProfileForPackage(state.prefs.autoSkipBetaProfilesJson, effectivePkg)
+        if (state.prefs.autoSkipVisionPacksRev != cachedPacksRev) {
+            cachedVisionPacks = com.noir.lynx.feature.hud.autoskip.VisionPackStore.listInstalled(context)
+            cachedPacksRev = state.prefs.autoSkipVisionPacksRev
+        }
+        val activeVisionPack = if (isGenshin) null else cachedVisionPacks.firstOrNull { inst ->
+            inst.pack.packages.any { it.equals(effectivePkg, ignoreCase = true) }
+        }
+        val packPackages = cachedVisionPacks.flatMap { it.pack.packages }.toSet()
         val defaultEnabled = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry
             .defaultEnabledWhenUnset(effectivePkg, state.prefs.autoSkipCustomPackages)
         val enabledForPkg = state.prefs.autoSkipEnabled && (gameCfg?.autoSkipEnabled ?: defaultEnabled)
@@ -532,7 +562,11 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             targetChoiceBottom = state.prefs.autoSkipChoiceBottom,
             skipNarrationScreens = gameCfg?.autoSkipNarration ?: state.prefs.autoSkipNarration,
             hapticEnabled = state.prefs.autoSkipHaptic,
-            manualTimeoutSec = gameCfg?.autoSkipManualTimeoutSec ?: state.prefs.autoSkipManualTimeoutSec,
+            manualTimeoutSec = if (isGenshin) {
+                gameCfg?.autoSkipManualTimeoutSec ?: state.prefs.autoSkipManualTimeoutSec
+            } else {
+                betaProfile.manualTimeoutSec
+            },
             customPackages = state.prefs.autoSkipCustomPackages,
             choiceRank = gameCfg?.autoSkipChoiceRank ?: state.prefs.autoSkipChoiceRank,
             autoPickupEnabled = isGenshin && (gameCfg?.autoPickupEnabled ?: state.prefs.autoPickupEnabled),
@@ -544,7 +578,10 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             manualPin1Y = gameCfg?.autoSkipPin1Y ?: builtIn?.defaultPin1Y ?: 0.13f,
             manualPin2X = gameCfg?.autoSkipPin2X ?: builtIn?.defaultPin2X ?: 0.50f,
             manualPin2Y = gameCfg?.autoSkipPin2Y ?: builtIn?.defaultPin2Y ?: 0.78f,
-            manualTouchYield = gameCfg?.autoSkipTouchYield ?: true
+            manualTouchYield = if (isGenshin) (gameCfg?.autoSkipTouchYield ?: true) else betaProfile.touchYield,
+            betaProfile = betaProfile,
+            visionPack = activeVisionPack,
+            packPackages = packPackages
         )
     }
 

@@ -176,8 +176,20 @@ class GenshinSkipRunner(
     @Volatile
     var manualTouchYield: Boolean = true
 
+    @Volatile
+    var betaProfile: AutoSkipBetaProfileData = AutoSkipBetaProfileData()
+
+    @Volatile
+    var visionPack: InstalledVisionPack? = null
+
+    @Volatile
+    var packPackages: Set<String> = emptySet()
+
     private fun isGenshinVisionActive(): Boolean =
         GameSkipProfileRegistry.isGenshinVision(currentForegroundPackage)
+
+    private fun hasActiveVisionPack(): Boolean =
+        !isGenshinVisionActive() && visionPack != null
 
     @Volatile
     var screenWidth: Int = 2460
@@ -241,7 +253,8 @@ class GenshinSkipRunner(
             (genshin && modeState.value == SkipMode.AUTO) ||
                 (genshin && autoPickupEnabled && autoPickupTouchYield &&
                     (modeState.value != SkipMode.PAUSED || !autoPickupPauseWithOverlay)) ||
-                (!genshin && manualTouchYield && modeState.value == SkipMode.MANUAL)
+                (!genshin && visionPack != null && modeState.value == SkipMode.AUTO) ||
+                (!genshin && visionPack == null && betaProfile.touchYield && modeState.value == SkipMode.MANUAL)
         )
         if (needTouchWatcher) touchWatcher.start() else touchWatcher.stop()
     }
@@ -295,7 +308,10 @@ class GenshinSkipRunner(
         manualPin1Y: Float = 0.13f,
         manualPin2X: Float = 0.50f,
         manualPin2Y: Float = 0.78f,
-        manualTouchYield: Boolean = true
+        manualTouchYield: Boolean = true,
+        betaProfile: AutoSkipBetaProfileData = AutoSkipBetaProfileData(),
+        visionPack: InstalledVisionPack? = null,
+        packPackages: Set<String> = emptySet()
     ) {
         this.currentForegroundPackage = pkg
         this.isHudOpen = isHudOpen
@@ -316,6 +332,9 @@ class GenshinSkipRunner(
         this.manualPin2X = GameSkipProfileRegistry.clampPinX(manualPin2X)
         this.manualPin2Y = GameSkipProfileRegistry.clampPinY(manualPin2Y)
         this.manualTouchYield = manualTouchYield
+        this.betaProfile = betaProfile
+        this.visionPack = if (isGenshin) null else visionPack
+        this.packPackages = packPackages
         this.skipNarrationScreens = skipNarrationScreens
         this.hapticEnabled = hapticEnabled
         this.manualTimeoutSec = manualTimeoutSec.coerceIn(15, 300)
@@ -325,7 +344,7 @@ class GenshinSkipRunner(
             executingState.value = false
             pickingUpState.value = false
         }
-        val inSupportedGame = GenshinSkipEngine.isGameSupported(pkg, customPackages)
+        val inSupportedGame = GenshinSkipEngine.isGameSupported(pkg, customPackages, packPackages)
         val keepPausedLoop = AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(
             isEnabled = enabled,
             autoPickupEnabled = this.autoPickupEnabled,
@@ -336,7 +355,7 @@ class GenshinSkipRunner(
                 setMode(SkipMode.PAUSED)
             }
             cancelTapLoop()
-        } else if (!isGenshin && modeState.value == SkipMode.AUTO) {
+        } else if (!isGenshin && this.visionPack == null && modeState.value == SkipMode.AUTO) {
             setMode(SkipMode.MANUAL)
         } else if (keepPausedLoop && modeState.value == SkipMode.PAUSED && tapJob?.isActive != true) {
             launchTapLoop()
@@ -414,7 +433,7 @@ class GenshinSkipRunner(
             isHudOpen ||
             isTouchShieldActive() ||
             !isEnabled ||
-            !GenshinSkipEngine.isGameSupported(currentForegroundPackage, customPackages)
+            !GenshinSkipEngine.isGameSupported(currentForegroundPackage, customPackages, packPackages)
     }
 
     private fun shouldSuppressTappingNow(): Boolean {
@@ -436,11 +455,21 @@ class GenshinSkipRunner(
      */
     fun toggle() {
         if (!isGenshinVisionActive()) {
-            when (modeState.value) {
-                SkipMode.PAUSED -> setMode(SkipMode.MANUAL)
-                else -> {
-                    lastActiveMode = SkipMode.MANUAL
-                    setMode(SkipMode.PAUSED)
+            if (visionPack != null) {
+                when (modeState.value) {
+                    SkipMode.PAUSED -> setMode(SkipMode.AUTO)
+                    else -> {
+                        lastActiveMode = SkipMode.AUTO
+                        setMode(SkipMode.PAUSED)
+                    }
+                }
+            } else {
+                when (modeState.value) {
+                    SkipMode.PAUSED -> setMode(SkipMode.MANUAL)
+                    else -> {
+                        lastActiveMode = SkipMode.MANUAL
+                        setMode(SkipMode.PAUSED)
+                    }
                 }
             }
             return
@@ -465,7 +494,7 @@ class GenshinSkipRunner(
     }
 
     fun start() {
-        setMode(if (isGenshinVisionActive()) SkipMode.AUTO else SkipMode.MANUAL)
+        setMode(if (isGenshinVisionActive() || hasActiveVisionPack()) SkipMode.AUTO else SkipMode.MANUAL)
     }
 
     fun stop() {
@@ -473,13 +502,13 @@ class GenshinSkipRunner(
     }
 
     fun setMode(mode: SkipMode) {
-        val effectiveMode = if (mode == SkipMode.AUTO && !isGenshinVisionActive()) {
+        val effectiveMode = if (mode == SkipMode.AUTO && !isGenshinVisionActive() && !hasActiveVisionPack()) {
             SkipMode.MANUAL
         } else {
             mode
         }
         val inSupportedGame = currentForegroundPackage.isBlank() ||
-            GenshinSkipEngine.isGameSupported(currentForegroundPackage, customPackages)
+            GenshinSkipEngine.isGameSupported(currentForegroundPackage, customPackages, packPackages)
         val keepPausedLoop = AutoPickupPowerPolicy.shouldKeepLoopAliveInPaused(
             isEnabled = isEnabled,
             autoPickupEnabled = isGenshinVisionActive() && autoPickupEnabled,
@@ -785,6 +814,99 @@ class GenshinSkipRunner(
     private suspend fun awaitWithTouchShield(durationMs: Long, sliceMs: Long = 25L): Boolean =
         awaitStandbyWait(durationMs = durationMs, wakeOnTouchLift = false, sliceMs = sliceMs)
 
+    suspend fun probeVisionPack(installed: InstalledVisionPack): VisionEvalResult =
+        withContext(Dispatchers.IO) {
+            val callerCtx = currentCoroutineContext()
+            val prevPriority = runCatching {
+                android.os.Process.getThreadPriority(android.os.Process.myTid())
+            }.getOrNull()
+            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
+            try {
+                val res = frameProbe.captureFrame { stream ->
+                    val headerBuf = reusableHeaderBuf
+                    if (readExactStream(stream, headerBuf, callerCtx) < 16) {
+                        return@captureFrame VisionEvalResult(blockedByExcludeId = "header_unreadable")
+                    }
+                    val parsed = GenshinSkipEngine.parseScreencapHeader(headerBuf)
+                        ?: return@captureFrame VisionEvalResult(blockedByExcludeId = "header_invalid")
+                    if (parsed.width < parsed.height) {
+                        return@captureFrame VisionEvalResult(blockedByExcludeId = "portrait_mode")
+                    }
+                    val span = VisionPackCodec.calculateCombinedBandSpan(
+                        parsed.width,
+                        parsed.height,
+                        installed.pack.allRois(),
+                        installed.pack.coordinateMode
+                    )
+                    val skipBuf = reusableSkipBuf ?: ByteArray(65536).also { reusableSkipBuf = it }
+                    val skipBytes = (span.bandStartByte - 16L).coerceAtLeast(0L)
+                    if (!skipExactStreamBytes(stream, skipBytes, skipBuf, callerCtx)) {
+                        return@captureFrame VisionEvalResult(blockedByExcludeId = "stream_short")
+                    }
+                    val bandBuf = ByteArray(span.bandBytes)
+                    if (readExactStream(stream, bandBuf, callerCtx) < bandBuf.size) {
+                        return@captureFrame VisionEvalResult(blockedByExcludeId = "band_short")
+                    }
+                    VisionPackEvaluator.evaluateBand(
+                        pack = installed.pack,
+                        bandBytes = bandBuf,
+                        span = span,
+                        isBgra = parsed.isBgra,
+                        patchSignatures = installed.patchSignatures
+                    )
+                }
+                res ?: VisionEvalResult(blockedByExcludeId = "probe_failed")
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                VisionEvalResult(blockedByExcludeId = "probe_error")
+            } finally {
+                if (prevPriority != null) {
+                    runCatching { android.os.Process.setThreadPriority(prevPriority) }
+                }
+            }
+        }
+
+    private suspend fun checkBetaStepPatchMatches(step: AutoSkipBetaStep): Boolean =
+        withContext(Dispatchers.IO) {
+            val expectedHex = step.signatureHex
+            if (!betaProfile.matchPatch || expectedHex.isBlank()) return@withContext true
+            val expectedSig = AutoSkipBetaCodec.decodeSignatureHex(expectedHex)
+            if (expectedSig.size != AutoSkipBetaCodec.SIG_BYTES) return@withContext true
+            val callerCtx = currentCoroutineContext()
+            val prevPriority = runCatching {
+                android.os.Process.getThreadPriority(android.os.Process.myTid())
+            }.getOrNull()
+            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
+            try {
+                val matched = frameProbe.captureFrame { stream ->
+                    val headerBuf = reusableHeaderBuf
+                    if (readExactStream(stream, headerBuf, callerCtx) < 16) return@captureFrame false
+                    val parsed = GenshinSkipEngine.parseScreencapHeader(headerBuf) ?: return@captureFrame false
+                    val spec = AutoSkipBetaCodec.calculatePatchBandSpec(
+                        parsed.width, parsed.height, step.xRatio, step.yRatio
+                    )
+                    val skipBuf = reusableSkipBuf ?: ByteArray(65536).also { reusableSkipBuf = it }
+                    val skipBytes = (spec.bandStartByte - 16L).coerceAtLeast(0L)
+                    if (!skipExactStreamBytes(stream, skipBytes, skipBuf, callerCtx)) return@captureFrame false
+                    val bandBuf = ByteArray(spec.bandBytes)
+                    if (readExactStream(stream, bandBuf, callerCtx) < bandBuf.size) return@captureFrame false
+                    val actualSig = AutoSkipBetaCodec.samplePatchSignatureFromBand(bandBuf, spec, parsed.isBgra)
+                    val simPct = AutoSkipBetaCodec.computeRgbSimilarityPct(expectedSig, actualSig)
+                    simPct >= betaProfile.similarityPct
+                }
+                matched == true
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                false
+            } finally {
+                if (prevPriority != null) {
+                    runCatching { android.os.Process.setThreadPriority(prevPriority) }
+                }
+            }
+        }
+
     private suspend fun runTapLoop(myGeneration: Long) {
         val maxContinuousManualMs = (manualTimeoutSec.coerceIn(15, 300) * 1000L)
         val manualStartTime = System.currentTimeMillis()
@@ -794,6 +916,8 @@ class GenshinSkipRunner(
         var activeSceneType = GenshinSkipEngine.SceneType.UNKNOWN
         var pendingConfirmScene: GenshinSkipEngine.SceneType? = null
         var detectedChoiceTarget: GenshinSkipEngine.TapTarget? = null
+        var lastVisionRuleId: String? = null
+        var visionConfirmCount = 0
         val tapBin = if (Build.VERSION.SDK_INT >= 29) "cmd input tap" else "input tap"
 
         try {
@@ -807,17 +931,82 @@ class GenshinSkipRunner(
                     burstCountRemaining = 0
                     pendingConfirmScene = null
                     detectedChoiceTarget = null
+                    lastVisionRuleId = null
+                    visionConfirmCount = 0
                     delay(if (isTouchShieldActive()) 60L else 250L)
                     continue
                 }
 
                 val genshinVision = isGenshinVisionActive()
-                val current = if (!genshinVision && modeState.value == SkipMode.AUTO) SkipMode.MANUAL else modeState.value
+                val activePack = if (!genshinVision) visionPack else null
+                val current = if (!genshinVision && activePack == null && modeState.value == SkipMode.AUTO) {
+                    SkipMode.MANUAL
+                } else {
+                    modeState.value
+                }
+
+                // Declarative Vision Pack v1 runner (non-Genshin add-on packs)
+                if (activePack != null && current == SkipMode.AUTO) {
+                    pickingUpState.value = false
+                    detectedChoiceTarget = null
+                    val eval = probeVisionPack(activePack)
+                    val rule = eval.matchedRule
+                    if (eval.blockedByExcludeId != null || rule == null) {
+                        executingState.value = false
+                        lastVisionRuleId = null
+                        visionConfirmCount = 0
+                        awaitStandbyWait(320L, wakeOnTouchLift = true, sliceMs = 60L)
+                        continue
+                    }
+                    if (rule.guard.requireQuietTouch && touchWatcher.isPhysicalFingerDown()) {
+                        executingState.value = false
+                        awaitStandbyWait(360L, wakeOnTouchLift = true, sliceMs = 60L)
+                        continue
+                    }
+                    if (lastVisionRuleId == rule.id) {
+                        visionConfirmCount++
+                    } else {
+                        lastVisionRuleId = rule.id
+                        visionConfirmCount = 1
+                    }
+                    if (visionConfirmCount < rule.guard.confirmFrames) {
+                        executingState.value = false
+                        awaitWithTouchShield(110L, sliceMs = 30L)
+                        continue
+                    }
+                    val targets = VisionPackCodec.resolveActionTargetsPx(
+                        activePack.pack, rule.action, screenWidth, screenHeight
+                    )
+                    if (targets.isEmpty()) {
+                        executingState.value = false
+                        awaitWithTouchShield(rule.guard.cooldownMs, sliceMs = 60L)
+                        continue
+                    }
+                    val activeOverlays = overlayRects.values.toList()
+                    val padPx = max(24, (min(screenWidth, screenHeight) * 28) / 1080)
+                    executingState.value = true
+                    repeat(rule.guard.maxBurst.coerceIn(1, 8)) {
+                        for ((pt, stepDelay) in targets) {
+                            if (stepDelay > 0L && !awaitWithTouchShield(stepDelay, sliceMs = 40L)) break
+                            if (shouldSuppressTappingNow() || (rule.guard.requireQuietTouch && touchWatcher.isPhysicalFingerDown())) {
+                                break
+                            }
+                            val safe = GenshinSkipEngine.resolveTapAvoidingOverlays(
+                                GenshinSkipEngine.TapTarget(pt.first, pt.second),
+                                activeOverlays, screenWidth, screenHeight, padPx
+                            )
+                            tapPipe.executeSingleTapSync(tapBin, safe.x, safe.y)
+                        }
+                    }
+                    visionConfirmCount = 0
+                    awaitWithTouchShield(rule.guard.cooldownMs.coerceIn(80L, 5000L), sliceMs = 60L)
+                    continue
+                }
 
                 // Walking / Camera Gesture Shield: yield whenever physical finger holds the screen
-                if (((current == SkipMode.AUTO && genshinVision) || (current == SkipMode.MANUAL && !genshinVision && manualTouchYield)) &&
-                    touchWatcher.isPhysicalFingerDown()
-                ) {
+                val yieldForCurrent = (current == SkipMode.AUTO && genshinVision) ||
+                    (current == SkipMode.MANUAL && !genshinVision && betaProfile.touchYield)
+                if (yieldForCurrent && touchWatcher.isPhysicalFingerDown()) {
                     executingState.value = false
                     pickingUpState.value = false
                     burstCountRemaining = 0
@@ -830,6 +1019,65 @@ class GenshinSkipRunner(
                 if (current == SkipMode.MANUAL && (System.currentTimeMillis() - manualStartTime > maxContinuousManualMs)) {
                     setMode(SkipMode.PAUSED)
                     break
+                }
+
+                // Auto-Skip BETA (non-Genshin): replay real recorded in-game steps with optional patch matching.
+                if (current == SkipMode.MANUAL && !genshinVision) {
+                    pickingUpState.value = false
+                    detectedChoiceTarget = null
+                    val steps = betaProfile.steps
+                    if (steps.isEmpty()) {
+                        // Never blindly tap fake coordinates without an in-game recording.
+                        executingState.value = false
+                        setMode(SkipMode.PAUSED)
+                        break
+                    }
+                    val stepIdx = cycleIndex % steps.size
+                    val step = steps[stepIdx]
+                    val waitBeforeMs = when {
+                        cycleIndex == 0 -> 0L
+                        stepIdx == 0 -> betaProfile.loopDelayMs.coerceIn(200L, 5000L)
+                        else -> step.delayBeforeMs.coerceIn(0L, 10_000L)
+                    }
+                    if (waitBeforeMs > 0L && !awaitStandbyWait(waitBeforeMs, wakeOnTouchLift = false, sliceMs = 50L)) {
+                        continue
+                    }
+                    if (shouldSuppressTappingNow()) {
+                        executingState.value = false
+                        continue
+                    }
+                    if (betaProfile.touchYield && touchWatcher.isPhysicalFingerDown()) {
+                        executingState.value = false
+                        awaitStandbyWait(360L, wakeOnTouchLift = true, sliceMs = 60L)
+                        continue
+                    }
+                    if (betaProfile.matchPatch && step.signatureHex.isNotBlank()) {
+                        val matched = checkBetaStepPatchMatches(step)
+                        if (!matched) {
+                            executingState.value = false
+                            awaitWithTouchShield(320L, sliceMs = 60L)
+                            continue
+                        }
+                    }
+                    if (shouldSuppressTappingNow() || (betaProfile.touchYield && touchWatcher.isPhysicalFingerDown())) {
+                        executingState.value = false
+                        continue
+                    }
+                    val landW = max(screenWidth, screenHeight).coerceAtLeast(1280)
+                    val landH = min(screenWidth, screenHeight).coerceAtLeast(720)
+                    val rawBetaTarget = GenshinSkipEngine.TapTarget(
+                        x = (landW * step.xRatio.coerceIn(0.01f, 0.99f)).toInt().coerceIn(16, landW - 16),
+                        y = (landH * step.yRatio.coerceIn(0.01f, 0.99f)).toInt().coerceIn(16, landH - 16)
+                    )
+                    val activeOverlays = overlayRects.values.toList()
+                    val padPx = max(24, (min(screenWidth, screenHeight) * 28) / 1080)
+                    val safeBetaTarget = GenshinSkipEngine.resolveTapAvoidingOverlays(
+                        rawBetaTarget, activeOverlays, screenWidth, screenHeight, padPx
+                    )
+                    executingState.value = true
+                    tapPipe.executeSingleTapSync(tapBin, safeBetaTarget.x, safeBetaTarget.y)
+                    cycleIndex++
+                    continue
                 }
 
                 val effSpeed = speedMs.coerceAtLeast(45L)

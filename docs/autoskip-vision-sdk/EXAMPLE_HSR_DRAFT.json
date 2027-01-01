@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "id": "hsr_autoskip_draft",
+  "name": "Honkai: Star Rail (Draft Rule Pack)",
+  "author": "Lynx SDK Example",
+  "version": "0.1.0",
+  "draft": true,
+  "description": "Contoh draft deklaratif untuk Honkai: Star Rail. Sesuaikan ROI & tambahkan patches/skip_btn.png dari layar asli perangkat Anda lalu uji via Dry-Run di Sidebar Lynx.",
+  "packages": [
+    "com.HoYoverse.hkrpgoversea"
+  ],
+  "coordinate_mode": "ratio_landscape",
+  "anchors": {
+    "skip_top_right": { "x": 0.91, "y": 0.11 },
+    "confirm_modal": { "x": 0.56, "y": 0.59 },
+    "dialogue_next": { "x": 0.50, "y": 0.82 }
+  },
+  "exclude_when": [
+    {
+      "id": "white_loading",
+      "description": "Blokir ketukan saat layar transisi/loading putih penuh.",
+      "match": {
+        "all": [
+          {
+            "type": "luma_band",
+            "roi": { "x": 0.20, "y": 0.20, "w": 0.60, "h": 0.60 },
+            "min_luma": 0.90,
+            "max_luma": 1.00,
+            "min_ratio": 0.88,
+            "max_ratio": 1.00
+          }
+        ]
+      }
+    },
+    {
+      "id": "dark_loading_without_text",
+      "description": "Tahan ketukan bila seluruh layar bawah juga gelap penuh.",
+      "match": {
+        "all": [
+          {
+            "type": "luma_band",
+            "roi": { "x": 0.08, "y": 0.08, "w": 0.84, "h": 0.84 },
+            "min_luma": 0.00,
+            "max_luma": 0.03,
+            "min_ratio": 0.96,
+            "max_ratio": 1.00
+          }
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "hsr_confirm_skip",
+      "priority": 100,
+      "scene": "confirm_dialog",
+      "match": {
+        "all": [
+          {
+            "type": "color_ratio",
+            "roi": { "x": 0.49, "y": 0.54, "w": 0.15, "h": 0.10 },
+            "min_r": 215, "max_r": 255,
+            "min_g": 175, "max_g": 235,
+            "min_b": 60,  "max_b": 145,
+            "min_ratio": 0.24,
+            "max_ratio": 0.95
+          }
+        ]
+      },
+      "action": {
+        "type": "tap",
+        "anchor": "confirm_modal"
+      },
+      "guard": {
+        "confirm_frames": 2,
+        "cooldown_ms": 420,
+        "max_burst": 1,
+        "require_quiet_touch": true
+      }
+    },
+    {
+      "id": "hsr_skip_sequence_fallback",
+      "priority": 60,
+      "scene": "dialogue_text",
+      "match": {
+        "all": [
+          {
+            "type": "luma_band",
+            "roi": { "x": 0.18, "y": 0.72, "w": 0.64, "h": 0.22 },
+            "min_luma": 0.02,
+            "max_luma": 0.24,
+            "min_ratio": 0.58,
+            "max_ratio": 0.98
+          },
+          {
+            "type": "color_ratio",
+            "roi": { "x": 0.85, "y": 0.05, "w": 0.11, "h": 0.12 },
+            "min_r": 200, "max_r": 255,
+            "min_g": 200, "max_g": 255,
+            "min_b": 200, "max_b": 255,
+            "min_ratio": 0.06,
+            "max_ratio": 0.45
+          }
+        ]
+      },
+      "action": {
+        "type": "tap_sequence",
+        "steps": [
+          { "anchor": "skip_top_right", "delay_ms": 0 },
+          { "anchor": "confirm_modal", "delay_ms": 380 }
+        ]
+      },
+      "guard": {
+        "confirm_frames": 2,
+        "cooldown_ms": 500,
+        "max_burst": 1,
+        "require_quiet_touch": true
+      }
+    }
+  ]
+}

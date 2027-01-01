@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lynx.local/schemas/lynx_vision_pack.schema.json",
+  "title": "Lynx Auto-Skip Vision Pack v1",
+  "description": "Declarative, zero-code vision rule pack for Lynx Auto-Skip Dialog Game. Safe to author manually or with AI assistance and import directly into LynxCompanion.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "name", "version", "packages", "coordinate_mode", "rules"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,47}$",
+      "description": "Unique lowercase pack identifier."
+    },
+    "name": { "type": "string", "minLength": 2, "maxLength": 64 },
+    "author": { "type": "string", "maxLength": 48, "default": "Community" },
+    "version": { "type": "string", "minLength": 1, "maxLength": 24 },
+    "draft": { "type": "boolean", "default": false },
+    "description": { "type": "string", "maxLength": 280 },
+    "packages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$"
+      }
+    },
+    "coordinate_mode": {
+      "type": "string",
+      "enum": ["ratio_landscape", "safe_16_9"],
+      "description": "ratio_landscape maps 0..1 across full landscape screen; safe_16_9 maps inside the centered 16:9 box for ultra-wide devices."
+    },
+    "anchors": {
+      "type": "object",
+      "maxProperties": 16,
+      "additionalProperties": { "$ref": "#/$defs/point" }
+    },
+    "exclude_when": {
+      "type": "array",
+      "maxItems": 12,
+      "items": { "$ref": "#/$defs/excludeRule" }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "unit": { "type": "number", "minimum": 0, "maximum": 1 },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "$ref": "#/$defs/unit" },
+        "y": { "$ref": "#/$defs/unit" }
+      }
+    },
+    "roi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "w", "h"],
+      "properties": {
+        "x": { "$ref": "#/$defs/unit" },
+        "y": { "$ref": "#/$defs/unit" },
+        "w": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "h": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
+    "primitive": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "roi"],
+          "properties": {
+            "type": { "const": "patch_rgb" },
+            "roi": { "$ref": "#/$defs/roi" },
+            "patch_file": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}\\.png$"
+            },
+            "signature_hex": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{1152}$"
+            },
+            "similarity_min": { "type": "integer", "minimum": 50, "maximum": 99, "default": 85 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "roi", "min_ratio"],
+          "properties": {
+            "type": { "const": "color_ratio" },
+            "roi": { "$ref": "#/$defs/roi" },
+            "min_r": { "type": "integer", "minimum": 0, "maximum": 255, "default": 0 },
+            "max_r": { "type": "integer", "minimum": 0, "maximum": 255, "default": 255 },
+            "min_g": { "type": "integer", "minimum": 0, "maximum": 255, "default": 0 },
+            "max_g": { "type": "integer", "minimum": 0, "maximum": 255, "default": 255 },
+            "min_b": { "type": "integer", "minimum": 0, "maximum": 255, "default": 0 },
+            "max_b": { "type": "integer", "minimum": 0, "maximum": 255, "default": 255 },
+            "min_ratio": { "$ref": "#/$defs/unit" },
+            "max_ratio": { "$ref": "#/$defs/unit", "default": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "roi", "min_luma", "max_luma", "min_ratio"],
+          "properties": {
+            "type": { "const": "luma_band" },
+            "roi": { "$ref": "#/$defs/roi" },
+            "min_luma": { "$ref": "#/$defs/unit" },
+            "max_luma": { "$ref": "#/$defs/unit" },
+            "min_ratio": { "$ref": "#/$defs/unit" },
+            "max_ratio": { "$ref": "#/$defs/unit", "default": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "roi", "min_pills"],
+          "properties": {
+            "type": { "const": "pill_stack" },
+            "roi": { "$ref": "#/$defs/roi" },
+            "min_luma": { "$ref": "#/$defs/unit", "default": 0.12 },
+            "max_luma": { "$ref": "#/$defs/unit", "default": 0.48 },
+            "min_pills": { "type": "integer", "minimum": 1, "maximum": 8 },
+            "max_pills": { "type": "integer", "minimum": 1, "maximum": 10, "default": 8 },
+            "min_row_width_ratio": { "type": "number", "minimum": 0.15, "maximum": 1, "default": 0.45 }
+          }
+        }
+      ]
+    },
+    "matchBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "all": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/primitive" } },
+        "any": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/primitive" } },
+        "none": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/primitive" } }
+      }
+    },
+    "excludeRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "match"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "description": { "type": "string", "maxLength": 120 },
+        "match": { "$ref": "#/$defs/matchBlock" }
+      }
+    },
+    "sequenceStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "anchor": { "type": "string", "maxLength": 32 },
+        "x": { "$ref": "#/$defs/unit" },
+        "y": { "$ref": "#/$defs/unit" },
+        "delay_ms": { "type": "integer", "minimum": 0, "maximum": 5000, "default": 250 }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "priority", "scene", "match", "action"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "scene": {
+          "type": "string",
+          "enum": ["skip_button", "confirm_dialog", "dialogue_text", "black_narration", "choice_list", "block_menu"]
+        },
+        "match": { "$ref": "#/$defs/matchBlock" },
+        "action": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "type": "string", "enum": ["tap", "tap_sequence", "block"] },
+            "anchor": { "type": "string", "maxLength": 32 },
+            "x": { "$ref": "#/$defs/unit" },
+            "y": { "$ref": "#/$defs/unit" },
+            "steps": {
+              "type": "array",
+              "maxItems": 8,
+              "items": { "$ref": "#/$defs/sequenceStep" }
+            }
+          }
+        },
+        "guard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "confirm_frames": { "type": "integer", "minimum": 1, "maximum": 5, "default": 2 },
+            "cooldown_ms": { "type": "integer", "minimum": 80, "maximum": 5000, "default": 260 },
+            "max_burst": { "type": "integer", "minimum": 1, "maximum": 8, "default": 1 },
+            "require_quiet_touch": { "type": "boolean", "default": true }
+          }
+        }
+      }
+    }
+  }
+}

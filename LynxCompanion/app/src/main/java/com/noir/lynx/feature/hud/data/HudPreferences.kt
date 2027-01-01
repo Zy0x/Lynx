@@ -143,7 +143,9 @@ data class HudPreferences(
     val pauseOnClosed: Boolean = true,
     val osdLiveTestActive: Boolean = false,
     val osdSuppressLive: Boolean = false,
-    val autoSkipProfilesJson: String = "{}"
+    val autoSkipProfilesJson: String = "{}",
+    val autoSkipBetaProfilesJson: String = "{}",
+    val autoSkipVisionPacksRev: Int = 0
 )
 
 class HudPreferencesStore(context: Context) {
@@ -275,6 +277,8 @@ class HudPreferencesStore(context: Context) {
         val osdLiveTestActive = prefs.getBoolean("hud_osd_live_test_active", false)
         val osdSuppressLive = prefs.getBoolean("hud_osd_suppress_live", false)
         val autoSkipProfilesJson = prefs.getString("hud_autoskip_profiles_v1", "{}") ?: "{}"
+        val autoSkipBetaProfilesJson = prefs.getString("hud_autoskip_beta_profiles_v1", "{}") ?: "{}"
+        val autoSkipVisionPacksRev = prefs.getInt("hud_autoskip_vision_packs_rev", 0)
         return HudPreferences(
             pinned, selected, floating, engine, preset, wPct, hPct, dock, sizes,
             autoSkip, autoSkipSpeed, autoSkipBottom, autoSkipChoiceRank, autoPickupEnabled, autoPickupCollectAll,
@@ -298,7 +302,8 @@ class HudPreferencesStore(context: Context) {
             handleFreeFloat, handleFreeXLand, handleFreeXPort, handleLocked, handleHideOnIme, handleDockSide,
             drawerBgOpacityPct, drawerHiddenTilesCsv, osdAutoContrastMode,
             telemetryPollMs, autoHideLauncher, autoDimIdle, pauseOnClosed, osdLiveTestActive, osdSuppressLive,
-            autoSkipProfilesJson
+            autoSkipProfilesJson, autoSkipBetaProfilesJson,
+            autoSkipVisionPacksRev
         )
     }
 
@@ -437,6 +442,21 @@ class HudPreferencesStore(context: Context) {
         val next = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry
             .upsertSyncedProfileJson(current, packageName, profileJson)
         prefs.edit().putString("hud_autoskip_profiles_v1", next).apply()
+    }
+
+    fun setAutoSkipBetaProfile(
+        packageName: String,
+        data: com.noir.lynx.feature.hud.autoskip.AutoSkipBetaProfileData?
+    ) {
+        val current = prefs.getString("hud_autoskip_beta_profiles_v1", "{}") ?: "{}"
+        val next = com.noir.lynx.feature.hud.autoskip.AutoSkipBetaCodec
+            .upsertProfileForPackage(current, packageName, data)
+        prefs.edit().putString("hud_autoskip_beta_profiles_v1", next).apply()
+    }
+
+    fun bumpVisionPacksRev() {
+        val next = prefs.getInt("hud_autoskip_vision_packs_rev", 0) + 1
+        prefs.edit().putInt("hud_autoskip_vision_packs_rev", next).apply()
     }
 
     fun hasCustomAutoSkipPillPosition(): Boolean {

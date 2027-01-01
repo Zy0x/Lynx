@@ -57,6 +57,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
     private val tempHideUntilMs = MutableStateFlow(0L)
     private var comboRecorderWindow: com.noir.lynx.feature.hud.overlay.HudComboRecorderWindow? = null
     private var comboTriggersOverlay: com.noir.lynx.feature.hud.overlay.HudComboTriggersOverlay? = null
+    private var betaRecorderWindow: com.noir.lynx.feature.hud.overlay.HudAutoSkipBetaRecorderWindow? = null
     private val interactive = MutableStateFlow(false)
     private val rendered = MutableStateFlow(HudSnapshot())
     private val foregroundPkg = MutableStateFlow("")
@@ -894,7 +895,8 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                 pkg.isNotBlank() -> perGameStore.load(pkg).autoSkipEnabled
                 else -> null
             }
-            val supported = GenshinSkipEngine.isGameSupported(pkg, prefs.autoSkipCustomPackages)
+            val packPkgs = com.noir.lynx.feature.hud.autoskip.VisionPackStore.allPackages(this)
+            val supported = GenshinSkipEngine.isGameSupported(pkg, prefs.autoSkipCustomPackages, packPkgs)
             val defaultEnabled = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry
                 .defaultEnabledWhenUnset(pkg, prefs.autoSkipCustomPackages)
             val enabledForPkg = prefs.autoSkipEnabled && supported && (perGameEnabled ?: defaultEnabled)
@@ -931,6 +933,14 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                 isHudOpenFlow = open
             )
         }
+        betaRecorderWindow = com.noir.lynx.feature.hud.overlay.HudAutoSkipBetaRecorderWindow(
+            context = this,
+            scope = scope,
+            lifecycle = this,
+            savedState = this,
+            preferencesStore = preferences,
+            onFinished = { reopen -> if (reopen) open.value = true }
+        )
     }
 
     private fun createRtssOsdOverlay() {
@@ -1280,7 +1290,37 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                     autoSkipMode = autoSkipMode,
                     onSetAutoSkipMode = controller::setAutoSkipMode,
                     onToggleAutoSkip = controller::toggleAutoSkip,
+                    foregroundPkg = fgPkgExpanded,
+                    onStartBetaRecord = {
+                        val pkg = fgPkgExpanded
+                        if (pkg.isNotBlank() && !isLauncherOrSystemPackage(pkg)) {
+                            controller.stopAutoSkip()
+                            open.value = false
+                            val label = runCatching {
+                                packageManager.getApplicationLabel(
+                                    packageManager.getApplicationInfo(pkg, 0)
+                                ).toString()
+                            }.getOrDefault(pkg.substringAfterLast('.'))
+                            mainHandler.postDelayed({
+                                betaRecorderWindow?.start(pkg, label)
+                            }, 160L)
+                        } else {
+                            android.widget.Toast.makeText(
+                                this@LynxFloatingHudService,
+                                "Buka game terlebih dahulu sebelum mulai merekam",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
                     sceneResult = controller.lastSceneSnapshot.collectAsState().value,
+                    dryRunResult = controller.lastVisionDryRun.collectAsState().value,
+                    onDryRunVisionPack = {
+                        host.visibility = View.INVISIBLE
+                        mainHandler.postDelayed({
+                            controller.triggerVisionPackDryRun()
+                            mainHandler.postDelayed({ host.visibility = View.VISIBLE }, 220L)
+                        }, 160L)
+                    },
                     onSnapshotScene = { category ->
                         host.visibility = View.INVISIBLE
                         mainHandler.postDelayed({
@@ -1383,6 +1423,8 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
         comboRecorderWindow = null
         comboTriggersOverlay?.close()
         comboTriggersOverlay = null
+        betaRecorderWindow?.close()
+        betaRecorderWindow = null
         snapshotFlow.value = HudSnapshot()
         runCatching { java.io.File(filesDir, FLAG_FILE_NAME).delete() }
         isRunningFlow.value = false

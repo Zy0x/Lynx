@@ -42,8 +42,12 @@ internal fun HudTools(
     autoSkipMode: com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode =
         com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.PAUSED,
     onSetAutoSkipMode: (com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode) -> Unit = {},
+    foregroundPkg: String = "",
+    onStartBetaRecord: () -> Unit = {},
     onSnapshotScene: (GenshinSkipEngine.SceneCaptureCategory) -> Unit = {},
     sceneResult: GenshinSkipEngine.SceneSnapshotResult? = null,
+    dryRunResult: String? = null,
+    onDryRunVisionPack: () -> Unit = {},
     snapshot: HudSnapshot = HudSnapshot(),
     shieldStatus: HudShieldStatus = HudShieldStatus(),
     onToggleHeadsUpShield: (Boolean) -> Unit = {},
@@ -122,7 +126,11 @@ internal fun HudTools(
                                 onAutoPickup = onSetAutoPickupEnabled,
                                 onAutoPickupCollectAll = onSetAutoPickupCollectAll,
                                 onAutoPickupTouchYield = onSetAutoPickupTouchYield,
-                                onAutoPickupPauseWithOverlay = onSetAutoPickupPauseWithOverlay
+                                onAutoPickupPauseWithOverlay = onSetAutoPickupPauseWithOverlay,
+                                foregroundPkg = foregroundPkg,
+                                onStartBetaRecord = onStartBetaRecord,
+                                dryRunResult = dryRunResult,
+                                onDryRunVisionPack = onDryRunVisionPack
                             )
                         } else {
                             HudSceneDiagnostics(prefs.autoSkipEnabled, isPaused, isTappingLive, onSnapshotScene, sceneResult)

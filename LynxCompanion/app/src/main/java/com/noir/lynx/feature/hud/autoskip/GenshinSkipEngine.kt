@@ -30,11 +30,16 @@ object GenshinSkipEngine {
 
     val SUPPORTED_PACKAGES: Set<String> = SUPPORTED_PACKAGE_LABELS.keys
 
-    fun isGameSupported(packageName: String, customPackages: Set<String> = emptySet()): Boolean {
+    fun isGameSupported(
+        packageName: String,
+        customPackages: Set<String> = emptySet(),
+        packPackages: Set<String> = emptySet()
+    ): Boolean {
         if (packageName.isBlank()) return false
         val lower = packageName.lowercase()
         return SUPPORTED_PACKAGES.any { it.equals(packageName, ignoreCase = true) } ||
             customPackages.any { it.equals(packageName, ignoreCase = true) } ||
+            packPackages.any { it.equals(packageName, ignoreCase = true) } ||
             lower.contains("genshin") || lower.contains("yuanshen") || lower.contains("hkrpg")
     }
 

@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "id": "my_game_autoskip",
+  "name": "My Game (Template)",
+  "author": "Community",
+  "version": "1.0.0",
+  "draft": true,
+  "description": "Salin template ini, sesuaikan package name, ROI, dan warna/patch dari sampel /sdcard/Lynx/scenes/<game>/.",
+  "packages": [
+    "com.example.mygame"
+  ],
+  "coordinate_mode": "ratio_landscape",
+  "anchors": {
+    "skip_btn": { "x": 0.90, "y": 0.11 },
+    "confirm_btn": { "x": 0.57, "y": 0.60 },
+    "dialogue_advance": { "x": 0.50, "y": 0.80 },
+    "narration_tap": { "x": 0.50, "y": 0.88 }
+  },
+  "exclude_when": [
+    {
+      "id": "white_loading_screen",
+      "description": "Tahan ketukan saat layar loading putih.",
+      "match": {
+        "all": [
+          {
+            "type": "luma_band",
+            "roi": { "x": 0.20, "y": 0.20, "w": 0.60, "h": 0.60 },
+            "min_luma": 0.90,
+            "max_luma": 1.00,
+            "min_ratio": 0.88,
+            "max_ratio": 1.00
+          }
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "confirm_skip_modal",
+      "priority": 100,
+      "scene": "confirm_dialog",
+      "match": {
+        "all": [
+          {
+            "type": "color_ratio",
+            "roi": { "x": 0.50, "y": 0.55, "w": 0.14, "h": 0.09 },
+            "min_r": 210, "max_r": 255,
+            "min_g": 165, "max_g": 225,
+            "min_b": 40,  "max_b": 120,
+            "min_ratio": 0.25,
+            "max_ratio": 0.95
+          }
+        ]
+      },
+      "action": {
+        "type": "tap",
+        "anchor": "confirm_btn"
+      },
+      "guard": {
+        "confirm_frames": 2,
+        "cooldown_ms": 380,
+        "max_burst": 1,
+        "require_quiet_touch": true
+      }
+    },
+    {
+      "id": "skip_button_patch",
+      "priority": 80,
+      "scene": "skip_button",
+      "match": {
+        "all": [
+          {
+            "type": "patch_rgb",
+            "roi": { "x": 0.85, "y": 0.05, "w": 0.10, "h": 0.12 },
+            "patch_file": "skip_btn.png",
+            "similarity_min": 85
+          }
+        ]
+      },
+      "action": {
+        "type": "tap",
+        "anchor": "skip_btn"
+      },
+      "guard": {
+        "confirm_frames": 2,
+        "cooldown_ms": 350,
+        "max_burst": 1,
+        "require_quiet_touch": true
+      }
+    },
+    {
+      "id": "black_narration_screen",
+      "priority": 50,
+      "scene": "black_narration",
+      "match": {
+        "all": [
+          {
+            "type": "luma_band",
+            "roi": { "x": 0.15, "y": 0.15, "w": 0.70, "h": 0.55 },
+            "min_luma": 0.00,
+            "max_luma": 0.07,
+            "min_ratio": 0.85,
+            "max_ratio": 1.00
+          }
+        ]
+      },
+      "action": {
+        "type": "tap",
+        "anchor": "narration_tap"
+      },
+      "guard": {
+        "confirm_frames": 2,
+        "cooldown_ms": 300,
+        "max_burst": 2,
+        "require_quiet_touch": true
+      }
+    }
+  ]
+}

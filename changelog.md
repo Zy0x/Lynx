@@ -1,3 +1,31 @@
+# Lynx [Auto-Skip BETA In-Game Recorder & Template Patch Matching] 7.0.0-RC649 / Companion v3.4.298
+Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
+> Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.298` (`versionCode: 20261744`)
+
+### Auto-Skip Dialog Game BETA: Rekam In-Game & Pencocokan Area Kecil
+- **Badge `BETA` Jujur untuk Non-Genshin (`HudAutoSkipPerGameUi.kt`)**: Seluruh profil selain `Genshin Impact` (`HSR`, `ZZZ`, `WuWa`, `HI3`, dan game kustom) kini berlabel **`BETA`** di Hub (`1 Penuh`, `N BETA`, `M Aktif`) dan halaman detail.
+- **Menghapus Mockup Pin Polos & Mewajibkan Rekam di Dalam Game**:
+  - Menghapus kotak geser pin polos (`ManualTapPinStage`) di halaman setelan non-Genshin.
+  - Mengganti dengan panduan 3 langkah (**`1. HUD aktif`** dengan status langsung + tombol **`Aktif`**/**`Aktifkan`**, **`2. Buka <Game>`**, **`3. Geser tepi layar → Sidebar Lynx → Rekam di Game`**) dan tombol **`Buka <Game> (Siapkan HUD)`** yang otomatis menyalakan HUD jika belum aktif.
+- **Perekam Overlay In-Game (`HudAutoSkipBetaRecorderWindow.kt` & `AutoSkipBetaRecorder.kt`)**:
+  - Diluncurkan langsung dari **Sidebar Lynx → Alat → Auto-Skip → `Rekam di Game`** saat game tampil (`maks. 8 langkah`).
+  - Setiap ketukan menyembunyikan overlay sesaat (`90 ms`), menangkap area kecil di sekitar tombol, menyimpan thumbnail PNG ke `filesDir/autoskip_patches/` beserta tanda tangan RGB ringkas `16×12×3` (`576` byte), meneruskan ketukan asli ke game agar dialog lanjut alami, lalu menampilkan penanda angka `1..8` dengan tombol **`Hapus`**, **`Batal`**, dan **`Selesai`**.
+  - `HudAutomationControls.kt` pada Sidebar menampilkan badge **`BETA`**, jumlah langkah, tombol **`Rekam di Game`**, serta menyembunyikan opsi khusus Genshin (`Auto Pick-Up` & pilihan `#1–#5`).
+- **Pencocokan Template Patch di `GenshinSkipRunner.kt`**:
+  - Secara default mengaktifkan **`Cocokkan Gambar Tombol`** dengan ambang kemiripan **`85%`** (`60%–98%`), memeriksa hanya area kecil tombol agar tetap stabil meski latar 3D dan karakter bergerak.
+  - Dapat dimatikan bila ingin memakai mode posisi & jeda saja, serta otomatis tidak mengetuk titik palsu bila belum ada rekaman.
+  - Menyediakan **`Rekaman In-Game Tersimpan`** (thumbnail PNG asli, koordinat `%`, `jeda ms`, hapus per langkah, **`Hapus Rekaman`**), **`Berhenti Saat Jari Menyentuh`**, slider **`Jeda ulang siklus`** (`200–2000 ms`), dan **`Batas Waktu Nonstop`** (`30 / 60 / 120 dtk`).
+  - Disinkronkan lintas proses `:main` ↔ `:hud` melalui `hud_autoskip_beta_profiles_v1` di `HudPreferences.kt` dan dilengkapi unit test `AutoSkipBetaRecorderTest.kt`.
+- **SDK Template & Mesin Rule Pack `Vision Pack v1` (`docs/autoskip-vision-sdk/`)**:
+  - Menambahkan skema resmi (`schema/lynx_vision_pack.schema.json`), `TEMPLATE_RULES.json`, contoh referensi (`EXAMPLE_GENSHIN_RULES.json`, `EXAMPLE_HSR_DRAFT.json`), `GUIDE.md`, `AI_AUTHORING_PROMPT.md`, dan `README.md` untuk memudahkan pengembang/AI membuat aturan Native Vision deklaratif tanpa kode dinamis.
+  - Menambahkan parser/validator ketat `VisionPackModels.kt`, evaluator band hemat CPU `VisionPackEvaluator.kt` (`patch_rgb`, `color_ratio`, `luma_band`, `pill_stack`, `exclude_when`, mode `ratio_landscape` / `safe_16_9`), importer aman `.json`/`.zip` `VisionPackStore.kt` (guard zip-bomb & path traversal), serta unit test `VisionPackEngineTest.kt`.
+  - Menambahkan tombol **`Impor Vision Pack (.json / .zip)`** & kartu rule add-on di `HudAutoSkipPerGameUi.kt`, integrasi runner di `GenshinSkipRunner.kt`, dan tombol **`Uji Dry-Run (Tanpa Tap)`** di Sidebar Lynx (`HudAutomationControls.kt`).
+- **Perbaikan QA Langsung di Perangkat (`Infinix X698` & `Honkai: Star Rail`)**:
+  - Memperbaiki deteksi status **`isHudActive`** di `HudAddonSettings.kt` agar membaca proses `:hud` hidup sejak render pertama (tidak sempat tampil `Aktifkan` saat layanan sudah berjalan).
+  - Memperbaiki presisi koordinat penanda `1..8` di `HudAutoSkipBetaRecorderWindow.kt` menggunakan `onSizeChanged` (`stageW`/`stageH`), merampingkan tinggi `RecorderFloatingBar`, dan membatasi `delayBeforeMs` maksimal `5 dtk`.
+  - Memindahkan hasil **`Uji Dry-Run (Tanpa Tap)`** ke atas tombol dalam kartu berbingkai kontras di `HudAutomationControls.kt` agar langsung terbaca tanpa scroll di Sidebar lanskap.
+  - Menyembunyikan banner peringatan `BETA` saat `Vision Pack` sudah terpasang serta memformat jeda langkah `>= 1000 ms` ke `dtk` (`1.2 dtk`).
+
 # Lynx [Device Info Tab Re-Tap Scroll Top & Up-Arrow FAB] 7.0.0-RC649 / Companion v3.4.297
 Released on: 2027-01-01 *(Internal staging build — bundled `lynxd 7.0.0-RC649 rev=1341`)*
 > Bundled `lynxd v0.5.0 (7.0.0-RC649 rev=1341)` — V7 Locked | `LynxCompanion v3.4.297` (`versionCode: 20261743`)
