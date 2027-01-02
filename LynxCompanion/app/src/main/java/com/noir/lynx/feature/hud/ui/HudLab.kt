@@ -3,7 +3,9 @@ package com.noir.lynx.feature.hud.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -55,9 +57,14 @@ internal fun HudLab(
     bypassStatus: HudBypassStatus = HudBypassStatus(),
     onToggleBypass: (Boolean) -> Unit = {},
     onRefreshBypass: () -> Unit = {},
+    onSetBypassThreshold: ((Int) -> Unit)? = null,
     onProbeNetwork: suspend () -> HudNetworkSample = { HudNetworkSample() },
     touchStatus: HudTouchStatus = HudTouchStatus(),
-    onToggleTouchBoost: (Boolean) -> Unit = {}
+    onToggleTouchBoost: (Boolean) -> Unit = {},
+    rates: List<Float> = emptyList(),
+    onHz: (Float) -> Unit = {},
+    unlockerSummary: String? = null,
+    onOpenDisplay: () -> Unit = {}
 ) {
     if (selectedSubpage != null) {
         when (selectedSubpage) {
@@ -74,7 +81,8 @@ internal fun HudLab(
                 bypassStatus = bypassStatus,
                 busy = action.busy,
                 onToggleBypass = onToggleBypass,
-                onRefreshBypass = onRefreshBypass
+                onRefreshBypass = onRefreshBypass,
+                onSetBypassThreshold = onSetBypassThreshold
             )
         }
         return
@@ -258,12 +266,158 @@ internal fun HudLab(
             )
         }
 
+        // 3. Compact Layar Hz & Game Unlocker Card
+        HudDisplayUnlockerQuickCard(
+            activeHz = snapshot[HudMetric.DISPLAY_HZ],
+            rates = rates,
+            unlockerSummary = unlockerSummary,
+            busy = action.busy,
+            onHz = onHz,
+            onOpenDisplay = onOpenDisplay
+        )
+
         Text(
             text = "Ketuk kartu untuk pengaturan lanjutan & uji live.",
             fontSize = 10.sp,
             color = HudMuted.copy(alpha = 0.85f),
             modifier = Modifier.padding(horizontal = 2.dp)
         )
+    }
+}
+
+@Composable
+private fun HudDisplayUnlockerQuickCard(
+    activeHz: HudReading,
+    rates: List<Float>,
+    unlockerSummary: String?,
+    busy: Boolean,
+    onHz: (Float) -> Unit,
+    onOpenDisplay: () -> Unit
+) {
+    val hasUnlocker = !unlockerSummary.isNullOrBlank()
+    val accent = if (hasUnlocker) HudPurple else HudCyan
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (hasUnlocker) HudPurple.copy(alpha = 0.10f) else HudCard,
+        border = BorderStroke(1.dp, if (hasUnlocker) HudPurple.copy(alpha = 0.45f) else HudBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 11.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = accent.copy(alpha = 0.16f),
+                    border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.DisplaySettings,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Text(
+                        text = "Layar Hz & Game Unlocker",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = unlockerSummary?.takeIf { it.isNotBlank() } ?: "Unlocker standar · ikuti profil game",
+                        fontSize = 9.5.sp,
+                        color = if (hasUnlocker) HudPurple else HudMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    onClick = onOpenDisplay,
+                    shape = RoundedCornerShape(9.dp),
+                    color = HudElevated,
+                    border = BorderStroke(0.8.dp, HudBorder),
+                    modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 48.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 10.dp)
+                    ) {
+                        Text(
+                            text = "Atur",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = HudCyan,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            if (rates.isEmpty()) {
+                val cur = if (activeHz.status == "valid") "${activeHz.text()} Hz" else "—"
+                Text(
+                    text = "Refresh layar mengikuti sistem ($cur)",
+                    fontSize = 10.sp,
+                    color = HudMuted
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    rates.forEach { hz ->
+                        val selected = isDisplayRateSelected(activeHz, hz)
+                        val label = "${HudReading(hz.toDouble(), "Hz", status = "valid").text()} Hz"
+                        Surface(
+                            onClick = { onHz(hz) },
+                            enabled = !busy,
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (selected) HudCyan.copy(alpha = 0.20f) else HudElevated,
+                            border = BorderStroke(
+                                width = if (selected) 1.2.dp else 0.8.dp,
+                                color = if (selected) HudCyan.copy(alpha = 0.78f) else HudBorder
+                            ),
+                            modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 54.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 10.5.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) HudCyan else Color.White,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

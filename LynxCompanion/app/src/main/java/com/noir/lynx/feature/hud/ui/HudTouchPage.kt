@@ -112,15 +112,14 @@ internal fun HudTouchPage(
         append(hudString(R.string.hud_touch_info_bullets))
     }
 
-    // 2 Subpages: 0 = Setelan (Controls & Fine Tuning), 1 = Uji Sentuh (Spacious Unbuffered Test Pad)
-    HudSubpages(listOf(R.string.hud_detail_controls, R.string.hud_detail_test)) { section ->
-        if (section == 0) {
-            HudSection(
-                title = hudString(R.string.hud_lab_touch_title),
-                badge = touchCapText,
-                accentColor = touchCapColor,
-                info = touchInfo
-            ) {
+    // Unified single-screen Touch view: controls always visible, test pad collapsed to prevent accidental scroll-trap
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HudSection(
+            title = hudString(R.string.hud_lab_touch_title),
+            badge = touchCapText,
+            accentColor = touchCapColor,
+            info = touchInfo
+        ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // 1. Master Kernel Touch Boost Switch
                     Row(
@@ -373,14 +372,14 @@ internal fun HudTouchPage(
                     }
                 }
             }
-        } else {
-            // Uji Sentuh (Hardware-accelerated unbuffered MotionEvent test pad)
-            HudSection(
-                title = hudString(R.string.hud_lab_touch_title),
-                badge = if ((touchSample.rateHz ?: 0) > 0) "${touchSample.rateHz} Hz" else "Siap Uji",
-                accentColor = if ((touchSample.rateHz ?: 0) > 0) HudCyan else HudBlue,
-                info = "Pad Uji Sentuh Unbuffered:\n\nMembaca timestamp asli driver MotionEvent tanpa buffering VSYNC. Geser 1–5 jari untuk mengukur laju rata-rata/puncak (Hz), interval (ms), dan jitter secara nyata."
-            ) {
+
+        // Collapsible Unbuffered MotionEvent Test Pad (keeps drawer scroll safe until expanded)
+        HudExpandableSection(
+            title = hudString(R.string.hud_detail_test),
+            detail = if ((touchSample.rateHz ?: 0) > 0) "${touchSample.rateHz} Hz" else "Siap Uji",
+            initiallyOpen = false,
+            info = "Pad Uji Sentuh Unbuffered:\n\nMembaca timestamp asli driver MotionEvent tanpa buffering VSYNC. Geser 1–5 jari untuk mengukur laju rata-rata/puncak (Hz), interval (ms), dan jitter secara nyata."
+        ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier
@@ -492,7 +491,6 @@ internal fun HudTouchPage(
                     }
                 }
             }
-        }
     }
 }
 

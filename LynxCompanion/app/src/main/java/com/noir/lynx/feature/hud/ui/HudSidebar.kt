@@ -43,6 +43,7 @@ fun HudSidebar(
     onToggleFocus: () -> Unit = {},
     onToggleBypass: (Boolean) -> Unit = {},
     onRefreshBypass: () -> Unit = {},
+    onSetBypassThreshold: ((Int) -> Unit)? = null,
     onProbeNetwork: suspend () -> HudNetworkSample = { HudNetworkSample() },
     touchStatus: HudTouchStatus = HudTouchStatus(),
     shieldStatus: HudShieldStatus = HudShieldStatus(),
@@ -298,9 +299,18 @@ fun HudSidebar(
                                     bypassStatus = bypassStatus,
                                     onToggleBypass = onToggleBypass,
                                     onRefreshBypass = onRefreshBypass,
+                                    onSetBypassThreshold = onSetBypassThreshold,
                                     onProbeNetwork = onProbeNetwork,
                                     touchStatus = touchStatus,
-                                    onToggleTouchBoost = onToggleTouchBoost
+                                    onToggleTouchBoost = onToggleTouchBoost,
+                                    rates = rates,
+                                    onHz = onHz,
+                                    unlockerSummary = unlockerSummary,
+                                    onOpenDisplay = {
+                                        boostSubpage = null
+                                        page = HudPage.Tools
+                                        toolPage = HudToolPage.Display
+                                    }
                                 )
                                 HudPage.Tools -> HudTools(
                                     selectedPage = toolPage,
@@ -313,6 +323,11 @@ fun HudSidebar(
                                     action = action,
                                     onHz = onHz,
                                     onStop = onStop,
+                                    onCloseDrawer = { onOpen(false) },
+                                    focusActive = focusActive,
+                                    onToggleFocus = onToggleFocus,
+                                    osdClickThrough = osdClickThrough,
+                                    onToggleOsdClickThrough = onToggleOsdClickThrough,
                                     brightnessLocked = brightnessLocked,
                                     onToggleBrightnessLock = onToggleBrightnessLock,
                                     onToggleAutoSkip = preferences::setAutoSkipEnabled,
@@ -334,7 +349,6 @@ fun HudSidebar(
                                     sceneResult = sceneResult,
                                     dryRunResult = dryRunResult,
                                     onDryRunVisionPack = onDryRunVisionPack,
-                                    snapshot = snapshot,
                                     shieldStatus = shieldStatus,
                                     onToggleHeadsUpShield = onToggleHeadsUpShield,
                                     onSelectFocusLevel = onSelectFocusLevel,
@@ -345,7 +359,6 @@ fun HudSidebar(
                                     appCount = apps.size,
                                     comboActiveCount = comboActiveCount,
                                     isRecording = isRecording,
-                                    sessionElapsedMs = sessionElapsedMs,
                                     awakeActive = consoleState?.awakeRequested == true
                                 )
                             }

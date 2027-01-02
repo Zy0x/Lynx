@@ -572,27 +572,35 @@ internal fun HudAppDock(
                 if (onCloseFloatingWindows != null && floatingEnabled) {
                     Surface(
                         onClick = onCloseFloatingWindows,
-                        shape = RoundedCornerShape(6.dp),
-                        color = HudCard,
-                        border = BorderStroke(0.8.dp, HudBorder)
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.Transparent,
+                        modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CloseFullscreen,
-                                contentDescription = "Tutup jendela apung",
-                                tint = HudMuted,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Text(
-                                text = "Tutup",
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Color(0xFFD5DAE3)
-                            )
+                        Box(contentAlignment = Alignment.Center) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = HudCard,
+                                border = BorderStroke(0.8.dp, HudBorder)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CloseFullscreen,
+                                        contentDescription = "Tutup jendela apung",
+                                        tint = HudMuted,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "Tutup",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFFD5DAE3)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

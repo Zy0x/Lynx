@@ -3,13 +3,18 @@ package com.noir.lynx.feature.hud
 import com.noir.lynx.R
 import com.noir.lynx.feature.hud.data.HudReading
 import com.noir.lynx.feature.hud.ui.HudPage
+import com.noir.lynx.feature.hud.ui.HudToolPage
 import com.noir.lynx.feature.hud.ui.formatAvgFps
+import com.noir.lynx.feature.hud.ui.formatCooldownTimer
 import com.noir.lynx.feature.hud.ui.formatGpuFreq
 import com.noir.lynx.feature.hud.ui.formatHudSessionSubline
+import com.noir.lynx.feature.hud.ui.isDisplayRateSelected
 import com.noir.lynx.feature.hud.ui.label
 import com.noir.lynx.feature.hud.ui.parseGameUnlockerSummaryForPackage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HudPageTest {
@@ -76,5 +81,28 @@ class HudPageTest {
         assertEquals("Avg —", formatAvgFps(HudReading(16.6, "ms", status = "unavailable")))
         assertEquals("850 MHz", formatGpuFreq(HudReading(850.0, "MHz", status = "valid")))
         assertEquals("Clock —", formatGpuFreq(HudReading(null, "MHz", status = "unavailable")))
+    }
+
+    @Test
+    fun toolsPagesConsolidatedAndHelpersHandleBoundaries() {
+        assertEquals(
+            listOf(
+                HudToolPage.Automation,
+                HudToolPage.Combo,
+                HudToolPage.Focus,
+                HudToolPage.Recorder,
+                HudToolPage.Display,
+                HudToolPage.Overlay
+            ),
+            HudToolPage.values().toList()
+        )
+        assertEquals("00:00", formatCooldownTimer(-5))
+        assertEquals("00:00", formatCooldownTimer(0))
+        assertEquals("03:05", formatCooldownTimer(185))
+        assertEquals("65:09", formatCooldownTimer(3909))
+        assertTrue(isDisplayRateSelected(HudReading(119.99, "Hz", status = "valid"), 120f))
+        assertTrue(isDisplayRateSelected(HudReading(60.0, "Hz", status = "valid"), 60f))
+        assertFalse(isDisplayRateSelected(HudReading(90.0, "Hz", status = "valid"), 120f))
+        assertFalse(isDisplayRateSelected(HudReading(120.0, "Hz", status = "unavailable"), 120f))
     }
 }

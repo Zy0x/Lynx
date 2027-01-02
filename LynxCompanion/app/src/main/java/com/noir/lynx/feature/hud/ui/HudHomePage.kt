@@ -124,7 +124,7 @@ internal fun HudHomePage(
                             shape = RoundedCornerShape(8.dp),
                             color = HudElevated,
                             border = BorderStroke(0.8.dp, HudBorder),
-                            modifier = Modifier.heightIn(min = 40.dp)
+                            modifier = Modifier.heightIn(min = 44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
@@ -186,7 +186,7 @@ internal fun HudHomePage(
                             },
                             shape = RoundedCornerShape(8.dp),
                             color = if (osdClickThrough) Color(0xFFD0BCFF) else Color(0xFF00E676),
-                            modifier = Modifier.heightIn(min = 40.dp)
+                            modifier = Modifier.heightIn(min = 44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(

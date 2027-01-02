@@ -208,20 +208,28 @@ internal fun HudSummaryProfileCards(
                         selectedPending = "auto"
                         onProfile("auto")
                     },
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (isAutoActive) autoAccent.copy(alpha = 0.20f) else HudCard,
-                    border = BorderStroke(
-                        width = if (isAutoActive) 1.dp else 0.8.dp,
-                        color = if (isAutoActive) autoAccent.copy(alpha = 0.72f) else HudBorder
-                    )
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.Transparent,
+                    modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp)
                 ) {
-                    Text(
-                        text = "Auto",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isAutoActive) autoAccent else HudMuted,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (isAutoActive) autoAccent.copy(alpha = 0.20f) else HudCard,
+                            border = BorderStroke(
+                                width = if (isAutoActive) 1.dp else 0.8.dp,
+                                color = if (isAutoActive) autoAccent.copy(alpha = 0.72f) else HudBorder
+                            )
+                        ) {
+                            Text(
+                                text = "Auto",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isAutoActive) autoAccent else HudMuted,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp)
+                            )
+                        }
+                    }
                 }
             }
         }

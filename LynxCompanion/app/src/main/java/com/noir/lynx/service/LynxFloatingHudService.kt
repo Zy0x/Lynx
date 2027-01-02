@@ -1287,6 +1287,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                     onToggleFocus = controller::toggleFocus,
                     onToggleBypass = controller::setBypass,
                     onRefreshBypass = controller::refreshBypassStatus,
+                    onSetBypassThreshold = controller::setBypassThreshold,
                     onProbeNetwork = controller::probeNetwork,
                     touchStatus = touchStatus,
                     shieldStatus = shieldStatus,
