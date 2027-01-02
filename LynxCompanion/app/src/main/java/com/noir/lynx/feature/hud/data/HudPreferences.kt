@@ -151,7 +151,17 @@ data class HudPreferences(
     val touchSwipeGain: Int = -1,
     val touchMicroAccuracy: Int = 0,
     val touchEdgeGuardPx: Int = -1,
-    val touchAutoMaxHz: Boolean = false
+    val touchAutoMaxHz: Boolean = false,
+    val glowStyle: String = "sidebar",
+    val glowPattern: String = "pulse",
+    val glowCustomHex: String = "",
+    val glowThickness: Int = 1,
+    val glowIntensity: Int = 1,
+    val glowDuration: Int = 1,
+    val glowGameOnly: Boolean = true,
+    val glowCooldownSec: Int = 3,
+    val glowFilterMode: String = "all",
+    val glowAllowedPackages: Set<String> = emptySet()
 )
 
 class HudPreferencesStore(context: Context) {
@@ -196,7 +206,22 @@ class HudPreferencesStore(context: Context) {
         val autoSkipCustomPackages = prefs.getStringSet("hud_autoskip_custom_packages", emptySet())
             ?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
         val glowEnabled = prefs.getBoolean("hud_glow_enabled", true)
-        val glowColorIndex = prefs.getInt("hud_glow_color", 0).coerceIn(0, 2)
+        val glowColorIndex = prefs.getInt("hud_glow_color", 0).coerceIn(0, 5)
+        val glowStyle = prefs.getString("hud_glow_style", "sidebar")
+            ?.takeIf { it in setOf("sidebar", "dual", "full", "notch") } ?: "sidebar"
+        val glowPattern = prefs.getString("hud_glow_pattern", "pulse")
+            ?.takeIf { it in setOf("pulse", "double", "sweep") } ?: "pulse"
+        val glowCustomHex = prefs.getString("hud_glow_custom_hex", "")?.trim().orEmpty()
+        val glowThickness = prefs.getInt("hud_glow_thickness", 1).coerceIn(0, 2)
+        val glowIntensity = prefs.getInt("hud_glow_intensity", 1).coerceIn(0, 2)
+        val glowDuration = prefs.getInt("hud_glow_duration", 1).coerceIn(0, 2)
+        val glowGameOnly = prefs.getBoolean("hud_glow_game_only", true)
+        val glowCooldownSec = prefs.getInt("hud_glow_cooldown_sec", 3)
+            .let { if (it in setOf(0, 2, 3, 5)) it else 3 }
+        val glowFilterMode = prefs.getString("hud_glow_filter_mode", "all")
+            ?.takeIf { it in setOf("all", "selected") } ?: "all"
+        val glowAllowedPackages = prefs.getStringSet("hud_glow_allowed_packages", emptySet())
+            ?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
         val floatingMaxWindows = prefs.getInt("hud_floating_max_windows", 4).coerceIn(1, 4)
         val floatingShowToolbar = prefs.getBoolean("hud_floating_toolbar", false)
         val touchEsports = prefs.getBoolean("hud_touch_esports", false)
@@ -321,7 +346,17 @@ class HudPreferencesStore(context: Context) {
             touchSwipeGain,
             touchMicroAccuracy,
             touchEdgeGuardPx,
-            touchAutoMaxHz
+            touchAutoMaxHz,
+            glowStyle,
+            glowPattern,
+            glowCustomHex,
+            glowThickness,
+            glowIntensity,
+            glowDuration,
+            glowGameOnly,
+            glowCooldownSec,
+            glowFilterMode,
+            glowAllowedPackages
         )
     }
 
@@ -498,7 +533,52 @@ class HudPreferencesStore(context: Context) {
     }
 
     fun setGlowColorIndex(index: Int) {
-        prefs.edit().putInt("hud_glow_color", index.coerceIn(0, 2)).apply()
+        prefs.edit().putInt("hud_glow_color", index.coerceIn(0, 5)).apply()
+    }
+
+    fun setGlowStyle(style: String) {
+        val valid = if (style in setOf("sidebar", "dual", "full", "notch")) style else "sidebar"
+        prefs.edit().putString("hud_glow_style", valid).apply()
+    }
+
+    fun setGlowPattern(pattern: String) {
+        val valid = if (pattern in setOf("pulse", "double", "sweep")) pattern else "pulse"
+        prefs.edit().putString("hud_glow_pattern", valid).apply()
+    }
+
+    fun setGlowCustomHex(hex: String) {
+        val cleaned = hex.trim().uppercase()
+        prefs.edit().putString("hud_glow_custom_hex", cleaned).apply()
+    }
+
+    fun setGlowThickness(level: Int) {
+        prefs.edit().putInt("hud_glow_thickness", level.coerceIn(0, 2)).apply()
+    }
+
+    fun setGlowIntensity(level: Int) {
+        prefs.edit().putInt("hud_glow_intensity", level.coerceIn(0, 2)).apply()
+    }
+
+    fun setGlowDuration(level: Int) {
+        prefs.edit().putInt("hud_glow_duration", level.coerceIn(0, 2)).apply()
+    }
+
+    fun setGlowGameOnly(gameOnly: Boolean) {
+        prefs.edit().putBoolean("hud_glow_game_only", gameOnly).apply()
+    }
+
+    fun setGlowCooldownSec(sec: Int) {
+        val valid = if (sec in setOf(0, 2, 3, 5)) sec else 3
+        prefs.edit().putInt("hud_glow_cooldown_sec", valid).apply()
+    }
+
+    fun setGlowFilterMode(mode: String) {
+        val valid = if (mode in setOf("all", "selected")) mode else "all"
+        prefs.edit().putString("hud_glow_filter_mode", valid).apply()
+    }
+
+    fun setGlowAllowedPackages(pkgs: Set<String>) {
+        prefs.edit().putStringSet("hud_glow_allowed_packages", pkgs.filter { it.isNotBlank() }.toSet()).apply()
     }
 
     fun setTouchEsportsEnabled(enabled: Boolean) {

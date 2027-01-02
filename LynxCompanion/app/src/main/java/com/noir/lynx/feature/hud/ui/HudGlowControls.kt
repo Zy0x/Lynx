@@ -52,6 +52,7 @@ internal fun HudGlowControls() {
     val enabled by runtime.glow.collectAsState()
     val color by runtime.color.collectAsState()
     val connected by runtime.listenerConnected.collectAsState()
+    val style by runtime.glowStyle.collectAsState()
     val glowInfo = buildString {
         append(hudString(R.string.hud_glow_description))
         append("\n\n")
@@ -68,11 +69,39 @@ internal fun HudGlowControls() {
         HudAction(hudString(R.string.hud_glow_grant), onClick = runtime::openNotificationAccess, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(R.string.hud_glow_cyan, R.string.hud_glow_blue, R.string.hud_glow_amber).forEachIndexed { index, label ->
-            FilterChip(color == index, { runtime.setColor(index) }, label = { Text(hudString(label), fontSize = 12.sp) },
-                colors = FilterChipDefaults.filterChipColors(containerColor = HudElevated, labelColor = HudMuted,
-                    selectedContainerColor = HudBlueBadge.copy(alpha = .3f), selectedLabelColor = Color.White),
-                border = BorderStroke(1.dp, if (color == index) HudBlue else HudBorder), modifier = Modifier.heightIn(min = 48.dp))
+        listOf("sidebar" to "Sidebar", "dual" to "Dual", "full" to "Full", "notch" to "Notch").forEach { (id, label) ->
+            FilterChip(
+                selected = style == id,
+                onClick = { runtime.setGlowStyle(id) },
+                label = { Text(label, fontSize = 12.sp) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = HudElevated,
+                    labelColor = HudMuted,
+                    selectedContainerColor = HudBlueBadge.copy(alpha = .3f),
+                    selectedLabelColor = Color.White
+                ),
+                border = BorderStroke(1.dp, if (style == id) HudBlue else HudBorder),
+                modifier = Modifier.heightIn(min = 44.dp)
+            )
+        }
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(
+            "Cyan", "Blue", "Amber", "Emerald", "Violet", "Crimson"
+        ).forEachIndexed { index, label ->
+            FilterChip(
+                selected = color == index,
+                onClick = { runtime.setColor(index) },
+                label = { Text(label, fontSize = 12.sp) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = HudElevated,
+                    labelColor = HudMuted,
+                    selectedContainerColor = HudBlueBadge.copy(alpha = .3f),
+                    selectedLabelColor = Color.White
+                ),
+                border = BorderStroke(1.dp, if (color == index) HudBlue else HudBorder),
+                modifier = Modifier.heightIn(min = 44.dp)
+            )
         }
     }
     HudAction(hudString(R.string.hud_glow_preview), onClick = { runtime.previewGlow() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))

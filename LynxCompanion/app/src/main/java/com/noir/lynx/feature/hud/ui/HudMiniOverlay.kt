@@ -12,18 +12,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.noir.lynx.R
+import com.noir.lynx.feature.hud.addins.HudGlowPulseEvent
+import com.noir.lynx.feature.hud.addins.glowPatternAlpha
 import com.noir.lynx.feature.hud.data.*
 import kotlinx.coroutines.delay
 import kotlin.math.min
@@ -41,7 +46,8 @@ internal fun SidekickEdgeTab(
     freeFloat: Boolean = false,
     dragging: Boolean = false,
     locked: Boolean = false,
-    touchNonce: Int = 0
+    touchNonce: Int = 0,
+    glowPulse: HudGlowPulseEvent? = null
 ) {
     val tabShape = when {
         freeFloat -> RoundedCornerShape(18.dp)
@@ -56,14 +62,40 @@ internal fun SidekickEdgeTab(
             faded = true
         }
     }
+    // Live Sidebar Glow strictly animates the pill itself using wall-clock frames (ignores animator_duration_scale).
+    var glowStrength by remember { mutableFloatStateOf(0f) }
+    var glowSweep by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(glowPulse?.nonce) {
+        val ev = glowPulse ?: run {
+            glowStrength = 0f
+            glowSweep = 0f
+            return@LaunchedEffect
+        }
+        val durNs = ev.durationMs.coerceIn(500L, 4000L) * 1_000_000L
+        val peak = when (ev.intensity) { 0 -> 0.65f; 2 -> 1.0f; else -> 0.85f }
+        val startNs = withFrameNanos { it }
+        while (true) {
+            val nowNs = withFrameNanos { it }
+            val p = ((nowNs - startNs).toFloat() / durNs.toFloat()).coerceIn(0f, 1f)
+            glowStrength = glowPatternAlpha(ev.pattern, p) * peak
+            glowSweep = if (ev.pattern == "sweep") -1f + 2f * p else 0f
+            if (p >= 1f) break
+        }
+        glowStrength = 0f
+        glowSweep = 0f
+    }
+    val g = glowStrength
+    val activePulse = glowPulse
+    val glowActive = g > 0.01f && activePulse != null
+    val glowColor = if (activePulse != null) Color(activePulse.argb) else Color.Transparent
     val baseAlpha = (handleOpacityPct / 100f).coerceIn(0.20f, 1.0f)
     val animatedAlpha by animateFloatAsState(
         targetValue = when {
-            dragging -> 1.0f
+            dragging || glowActive -> 1.0f
             faded -> (baseAlpha * 0.30f).coerceAtLeast(0.14f)
             else -> baseAlpha
         },
-        animationSpec = tween(220),
+        animationSpec = tween(if (glowActive) 120 else 220),
         label = "edgeHandleAlpha"
     )
     val barColor = remember(handleColorHex) {
@@ -74,38 +106,80 @@ internal fun SidekickEdgeTab(
     val innerW = (handleWidthDp.toFloat() * 0.52f).coerceIn(2f, 5.5f).dp
     val innerH = (outerH.value * 0.42f).coerceIn(14f, 52f).dp
     val borderStroke = when {
+        glowActive && activePulse != null -> BorderStroke((1.2f + (activePulse.thickness * 0.6f) * g).dp, glowColor.copy(alpha = (0.35f + 0.65f * g).coerceIn(0f, 1f)))
         dragging -> BorderStroke(1.8.dp, Color(0xFFD0BCFF))
         locked -> BorderStroke(1.dp, Color(0x88E9BB6A))
         else -> BorderStroke(1.dp, barColor.copy(alpha = 0.30f))
     }
+    val pillBg = when {
+        glowActive -> glowColor.copy(alpha = (0.28f * g).coerceIn(0f, 0.42f))
+        dragging -> Color(0xCC1E1A2B)
+        else -> HudHandleSurface
+    }
+    val coreBg = when {
+        glowActive -> glowColor.copy(alpha = (0.85f + 0.15f * g).coerceIn(0f, 1f))
+        dragging -> Color(0xFFD0BCFF)
+        else -> barColor.copy(alpha = 0.92f)
+    }
+    val sweepOffsetDp = if (glowActive && activePulse?.pattern == "sweep") {
+        (glowSweep * (outerH.value * 0.24f)).dp
+    } else 0.dp
+
+    val pillAlign = when {
+        freeFloat -> Alignment.Center
+        dockRight -> Alignment.CenterEnd
+        else -> Alignment.CenterStart
+    }
+    val haloW = outerW + (10 + (glowPulse?.thickness ?: 1) * 3).dp
+    val haloH = outerH + (12 + (glowPulse?.thickness ?: 1) * 4).dp
 
     Box(
         modifier = modifier
             .width(48.dp)
-            .height(outerH.coerceAtLeast(64.dp))
+            .height((outerH + 12.dp).coerceAtLeast(64.dp))
             .graphicsLayer { alpha = animatedAlpha },
-        contentAlignment = when {
-            freeFloat -> Alignment.Center
-            dockRight -> Alignment.CenterEnd
-            else -> Alignment.CenterStart
-        }
+        contentAlignment = pillAlign
     ) {
+        if (glowActive) {
+            // Pill-hugging halo strictly around the sidebar icon itself (no screen-edge strip).
+            Box(
+                modifier = Modifier
+                    .width(haloW)
+                    .height(haloH)
+                    .clip(tabShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                glowColor.copy(alpha = (0.50f * g).coerceIn(0f, 0.58f)),
+                                glowColor.copy(alpha = (0.18f * g).coerceIn(0f, 0.25f)),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+        }
         Surface(
             shape = tabShape,
-            color = if (dragging) Color(0xCC1E1A2B) else HudHandleSurface,
+            color = pillBg,
             border = borderStroke,
             shadowElevation = 0.dp,
             modifier = Modifier
                 .width(outerW)
                 .height(outerH)
+                .graphicsLayer {
+                    val s = if (glowActive) 1f + 0.08f * g else 1f
+                    scaleX = s
+                    scaleY = s
+                }
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Box(
                     modifier = Modifier
+                        .offset(y = sweepOffsetDp)
                         .width(innerW)
                         .height(innerH)
                         .clip(CircleShape)
-                        .background(if (dragging) Color(0xFFD0BCFF) else barColor.copy(alpha = 0.92f))
+                        .background(coreBg)
                 )
             }
         }

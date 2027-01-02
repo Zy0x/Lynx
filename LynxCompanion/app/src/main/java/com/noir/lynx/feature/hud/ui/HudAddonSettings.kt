@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
@@ -96,7 +97,7 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "glow",
         title = "Kilau Notifikasi (Edge Glow)",
-        subtitle = "Cahaya tepi bezel saat pesan masuk ketika bermain game",
+        subtitle = "Kilau ikon sidebar HUD & tepi layar",
         category = LynxAddonCategory.FOCUS,
         icon = Icons.Default.NotificationsActive,
         hasDetailScreen = true
@@ -207,7 +208,8 @@ internal fun countActiveAddons(prefs: HudPreferences, hasNotifAccess: Boolean = 
 
 internal fun addonDetailHeader(id: String?, isEnglish: Boolean = false): Pair<String, String>? = when (id) {
     "autoskip" -> "Auto-Skip Dialog Game" to "Vision 2D Genshin & Rekam In-Game BETA"
-    "glow" -> "Kilau Notifikasi (Edge Glow)" to "Cahaya Tepi Layar & Akses Notifikasi"
+    "glow" -> if (isEnglish) "Notification Glow (Edge Glow)" to "HUD sidebar pill & edge glow"
+        else "Kilau Notifikasi (Edge Glow)" to "Kilau ikon sidebar HUD & tepi layar"
     "combo" -> "Kombo Sentuh Per Game" to "Foto Layar Presisi, Jeda/Tahan & Aturan Tiap Kombo"
     "zonetouch" -> "Zona Sentuh & Respons" to "Respons Sentuh & Uji Sentuh Langsung"
     "net_stabilizer" -> "Penstabil Jaringan & Wi-Fi" to "Wi-Fi Latensi Rendah, TCP & Uji Ping"
@@ -315,7 +317,7 @@ fun AddonsHubSubscreen(
                                 viewModel?.toggleGameHud(context, next)
                             }
                         )
-                        "glow" -> NotificationGlowDetailContent(
+                        "glow" -> AddonEdgeGlowDetailContent(
                             prefs = prefs,
                             store = store,
                             context = context,
@@ -327,7 +329,8 @@ fun AddonsHubSubscreen(
                                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     )
                                 }
-                            }
+                            },
+                            installedApps = uiState?.installedAppList.orEmpty()
                         )
                         "combo" -> ComboAddonDetailContent(prefs = prefs, store = store, context = context)
                         "zonetouch" -> ZoneTouchAddonDetailContent(prefs = prefs, store = store, context = context)
@@ -615,18 +618,34 @@ private fun AddonsCatalogView(
                             onCheckedChange = store::setAutoSkipEnabled,
                             onOpenDetail = { onOpenAddon("autoskip") }
                         )
-                        "glow" -> AddonCatalogInteractiveCard(
-                            item = item,
-                            checked = prefs.glowEnabled,
-                            statusPill = when {
-                                !prefs.glowEnabled -> "Nonaktif"
-                                hasNotifAccess -> "Terhubung"
-                                else -> "Butuh Izin"
-                            },
-                            highlighted = prefs.glowEnabled && hasNotifAccess,
-                            onCheckedChange = store::setGlowEnabled,
-                            onOpenDetail = { onOpenAddon("glow") }
-                        )
+                        "glow" -> {
+                            val cfg = LocalConfiguration.current
+                            val ctx = LocalContext.current
+                            val isEn = remember(ctx, cfg) { com.noir.lynx.core.locale.AppLocale.isEnglish(ctx) }
+                            val styleLabel = when (prefs.glowStyle) {
+                                "dual" -> "Dual"
+                                "full" -> "Full"
+                                "notch" -> "Notch"
+                                else -> "Sidebar"
+                            }
+                            AddonCatalogInteractiveCard(
+                                item = if (isEn) {
+                                    item.copy(
+                                        title = "Notification Glow (Edge Glow)",
+                                        subtitle = "HUD sidebar pill & edge glow"
+                                    )
+                                } else item,
+                                checked = prefs.glowEnabled,
+                                statusPill = when {
+                                    !prefs.glowEnabled -> if (isEn) "Paused" else "Nonaktif"
+                                    hasNotifAccess -> if (isEn) "Active · $styleLabel" else "Aktif · $styleLabel"
+                                    else -> if (isEn) "Needs access" else "Butuh Izin"
+                                },
+                                highlighted = prefs.glowEnabled && hasNotifAccess,
+                                onCheckedChange = store::setGlowEnabled,
+                                onOpenDetail = { onOpenAddon("glow") }
+                            )
+                        }
                         "zonetouch" -> AddonCatalogInteractiveCard(
                             item = item,
                             checked = prefs.touchEsportsEnabled,
@@ -927,241 +946,5 @@ private fun AddonCatalogDetailCard(
 
 // Auto-Skip per-game hub and profile editors live in HudAutoSkipPerGameUi.kt.
 
-// ============================================================
-// EXCLUSIVE DETAIL 2: KILAU NOTIFIKASI (EDGE GLOW)
-// ============================================================
-@Composable
-private fun NotificationGlowDetailContent(
-    prefs: HudPreferences,
-    store: HudPreferencesStore,
-    context: Context,
-    hasNotifAccess: Boolean,
-    onOpenNotifSettings: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val semantic = LocalLynxSemanticColors.current
-    val colorsList = listOf(
-        Triple(0, "Cyan Neon", Color(0xFF00E6BA)),
-        Triple(1, "Biru Elektrik", Color(0xFF409CFF)),
-        Triple(2, "Amber Hangat", Color(0xFFFFB45C))
-    )
-    val activeSwatch = colorsList.firstOrNull { it.first == prefs.glowColorIndex }?.third ?: Color(0xFF00E6BA)
-    var previewPulsing by remember { mutableStateOf(false) }
-    val pulseAlpha by animateFloatAsState(
-        targetValue = if (previewPulsing) 1f else 0f,
-        animationSpec = tween(durationMillis = if (previewPulsing) 220 else 450),
-        label = "glow_card_preview"
-    )
-    LaunchedEffect(previewPulsing) {
-        if (previewPulsing) {
-            delay(1100L)
-            previewPulsing = false
-        }
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // 1. Hero Card
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(
-                if (previewPulsing) 2.5.dp else 1.dp,
-                if (previewPulsing) activeSwatch.copy(alpha = pulseAlpha.coerceAtLeast(0.45f))
-                else if (prefs.glowEnabled) colorScheme.primary.copy(alpha = 0.5f)
-                else colorScheme.outlineVariant.copy(alpha = 0.7f)
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(if (prefs.glowEnabled) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.NotificationsActive,
-                            contentDescription = com.noir.lynx.core.locale.localizedUiText("Kilau Notifikasi"),
-                            tint = if (prefs.glowEnabled) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Kilau Notifikasi (Edge Glow)",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface
-                        )
-                        Text(
-                            text = if (prefs.glowEnabled) "Aktif • Berpendar di tepi layar saat pesan masuk" else "Nonaktif",
-                            fontSize = 11.5.sp,
-                            color = colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Switch(
-                    checked = prefs.glowEnabled,
-                    onCheckedChange = store::setGlowEnabled,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                )
-            }
-        }
-
-        // 2. Color Palette Picker + Live Test Trigger
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "Warna Efek Pendaran",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    colorsList.forEach { (idx, name, swatch) ->
-                        val selected = prefs.glowColorIndex == idx
-                        Surface(
-                            onClick = { store.setGlowColorIndex(idx) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (selected) swatch.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(
-                                if (selected) 1.2.dp else 0.7.dp,
-                                if (selected) swatch else colorScheme.outlineVariant.copy(alpha = 0.6f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 56.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .clip(CircleShape)
-                                        .background(swatch)
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = name,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = colorScheme.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-
-                FilledTonalButton(
-                    onClick = {
-                        previewPulsing = true
-                        if (Settings.canDrawOverlays(context)) {
-                            HudNotificationGlow(context).pulse(prefs.glowColorIndex)
-                        } else {
-                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Pratinjau kartu dipicu • Aktifkan izin overlay untuk pendaran bezel penuh"), Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 46.dp)
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Tes Kilau Layar Sekarang", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-
-        // 3. Notification Listener Permission Status
-        Surface(
-            onClick = onOpenNotifSettings,
-            shape = RoundedCornerShape(18.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(
-                0.8.dp,
-                if (hasNotifAccess) semantic.safe.copy(alpha = 0.45f) else semantic.warn.copy(alpha = 0.55f)
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = if (hasNotifAccess) Icons.Default.CheckCircle else Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = if (hasNotifAccess) semantic.safe else semantic.warn,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = if (hasNotifAccess) "Akses Notifikasi Terhubung" else "Izin Akses Notifikasi Diperlukan",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface
-                        )
-                        Text(
-                            text = if (hasNotifAccess) "Lynx tidak membaca teks atau pengirim pesan; hanya memicu animasi bezel."
-                            else "Ketuk untuk mengaktifkan Listener Notifikasi di Setelan Android.",
-                            fontSize = 11.sp,
-                            color = colorScheme.onSurfaceVariant,
-                            lineHeight = 15.sp
-                        )
-                    }
-                }
-
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = com.noir.lynx.core.locale.localizedUiText("Buka Setelan"),
-                    tint = colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
+// NotificationGlowDetailContent moved to AddonEdgeGlowDetail.kt (v2 with Sidebar Glow & live preview).
 

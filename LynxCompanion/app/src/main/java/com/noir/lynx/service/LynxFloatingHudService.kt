@@ -1191,6 +1191,13 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                 val ovVer by osdOverrideStore.versionFlow.collectAsState(initial = 0)
                 val tNonce by handleTouchNonce.collectAsState()
                 val isDraggingNow by handleDragging.collectAsState()
+                val addinsRef = HudGamingAddins.current
+                val fallbackGlowFlow = remember { kotlinx.coroutines.flow.MutableStateFlow<com.noir.lynx.feature.hud.addins.HudGlowPulseEvent?>(null) }
+                val activeGlowPulse by (addinsRef?.sidebarGlowPulse ?: fallbackGlowFlow).collectAsState()
+                DisposableEffect(mode, expanded, addinsRef) {
+                    addinsRef?.sidebarHandleVisible = true
+                    onDispose { addinsRef?.sidebarHandleVisible = false }
+                }
                 val effCfg = remember(livePrefs, fgPkg, ovVer) {
                     osdOverrideStore.resolveEffectiveConfig(livePrefs, fgPkg)
                 }
@@ -1205,7 +1212,8 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                         freeFloat = effCfg.handleFreeFloat,
                         dragging = isDraggingNow,
                         locked = effCfg.handleLocked,
-                        touchNonce = tNonce
+                        touchNonce = tNonce,
+                        glowPulse = activeGlowPulse
                     )
                 }
             } else {

@@ -98,4 +98,67 @@ class HudGamingAddinsTest {
         val freedMb = (freedKb / 1024L).toInt()
         assertEquals(439, freedMb)
     }
+
+    @Test fun glowColorResolverSupportsAllPresetsCustomHexAndFallback() {
+        assertEquals(0xFF00E6BA.toInt(), resolveGlowArgb(0, ""))
+        assertEquals(0xFF409CFF.toInt(), resolveGlowArgb(1, ""))
+        assertEquals(0xFFFFB45C.toInt(), resolveGlowArgb(2, ""))
+        assertEquals(0xFF34D399.toInt(), resolveGlowArgb(3, ""))
+        assertEquals(0xFFA78BFA.toInt(), resolveGlowArgb(4, ""))
+        assertEquals(0xFFFB7185.toInt(), resolveGlowArgb(5, ""))
+        assertEquals(0xFF12AB34.toInt(), resolveGlowArgb(0, "#12ab34"))
+        assertEquals(0xFFFF0055.toInt(), resolveGlowArgb(2, "ff0055"))
+        // Invalid custom hex falls back cleanly to selected preset
+        assertEquals(0xFF409CFF.toInt(), resolveGlowArgb(1, "not-a-hex"))
+        assertEquals(0xFF00E6BA.toInt(), resolveGlowArgb(99, "#123"))
+        assertEquals(0xFF00E6BA.toInt(), resolveGlowArgb(-1, ""))
+    }
+
+    @Test fun glowOverlayOpacityRespectsTouchOcclusionAcrossWindowCounts() {
+        for (count in listOf(1, 2, 4)) {
+            for (limit in listOf(0f, 0.2f, 0.8f, 1f)) {
+                for (intensity in 0..2) {
+                    val alpha = glowOverlayOpacity(limit, intensity, count)
+                    val combined = 1.0 - Math.pow(1.0 - alpha, count.toDouble())
+                    assertTrue(
+                        "count=$count limit=$limit intensity=$intensity alpha=$alpha combined=$combined",
+                        combined <= limit + 0.0001
+                    )
+                }
+            }
+        }
+    }
+
+    @Test fun glowFilterAndCooldownBlockSpamAndUnselectedApps() {
+        val allowed = setOf("com.whatsapp", "org.telegram.messenger")
+        assertTrue(shouldTriggerGlowForSource("com.instagram.android", "all", allowed, 0L, 5000L, 3))
+        assertTrue(shouldTriggerGlowForSource("com.whatsapp", "selected", allowed, 0L, 5000L, 3))
+        assertFalse(shouldTriggerGlowForSource("com.instagram.android", "selected", allowed, 0L, 5000L, 3))
+        assertFalse(shouldTriggerGlowForSource("", "selected", allowed, 0L, 5000L, 3))
+        // Cooldown window blocks rapid repeats and allows after elapsed
+        assertFalse(shouldTriggerGlowForSource("com.whatsapp", "all", allowed, 5000L, 7999L, 3))
+        assertTrue(shouldTriggerGlowForSource("com.whatsapp", "all", allowed, 5000L, 8000L, 3))
+        assertTrue(shouldTriggerGlowForSource("com.whatsapp", "all", allowed, 5000L, 5100L, 0))
+    }
+
+    @Test fun glowDurationMapsPresetsCorrectly() {
+        assertEquals(800L, glowDurationMs(0))
+        assertEquals(1500L, glowDurationMs(1))
+        assertEquals(2500L, glowDurationMs(2))
+        assertEquals(1500L, glowDurationMs(9))
+    }
+
+    @Test fun glowPatternAlphaFollowsPulseAndDoubleEnvelopes() {
+        assertEquals(0f, glowPatternAlpha("pulse", 0f), 0.001f)
+        assertEquals(1f, glowPatternAlpha("pulse", 0.40f), 0.001f)
+        assertEquals(0f, glowPatternAlpha("pulse", 1f), 0.001f)
+        assertEquals(0f, glowPatternAlpha("double", 0f), 0.001f)
+        assertEquals(1f, glowPatternAlpha("double", 0.16f), 0.001f)
+        assertEquals(0.08f, glowPatternAlpha("double", 0.34f), 0.001f)
+        assertEquals(1f, glowPatternAlpha("double", 0.52f), 0.001f)
+        assertEquals(0f, glowPatternAlpha("double", 1f), 0.001f)
+        // Out-of-range progress clamps safely
+        assertEquals(0f, glowPatternAlpha("pulse", -0.5f), 0.001f)
+        assertEquals(0f, glowPatternAlpha("pulse", 1.5f), 0.001f)
+    }
 }

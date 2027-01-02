@@ -31,10 +31,20 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
     )
     val glow = mutableGlow.asStateFlow()
     private val mutableColor = MutableStateFlow(
-        if (sharedHudPrefs.contains("hud_glow_color")) sharedHudPrefs.getInt("hud_glow_color", 0).coerceIn(0, 2)
-        else prefs.getInt("glow_color", 0).coerceIn(0, 2)
+        if (sharedHudPrefs.contains("hud_glow_color")) sharedHudPrefs.getInt("hud_glow_color", 0).coerceIn(0, 5)
+        else prefs.getInt("glow_color", 0).coerceIn(0, 5)
     )
     val color = mutableColor.asStateFlow()
+    private val mutableGlowStyle = MutableStateFlow(
+        sharedHudPrefs.getString("hud_glow_style", "sidebar")
+            ?.takeIf { it in setOf("sidebar", "dual", "full", "notch") } ?: "sidebar"
+    )
+    val glowStyle = mutableGlowStyle.asStateFlow()
+    private val mutableSidebarGlowPulse = MutableStateFlow<HudGlowPulseEvent?>(null)
+    val sidebarGlowPulse = mutableSidebarGlowPulse.asStateFlow()
+    @Volatile var sidebarHandleVisible: Boolean = false
+    @Volatile private var lastGlowTriggeredMs: Long = 0L
+    private val glowNonce = java.util.concurrent.atomic.AtomicLong(0L)
     private val mutableListenerConnected = MutableStateFlow(
         HudNotificationGlowService.connected.value ||
             HudNotificationGlowService.isNotificationListenerEnabled(context)
@@ -73,6 +83,9 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
     private var previousDimensions: Pair<Int, Int>? = null
     private val sessionMutex = kotlinx.coroutines.sync.Mutex()
     private val scopeGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+    private val gamePkgCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    @Volatile private var applistPerfCache: Set<String> = emptySet()
+    @Volatile private var applistPerfCacheTsMs: Long = 0L
     var beforeMagicStart: () -> Unit = {}
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -89,7 +102,28 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
     private val notificationGlowReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                HudNotificationGlowService.ACTION_HUD_NOTIFICATION_GLOW_PULSE -> notificationArrived()
+                HudNotificationGlowService.ACTION_HUD_NOTIFICATION_GLOW_PULSE -> {
+                    val sourcePkg = intent.getStringExtra(HudNotificationGlowService.EXTRA_SOURCE_PACKAGE).orEmpty()
+                    notificationArrived(sourcePkg)
+                }
+                HudNotificationGlowService.ACTION_HUD_NOTIFICATION_GLOW_PREVIEW -> {
+                    val overrideCfg = if (intent.hasExtra(HudNotificationGlowService.EXTRA_GLOW_STYLE)) {
+                        val fallback = readGlowConfig()
+                        HudGlowConfig(
+                            style = intent.getStringExtra(HudNotificationGlowService.EXTRA_GLOW_STYLE)
+                                ?.takeIf { it in setOf("sidebar", "dual", "full", "notch") } ?: fallback.style,
+                            pattern = intent.getStringExtra(HudNotificationGlowService.EXTRA_GLOW_PATTERN)
+                                ?.takeIf { it in setOf("pulse", "double", "sweep") } ?: fallback.pattern,
+                            colorIndex = intent.getIntExtra(HudNotificationGlowService.EXTRA_GLOW_COLOR_INDEX, fallback.colorIndex).coerceIn(0, 5),
+                            customHex = intent.getStringExtra(HudNotificationGlowService.EXTRA_GLOW_CUSTOM_HEX)?.trim().orEmpty(),
+                            thickness = intent.getIntExtra(HudNotificationGlowService.EXTRA_GLOW_THICKNESS, fallback.thickness).coerceIn(0, 2),
+                            intensity = intent.getIntExtra(HudNotificationGlowService.EXTRA_GLOW_INTENSITY, fallback.intensity).coerceIn(0, 2),
+                            duration = intent.getIntExtra(HudNotificationGlowService.EXTRA_GLOW_DURATION, fallback.duration).coerceIn(0, 2),
+                            dockRight = intent.getBooleanExtra(HudNotificationGlowService.EXTRA_GLOW_DOCK_RIGHT, fallback.dockRight)
+                        )
+                    } else null
+                    previewGlow(overrideCfg)
+                }
                 HudNotificationGlowService.ACTION_HUD_NOTIFICATION_LISTENER_STATE -> {
                     mutableListenerConnected.value = intent.getBooleanExtra(
                         HudNotificationGlowService.EXTRA_LISTENER_CONNECTED,
@@ -106,12 +140,20 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
                 val enabled = sp.getBoolean("hud_glow_enabled", true)
                 mutableGlow.value = enabled
                 prefs.edit().putBoolean("glow", enabled).apply()
-                if (!enabled) glowOverlay.close()
+                if (!enabled) {
+                    glowOverlay.close()
+                    mutableSidebarGlowPulse.value = null
+                }
             }
             "hud_glow_color" -> {
-                val idx = sp.getInt("hud_glow_color", 0).coerceIn(0, 2)
+                val idx = sp.getInt("hud_glow_color", 0).coerceIn(0, 5)
                 mutableColor.value = idx
                 prefs.edit().putInt("glow_color", idx).apply()
+            }
+            "hud_glow_style" -> {
+                val valid = sp.getString("hud_glow_style", "sidebar")
+                    ?.takeIf { it in setOf("sidebar", "dual", "full", "notch") } ?: "sidebar"
+                mutableGlowStyle.value = valid
             }
         }
     }
@@ -124,10 +166,40 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         else context.registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
         val glowFilter = IntentFilter().apply {
             addAction(HudNotificationGlowService.ACTION_HUD_NOTIFICATION_GLOW_PULSE)
+            addAction(HudNotificationGlowService.ACTION_HUD_NOTIFICATION_GLOW_PREVIEW)
             addAction(HudNotificationGlowService.ACTION_HUD_NOTIFICATION_LISTENER_STATE)
         }
         if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(notificationGlowReceiver, glowFilter, Context.RECEIVER_NOT_EXPORTED)
         else context.registerReceiver(notificationGlowReceiver, glowFilter)
+    }
+
+    fun readGlowConfig(): HudGlowConfig = HudGlowConfig(
+        style = sharedHudPrefs.getString("hud_glow_style", "sidebar")
+            ?.takeIf { it in setOf("sidebar", "dual", "full", "notch") } ?: "sidebar",
+        pattern = sharedHudPrefs.getString("hud_glow_pattern", "pulse")
+            ?.takeIf { it in setOf("pulse", "double", "sweep") } ?: "pulse",
+        colorIndex = (if (sharedHudPrefs.contains("hud_glow_color")) sharedHudPrefs.getInt("hud_glow_color", 0)
+            else color.value).coerceIn(0, 5),
+        customHex = sharedHudPrefs.getString("hud_glow_custom_hex", "")?.trim().orEmpty(),
+        thickness = sharedHudPrefs.getInt("hud_glow_thickness", 1).coerceIn(0, 2),
+        intensity = sharedHudPrefs.getInt("hud_glow_intensity", 1).coerceIn(0, 2),
+        duration = sharedHudPrefs.getInt("hud_glow_duration", 1).coerceIn(0, 2),
+        dockRight = sharedHudPrefs.getBoolean("hud_dock_right", false)
+    )
+
+    private fun triggerGlowVisual(cfg: HudGlowConfig) {
+        if (cfg.style == "sidebar" && sidebarHandleVisible) {
+            mutableSidebarGlowPulse.value = HudGlowPulseEvent(
+                nonce = glowNonce.incrementAndGet(),
+                argb = resolveGlowArgb(cfg.colorIndex, cfg.customHex),
+                pattern = cfg.pattern,
+                thickness = cfg.thickness,
+                intensity = cfg.intensity,
+                durationMs = glowDurationMs(cfg.duration)
+            )
+        } else {
+            glowOverlay.pulse(cfg)
+        }
     }
 
     fun startMagic() { beforeMagicStart(); magic.start() }
@@ -138,28 +210,44 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
             if (closed || magic.foreground.value != pkg) qos.restore()
         }
     }
-    fun previewGlow() = glowOverlay.pulse(color.value)
+    fun previewGlow(overrideConfig: HudGlowConfig? = null) = triggerGlowVisual(overrideConfig ?: readGlowConfig())
     fun setAwake(enabled: Boolean) { scope.launch(Dispatchers.IO) { console.setAwake(enabled) } }
 
     fun setGlow(enabled: Boolean) {
         mutableGlow.value = enabled
         prefs.edit().putBoolean("glow", enabled).apply()
         sharedHudPrefs.edit().putBoolean("hud_glow_enabled", enabled).apply()
-        if (!enabled) glowOverlay.close()
+        if (!enabled) {
+            glowOverlay.close()
+            mutableSidebarGlowPulse.value = null
+        }
     }
 
     fun setColor(value: Int) {
-        val clamped = value.coerceIn(0, 2)
+        val clamped = value.coerceIn(0, 5)
         mutableColor.value = clamped
         prefs.edit().putInt("glow_color", clamped).apply()
         sharedHudPrefs.edit().putInt("hud_glow_color", clamped).apply()
     }
 
-    fun notificationArrived() {
+    fun setGlowStyle(style: String) {
+        val valid = if (style in setOf("sidebar", "dual", "full", "notch")) style else "sidebar"
+        mutableGlowStyle.value = valid
+        sharedHudPrefs.edit().putString("hud_glow_style", valid).apply()
+    }
+
+    fun notificationArrived(sourcePkg: String = "") {
         val power = context.getSystemService(PowerManager::class.java)
-        if (!closed && focused && glow.value && power?.isInteractive == true) {
-            glowOverlay.pulse(color.value)
-        }
+        if (closed || !glow.value || power?.isInteractive != true) return
+        val gameOnly = sharedHudPrefs.getBoolean("hud_glow_game_only", true)
+        if (gameOnly && !focused) return
+        val filterMode = sharedHudPrefs.getString("hud_glow_filter_mode", "all") ?: "all"
+        val allowed = sharedHudPrefs.getStringSet("hud_glow_allowed_packages", emptySet()).orEmpty()
+        val cooldownSec = sharedHudPrefs.getInt("hud_glow_cooldown_sec", 3)
+        val now = System.currentTimeMillis()
+        if (!shouldTriggerGlowForSource(sourcePkg, filterMode, allowed, lastGlowTriggeredMs, now, cooldownSec)) return
+        lastGlowTriggeredMs = now
+        triggerGlowVisual(readGlowConfig())
     }
 
     fun openNotificationAccess() = openSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -206,6 +294,70 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         }.getOrDefault(HudGameNetwork())
     }
 
+    private fun loadApplistPerfSetCached(): Set<String> {
+        val now = SystemClock.elapsedRealtime()
+        if (applistPerfCacheTsMs > 0L && now - applistPerfCacheTsMs < 30_000L) {
+            return applistPerfCache
+        }
+        val paths = listOf("/data/adb/lynx/applist_perf.txt", "/data/adb/modules/Lynx/core/applist_perf.txt")
+        val collected = LinkedHashSet<String>()
+        var readAnyDirectly = false
+        for (p in paths) {
+            val f = java.io.File(p)
+            if (f.canRead()) {
+                runCatching {
+                    f.readLines().forEach { line ->
+                        val norm = line.trim().lowercase()
+                        if (norm.isNotEmpty() && !norm.startsWith("#")) collected.add(norm)
+                    }
+                    readAnyDirectly = true
+                }
+            }
+        }
+        if (!readAnyDirectly) {
+            runCatching {
+                val res = com.topjohnwu.superuser.Shell.cmd(
+                    "cat /data/adb/lynx/applist_perf.txt /data/adb/modules/Lynx/core/applist_perf.txt 2>/dev/null"
+                ).exec()
+                res.out.forEach { line ->
+                    val norm = line.trim().lowercase()
+                    if (norm.isNotEmpty() && !norm.startsWith("#")) collected.add(norm)
+                }
+            }
+        }
+        applistPerfCache = collected
+        applistPerfCacheTsMs = now
+        return collected
+    }
+
+    private fun isGamePackage(pkg: String): Boolean {
+        val key = pkg.trim().lowercase()
+        if (key.isEmpty()) return false
+        gamePkgCache[key]?.let { cached ->
+            if (cached) return true
+            if (loadApplistPerfSetCached().contains(key)) {
+                gamePkgCache[key] = true
+                return true
+            }
+            return false
+        }
+        val builtIn = com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry
+            .resolveBuiltInByPackage(key) != null
+        val pmGame = runCatching {
+            val ai = context.packageManager.getApplicationInfo(pkg, 0)
+            val catGame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ai.category == android.content.pm.ApplicationInfo.CATEGORY_GAME
+            } else false
+            @Suppress("DEPRECATION")
+            val flagGame = (ai.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0
+            catGame || flagGame
+        }.getOrDefault(false)
+        val inApplist = loadApplistPerfSetCached().contains(key)
+        val result = builtIn || pmGame || inApplist
+        gamePkgCache[key] = result
+        return result
+    }
+
     fun update(pkg: String, hudOpen: Boolean, width: Int, height: Int) {
         hudExpanded = hudOpen
         recordingIndicator.update(recorder.state.value, !hudExpanded)
@@ -239,7 +391,9 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
                 sessionMutex.lock()
                 try {
                     if (shouldRestore) {
-                        zoneTouch.exitGameScope()
+                        if (transition == com.noir.lynx.feature.hud.data.HudPerGameConfig.Companion.ScopeTransition.EXIT_GAME) {
+                            zoneTouch.exitGameScope()
+                        }
                         networkTurbo.exitGameScope()
                         onScopeExitOrSwitch?.invoke(prevPkg, nextGamePkg)
                         if (qos.state.value.enabled) qos.restore()
@@ -253,7 +407,12 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
                     if (nextGamePkg != null && gen == scopeGeneration.get() && !closed) {
                         val cfg = perGameStore.load(nextGamePkg)
                         val globalPrefs = com.noir.lynx.feature.hud.data.HudPreferencesStore(context).read()
-                        val useTouchEsports = cfg.touchEsportsEnabled ?: globalPrefs.touchEsportsEnabled
+                        val isGamePkg = isGamePackage(nextGamePkg)
+                        val useTouchEsports = com.noir.lynx.feature.hud.data.HudPerGameConfig.resolveEffectiveTouchEsports(
+                            perAppOverride = cfg.touchEsportsEnabled,
+                            globalEsportsEnabled = globalPrefs.touchEsportsEnabled,
+                            isGamePkg = isGamePkg
+                        )
                         val useTouchSampling = useTouchEsports && (cfg.touchSamplingBoost ?: globalPrefs.touchSamplingBoost)
                         val useTouchProfile = com.noir.lynx.feature.hud.touch.ZoneTouchProfile(
                             tapBoostLevel = cfg.touchTapBoostLevel ?: globalPrefs.touchTapBoostLevel,
@@ -272,7 +431,14 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
                         val useBrightLockAuto = if (hasCustom) cfg.brightnessLockAutoSession else globalPrefs.brightnessLockAutoSession
 
                         val useTouchAutoMaxHz = cfg.touchAutoMaxHz ?: globalPrefs.touchAutoMaxHz
-                        zoneTouch.applyForGame(nextGamePkg, useTouchEsports, useTouchSampling, useTouchProfile, useTouchAutoMaxHz)
+                        zoneTouch.applyForGame(
+                            pkg = nextGamePkg,
+                            esports = useTouchEsports,
+                            sampling = useTouchSampling,
+                            touchProfile = useTouchProfile,
+                            autoMaxHz = useTouchAutoMaxHz,
+                            isGamePkg = isGamePkg
+                        )
                         networkTurbo.applyForGame(nextGamePkg, useNetTurbo, useNetCellular, useNetTcp)
                         if (cfg.kernelTouchBoost) touch.set(true)
                         if (cfg.bypassChargingEnabled) bypass.set(true)
