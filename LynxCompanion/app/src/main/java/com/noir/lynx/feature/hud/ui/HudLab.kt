@@ -1,5 +1,7 @@
 package com.noir.lynx.feature.hud.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -7,22 +9,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.feature.hud.HudActionState
+import com.noir.lynx.feature.hud.addins.HudGamingAddins
 import com.noir.lynx.feature.hud.data.*
 
 internal enum class HudBoostSubpage(val titleRes: Int) {
@@ -31,13 +33,16 @@ internal enum class HudBoostSubpage(val titleRes: Int) {
     Bypass(R.string.hud_lab_bypass_title)
 }
 
-private data class BoostCardItem(
+private data class BoostEngineItem(
     val subpage: HudBoostSubpage,
     val icon: ImageVector,
     val title: String,
-    val subtitle: String,
-    val badge: String,
-    val accentColor: Color
+    val statusLine: String,
+    val badge: String?,
+    val accentColor: Color,
+    val checked: Boolean?,
+    val switchEnabled: Boolean,
+    val onCheckedChange: ((Boolean) -> Unit)?
 )
 
 @Composable
@@ -72,134 +77,239 @@ internal fun HudLab(
                 onRefreshBypass = onRefreshBypass
             )
         }
-    } else {
-        val ram = snapshot[HudMetric.RAM_USED]
-        val isCleaningRam = action.actionType == "ram" && action.busy
+        return
+    }
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+    val runtime = HudGamingAddins.current
+    val esportsEnabled by (runtime?.zoneTouch?.esportsEnabled?.collectAsState() ?: remember { mutableStateOf(false) })
+    val turboEnabled by (runtime?.networkTurbo?.turboEnabled?.collectAsState() ?: remember { mutableStateOf(false) })
+    val wifiBoost by (runtime?.wifiBoost?.collectAsState() ?: remember { mutableStateOf(false) })
+    val qosState by (runtime?.qos?.state?.collectAsState() ?: remember { mutableStateOf(null) })
+
+    val ram = snapshot[HudMetric.RAM_USED]
+    val ramTotal = snapshot[HudMetric.RAM_TOTAL]
+    val batTemp = snapshot[HudMetric.BATTERY_TEMP]
+    val batCurrent = snapshot[HudMetric.BATTERY_CURRENT]
+    val isCleaningRam = action.actionType == "ram" && action.busy
+
+    val touchActive = touchStatus.enabled || esportsEnabled
+    val networkActive = turboEnabled || wifiBoost || qosState?.enabled == true
+    val bypassActive = (bypassStatus.enabled || bypassStatus.active) && bypassStatus.isPlugged
+
+    val touchSubtitle = when {
+        esportsEnabled && touchStatus.enabled -> "Esports + Kernel aktif"
+        esportsEnabled -> "Mode Esports aktif"
+        touchStatus.enabled -> "Boost kernel aktif"
+        touchStatus.capability == HudCapability.NEEDS_ROOT -> "Butuh akses root"
+        touchStatus.capability == HudCapability.UNSUPPORTED -> "Tidak didukung kernel"
+        else -> "Respon sentuh & uji Hz"
+    }
+
+    val netSubtitle = buildString {
+        if (turboEnabled) append("Turbo ON")
+        else if (wifiBoost) append("Wi-Fi LL ON")
+        else append("Wi-Fi / Seluler")
+        if (qosState?.enabled == true) append(" · QoS")
+        append(" · Uji ping")
+    }
+
+    val bypassSubtitle = when {
+        bypassStatus.capability == HudCapability.UNSUPPORTED -> "Hardware tidak didukung"
+        bypassStatus.capability == HudCapability.NEEDS_ROOT -> "Butuh akses root"
+        !bypassStatus.isPlugged -> "Colok charger untuk Bypass"
+        bypassActive -> {
+            val parts = ArrayList<String>(2)
+            if (batTemp.status == "valid") parts.add("${batTemp.text()}°C")
+            if (batCurrent.status == "valid") parts.add("${batCurrent.text()} mA")
+            if (parts.isEmpty()) "Daya langsung aktif" else "Aktif · ${parts.joinToString(" · ")}"
+        }
+        else -> "Daya langsung · batas ${bypassStatus.thresholdPct}%"
+    }
+
+    val engines = listOf(
+        BoostEngineItem(
+            subpage = HudBoostSubpage.Touch,
+            icon = Icons.Default.TouchApp,
+            title = hudString(R.string.hud_lab_touch_title),
+            statusLine = touchSubtitle,
+            badge = if (touchActive) "ON" else null,
+            accentColor = Color(0xFF38BDF8),
+            checked = touchStatus.enabled,
+            switchEnabled = touchStatus.capability == HudCapability.READY && !action.busy,
+            onCheckedChange = onToggleTouchBoost
+        ),
+        BoostEngineItem(
+            subpage = HudBoostSubpage.Network,
+            icon = Icons.Default.NetworkCheck,
+            title = hudString(R.string.hud_lab_network_title),
+            statusLine = netSubtitle,
+            badge = if (networkActive) "ON" else null,
+            accentColor = Color(0xFFFB923C),
+            checked = if (runtime != null) turboEnabled else null,
+            switchEnabled = runtime != null && !action.busy,
+            onCheckedChange = runtime?.networkTurbo?.let { turbo -> { en -> turbo.setTurboEnabled(en) } }
+        ),
+        BoostEngineItem(
+            subpage = HudBoostSubpage.Bypass,
+            icon = Icons.Default.BatteryChargingFull,
+            title = hudString(R.string.hud_lab_bypass_title),
+            statusLine = bypassSubtitle,
+            badge = when {
+                bypassActive -> "ON"
+                bypassStatus.capability == HudCapability.READY && !bypassStatus.isPlugged -> "Charger"
+                else -> null
+            },
+            accentColor = Color(0xFF00E676),
+            checked = bypassActive,
+            switchEnabled = bypassStatus.capability == HudCapability.READY && bypassStatus.isPlugged && !action.busy,
+            onCheckedChange = onToggleBypass
+        )
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // 1. Instant 1-Tap RAM Booster Header Card
+        val ramReadingText = when {
+            ram.status == "valid" && ramTotal.status == "valid" -> "${ram.text()}/${ramTotal.text()} G"
+            ram.status == "valid" -> "${ram.text()} ${ram.unit}"
+            else -> "—"
+        }
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (isCleaningRam) HudCyan.copy(alpha = 0.16f) else HudElevated,
+            border = BorderStroke(1.dp, if (isCleaningRam) HudCyan.copy(alpha = 0.65f) else HudBorder),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            // 1. Daftar Akselerasi Performa Gaming (Full-Width Sleek Cards, Bebas Truncation)
-            val boostCards = listOf(
-                BoostCardItem(
-                    subpage = HudBoostSubpage.Touch,
-                    icon = Icons.Default.TouchApp,
-                    title = hudString(R.string.hud_lab_touch_title),
-                    subtitle = "Akselerasi sampling sentuhan layar",
-                    badge = if (touchStatus.enabled) "Aktif" else "Siap",
-                    accentColor = Color(0xFF38BDF8)
-                ),
-                BoostCardItem(
-                    subpage = HudBoostSubpage.Network,
-                    icon = Icons.Default.NetworkCheck,
-                    title = hudString(R.string.hud_lab_network_title),
-                    subtitle = "Wi-Fi latensi rendah & uji ping TCP",
-                    badge = "Low Latency",
-                    accentColor = Color(0xFFFB923C)
-                ),
-                BoostCardItem(
-                    subpage = HudBoostSubpage.Bypass,
-                    icon = Icons.Default.BatteryChargingFull,
-                    title = hudString(R.string.hud_lab_bypass_title),
-                    subtitle = "Pasokan daya langsung tanpa panas baterai",
-                    badge = if (bypassStatus.enabled || bypassStatus.active) "Aktif" else "Siap",
-                    accentColor = Color(0xFF00E676)
-                )
-            )
-
-            boostCards.forEach { card ->
-                BoostEngineCard(
-                    card = card,
-                    onClick = { onSelectSubpage(card.subpage) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            Spacer(Modifier.height(2.dp))
-
-            // 2. Booster Memori & Cache Kernel
-            HudSection(
-                title = hudString(R.string.hud_metric_ram),
-                badge = if (isCleaningRam) "⚡ CLEANING" else if (ram.status == "valid") "${ram.text()}%" else null,
-                accentColor = HudCyan,
-                info = "Booster Memori Cepat:\n\n• Membersihkan cached pagecache, dentries, dan inodes kernel Linux.\n• Mengembalikan RAM bebas ke aplikasi game untuk mencegah micro-stutter."
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Memory,
-                                contentDescription = null,
-                                tint = HudMuted,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Penggunaan RAM Fisik",
-                                fontSize = 12.sp,
-                                color = HudMuted
-                            )
-                        }
-                        Text(
-                            text = if (ram.status == "valid") "${ram.text()} %" else "—",
-                            fontSize = 14.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isCleaningRam) HudCyan else Color.White
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = HudCyan.copy(alpha = 0.14f),
+                    border = BorderStroke(0.8.dp, HudCyan.copy(alpha = 0.42f)),
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.CleaningServices,
+                            contentDescription = null,
+                            tint = HudCyan,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
-
-                    HudAction(
-                        label = if (isCleaningRam) "⚡ Sedang Membersihkan..." else "⚡ Boost RAM & Hapus Cache",
-                        enabled = !action.busy,
-                        onClick = onBoostRam,
-                        modifier = Modifier.fillMaxWidth()
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = hudString(R.string.hud_metric_ram),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
                     )
+                    Text(
+                        text = if (isCleaningRam) "Membersihkan cache..." else "Terpakai $ramReadingText",
+                        fontSize = 10.sp,
+                        fontFamily = if (isCleaningRam) FontFamily.Default else FontFamily.Monospace,
+                        color = if (isCleaningRam) HudCyan else HudMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    onClick = onBoostRam,
+                    enabled = !action.busy,
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (!action.busy) HudCyan else HudCard,
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    ) {
+                        Text(
+                            text = if (isCleaningRam) "..." else "Boost",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (!action.busy) Color(0xFF0A0F14) else HudMuted
+                        )
+                    }
                 }
             }
         }
+
+        // 2. Engine Quick-Toggle + Deep-Config Cards
+        Text(
+            text = "Akselerasi Instan",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = HudMuted,
+            modifier = Modifier.padding(horizontal = 2.dp)
+        )
+
+        engines.forEach { engine ->
+            BoostEngineQuickCard(
+                item = engine,
+                onOpen = { onSelectSubpage(engine.subpage) }
+            )
+        }
+
+        Text(
+            text = "Ketuk kartu untuk pengaturan lanjutan & uji live.",
+            fontSize = 10.sp,
+            color = HudMuted.copy(alpha = 0.85f),
+            modifier = Modifier.padding(horizontal = 2.dp)
+        )
     }
 }
 
 @Composable
-private fun BoostEngineCard(
-    card: BoostCardItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun BoostEngineQuickCard(
+    item: BoostEngineItem,
+    onOpen: () -> Unit
 ) {
+    val isActive = item.checked == true || item.badge == "ON"
+    val borderColor by animateColorAsState(
+        if (isActive) item.accentColor.copy(alpha = 0.65f) else HudBorder,
+        tween(180),
+        label = "boost_border_${item.title}"
+    )
+    val bgColor by animateColorAsState(
+        if (isActive) item.accentColor.copy(alpha = 0.12f) else HudCard,
+        tween(180),
+        label = "boost_bg_${item.title}"
+    )
+
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = HudCard,
-        border = BorderStroke(1.dp, HudBorder),
-        modifier = modifier
+        onClick = onOpen,
+        shape = RoundedCornerShape(14.dp),
+        color = bgColor,
+        border = BorderStroke(if (isActive) 1.2.dp else 1.dp, borderColor),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(start = 11.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = card.accentColor.copy(alpha = 0.14f),
-                border = BorderStroke(0.8.dp, card.accentColor.copy(alpha = 0.45f)),
+                color = item.accentColor.copy(alpha = if (isActive) 0.22f else 0.13f),
+                border = BorderStroke(0.8.dp, item.accentColor.copy(alpha = if (isActive) 0.6f else 0.35f)),
                 modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = card.icon,
+                        imageVector = item.icon,
                         contentDescription = null,
-                        tint = card.accentColor,
-                        modifier = Modifier.size(20.dp)
+                        tint = item.accentColor,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
@@ -207,35 +317,59 @@ private fun BoostEngineCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = item.title,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (item.badge != null && item.badge != "ON") {
+                        Surface(
+                            shape = RoundedCornerShape(5.dp),
+                            color = HudOrange.copy(alpha = 0.16f),
+                            border = BorderStroke(0.6.dp, HudOrange.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = item.badge,
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = HudOrange,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
-                    text = card.title,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White
-                )
-                Text(
-                    text = card.subtitle,
-                    fontSize = 10.5.sp,
-                    color = HudMuted
+                    text = item.statusLine,
+                    fontSize = 10.sp,
+                    color = if (isActive) item.accentColor.copy(alpha = 0.92f) else HudMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = card.accentColor.copy(alpha = 0.14f),
-                border = BorderStroke(0.8.dp, card.accentColor.copy(alpha = 0.40f))
-            ) {
-                Text(
-                    text = card.badge,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = card.accentColor,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            if (item.checked != null && item.onCheckedChange != null) {
+                Switch(
+                    checked = item.checked,
+                    onCheckedChange = item.onCheckedChange,
+                    enabled = item.switchEnabled,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = item.accentColor.copy(alpha = 0.65f),
+                        uncheckedThumbColor = HudMuted,
+                        uncheckedTrackColor = HudElevated
+                    )
                 )
             }
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = com.noir.lynx.core.locale.localizedUiText("Buka"),
-                tint = HudMuted.copy(alpha = 0.7f),
+                tint = HudMuted.copy(alpha = 0.75f),
                 modifier = Modifier.size(16.dp)
             )
         }

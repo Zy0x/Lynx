@@ -1259,6 +1259,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                     osdClickThrough = effExpandedCfg.clickThrough,
                     onToggleOsdClickThrough = { toggleActiveOsdClickThrough(autoCloseOnUnlock = true) },
                     hiddenTileKeys = hiddenTiles,
+                    onCloseFloatingWindows = { com.noir.lynx.feature.floating.StandaloneApps.closeWindows() },
                     onProfile = { profile -> controller.profile(profile, sample.packageName.takeIf { it.isNotBlank() }) },
                     onHz = { targetHz ->
                         controller.refresh(targetHz, supported.ifEmpty { listOf(60f, 90f, 120f) }, targetDisplay()) {

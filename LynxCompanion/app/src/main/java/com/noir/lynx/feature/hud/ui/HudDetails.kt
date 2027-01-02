@@ -20,11 +20,22 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.data.LynxBenchmarkResult
+import com.noir.lynx.data.LynxRepository
+import com.noir.lynx.feature.benchmark.BenchmarkSessionManager
 import com.noir.lynx.feature.hud.data.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -61,6 +72,105 @@ internal fun HudDetails(
 
             // 4. Memory & Thermal Matrix: RAM Allocation & Hardware Temperatures
             HudCockpitMemoryThermalCard(snapshot, onOpenDetails = { onSelectSubpage(HudMonitorSubpage.MEMORY_THERMAL) })
+
+            // 5. Relocated Benchmark Frame Pacing 60s Runner
+            HudMonitorBenchmarkCard(snapshot)
+        }
+    }
+}
+
+@Composable
+private fun HudMonitorBenchmarkCard(snapshot: HudSnapshot) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val coroutineScope = rememberCoroutineScope()
+    var isBenchmarking by remember { mutableStateOf(false) }
+    var countdown by remember { mutableIntStateOf(60) }
+    var summary by remember { mutableStateOf<LynxBenchmarkResult?>(null) }
+
+    Surface(
+        onClick = {
+            if (!isBenchmarking) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                coroutineScope.launch {
+                    isBenchmarking = true
+                    countdown = 60
+                    val res = withContext(Dispatchers.IO) {
+                        LynxRepository.runHardwareBenchmark(
+                            durationSeconds = 60,
+                            targetPackage = snapshot.packageName.ifBlank { null },
+                            onProgress = { remaining -> countdown = remaining }
+                        )
+                    }
+                    isBenchmarking = false
+                    summary = res
+                    BenchmarkSessionManager.saveSession(context, res)
+                }
+            }
+        },
+        shape = RoundedCornerShape(14.dp),
+        color = if (isBenchmarking) Color(0xFFE040FB).copy(alpha = 0.20f) else HudElevated,
+        border = BorderStroke(1.dp, if (isBenchmarking) Color(0xFFE040FB) else HudBorder),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Speed,
+                    contentDescription = null,
+                    tint = if (isBenchmarking) Color(0xFFE040FB) else HudCyan,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = if (isBenchmarking) "Merekam Frame Pacing… ${countdown}s" else "Benchmark Frame Pacing 60s",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isBenchmarking) Color(0xFFE040FB) else Color.White,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = if (isBenchmarking) "Tetap mainkan game selama pengukuran" else "Ukur stabilitas & 1% Low in-game",
+                        fontSize = 9.5.sp,
+                        color = HudMuted,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            if (summary != null && !isBenchmarking) {
+                val res = summary!!
+                val stabPct = (100f - res.jankyFramesPercent).coerceIn(0f, 100f).toInt()
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(0xFF00E676).copy(alpha = 0.16f),
+                    border = BorderStroke(0.7.dp, Color(0xFF00E676).copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = "Stab $stabPct% · 1%L ${res.fps1PercentLow.toInt()}",
+                        color = Color(0xFF00E676),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            } else if (!isBenchmarking) {
+                Text(
+                    text = "Uji ➔",
+                    color = HudCyan,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }
@@ -74,7 +184,7 @@ internal fun HudDetailDrilldownButton(
 ) {
     Box(
         modifier = modifier
-            .size(28.dp)
+            .size(44.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -83,7 +193,7 @@ internal fun HudDetailDrilldownButton(
             Icons.Outlined.Info,
             contentDescription = contentDescription,
             tint = accentColor.copy(alpha = 0.85f),
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(18.dp)
         )
     }
 }

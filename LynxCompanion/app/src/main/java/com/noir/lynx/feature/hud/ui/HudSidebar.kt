@@ -1,5 +1,6 @@
 package com.noir.lynx.feature.hud.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,9 +13,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.noir.lynx.R
 import com.noir.lynx.feature.hud.*
+import com.noir.lynx.feature.hud.addins.HudGamingAddins
 import com.noir.lynx.feature.hud.data.*
+import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun HudSidebar(
@@ -46,7 +51,7 @@ fun HudSidebar(
     onToggleHeadsUpShield: (Boolean) -> Unit = {},
     onSelectFocusLevel: (Int) -> Unit = {},
     onToggleBrightnessLock: (Boolean) -> Unit = {},
-    onToggleAwake: (Boolean) -> Unit = { com.noir.lynx.feature.hud.addins.HudGamingAddins.current?.setAwake(it) },
+    onToggleAwake: (Boolean) -> Unit = { HudGamingAddins.current?.setAwake(it) },
     timerRemainingSec: Int = 0,
     timerActivePreset: Int = 0,
     onSetTimer: (Int) -> Unit = {},
@@ -66,14 +71,27 @@ fun HudSidebar(
     panelBgOpacityPct: Int = 94,
     osdClickThrough: Boolean = true,
     onToggleOsdClickThrough: (() -> Unit)? = null,
-    hiddenTileKeys: Set<String> = emptySet()
+    hiddenTileKeys: Set<String> = emptySet(),
+    onCloseFloatingWindows: (() -> Unit)? = null
 ) {
     val prefs by preferences.changes.collectAsState(initial = preferences.read())
+    val addins = HudGamingAddins.current
+    val batteryStartPct by (addins?.batteryStart?.collectAsState() ?: remember { mutableStateOf(null) })
+    val esportsEnabled by (addins?.zoneTouch?.esportsEnabled?.collectAsState() ?: remember { mutableStateOf(false) })
+    val turboEnabled by (addins?.networkTurbo?.turboEnabled?.collectAsState() ?: remember { mutableStateOf(false) })
+    val wifiBoost by (addins?.wifiBoost?.collectAsState() ?: remember { mutableStateOf(false) })
+    val qosState by (addins?.qos?.state?.collectAsState() ?: remember { mutableStateOf(null) })
+    val comboGameCfg by (addins?.comboManager?.gameConfig?.collectAsState() ?: remember { mutableStateOf(null) })
+    val recorderState by (addins?.recorder?.state?.collectAsState() ?: remember { mutableStateOf(null) })
+    val consoleState by (addins?.console?.state?.collectAsState() ?: remember { mutableStateOf(null) })
+
     SideEffect {
         val level = snapshot[HudMetric.BATTERY_LEVEL]
-        com.noir.lynx.feature.hud.addins.HudGamingAddins.current?.acceptBattery(
-            level.value?.takeIf { level.status == "valid" && it in 0.0..100.0 }?.toInt())
+        addins?.acceptBattery(
+            level.value?.takeIf { level.status == "valid" && it in 0.0..100.0 }?.toInt()
+        )
     }
+
     var page by rememberSaveable { mutableStateOf(HudPage.Summary) }
     var manageApps by rememberSaveable { mutableStateOf(false) }
     var toolPage by rememberSaveable { mutableStateOf<HudToolPage?>(null) }
@@ -85,11 +103,23 @@ fun HudSidebar(
     val scrolls = HudPage.values().associateWith { rememberScrollState() }
     val pageState = rememberSaveableStateHolder()
     val context = LocalContext.current
+
+    var sessionElapsedMs by remember { mutableLongStateOf(-1L) }
+    LaunchedEffect(open, addins) {
+        if (!open || addins == null) return@LaunchedEffect
+        while (true) {
+            sessionElapsedMs = (SystemClock.elapsedRealtime() - addins.startedAt).coerceAtLeast(0L)
+            delay(15_000L)
+        }
+    }
+
     var appLabel by remember { mutableStateOf("") }
+    var unlockerSummary by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(snapshot.packageName) {
         val pkg = snapshot.packageName
         if (pkg.isBlank()) {
             appLabel = "Lynx"
+            unlockerSummary = null
             return@LaunchedEffect
         }
         val cached = HudAppCatalog.getCachedLabel(pkg)
@@ -106,11 +136,56 @@ fun HudSidebar(
                 }.getOrDefault("Lynx")
             }
         }
+        unlockerSummary = withContext(Dispatchers.IO) {
+            runCatching {
+                val file = File(context.filesDir, "per_app_graphics.json")
+                if (!file.exists()) return@runCatching null
+                val json = file.readText()
+                val candidate = parseGameUnlockerSummaryForPackage(json, pkg, masterEnabled = true)
+                    ?: return@runCatching null
+                val masterOn = runCatching {
+                    Shell.cmd("[ ! -f /data/adb/modules/Lynx/unlocker_disabled ] && echo on || echo off")
+                        .exec().out.joinToString("").trim() != "off"
+                }.getOrDefault(true)
+                if (masterOn) candidate else null
+            }.getOrNull()
+        }
     }
+
+    val boostActive = touchStatus.enabled ||
+        esportsEnabled ||
+        bypassStatus.enabled ||
+        bypassStatus.active ||
+        turboEnabled ||
+        wifiBoost ||
+        qosState?.enabled == true
+
+    val comboActiveCount = if (comboGameCfg?.masterEnabled == true) {
+        comboGameCfg?.combos?.count { it.enabled } ?: 0
+    } else 0
+    val isRecording = recorderState?.busy == true
+    val toolsActive = focusActive ||
+        shieldStatus.headsUpBlocked ||
+        shieldStatus.zenMode > 0 ||
+        timerRemainingSec > 0 ||
+        prefs.autoSkipEnabled ||
+        isSkipping ||
+        brightnessLocked ||
+        isRecording ||
+        comboActiveCount > 0 ||
+        consoleState?.awakeRequested == true
+
+    val effectiveCloseFloating = if (prefs.floatingEnabled && prefs.floatingEngine == "standalone") {
+        onCloseFloatingWindows
+    } else null
+
     HudTheme {
         if (!open) {
             HudMiniOverlay(
-                snapshot = snapshot, prefs = prefs, viewport = viewport, onOpen = { onOpen(true) },
+                snapshot = snapshot,
+                prefs = prefs,
+                viewport = viewport,
+                onOpen = { onOpen(true) },
                 dockRight = dockRight
             )
         } else {
@@ -123,20 +198,19 @@ fun HudSidebar(
                 else -> hudString(page.label)
             }
             HudPanelShell(
-                viewport = viewport, dockRight = dockRight, page = page, title = title,
-                snapshot = snapshot, action = action, bypassActive = bypassStatus.enabled || bypassStatus.active,
+                viewport = viewport,
+                dockRight = dockRight,
+                page = page,
+                title = title,
+                snapshot = snapshot,
+                action = action,
+                bypassActive = bypassStatus.enabled || bypassStatus.active,
                 canNavigateBack = manageApps || page != HudPage.Summary || monitorSubpage != null || toolPage != null || boostSubpage != null,
                 panelBgOpacityPct = panelBgOpacityPct,
-                appDock = if (!manageApps) {
-                    {
-                        HudAppDock(
-                            apps = apps,
-                            managing = false,
-                            onManage = { manageApps = true },
-                            onApp = { onOpen(false); onApp(it) }
-                        )
-                    }
-                } else null,
+                boostActive = boostActive,
+                toolsActive = toolsActive,
+                batteryStartPct = batteryStartPct,
+                sessionElapsedMs = sessionElapsedMs,
                 onBack = {
                     when {
                         manageApps -> manageApps = false
@@ -161,7 +235,16 @@ fun HudSidebar(
                         store = preferences,
                         modifier = Modifier.fillMaxSize(),
                         headerContent = {
-                            HudAppDock(apps, true, { manageApps = false }, { onOpen(false); onApp(it) })
+                            HudAppDock(
+                                apps = apps,
+                                managing = true,
+                                onManage = { manageApps = false },
+                                onApp = { onOpen(false); onApp(it) },
+                                floatingEngine = prefs.floatingEngine,
+                                floatingEnabled = prefs.floatingEnabled,
+                                onCloseFloatingWindows = effectiveCloseFloating,
+                                showHeader = false
+                            )
                         }
                     )
                 } else pageState.SaveableStateProvider(page.name) {
@@ -172,15 +255,34 @@ fun HudSidebar(
                         else -> scrolls.getValue(page)
                     }
                     CompositionLocalProvider(LocalHudPageScroll provides scroll) {
-                        Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(4.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(scroll).padding(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             when (page) {
                                 HudPage.Summary -> HudHomePage(
-                                    viewport.landscape, snapshot, action, prefs, preferences, focusActive, onProfile,
-                                    { page = HudPage.Details }, onCapture, onBoostRam, onToggleFocus, { onOpen(false) },
+                                    landscape = viewport.landscape,
+                                    snapshot = snapshot,
+                                    action = action,
+                                    prefs = prefs,
+                                    store = preferences,
+                                    focusActive = focusActive,
+                                    onProfile = onProfile,
+                                    onDetails = { page = HudPage.Details },
+                                    onCapture = onCapture,
+                                    onBoostRam = onBoostRam,
+                                    onToggleFocus = onToggleFocus,
+                                    onClose = { onOpen(false) },
                                     osdClickThrough = osdClickThrough,
                                     onToggleOsdClickThrough = onToggleOsdClickThrough,
-                                    hiddenTileKeys = hiddenTileKeys
+                                    hiddenTileKeys = hiddenTileKeys,
+                                    timerRemainingSec = timerRemainingSec,
+                                    onResetTimer = { onSetTimer(0) },
+                                    unlockerSummary = unlockerSummary,
+                                    apps = apps,
+                                    onManageApps = { manageApps = true },
+                                    onApp = { onOpen(false); onApp(it) },
+                                    onCloseFloatingWindows = effectiveCloseFloating
                                 )
                                 HudPage.Details -> HudDetails(
                                     snapshot = snapshot,
@@ -239,7 +341,12 @@ fun HudSidebar(
                                     onToggleAwake = onToggleAwake,
                                     timerRemainingSec = timerRemainingSec,
                                     timerActivePreset = timerActivePreset,
-                                    onSetTimer = onSetTimer
+                                    onSetTimer = onSetTimer,
+                                    appCount = apps.size,
+                                    comboActiveCount = comboActiveCount,
+                                    isRecording = isRecording,
+                                    sessionElapsedMs = sessionElapsedMs,
+                                    awakeActive = consoleState?.awakeRequested == true
                                 )
                             }
                         }

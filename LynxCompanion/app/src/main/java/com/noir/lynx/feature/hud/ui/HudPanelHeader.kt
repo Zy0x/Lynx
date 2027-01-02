@@ -1,13 +1,14 @@
 package com.noir.lynx.feature.hud.ui
 
+import android.app.ActivityManager
+import android.content.Context
+import android.os.SystemClock
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,31 +26,70 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
-import android.app.ActivityManager
-import android.content.Context
-import java.util.Locale
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.feature.hud.HudApp
 import com.noir.lynx.feature.hud.data.HudReading
 import kotlinx.coroutines.delay
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/**
+ * Formats the compact live session subline rendered in the HUD panel header.
+ * Example: `84% (-3%) · 37°C · Bypass · 18m`
+ * Unavailable parts are omitted cleanly.
+ */
+internal fun formatHudSessionSubline(
+    batteryPct: String?,
+    batteryStartPct: Int?,
+    tempC: String?,
+    bypassBadge: String?,
+    elapsedMs: Long
+): String {
+    val parts = ArrayList<String>(4)
+    val cleanBat = batteryPct?.trim()?.takeIf { it.isNotEmpty() && it != "—" }
+    if (cleanBat != null) {
+        val currentInt = cleanBat.toDoubleOrNull()?.roundToInt()
+        val deltaText = if (batteryStartPct != null && currentInt != null) {
+            val delta = currentInt - batteryStartPct
+            when {
+                delta > 0 -> " (+$delta%)"
+                delta < 0 -> " ($delta%)"
+                else -> ""
+            }
+        } else ""
+        val displayPct = currentInt?.toString() ?: cleanBat
+        parts.add("$displayPct%$deltaText")
+    }
+    val cleanTemp = tempC?.trim()?.takeIf { it.isNotEmpty() && it != "—" }
+    if (cleanTemp != null) {
+        parts.add("${cleanTemp}°C")
+    }
+    val cleanBypass = bypassBadge?.trim()?.takeIf { it.isNotEmpty() }
+    if (cleanBypass != null) {
+        parts.add(cleanBypass)
+    }
+    if (elapsedMs >= 0L) {
+        val mins = elapsedMs / 60_000L
+        val elapsedStr = when {
+            mins < 1L -> "<1m"
+            mins < 60L -> "${mins}m"
+            else -> "${mins / 60L}h${mins % 60L}m"
+        }
+        parts.add(elapsedStr)
+    }
+    return if (parts.isEmpty()) "—" else parts.joinToString(" · ")
+}
 
 @Composable
 internal fun HudPanelHeader(
@@ -61,6 +101,8 @@ internal fun HudPanelHeader(
     canNavigateBack: Boolean = false,
     ramUsed: HudReading? = null,
     ramTotal: HudReading? = null,
+    batteryStartPct: Int? = null,
+    sessionElapsedMs: Long = -1L,
     onBack: () -> Unit = {},
     onClose: () -> Unit
 ) {
@@ -96,29 +138,75 @@ internal fun HudPanelHeader(
 
     val ramDisplay = remember(usedStr, totalStr) {
         when {
-            usedStr != "—" && totalStr != "—" -> "$usedStr/$totalStr GB"
-            usedStr != "—" -> "$usedStr GB"
+            usedStr != "—" && totalStr != "—" -> "$usedStr/$totalStr G"
+            usedStr != "—" -> "$usedStr G"
             else -> null
         }
     }
 
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (canNavigateBack) IconButton(onBack, Modifier.size(48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, hudString(R.string.hud_back), tint = HudCyan, modifier = Modifier.size(20.dp))
-        } else Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(HudCyan.copy(alpha = .10f)),
-                contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.SportsEsports, contentDescription = null, tint = HudCyan, modifier = Modifier.size(19.dp))
+    val subline = formatHudSessionSubline(
+        batteryPct = if (battery.status == "valid") battery.text() else null,
+        batteryStartPct = batteryStartPct,
+        tempC = if (batteryTemp?.status == "valid") batteryTemp.text() else null,
+        bypassBadge = if (bypassActive) bypassBadgeText else null,
+        elapsedMs = sessionElapsedMs
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (canNavigateBack) {
+            IconButton(onBack, Modifier.size(48.dp)) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    hudString(R.string.hud_back),
+                    tint = HudCyan,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        } else {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(HudCyan.copy(alpha = .12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.SportsEsports,
+                        contentDescription = null,
+                        tint = HudCyan,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(appLabel.ifBlank { hudString(R.string.hud_unknown_app) }, fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(buildString {
-                append(if (battery.status == "valid") "${battery.text()}%" else "—")
-                if (batteryTemp?.status == "valid") append(" · ${batteryTemp.text()}°C")
-                if (bypassActive) append(" · $bypassBadgeText")
-            }, fontSize = 10.sp, color = if (charging == true) HudCyan else HudMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = appLabel.ifBlank { hudString(R.string.hud_unknown_app) },
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subline,
+                fontSize = 9.5.sp,
+                fontFamily = FontFamily.Monospace,
+                color = when {
+                    bypassActive -> Color(0xFF00E676)
+                    charging == true -> HudCyan
+                    else -> HudMuted
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         if (ramDisplay != null) {
             Surface(
@@ -130,17 +218,17 @@ internal fun HudPanelHeader(
                 Row(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
                         text = "RAM",
-                        fontSize = 9.sp,
+                        fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = HudBlue
                     )
                     Text(
                         text = ramDisplay,
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Medium,
                         color = Color.White,
@@ -150,15 +238,20 @@ internal fun HudPanelHeader(
             }
         }
         IconButton(onClose, Modifier.size(48.dp)) {
-            Icon(Icons.Default.Close, hudString(R.string.hud_close), tint = HudMuted, modifier = Modifier.size(20.dp))
+            Icon(
+                Icons.Default.Close,
+                hudString(R.string.hud_close),
+                tint = HudMuted,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
 
 private data class HudQuickToolItem(
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val icon: ImageVector,
     val title: String,
-    val subtitle: String,
+    val statusText: String?,
     val accentColor: Color,
     val isHighlighted: Boolean,
     val isDanger: Boolean,
@@ -166,21 +259,27 @@ private data class HudQuickToolItem(
     val onClick: () -> Unit
 )
 
-/** Compact icon-only quick actions with anchored floating bubble tooltip and haptic feedback. */
+/** Labeled 3-column × 2-row Bento Grid quick actions — instant recognition, 1-tap execution. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HudQuickTileRow(
-    pinned: Boolean, focusActive: Boolean = false, busy: Boolean,
-    isRecording: Boolean = false, recordDuration: String? = null,
-    onCapture: () -> Unit, onToggleRecord: () -> Unit, onBoostRam: () -> Unit,
-    onTogglePin: () -> Unit, onToggleFocus: () -> Unit,
-    autoSkipEnabled: Boolean = false, onToggleAutoSkip: () -> Unit = {}, landscape: Boolean = false,
+    pinned: Boolean,
+    focusActive: Boolean = false,
+    busy: Boolean,
+    isRecording: Boolean = false,
+    recordDuration: String? = null,
+    onCapture: () -> Unit,
+    onToggleRecord: () -> Unit,
+    onBoostRam: () -> Unit,
+    onTogglePin: () -> Unit,
+    onToggleFocus: () -> Unit,
+    autoSkipEnabled: Boolean = false,
+    onToggleAutoSkip: () -> Unit = {},
+    landscape: Boolean = false,
     hiddenTileKeys: Set<String> = emptySet()
 ) {
     val haptic = LocalHapticFeedback.current
-    var activeTooltipKey by remember { mutableStateOf<String?>(null) }
 
-    // Smart Clean RAM state & cooldown management (Jangan dinyalakan terus, atur cerdas)
     var isCleaningRamAnim by remember { mutableStateOf(false) }
     var lastCleanTimestamp by remember { mutableLongStateOf(0L) }
     var ramCooldownSec by remember { mutableIntStateOf(0) }
@@ -188,22 +287,26 @@ internal fun HudQuickTileRow(
     LaunchedEffect(isCleaningRamAnim) {
         if (isCleaningRamAnim) {
             delay(1500)
-            isCleaningRamAnim = false // Automatically turn OFF! Never stays ON!
+            isCleaningRamAnim = false
         }
     }
 
-    LaunchedEffect(activeTooltipKey) {
-        if (activeTooltipKey != null) {
-            delay(2400)
-            activeTooltipKey = null
+    LaunchedEffect(lastCleanTimestamp) {
+        if (lastCleanTimestamp <= 0L) return@LaunchedEffect
+        while (true) {
+            val elapsedSec = ((SystemClock.elapsedRealtime() - lastCleanTimestamp) / 1000L).toInt()
+            val rem = (15 - elapsedSec).coerceAtLeast(0)
+            ramCooldownSec = rem
+            if (rem == 0) break
+            delay(1000)
         }
     }
 
     val allTools = listOf(
         "shot" to HudQuickToolItem(
             icon = Icons.Default.CameraAlt,
-            title = hudString(R.string.hud_tool_screenshot_title),
-            subtitle = hudString(R.string.hud_tool_screenshot_sub),
+            title = "Tangkap",
+            statusText = null,
             accentColor = Color(0xFF00E5FF),
             isHighlighted = false,
             isDanger = false,
@@ -212,8 +315,8 @@ internal fun HudQuickTileRow(
         ),
         "record" to HudQuickToolItem(
             icon = if (isRecording) Icons.Default.StopCircle else Icons.Default.Videocam,
-            title = if (isRecording) hudString(R.string.hud_tool_record_stop_title) else hudString(R.string.hud_tool_record_title),
-            subtitle = if (isRecording) (recordDuration ?: hudString(R.string.hud_tool_active)) else hudString(R.string.hud_tool_record_sub),
+            title = if (isRecording) "Stop" else "Rekam",
+            statusText = if (isRecording) (recordDuration ?: "REC") else null,
             accentColor = if (isRecording) Color(0xFFFF5252) else Color(0xFFFF7043),
             isHighlighted = isRecording,
             isDanger = isRecording,
@@ -222,25 +325,24 @@ internal fun HudQuickTileRow(
         ),
         "ram" to HudQuickToolItem(
             icon = Icons.Default.CleaningServices,
-            title = hudString(R.string.hud_tool_ram_title),
-            subtitle = when {
-                isCleaningRamAnim -> "Membersihkan..."
-                ramCooldownSec > 0 -> "Optimal (${ramCooldownSec}s)"
-                else -> hudString(R.string.hud_tool_ram_sub)
+            title = "RAM",
+            statusText = when {
+                isCleaningRamAnim -> "Bersih..."
+                ramCooldownSec > 0 -> "Optimal"
+                else -> null
             },
             accentColor = Color(0xFF00E676),
             isHighlighted = isCleaningRamAnim,
             isDanger = false,
             isEnabled = !busy && !isCleaningRamAnim,
             onClick = {
-                val now = android.os.SystemClock.elapsedRealtime()
-                val elapsedSec = ((now - lastCleanTimestamp) / 1000).toInt()
-                if (lastCleanTimestamp > 0 && elapsedSec < 15) {
+                val now = SystemClock.elapsedRealtime()
+                val elapsedSec = ((now - lastCleanTimestamp) / 1000L).toInt()
+                if (lastCleanTimestamp > 0L && elapsedSec < 15) {
                     ramCooldownSec = 15 - elapsedSec
-                    activeTooltipKey = "ram"
                 } else {
                     lastCleanTimestamp = now
-                    ramCooldownSec = 0
+                    ramCooldownSec = 15
                     isCleaningRamAnim = true
                     onBoostRam()
                 }
@@ -248,8 +350,8 @@ internal fun HudQuickTileRow(
         ),
         "pin" to HudQuickToolItem(
             icon = Icons.Default.PushPin,
-            title = hudString(R.string.hud_tool_pin_title),
-            subtitle = if (pinned) hudString(R.string.hud_tool_pinned_active) else hudString(R.string.hud_tool_pin_sub),
+            title = "Pin OSD",
+            statusText = if (pinned) "Aktif" else null,
             accentColor = if (pinned) Color(0xFF38BDF8) else Color(0xFF90CAF9),
             isHighlighted = pinned,
             isDanger = false,
@@ -258,8 +360,8 @@ internal fun HudQuickTileRow(
         ),
         "autoskip" to HudQuickToolItem(
             icon = Icons.Default.FastForward,
-            title = hudString(R.string.hud_tool_autoskip_title),
-            subtitle = if (autoSkipEnabled) hudString(R.string.hud_tool_active) else hudString(R.string.hud_tool_autoskip_sub),
+            title = "Skip",
+            statusText = if (autoSkipEnabled) "Aktif" else null,
             accentColor = if (autoSkipEnabled) Color(0xFFFB923C) else Color(0xFFFFB74D),
             isHighlighted = autoSkipEnabled,
             isDanger = false,
@@ -268,8 +370,8 @@ internal fun HudQuickTileRow(
         ),
         "focus" to HudQuickToolItem(
             icon = Icons.Default.NotificationsOff,
-            title = hudString(R.string.hud_tool_focus_title),
-            subtitle = if (focusActive) hudString(R.string.hud_tool_focus_active) else hudString(R.string.hud_tool_focus_sub),
+            title = "Fokus",
+            statusText = if (focusActive) "Aktif" else null,
             accentColor = if (focusActive) Color(0xFFFF4D4D) else Color(0xFFE57373),
             isHighlighted = focusActive,
             isDanger = false,
@@ -278,240 +380,140 @@ internal fun HudQuickTileRow(
         )
     )
     val visiblePairs = allTools.filterNot { it.first in hiddenTileKeys }.ifEmpty { listOf(allTools.first()) }
-    val tools = visiblePairs.map { it.second }
-    val activeTooltipIndex = activeTooltipKey?.let { key -> visiblePairs.indexOfFirst { it.first == key }.takeIf { it >= 0 } }
+    val columns = when (visiblePairs.size) {
+        1 -> 1
+        2, 4 -> 2
+        else -> 3
+    }
+    val rows = visiblePairs.chunked(columns)
 
-    BoxWithConstraints(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        contentAlignment = Alignment.TopCenter
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        val totalWidth = maxWidth
-        val density = LocalDensity.current
-        val rowWidth = if (landscape) totalWidth * 0.88f else totalWidth
-        val rowStartX = (totalWidth - rowWidth) / 2
-        val gap = 6.dp
-        val buttonCount = tools.size
-        val totalGaps = gap * (buttonCount - 1)
-        val buttonWidth = (rowWidth - totalGaps) / buttonCount
-
-        // Anchored Floating Bubble Tooltip Overlay (Zero Layout Shift)
-        val activeTool = activeTooltipIndex?.let { tools.getOrNull(it) }
-        var bubbleSize by remember { mutableStateOf(IntSize.Zero) }
-        val bubbleWidthDp = with(density) { bubbleSize.width.toDp() }
-
-        if (activeTooltipIndex != null && activeTool != null) {
-            val targetIndex = activeTooltipIndex!!
-            val buttonCenter = rowStartX + (buttonWidth + gap) * targetIndex + (buttonWidth / 2)
-            val effectiveBubbleWidth = if (bubbleWidthDp > 20.dp) bubbleWidthDp else 160.dp
-            val idealStart = buttonCenter - (effectiveBubbleWidth / 2)
-            val clampedStart = idealStart.coerceIn(4.dp, (totalWidth - effectiveBubbleWidth - 4.dp).coerceAtLeast(4.dp))
-            val caretOffsetInBubble = (buttonCenter - clampedStart).coerceIn(14.dp, (effectiveBubbleWidth - 14.dp).coerceAtLeast(14.dp))
-            val caretFraction = (caretOffsetInBubble / effectiveBubbleWidth).coerceIn(0.1f, 0.9f)
-
-            AnimatedVisibility(
-                visible = true,
-                enter = fadeIn(animationSpec = tween(140)) + scaleIn(
-                    initialScale = 0.82f,
-                    transformOrigin = TransformOrigin(caretFraction, 1f),
-                    animationSpec = tween(140)
-                ),
-                exit = fadeOut(animationSpec = tween(160)) + scaleOut(
-                    targetScale = 0.85f,
-                    transformOrigin = TransformOrigin(caretFraction, 1f),
-                    animationSpec = tween(160)
-                ),
-                modifier = Modifier
-                    .zIndex(20f)
-                    .align(Alignment.TopStart)
-                    .offset(x = clampedStart, y = (-42).dp)
+        rows.forEach { rowPairs ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    horizontalAlignment = Alignment.Start,
-                    modifier = Modifier.onSizeChanged { bubbleSize = it }
-                ) {
-                    // Frosted Pill Container
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xF2121620),
-                        border = BorderStroke(1.dp, activeTool.accentColor.copy(alpha = 0.45f)),
-                        shadowElevation = 6.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            // Glowing Dot Indicator
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(activeTool.accentColor)
-                            )
-                            // Tool Title
-                            Text(
-                                text = activeTool.title,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
-                                maxLines = 1
-                            )
-                            // Bullet Separator
-                            Text(
-                                text = "·",
-                                fontSize = 11.sp,
-                                color = HudMuted,
-                                fontWeight = FontWeight.Bold
-                            )
-                            // Action / Context Subtitle
-                            Text(
-                                text = activeTool.subtitle,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = activeTool.accentColor,
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    // Downward Caret Triangle pointing to button
-                    Box(
-                        modifier = Modifier
-                            .offset(x = caretOffsetInBubble - 5.dp)
-                            .size(width = 10.dp, height = 5.dp)
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val path = Path().apply {
-                                moveTo(0f, 0f)
-                                lineTo(size.width, 0f)
-                                lineTo(size.width / 2f, size.height)
-                                close()
-                            }
-                            drawPath(path, color = Color(0xF2121620))
-                        }
-                    }
+                rowPairs.forEach { (_, tool) ->
+                    HudBentoQuickTile(
+                        tool = tool,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            tool.onClick()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-            }
-        }
-
-        // Single Row of 6 Icon-Only Buttons (Height remains exactly 44.dp, ZERO layout shift)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth(if (landscape) 0.88f else 1f)
-                .height(44.dp),
-            horizontalArrangement = Arrangement.spacedBy(gap),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            tools.forEachIndexed { i, tool ->
-                HudActionIconButton(
-                    icon = tool.icon,
-                    label = tool.title,
-                    accentColor = tool.accentColor,
-                    highlighted = tool.isHighlighted,
-                    isDanger = tool.isDanger,
-                    enabled = tool.isEnabled,
-                    onClick = {
-                        activeTooltipKey = null
-                        tool.onClick()
-                    },
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        activeTooltipKey = visiblePairs[i].first
-                    },
-                    modifier = Modifier.weight(1f)
-                )
+                repeat(columns - rowPairs.size) {
+                    Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HudActionIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    accentColor: Color = HudCyan,
-    highlighted: Boolean = false,
-    isDanger: Boolean = false,
-    enabled: Boolean = true,
+private fun HudBentoQuickTile(
+    tool: HudQuickToolItem,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val isColorActive = highlighted || isPressed || isDanger
+    val isActive = tool.isHighlighted || tool.isDanger || isPressed
 
     val targetBg = when {
-        isDanger -> HudRed.copy(alpha = 0.28f)
-        isColorActive -> accentColor.copy(alpha = 0.22f)
+        tool.isDanger -> HudRed.copy(alpha = 0.24f)
+        isActive -> tool.accentColor.copy(alpha = 0.19f)
         else -> HudCard
     }
     val targetStroke = when {
-        isDanger -> HudRed.copy(alpha = 0.90f)
-        isColorActive -> accentColor.copy(alpha = 0.85f)
+        tool.isDanger -> HudRed.copy(alpha = 0.85f)
+        isActive -> tool.accentColor.copy(alpha = 0.72f)
         else -> HudBorder
     }
     val targetIcon = when {
-        isDanger -> HudRed
-        isColorActive -> accentColor
-        else -> HudMuted
+        tool.isDanger -> HudRed
+        isActive -> tool.accentColor
+        else -> Color(0xFFD5DAE3)
     }
-    val strokeWidth = if (isColorActive) 1.5.dp else 1.dp
-
-    val bgColor by androidx.compose.animation.animateColorAsState(targetBg, label = "IconBtnBg")
-    val strokeColor by androidx.compose.animation.animateColorAsState(targetStroke, label = "IconBtnStroke")
-    val iconColor by androidx.compose.animation.animateColorAsState(targetIcon, label = "IconBtnTint")
+    val bgColor by animateColorAsState(targetBg, tween(160), label = "TileBg_${tool.title}")
+    val strokeColor by animateColorAsState(targetStroke, tween(160), label = "TileStroke_${tool.title}")
+    val iconColor by animateColorAsState(targetIcon, tween(160), label = "TileIcon_${tool.title}")
 
     Surface(
+        onClick = onClick,
+        enabled = tool.isEnabled,
+        interactionSource = interactionSource,
         shape = RoundedCornerShape(12.dp),
         color = bgColor,
-        border = BorderStroke(strokeWidth, strokeColor),
-        modifier = modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
+        border = BorderStroke(if (isActive) 1.2.dp else 1.dp, strokeColor),
+        modifier = modifier.heightIn(min = 48.dp)
     ) {
         Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 7.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = iconColor,
-                modifier = Modifier.size(20.dp)
-            )
-
-            // Active Glowing Indicator Pip
-            if (highlighted || isDanger) {
+            if (tool.isHighlighted || tool.isDanger) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 5.dp, end = 5.dp)
                         .size(5.dp)
                         .clip(CircleShape)
-                        .background(if (isDanger) HudRed else accentColor)
+                        .background(if (tool.isDanger) HudRed else tool.accentColor)
                 )
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Icon(
+                    imageVector = tool.icon,
+                    contentDescription = tool.title,
+                    tint = if (tool.isEnabled) iconColor else HudMuted.copy(alpha = 0.45f),
+                    modifier = Modifier.size(17.dp)
+                )
+                Text(
+                    text = tool.title,
+                    fontSize = 10.sp,
+                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (tool.isEnabled) (if (isActive) Color.White else Color(0xFFE2E6ED)) else HudMuted.copy(alpha = 0.5f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!tool.statusText.isNullOrBlank()) {
+                    Text(
+                        text = tool.statusText,
+                        fontSize = 8.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = if (tool.isDanger) HudRed else tool.accentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
 }
 
-/** Compact 1-line horizontally scrollable Freeform App Strip with hold tooltip. */
+/** Compact Freeform App Dock with engine indicator, quick close action, and hold tooltip. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HudAppDock(
     apps: List<HudApp>,
     managing: Boolean = false,
     onManage: () -> Unit,
-    onApp: (HudApp) -> Unit
+    onApp: (HudApp) -> Unit,
+    floatingEngine: String = "standalone",
+    floatingEnabled: Boolean = true,
+    onCloseFloatingWindows: (() -> Unit)? = null,
+    showHeader: Boolean = true
 ) {
     val haptic = LocalHapticFeedback.current
     val manageLabel = hudString(R.string.hud_apps_manage)
@@ -524,13 +526,79 @@ internal fun HudAppDock(
         }
     }
 
+    val engineChipText = when {
+        !floatingEnabled -> "Mati"
+        floatingEngine == "standalone" -> "Virtual"
+        else -> "ROM"
+    }
+    val engineChipColor = if (!floatingEnabled) HudMuted else if (floatingEngine == "standalone") HudCyan else HudBlue
+
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        // Floating Tooltip when an app icon is held
+        if (showHeader) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Jendela Apung",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = HudMuted
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(5.dp),
+                        color = engineChipColor.copy(alpha = 0.14f),
+                        border = BorderStroke(0.7.dp, engineChipColor.copy(alpha = 0.42f))
+                    ) {
+                        Text(
+                            text = engineChipText,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = engineChipColor,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+                if (onCloseFloatingWindows != null && floatingEnabled) {
+                    Surface(
+                        onClick = onCloseFloatingWindows,
+                        shape = RoundedCornerShape(6.dp),
+                        color = HudCard,
+                        border = BorderStroke(0.8.dp, HudBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CloseFullscreen,
+                                contentDescription = "Tutup jendela apung",
+                                tint = HudMuted,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = "Tutup",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFFD5DAE3)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         AnimatedVisibility(
             visible = activeTooltip != null,
             enter = fadeIn(animationSpec = tween(150)) + expandVertically(animationSpec = tween(150)),
@@ -566,9 +634,8 @@ internal fun HudAppDock(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             apps.forEach { app ->
@@ -602,7 +669,6 @@ internal fun HudAppDock(
                 }
             }
 
-            // Manage Button ( + ) to add or customize apps in Freeform dock
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = if (managing) HudBlueBadge else HudCard,

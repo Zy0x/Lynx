@@ -49,7 +49,8 @@ internal fun HudAutomationControls(
     onStartBetaRecord: () -> Unit = {},
     onClearBetaRecord: () -> Unit = {},
     dryRunResult: String? = null,
-    onDryRunVisionPack: () -> Unit = {}
+    onDryRunVisionPack: () -> Unit = {},
+    embedded: Boolean = false
 ) {
     val context = LocalContext.current
     val isBetaGame = foregroundPkg.isNotBlank() && !GameSkipProfileRegistry.isGenshinVision(foregroundPkg)
@@ -67,7 +68,7 @@ internal fun HudAutomationControls(
             "Profil BETA: rekam ketukan & potongan gambar tombol langsung di atas layar game, lalu jalankan kembali dengan pencocokan area kecil."
         else -> hudString(R.string.hud_autoskip_desc)
     }
-    HudSection(hudString(R.string.hud_autoskip_short), info = autoSkipInfo) {
+    val body: @Composable ColumnScope.() -> Unit = body@{
         if (isBetaGame && installedPack != null) {
             val pack = installedPack.pack
             if (!showOptions) {
@@ -188,7 +189,7 @@ internal fun HudAutomationControls(
                     color = HudCyan
                 )
             }
-            return@HudSection
+            return@body
         }
         if (isBetaGame) {
             val stepCount = betaProfile.steps.size
@@ -359,7 +360,7 @@ internal fun HudAutomationControls(
                     color = HudCyan
                 )
             }
-            return@HudSection
+            return@body
         }
 
         if (!showOptions) {
@@ -452,5 +453,10 @@ internal fun HudAutomationControls(
             Text(hudString(R.string.hud_autoskip_desc), fontSize = 12.sp, color = HudMuted)
             Text(hudString(R.string.hud_autoskip_supported_games), fontSize = 12.sp, color = HudCyan)
         }
+    }
+    if (embedded) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = body)
+    } else {
+        HudSection(hudString(R.string.hud_autoskip_short), info = autoSkipInfo, content = body)
     }
 }

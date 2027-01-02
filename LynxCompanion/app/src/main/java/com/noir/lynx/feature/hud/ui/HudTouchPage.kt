@@ -57,6 +57,7 @@ internal fun HudTouchPage(
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val coroutineScope = rememberCoroutineScope()
     val view = LocalView.current
+    val hudCtx = androidx.compose.ui.platform.LocalContext.current
 
     DisposableEffect(view) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -319,7 +320,6 @@ internal fun HudTouchPage(
 
                     // 4. Novatek Micro-Sense fallback (hidden when unified ZoneTouch Sensitivitas Geser is shown above)
                     if (nvtPresent && !(esportsEnabled && zoneTouch != null && hwState.swipeGainSupported)) {
-                        val hudCtx = androidx.compose.ui.platform.LocalContext.current
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 text = "Novatek Micro-Sense (${com.noir.lynx.data.TouchPrecisionConfig.gainMultiplierText(nvtGain)} • Guard ${nvtEdgeGuard}px)",
@@ -473,7 +473,7 @@ internal fun HudTouchPage(
                                 color = HudElevated,
                                 border = BorderStroke(1.dp, HudBorder),
                                 modifier = Modifier
-                                    .heightIn(min = 36.dp)
+                                    .heightIn(min = 44.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         touchSample = HudTouchSample()

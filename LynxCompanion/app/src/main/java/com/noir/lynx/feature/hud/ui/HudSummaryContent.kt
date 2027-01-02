@@ -20,22 +20,88 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.feature.hud.HudActionState
 import com.noir.lynx.feature.hud.data.*
+import org.json.JSONArray
 import java.util.Locale
 import kotlin.math.roundToInt
+
+private val UNLOCKER_PRESET_SHORT_LABELS: Map<String, String> = mapOf(
+    "rog8" to "ROG 8 Pro",
+    "rog9" to "ROG 9 Pro",
+    "redmagic9" to "RedMagic 9",
+    "redmagic10" to "RedMagic 10",
+    "s24u" to "S24 Ultra",
+    "s25u" to "S25 Ultra",
+    "xiaomi14" to "Xiaomi 14",
+    "xiaomi15" to "Xiaomi 15",
+    "iqoo12" to "iQOO 12",
+    "iqoo13" to "iQOO 13",
+    "oneplus12" to "OnePlus 12",
+    "k70ultra" to "K70 Ultra",
+    "x100pro" to "X100 Pro",
+    "x200pro" to "X200 Pro"
+)
+
+/**
+ * Pure parser for `per_app_graphics.json` returning a concise Game Unlocker badge for [pkg],
+ * e.g. `"Spoof · S24 Ultra"`, `"FPS Overlay 120"`, `"Render 0.85×"`, or `null` if untouched/disabled/malformed.
+ */
+internal fun parseGameUnlockerSummaryForPackage(
+    perAppJson: String?,
+    pkg: String,
+    masterEnabled: Boolean = true
+): String? {
+    if (!masterEnabled || perAppJson.isNullOrBlank() || pkg.isBlank()) return null
+    return runCatching {
+        val array = JSONArray(perAppJson)
+        var target: org.json.JSONObject? = null
+        for (i in 0 until array.length()) {
+            val obj = array.optJSONObject(i) ?: continue
+            if (obj.optString("packageName").equals(pkg, ignoreCase = true)) {
+                target = obj
+                break
+            }
+        }
+        val obj = target ?: return@runCatching null
+        val preset = obj.optString("fpsUnlockPreset", "none").trim().lowercase(Locale.ROOT)
+        val customModel = obj.optString("customModel", "").trim()
+        val overlayFps = obj.optInt("unlockOverlayFps", 0)
+        val downscale = obj.optString("unlockDownscaleFactor", "off").trim()
+
+        val parts = ArrayList<String>(3)
+        if (preset == "custom") {
+            parts.add("Spoof · ${customModel.ifBlank { "Custom" }}")
+        } else if (preset.isNotEmpty() && preset != "none") {
+            val shortLabel = UNLOCKER_PRESET_SHORT_LABELS[preset] ?: preset.uppercase(Locale.ROOT)
+            parts.add("Spoof · $shortLabel")
+        }
+        if (overlayFps > 0) {
+            parts.add("FPS Overlay $overlayFps")
+        }
+        if (downscale.isNotEmpty() && downscale != "off" && downscale != "1" && downscale != "1.0") {
+            parts.add("Render ${downscale}×")
+        }
+        if (parts.isEmpty()) null else parts.joinToString(" · ")
+    }.getOrNull()
+}
 
 /** Keep the launch page short; detailed readings and configuration have their own destinations. */
 @Composable
 internal fun HudSummaryContent(
-    snapshot: HudSnapshot, action: HudActionState,
-    onProfile: (String) -> Unit, onDetails: () -> Unit, quickAccess: @Composable () -> Unit
+    snapshot: HudSnapshot,
+    action: HudActionState,
+    onProfile: (String) -> Unit,
+    onDetails: () -> Unit,
+    unlockerSummary: String? = null,
+    quickAccess: @Composable () -> Unit
 ) {
-    HudGameReadings(snapshot, onDetails)
+    HudGameReadings(snapshot, unlockerSummary, onDetails)
     Spacer(Modifier.height(2.dp))
     HudSummaryProfileCards(snapshot.profile, action.busy, onProfile)
     Text(hudString(R.string.hud_quick_actions), fontSize = 11.sp, fontWeight = FontWeight.Medium, color = HudMuted)
@@ -89,6 +155,7 @@ internal fun HudSummaryProfileCards(
         selectedPending = null
     }
 
+    val isAutoActive = activeKey == "auto"
     val activeItem = items.find { it.key == activeKey }
     val activeAccent = hudProfileColor(activeKey)
     val activeLabelRes = activeItem?.labelRes ?: hudProfileLabel(activeKey)
@@ -114,7 +181,6 @@ internal fun HudSummaryProfileCards(
                     fontWeight = FontWeight.Medium,
                     color = HudMuted
                 )
-                // Informative pill showing current active profile with dynamic profile accent color
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = animatedPillColor.copy(alpha = 0.16f),
@@ -136,28 +202,31 @@ internal fun HudSummaryProfileCards(
                     color = animatedPillColor
                 )
             } else {
-                // Quick reset pill to clear any per-game HUD override and hand control back to Auto (Smart-AI)
+                val autoAccent = hudProfileColor("auto")
                 Surface(
                     onClick = {
                         selectedPending = "auto"
                         onProfile("auto")
                     },
                     shape = RoundedCornerShape(6.dp),
-                    color = HudCard,
-                    border = BorderStroke(0.8.dp, HudBorder),
+                    color = if (isAutoActive) autoAccent.copy(alpha = 0.20f) else HudCard,
+                    border = BorderStroke(
+                        width = if (isAutoActive) 1.dp else 0.8.dp,
+                        color = if (isAutoActive) autoAccent.copy(alpha = 0.72f) else HudBorder
+                    )
                 ) {
                     Text(
                         text = "Auto",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = HudMuted,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        color = if (isAutoActive) autoAccent else HudMuted,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                     )
                 }
             }
         }
 
-        // Direct 2x2 Grid of small cards / pills (Hemat, Seimbang, Kinerja, Ekstrem)
+        // Direct 2x2 Grid of tactile profile cards (Hemat, Seimbang, Kinerja, Ekstrem)
         items.chunked(2).forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -165,7 +234,7 @@ internal fun HudSummaryProfileCards(
             ) {
                 rowItems.forEach { item ->
                     val isSelected = activeKey == item.key
-                    val targetBorderColor = if (isSelected) item.accentColor.copy(alpha = 0.75f) else HudBorder
+                    val targetBorderColor = if (isSelected) item.accentColor.copy(alpha = 0.78f) else HudBorder
                     val targetBgColor = if (isSelected) item.accentColor.copy(alpha = 0.18f) else HudCard
                     val targetIconTint = if (isSelected) item.accentColor else HudMuted
                     val animatedBorderColor by animateColorAsState(targetBorderColor, tween(180), label = "card_border_${item.key}")
@@ -186,7 +255,7 @@ internal fun HudSummaryProfileCards(
                         enabled = !busy,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 44.dp),
+                            .heightIn(min = 46.dp),
                         shape = RoundedCornerShape(12.dp),
                         color = animatedBgColor,
                         border = BorderStroke(if (isSelected) 1.2.dp else 1.dp, animatedBorderColor)
@@ -208,7 +277,9 @@ internal fun HudSummaryProfileCards(
                                 text = hudString(item.labelRes),
                                 fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else HudMuted
+                                color = if (isSelected) Color.White else HudMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -308,7 +379,11 @@ internal fun formatGpuFreq(reading: HudReading): String {
 }
 
 @Composable
-private fun HudGameReadings(snapshot: HudSnapshot, onDetails: () -> Unit) {
+private fun HudGameReadings(
+    snapshot: HudSnapshot,
+    unlockerSummary: String? = null,
+    onDetails: () -> Unit
+) {
     Surface(
         onClick = onDetails,
         color = HudElevated,
@@ -318,10 +393,12 @@ private fun HudGameReadings(snapshot: HudSnapshot, onDetails: () -> Unit) {
     ) {
         val metrics = listOf(HudMetric.FPS, HudMetric.CPU_LOAD, HudMetric.GPU_LOAD)
         val labels = listOf(hudString(R.string.hud_fps_unit), hudString(R.string.hud_cpu), hudString(R.string.hud_gpu))
-        val values = metrics.map { metric -> snapshot[metric].let {
-            if (it.status == "valid") it.text() + if (metric == HudMetric.FPS) "" else " %" else "—"
-        } }
-
+        val values = metrics.map { metric ->
+            snapshot[metric].let {
+                if (it.status == "valid") it.text() + if (metric == HudMetric.FPS) "" else " %" else "—"
+            }
+        }
+        val hzReading = snapshot[HudMetric.DISPLAY_HZ]
         val avgFpsText = remember(snapshot[HudMetric.FRAME_AVERAGE]) {
             formatAvgFps(snapshot[HudMetric.FRAME_AVERAGE])
         }
@@ -332,45 +409,106 @@ private fun HudGameReadings(snapshot: HudSnapshot, onDetails: () -> Unit) {
             formatGpuFreq(snapshot[HudMetric.GPU_CLOCK])
         }
         val sublines = listOf(avgFpsText, cpuFreqText, gpuFreqText)
-
         val widths = values.map { hudLabelWidth(listOf(it), 20, numeric = true) + 8f }
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-            val cell: @Composable (Int, Modifier) -> Unit = { index, modifier ->
-                Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = labels[index],
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = HudMuted,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = values[index],
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace,
-                        color = if (index == 0) HudCyan else Color.White,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = sublines[index],
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = when (index) {
-                            0 -> HudCyan.copy(alpha = 0.85f)
-                            1 -> Color(0xFF90CAF9)
-                            else -> Color(0xFF80DEEA)
-                        },
-                        maxLines = 1
-                    )
+
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Top context strip: live Hz pill + optional Game Unlocker badge + Detail hint
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (hzReading.status == "valid") {
+                        Surface(
+                            shape = RoundedCornerShape(5.dp),
+                            color = HudCyan.copy(alpha = 0.14f),
+                            border = BorderStroke(0.7.dp, HudCyan.copy(alpha = 0.42f))
+                        ) {
+                            Text(
+                                text = "${hzReading.text()} Hz",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                color = HudCyan,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    if (!unlockerSummary.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(5.dp),
+                            color = HudPurple.copy(alpha = 0.16f),
+                            border = BorderStroke(0.7.dp, HudPurple.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = unlockerSummary,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = HudPurple,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "Detail ➔",
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = HudMuted,
+                    maxLines = 1
+                )
             }
-            if (widths.all { it <= (maxWidth.value - 16f) / 3f }) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    metrics.indices.forEach { cell(it, Modifier.weight(1f)) }
+
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val cell: @Composable (Int, Modifier) -> Unit = { index, modifier ->
+                    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = labels[index],
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = HudMuted,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = values[index],
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace,
+                            color = if (index == 0) HudCyan else Color.White,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = sublines[index],
+                            fontSize = 9.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = when (index) {
+                                0 -> HudCyan.copy(alpha = 0.85f)
+                                1 -> Color(0xFF90CAF9)
+                                else -> Color(0xFF80DEEA)
+                            },
+                            maxLines = 1
+                        )
+                    }
                 }
-            } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                metrics.indices.forEach { cell(it, Modifier.fillMaxWidth()) }
+                if (widths.all { it <= (maxWidth.value - 16f) / 3f }) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        metrics.indices.forEach { cell(it, Modifier.weight(1f)) }
+                    }
+                } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    metrics.indices.forEach { cell(it, Modifier.fillMaxWidth()) }
+                }
             }
         }
     }
