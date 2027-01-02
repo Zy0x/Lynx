@@ -161,4 +161,25 @@ class HudGamingAddinsTest {
         assertEquals(0f, glowPatternAlpha("pulse", -0.5f), 0.001f)
         assertEquals(0f, glowPatternAlpha("pulse", 1.5f), 0.001f)
     }
+
+    @Test fun glowContextGateAllowsGamingWithoutFocusModeAndBlocksNonGames() {
+        // gameOnly = true: active game triggers even when Focus Mode is OFF
+        assertTrue(shouldAllowGlowForContext(gameOnly = true, inGame = true, focused = false))
+        // gameOnly = true: Focus Mode also allows glow
+        assertTrue(shouldAllowGlowForContext(gameOnly = true, inGame = false, focused = true))
+        // gameOnly = true: home screen / browsing stays silent when Focus Mode is OFF
+        assertFalse(shouldAllowGlowForContext(gameOnly = true, inGame = false, focused = false))
+        // gameOnly = false: always triggers regardless of game/focus state
+        assertTrue(shouldAllowGlowForContext(gameOnly = false, inGame = false, focused = false))
+    }
+
+    @Test fun glowHexValidatorRejectsMalformedInputs() {
+        assertTrue(isValidGlowHex("#00E6BA"))
+        assertTrue(isValidGlowHex("ff0055"))
+        assertTrue(isValidGlowHex("  #12ab34  "))
+        assertFalse(isValidGlowHex(""))
+        assertFalse(isValidGlowHex("#123"))
+        assertFalse(isValidGlowHex("#1234567"))
+        assertFalse(isValidGlowHex("#GGGGGG"))
+    }
 }

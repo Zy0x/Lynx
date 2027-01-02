@@ -1,5 +1,6 @@
 package com.noir.lynx.feature.hud.ui
 
+import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -71,9 +72,18 @@ internal fun SidekickEdgeTab(
             glowSweep = 0f
             return@LaunchedEffect
         }
-        val durNs = ev.durationMs.coerceIn(500L, 4000L) * 1_000_000L
+        val durMs = ev.durationMs.coerceIn(500L, 4000L)
+        val elapsedAlreadyMs = if (ev.emittedAtUptimeMs > 0L) {
+            (SystemClock.uptimeMillis() - ev.emittedAtUptimeMs).coerceAtLeast(0L)
+        } else 0L
+        if (elapsedAlreadyMs >= durMs) {
+            glowStrength = 0f
+            glowSweep = 0f
+            return@LaunchedEffect
+        }
+        val durNs = durMs * 1_000_000L
         val peak = when (ev.intensity) { 0 -> 0.65f; 2 -> 1.0f; else -> 0.85f }
-        val startNs = withFrameNanos { it }
+        val startNs = withFrameNanos { it } - (elapsedAlreadyMs * 1_000_000L)
         while (true) {
             val nowNs = withFrameNanos { it }
             val p = ((nowNs - startNs).toFloat() / durNs.toFloat()).coerceIn(0f, 1f)
@@ -106,7 +116,7 @@ internal fun SidekickEdgeTab(
     val innerW = (handleWidthDp.toFloat() * 0.52f).coerceIn(2f, 5.5f).dp
     val innerH = (outerH.value * 0.42f).coerceIn(14f, 52f).dp
     val borderStroke = when {
-        glowActive && activePulse != null -> BorderStroke((1.2f + (activePulse.thickness * 0.6f) * g).dp, glowColor.copy(alpha = (0.35f + 0.65f * g).coerceIn(0f, 1f)))
+        activePulse != null && g > 0.01f -> BorderStroke((1.2f + (activePulse.thickness * 0.6f) * g).dp, glowColor.copy(alpha = (0.35f + 0.65f * g).coerceIn(0f, 1f)))
         dragging -> BorderStroke(1.8.dp, Color(0xFFD0BCFF))
         locked -> BorderStroke(1.dp, Color(0x88E9BB6A))
         else -> BorderStroke(1.dp, barColor.copy(alpha = 0.30f))
@@ -121,7 +131,7 @@ internal fun SidekickEdgeTab(
         dragging -> Color(0xFFD0BCFF)
         else -> barColor.copy(alpha = 0.92f)
     }
-    val sweepOffsetDp = if (glowActive && activePulse?.pattern == "sweep") {
+    val sweepOffsetDp = if (activePulse != null && g > 0.01f && activePulse.pattern == "sweep") {
         (glowSweep * (outerH.value * 0.24f)).dp
     } else 0.dp
 
@@ -130,8 +140,8 @@ internal fun SidekickEdgeTab(
         dockRight -> Alignment.CenterEnd
         else -> Alignment.CenterStart
     }
-    val haloW = outerW + (10 + (glowPulse?.thickness ?: 1) * 3).dp
-    val haloH = outerH + (12 + (glowPulse?.thickness ?: 1) * 4).dp
+    val haloW = outerW + (10 + (activePulse?.thickness ?: 1) * 3).dp
+    val haloH = outerH + (4 + (activePulse?.thickness ?: 1) * 4).dp
 
     Box(
         modifier = modifier

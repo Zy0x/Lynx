@@ -49,6 +49,7 @@ import com.noir.lynx.feature.hud.addins.HudNotificationGlow
 import com.noir.lynx.feature.hud.addins.HudNotificationGlowService
 import com.noir.lynx.feature.hud.addins.glowDurationMs
 import com.noir.lynx.feature.hud.addins.glowPatternAlpha
+import com.noir.lynx.feature.hud.addins.isValidGlowHex
 import com.noir.lynx.feature.hud.addins.resolveGlowArgb
 import com.noir.lynx.feature.hud.data.HudPreferences
 import com.noir.lynx.feature.hud.data.HudPreferencesStore
@@ -74,8 +75,6 @@ private val QUICK_FILTER_APPS = listOf(
     "com.facebook.orca" to "Messenger"
 )
 
-private val CUSTOM_HEX_REGEX = Regex("^#?[0-9A-Fa-f]{6}$")
-
 @Composable
 internal fun AddonEdgeGlowDetailContent(
     prefs: HudPreferences,
@@ -83,7 +82,8 @@ internal fun AddonEdgeGlowDetailContent(
     context: Context,
     hasNotifAccess: Boolean,
     onOpenNotifSettings: () -> Unit,
-    installedApps: List<AppInfo> = emptyList()
+    installedApps: List<AppInfo> = emptyList(),
+    onLoadInstalledApps: (() -> Unit)? = null
 ) {
     val config = LocalConfiguration.current
     val isEn = remember(context, config) { AppLocale.isEnglish(context) }
@@ -101,10 +101,14 @@ internal fun AddonEdgeGlowDetailContent(
         resolveGlowArgb(prefs.glowColorIndex, prefs.glowCustomHex)
     }
     val activeColor = Color(activeArgb)
-    val activeColorLabel = if (prefs.glowCustomHex.isNotBlank() && CUSTOM_HEX_REGEX.matches(prefs.glowCustomHex)) {
+    val activeColorLabel = if (prefs.glowCustomHex.isNotBlank() && isValidGlowHex(prefs.glowCustomHex)) {
         "#${prefs.glowCustomHex.removePrefix("#").uppercase()}"
     } else {
         GLOW_COLOR_NAMES.getOrElse(prefs.glowColorIndex.coerceIn(0, 5)) { "Cyan Neon" }
+    }
+
+    LaunchedEffect(onLoadInstalledApps, installedApps.isEmpty()) {
+        if (installedApps.isEmpty()) onLoadInstalledApps?.invoke()
     }
 
     val currentGlowConfig = remember(
@@ -625,7 +629,7 @@ internal fun AddonEdgeGlowDetailContent(
                                     }
                                 }
                             }
-                            val customSelected = prefs.glowCustomHex.isNotBlank() && CUSTOM_HEX_REGEX.matches(prefs.glowCustomHex)
+                            val customSelected = prefs.glowCustomHex.isNotBlank() && isValidGlowHex(prefs.glowCustomHex)
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -846,9 +850,24 @@ internal fun AddonEdgeGlowDetailContent(
                                                 repeat(3 - rowChips.size) { Spacer(Modifier.weight(1f)) }
                                             }
                                         }
-                                        if (installedApps.isNotEmpty()) {
+                                        if (prefs.glowAllowedPackages.isEmpty()) {
+                                            Text(
+                                                text = egTr(
+                                                    isEn,
+                                                    "Belum ada aplikasi dipilih — kilau tidak akan menyala sampai minimal 1 aplikasi dicentang.",
+                                                    "No apps selected — glow will stay silent until at least 1 app is checked."
+                                                ),
+                                                fontSize = 11.sp,
+                                                lineHeight = 14.5.sp,
+                                                color = semantic.warn
+                                            )
+                                        }
+                                        if (installedApps.isNotEmpty() || onLoadInstalledApps != null) {
                                             OutlinedButton(
-                                                onClick = { showAppPicker = true },
+                                                onClick = {
+                                                    if (installedApps.isEmpty()) onLoadInstalledApps?.invoke()
+                                                    showAppPicker = true
+                                                },
                                                 shape = RoundedCornerShape(10.dp),
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
                                             ) {
@@ -986,7 +1005,7 @@ private fun GlowLiveGamePreview(
     var glowAlpha by remember { mutableFloatStateOf(0f) }
     var sweepProgress by remember { mutableFloatStateOf(-1f) }
 
-    LaunchedEffect(previewNonce) {
+    LaunchedEffect(previewNonce, config.style, config.pattern, config.duration) {
         val durNs = glowDurationMs(config.duration) * 1_000_000L
         val peak = when (config.intensity) {
             0 -> 0.50f
@@ -1222,7 +1241,6 @@ private fun GlowLiveGamePreview(
                 val pillAlign = if (config.dockRight) Alignment.CenterEnd else Alignment.CenterStart
                 val coreSweepY = if (pillGlowing && config.pattern == "sweep") (sweepProgress * 11f).dp else 0.dp
                 val pillShape = when {
-                    !hudActive -> RoundedCornerShape(999.dp)
                     config.dockRight -> RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp)
                     else -> RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp)
                 }
@@ -1230,7 +1248,6 @@ private fun GlowLiveGamePreview(
                 Box(
                     modifier = Modifier
                         .align(pillAlign)
-                        .padding(horizontal = if (hudActive) 0.dp else 4.dp)
                         .graphicsLayer { alpha = if (hudActive) 1f else g },
                     contentAlignment = pillAlign
                 ) {
@@ -1301,7 +1318,7 @@ private fun GlowCustomHexDialog(
     onSave: (String) -> Unit
 ) {
     var hexText by remember { mutableStateOf(initialHex.uppercase()) }
-    val valid = CUSTOM_HEX_REGEX.matches(hexText.trim())
+    val valid = isValidGlowHex(hexText)
     val previewColor = remember(hexText, valid) {
         if (valid) Color(resolveGlowArgb(0, hexText)) else Color.Gray
     }

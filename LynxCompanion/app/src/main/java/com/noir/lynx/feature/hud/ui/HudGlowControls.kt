@@ -51,8 +51,10 @@ internal fun HudGlowControls() {
     val runtime = HudGamingAddins.current ?: return
     val enabled by runtime.glow.collectAsState()
     val color by runtime.color.collectAsState()
+    val customHex by runtime.glowCustomHex.collectAsState()
     val connected by runtime.listenerConnected.collectAsState()
     val style by runtime.glowStyle.collectAsState()
+    val hasCustomHex = remember(customHex) { isValidGlowHex(customHex) }
     val glowInfo = buildString {
         append(hudString(R.string.hud_glow_description))
         append("\n\n")
@@ -86,11 +88,28 @@ internal fun HudGlowControls() {
         }
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (hasCustomHex) {
+            val normalized = "#${customHex.trim().removePrefix("#").uppercase()}"
+            FilterChip(
+                selected = true,
+                onClick = {},
+                label = { Text(normalized, fontSize = 12.sp) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = HudElevated,
+                    labelColor = HudMuted,
+                    selectedContainerColor = HudBlueBadge.copy(alpha = .3f),
+                    selectedLabelColor = Color.White
+                ),
+                border = BorderStroke(1.dp, HudBlue),
+                modifier = Modifier.heightIn(min = 44.dp)
+            )
+        }
         listOf(
             "Cyan", "Blue", "Amber", "Emerald", "Violet", "Crimson"
         ).forEachIndexed { index, label ->
+            val selected = !hasCustomHex && color == index
             FilterChip(
-                selected = color == index,
+                selected = selected,
                 onClick = { runtime.setColor(index) },
                 label = { Text(label, fontSize = 12.sp) },
                 colors = FilterChipDefaults.filterChipColors(
@@ -99,7 +118,7 @@ internal fun HudGlowControls() {
                     selectedContainerColor = HudBlueBadge.copy(alpha = .3f),
                     selectedLabelColor = Color.White
                 ),
-                border = BorderStroke(1.dp, if (color == index) HudBlue else HudBorder),
+                border = BorderStroke(1.dp, if (selected) HudBlue else HudBorder),
                 modifier = Modifier.heightIn(min = 44.dp)
             )
         }

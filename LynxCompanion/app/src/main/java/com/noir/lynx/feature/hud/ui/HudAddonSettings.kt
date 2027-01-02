@@ -48,6 +48,7 @@ import com.noir.lynx.data.LynxGraphicsEngineRepository
 import com.noir.lynx.data.LynxUiState
 import com.noir.lynx.ui.LynxViewModel
 import com.noir.lynx.ui.loadPerAppGraphicsRules
+import com.noir.lynx.ui.refreshInstalledApps
 import com.noir.lynx.ui.toggleGameHud
 import com.noir.lynx.designsystem.controls.LynxSearchField
 import com.noir.lynx.designsystem.controls.LynxSlider
@@ -330,7 +331,8 @@ fun AddonsHubSubscreen(
                                     )
                                 }
                             },
-                            installedApps = uiState?.installedAppList.orEmpty()
+                            installedApps = uiState?.installedAppList.orEmpty(),
+                            onLoadInstalledApps = viewModel?.let { vm -> { vm.refreshInstalledApps() } }
                         )
                         "combo" -> ComboAddonDetailContent(prefs = prefs, store = store, context = context)
                         "zonetouch" -> ZoneTouchAddonDetailContent(prefs = prefs, store = store, context = context)

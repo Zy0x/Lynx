@@ -52,14 +52,17 @@ data class HudGlowPulseEvent(
     val pattern: String,
     val thickness: Int,
     val intensity: Int,
-    val durationMs: Long
+    val durationMs: Long,
+    val emittedAtUptimeMs: Long = 0L
 )
 
 private val HEX_RGB_REGEX = Regex("^#?[0-9A-Fa-f]{6}$")
 
+internal fun isValidGlowHex(raw: String): Boolean = HEX_RGB_REGEX.matches(raw.trim())
+
 internal fun resolveGlowArgb(colorIndex: Int, customHex: String): Int {
     val clean = customHex.trim()
-    if (HEX_RGB_REGEX.matches(clean)) {
+    if (isValidGlowHex(clean)) {
         val hexBody = clean.removePrefix("#")
         val parsed = hexBody.toLongOrNull(16)
         if (parsed != null) return (0xFF000000L or parsed).toInt()
@@ -95,6 +98,12 @@ internal fun glowPatternAlpha(pattern: String, progress: Float): Float {
         }
     }.coerceIn(0f, 1f)
 }
+
+internal fun shouldAllowGlowForContext(
+    gameOnly: Boolean,
+    inGame: Boolean,
+    focused: Boolean
+): Boolean = !gameOnly || inGame || focused
 
 internal fun shouldTriggerGlowForSource(
     sourcePkg: String,
@@ -249,6 +258,19 @@ class HudNotificationGlow(private val context: Context) {
     private fun dp(value: Float): Int =
         (context.resources.displayMetrics.density * value).toInt().coerceAtLeast(1)
 
+    @Suppress("DEPRECATION")
+    private fun fullScreenBounds(): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val b = runCatching { windows.currentWindowMetrics.bounds }.getOrNull()
+            if (b != null && b.width() > 0 && b.height() > 0) return b.width() to b.height()
+        }
+        val dm = android.util.DisplayMetrics()
+        runCatching { windows.defaultDisplay.getRealMetrics(dm) }
+        val w = if (dm.widthPixels > 0) dm.widthPixels else context.resources.displayMetrics.widthPixels
+        val h = if (dm.heightPixels > 0) dm.heightPixels else context.resources.displayMetrics.heightPixels
+        return w.coerceAtLeast(1) to h.coerceAtLeast(1)
+    }
+
     private fun maximumOpacity(): Float = if (Build.VERSION.SDK_INT >= 31) {
         runCatching {
             context.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch
@@ -321,13 +343,24 @@ class HudNotificationGlow(private val context: Context) {
 
         when (config.style) {
             "sidebar" -> {
-                // Strictly a compact floating capsule pill — NO side-edge screen strip.
-                val pillW = dp(16f) + config.thickness * dp(2f)
-                val pillH = dp(54f) + config.thickness * dp(8f)
-                val haloPad = dp(8f) + config.thickness * dp(2f)
-                val coreW = dp(5f) + config.thickness * dp(1f)
-                val coreH = dp(24f) + config.thickness * dp(4f)
-                val edgePad = dp(2f)
+                // Strictly a compact docked semi-oval pill matching SidekickEdgeTab — NO side-edge screen strip.
+                val pillW = dp(15f) + config.thickness * dp(2f)
+                val pillH = dp(56f) + config.thickness * dp(4f)
+                val haloPadX = dp(10f) + config.thickness * dp(3f)
+                val haloPadY = dp(6f) + config.thickness * dp(2f)
+                val coreW = dp(4f) + config.thickness * dp(1f)
+                val coreH = dp(24f) + config.thickness * dp(3f)
+                val innerRadius = dp(18f).toFloat()
+                val pillRadii = if (config.dockRight) {
+                    floatArrayOf(innerRadius, innerRadius, 0f, 0f, 0f, 0f, innerRadius, innerRadius)
+                } else {
+                    floatArrayOf(0f, 0f, innerRadius, innerRadius, innerRadius, innerRadius, 0f, 0f)
+                }
+                val r = Color.red(tint)
+                val g = Color.green(tint)
+                val b = Color.blue(tint)
+                val rootW = pillW + haloPadX
+                val rootH = pillH + haloPadY * 2
 
                 val root = FrameLayout(context).apply {
                     alpha = 0f
@@ -336,20 +369,26 @@ class HudNotificationGlow(private val context: Context) {
                 val halo = View(context).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = (pillW + haloPad * 2).toFloat()
-                        setColor(Color.argb(85, Color.red(tint), Color.green(tint), Color.blue(tint)))
+                        gradientType = GradientDrawable.RADIAL_GRADIENT
+                        gradientRadius = maxOf(rootW, rootH / 2).toFloat()
+                        setGradientCenter(if (config.dockRight) 1f else 0f, 0.5f)
+                        cornerRadii = pillRadii
+                        colors = intArrayOf(
+                            Color.argb(135, r, g, b),
+                            Color.argb(48, r, g, b),
+                            0x00000000
+                        )
                     }
                 }
-                root.addView(
-                    halo,
-                    FrameLayout.LayoutParams(pillW + haloPad * 2, pillH + haloPad * 2, Gravity.CENTER)
-                )
+                root.addView(halo, FrameLayout.LayoutParams(rootW, rootH, Gravity.CENTER))
+
+                val pillAlign = Gravity.CENTER_VERTICAL or if (config.dockRight) Gravity.RIGHT else Gravity.LEFT
                 val pill = FrameLayout(context).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = pillW.toFloat()
-                        setColor(Color.argb(92, Color.red(tint), Color.green(tint), Color.blue(tint)))
-                        setStroke(dp(1.8f), tint)
+                        cornerRadii = pillRadii
+                        setColor(Color.argb(92, r, g, b))
+                        setStroke(dp(1.6f), tint)
                     }
                 }
                 val core = View(context).apply {
@@ -360,23 +399,23 @@ class HudNotificationGlow(private val context: Context) {
                     }
                 }
                 pill.addView(core, FrameLayout.LayoutParams(coreW, coreH, Gravity.CENTER))
-                root.addView(pill, FrameLayout.LayoutParams(pillW, pillH, Gravity.CENTER))
+                root.addView(pill, FrameLayout.LayoutParams(pillW, pillH, pillAlign))
 
                 val gravity = Gravity.CENTER_VERTICAL or if (config.dockRight) Gravity.RIGHT else Gravity.LEFT
                 val params = baseParams(
-                    pillW + haloPad * 2,
-                    pillH + haloPad * 2,
+                    rootW,
+                    rootH,
                     gravity,
                     opacity,
                     "Lynx sidebar glow"
                 ).apply {
-                    x = edgePad
+                    x = 0
                 }
                 runCatching {
                     windows.addView(root, params)
                     activeViews.add(root)
                 }
-                val shift = dp(14f).toFloat()
+                val shift = dp(12f).toFloat()
                 frameCallbacks.add { a, eased ->
                     root.alpha = a
                     if (config.pattern == "sweep") core.translationY = -shift + eased * (shift * 2f)
@@ -418,12 +457,15 @@ class HudNotificationGlow(private val context: Context) {
                             intArrayOf(0x00000000, tint, 0x00000000)
                         )
                     }.also {
-                        container.addView(it, FrameLayout.LayoutParams(beamW, height, Gravity.START or Gravity.TOP))
+                        container.addView(it, FrameLayout.LayoutParams(beamW, height, Gravity.LEFT or Gravity.TOP))
                     }
                 } else null
                 frameCallbacks.add { a, eased ->
                     container.alpha = a
-                    beam?.translationX = -beamW.toFloat() + eased * (width + beamW).toFloat()
+                    if (beam != null) {
+                        val liveW = container.width.takeIf { it > 0 } ?: width
+                        beam.translationX = -beamW.toFloat() + eased * (liveW + beamW).toFloat()
+                    }
                 }
             }
 
@@ -434,7 +476,7 @@ class HudNotificationGlow(private val context: Context) {
                     listOf(Gravity.TOP, Gravity.BOTTOM, Gravity.LEFT, Gravity.RIGHT)
                 }
                 val isSweep = config.pattern == "sweep"
-                val metrics = context.resources.displayMetrics
+                val (fullW, fullH) = fullScreenBounds()
                 edges.forEach { edge ->
                     val horizontal = edge == Gravity.TOP || edge == Gravity.BOTTOM
                     val baseTint = if (isSweep) {
@@ -463,8 +505,8 @@ class HudNotificationGlow(private val context: Context) {
                         windows.addView(container, params)
                         activeViews.add(container)
                     }
-                    val span = (if (horizontal) metrics.widthPixels else metrics.heightPixels).toFloat()
-                    val beamLen = (span * 0.34f).toInt().coerceAtLeast(dp(96f))
+                    val fallbackSpan = (if (horizontal) fullW else fullH).toFloat()
+                    val beamLen = (fallbackSpan * 0.34f).toInt().coerceAtLeast(dp(96f))
                     val beam = if (isSweep) {
                         View(context).apply {
                             background = GradientDrawable(
@@ -473,9 +515,9 @@ class HudNotificationGlow(private val context: Context) {
                             )
                         }.also {
                             val beamLp = if (horizontal) {
-                                FrameLayout.LayoutParams(beamLen, stripPx, Gravity.START or Gravity.TOP)
+                                FrameLayout.LayoutParams(beamLen, stripPx, Gravity.LEFT or Gravity.TOP)
                             } else {
-                                FrameLayout.LayoutParams(stripPx, beamLen, Gravity.START or Gravity.TOP)
+                                FrameLayout.LayoutParams(stripPx, beamLen, Gravity.LEFT or Gravity.TOP)
                             }
                             container.addView(it, beamLp)
                         }
@@ -483,7 +525,9 @@ class HudNotificationGlow(private val context: Context) {
                     frameCallbacks.add { a, eased ->
                         container.alpha = a
                         if (beam != null) {
-                            val pos = -beamLen.toFloat() + eased * (span + beamLen)
+                            val liveSpan = (if (horizontal) container.width else container.height)
+                                .takeIf { it > 0 }?.toFloat() ?: fallbackSpan
+                            val pos = -beamLen.toFloat() + eased * (liveSpan + beamLen)
                             if (horizontal) beam.translationX = pos else beam.translationY = pos
                         }
                     }
