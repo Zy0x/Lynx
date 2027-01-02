@@ -69,7 +69,7 @@ internal fun HudNetworkPage(onProbeNetwork: suspend () -> HudNetworkSample) {
             title = "Optimasi Koneksi",
             accentColor = HudCyan
         ) {
-            HudGameNetworkControls(showSettings = true)
+            HudGameNetworkControls(showSettings = true, showDualStatus = false)
         }
     }
 }

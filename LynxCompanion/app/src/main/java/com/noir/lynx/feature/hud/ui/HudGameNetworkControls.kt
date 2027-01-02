@@ -15,7 +15,10 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 @Composable
-internal fun HudGameNetworkControls(showSettings: Boolean = true) {
+internal fun HudGameNetworkControls(
+    showSettings: Boolean = true,
+    showDualStatus: Boolean = true
+) {
     val runtime = HudGamingAddins.current ?: return
     val boost by runtime.wifiBoost.collectAsState()
     val wifiLockReasons by runtime.wifiLockReasons.collectAsState()
@@ -47,9 +50,11 @@ internal fun HudGameNetworkControls(showSettings: Boolean = true) {
             hudString(if (network.validated) R.string.hud_network_validated else R.string.hud_network_unvalidated)), fontSize = 12.sp, color = HudBlue)
         Text(hudString(R.string.hud_network_throughput, speed ?: "—"), fontSize = 12.sp, color = HudMuted)
 
-        Text(hudString(R.string.hud_network_dual,
-            hudString(if (network.wifi) R.string.hud_active else R.string.hud_addin_inactive),
-            hudString(if (network.cellular) R.string.hud_active else R.string.hud_addin_inactive)), fontSize = 12.sp, color = HudMuted)
+        if (showDualStatus) {
+            Text(hudString(R.string.hud_network_dual,
+                hudString(if (network.wifi) R.string.hud_active else R.string.hud_addin_inactive),
+                hudString(if (network.cellular) R.string.hud_active else R.string.hud_addin_inactive)), fontSize = 12.sp, color = HudMuted)
+        }
     } else {
         // Dual-Channel Network Turbo Switches
         AddinToggle(
@@ -93,9 +98,11 @@ internal fun HudGameNetworkControls(showSettings: Boolean = true) {
             onChange = runtime::setWifiBoost
         )
 
-        Text(hudString(R.string.hud_network_dual,
-            hudString(if (network.wifi) R.string.hud_active else R.string.hud_addin_inactive),
-            hudString(if (network.cellular) R.string.hud_active else R.string.hud_addin_inactive)), fontSize = 12.sp, color = HudMuted)
+        if (showDualStatus) {
+            Text(hudString(R.string.hud_network_dual,
+                hudString(if (network.wifi) R.string.hud_active else R.string.hud_addin_inactive),
+                hudString(if (network.cellular) R.string.hud_active else R.string.hud_addin_inactive)), fontSize = 12.sp, color = HudMuted)
+        }
 
         val qosNote = if (qos.capability == com.noir.lynx.feature.hud.data.HudCapability.READY) {
             hudString(R.string.hud_network_qos_note)

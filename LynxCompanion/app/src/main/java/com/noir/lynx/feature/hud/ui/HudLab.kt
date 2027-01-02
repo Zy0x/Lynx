@@ -347,10 +347,10 @@ private fun HudDisplayUnlockerQuickCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = unlockerSummary?.takeIf { it.isNotBlank() } ?: "Unlocker standar · ikuti profil game",
+                        text = unlockerSummary?.takeIf { it.isNotBlank() } ?: "Unlocker standar · baca saja",
                         fontSize = 9.5.sp,
                         color = if (hasUnlocker) HudPurple else HudMuted,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -366,7 +366,7 @@ private fun HudDisplayUnlockerQuickCard(
                         modifier = Modifier.padding(horizontal = 10.dp)
                     ) {
                         Text(
-                            text = "Atur",
+                            text = "Layar",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = HudCyan,
@@ -422,6 +422,12 @@ private fun HudDisplayUnlockerQuickCard(
                     }
                 }
             }
+
+            Text(
+                text = "Profil Game Unlocker diatur di aplikasi utama Lynx.",
+                fontSize = 9.5.sp,
+                color = HudMuted.copy(alpha = 0.85f)
+            )
         }
     }
 }
