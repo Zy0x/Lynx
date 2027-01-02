@@ -7,7 +7,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.LynxText as Text
+import com.noir.lynx.feature.hud.addins.HudGameNetwork
+import com.noir.lynx.feature.hud.addins.HudGamingAddins
 import com.noir.lynx.feature.hud.data.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -15,6 +18,15 @@ import kotlin.math.roundToInt
 @Composable
 internal fun HudNetworkPage(onProbeNetwork: suspend () -> HudNetworkSample) {
     val scope = rememberCoroutineScope()
+    val runtime = HudGamingAddins.current
+    var liveNetwork by remember(runtime) { mutableStateOf(runtime?.network() ?: HudGameNetwork()) }
+    LaunchedEffect(runtime) {
+        if (runtime == null) return@LaunchedEffect
+        while (true) {
+            delay(1000)
+            liveNetwork = runtime.network()
+        }
+    }
     var networkSample by remember { mutableStateOf<HudNetworkSample?>(null) }
     var networkBusy by remember { mutableStateOf(false) }
     val score = networkSample?.score ?: 0
@@ -38,7 +50,7 @@ internal fun HudNetworkPage(onProbeNetwork: suspend () -> HudNetworkSample) {
             accentColor = scoreColor,
             info = hudString(R.string.hud_lab_network_desc)
         ) {
-            HudGameNetworkControls(showSettings = false)
+            HudGameNetworkControls(showSettings = false, externalNetwork = liveNetwork)
             HudStatGrid(
                 listOf(
                     "TCP 443" to (networkSample?.avgMs?.let { "${it.roundToInt()} ms" } ?: "—"),
@@ -69,7 +81,11 @@ internal fun HudNetworkPage(onProbeNetwork: suspend () -> HudNetworkSample) {
             title = "Optimasi Koneksi",
             accentColor = HudCyan
         ) {
-            HudGameNetworkControls(showSettings = true, showDualStatus = false)
+            HudGameNetworkControls(
+                showSettings = true,
+                showDualStatus = false,
+                externalNetwork = liveNetwork
+            )
         }
     }
 }

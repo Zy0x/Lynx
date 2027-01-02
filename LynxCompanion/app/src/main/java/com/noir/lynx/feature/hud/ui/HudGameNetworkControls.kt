@@ -3,9 +3,6 @@ package com.noir.lynx.feature.hud.ui
 import android.net.TrafficStats
 import android.os.Build
 import android.os.SystemClock
-import androidx.compose.material.icons.filled.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
@@ -17,7 +14,8 @@ import java.util.Locale
 @Composable
 internal fun HudGameNetworkControls(
     showSettings: Boolean = true,
-    showDualStatus: Boolean = true
+    showDualStatus: Boolean = true,
+    externalNetwork: HudGameNetwork? = null
 ) {
     val runtime = HudGamingAddins.current ?: return
     val boost by runtime.wifiBoost.collectAsState()
@@ -27,22 +25,33 @@ internal fun HudGameNetworkControls(
     val tcpTuning by runtime.networkTurbo.tcpTuning.collectAsState()
     val qos by runtime.qos.state.collectAsState()
     val pkg by runtime.magic.foreground.collectAsState()
-    var network by remember { mutableStateOf(runtime.network()) }
-    var speed by remember { mutableStateOf<String?>(null) }
+    val useExternal = externalNetwork != null
+    var polledNetwork by remember(runtime, useExternal) {
+        mutableStateOf(if (useExternal) HudGameNetwork() else runtime.network())
+    }
+    var speed by remember(runtime) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(runtime) {
-        var previous = TrafficStats.getTotalRxBytes()
-        var at = SystemClock.elapsedRealtime()
+    LaunchedEffect(runtime, showSettings, useExternal) {
+        if (useExternal && showSettings) return@LaunchedEffect
+        var previous = if (!showSettings) TrafficStats.getTotalRxBytes() else -1L
+        var at = if (!showSettings) SystemClock.elapsedRealtime() else 0L
         while (true) {
             delay(1000)
-            network = runtime.network()
-            val now = TrafficStats.getTotalRxBytes(); val time = SystemClock.elapsedRealtime()
-            speed = if (previous >= 0 && now >= previous && time > at) {
-                String.format(Locale.US, "%.2f Mbps", (now - previous) * .008 / (time - at))
-            } else null
-            previous = now; at = time
+            if (!useExternal) {
+                polledNetwork = runtime.network()
+            }
+            if (!showSettings) {
+                val now = TrafficStats.getTotalRxBytes()
+                val time = SystemClock.elapsedRealtime()
+                speed = if (previous >= 0 && now >= previous && time > at) {
+                    String.format(Locale.US, "%.2f Mbps", (now - previous) * .008 / (time - at))
+                } else null
+                previous = now
+                at = time
+            }
         }
     }
+    val network = externalNetwork ?: polledNetwork
 
     if (!showSettings) {
         Text(hudString(R.string.hud_game_network_status,

@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -301,6 +303,7 @@ private fun HudDisplayUnlockerQuickCard(
 ) {
     val hasUnlocker = !unlockerSummary.isNullOrBlank()
     val accent = if (hasUnlocker) HudPurple else HudCyan
+    val displayShortcutDesc = hudString(R.string.hud_tool_display)
 
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -343,7 +346,7 @@ private fun HudDisplayUnlockerQuickCard(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
@@ -359,7 +362,10 @@ private fun HudDisplayUnlockerQuickCard(
                     shape = RoundedCornerShape(9.dp),
                     color = HudElevated,
                     border = BorderStroke(0.8.dp, HudBorder),
-                    modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 48.dp)
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .widthIn(min = 48.dp)
+                        .semantics { contentDescription = displayShortcutDesc }
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -370,7 +376,9 @@ private fun HudDisplayUnlockerQuickCard(
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = HudCyan,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

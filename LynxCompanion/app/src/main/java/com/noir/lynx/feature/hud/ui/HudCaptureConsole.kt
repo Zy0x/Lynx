@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.sp
 import com.noir.lynx.R
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.feature.hud.addins.*
-import com.noir.lynx.feature.hud.data.*
 import kotlinx.coroutines.delay
 import java.util.Locale
 
