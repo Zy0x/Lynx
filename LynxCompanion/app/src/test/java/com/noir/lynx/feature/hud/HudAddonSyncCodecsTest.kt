@@ -73,6 +73,7 @@ class HudAddonSyncCodecsTest {
     @Test
     fun countActiveAddonsReflectsConfiguredSessionToggles() {
         val base = HudPreferences(
+            floatingEnabled = false,
             autoSkipEnabled = false,
             glowEnabled = false,
             touchEsportsEnabled = false,
@@ -93,5 +94,6 @@ class HudAddonSyncCodecsTest {
         )
         assertEquals(6, countActiveAddons(enabled, hasNotifAccess = true))
         assertEquals(5, countActiveAddons(enabled, hasNotifAccess = false))
+        assertEquals(8, countActiveAddons(enabled.copy(floatingEnabled = true), hasNotifAccess = true, unlockerActive = true))
     }
 }

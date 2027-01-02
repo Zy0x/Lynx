@@ -115,7 +115,9 @@ class LynxFreeform(
     }
 
     @MainThread fun updateConfig(next: FreeformConfig) {
-        if (!closed) config = next
+        if (closed) return
+        config = next
+        windows.values.toList().forEach { it.applyConfig(next) }
     }
     @MainThread fun viewportChanged() {
         windows.values.toList().forEach { it.clampToViewport() }

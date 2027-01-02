@@ -334,8 +334,9 @@ fun TuningTabContent(
                                                     }
                                                 val addonActiveCount = com.noir.lynx.feature.hud.ui.countActiveAddons(
                                                     prefs = hudAddonPrefs,
-                                                    hasNotifAccess = hasNotifAccess
-                                                ) + (if (unlockerHasRules) 1 else 0)
+                                                    hasNotifAccess = hasNotifAccess,
+                                                    unlockerActive = unlockerHasRules
+                                                )
                                                 val autoSkipSummary = if (hudAddonPrefs.autoSkipEnabled) {
                                                     "Auto-skip ${hudAddonPrefs.autoSkipSpeedMs} ms"
                                                 } else {

@@ -140,6 +140,11 @@ internal class StandaloneAppWindow(
         }
     }
 
+    fun applyConfig(next: FreeformConfig) {
+        if (closed) return
+        chrome.setShowToolbar(next.appearance.showToolbar)
+    }
+
     fun reveal() {
         if (closed) return
         if (minimized) restore()

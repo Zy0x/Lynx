@@ -1229,6 +1229,8 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             val touchStatus by controller.touchStatus.collectAsState()
             val shieldStatus by controller.shieldStatus.collectAsState()
             val brightnessLocked by controller.brightnessLocked.collectAsState()
+            val timerRemainingSec by controller.timerRemainingSec.collectAsState()
+            val timerActivePreset by controller.timerActivePreset.collectAsState()
             val isSkipping by controller.isSkipping.collectAsState()
             val isPaused by controller.isPaused.collectAsState()
             val isTappingLive by controller.autoSkipExecuting.collectAsState()
@@ -1292,6 +1294,10 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                     onToggleHeadsUpShield = controller::setHeadsUpShield,
                     onSelectFocusLevel = controller::setFocusLevel,
                     onToggleBrightnessLock = controller::setBrightnessLock,
+                    onToggleAwake = controller::setAwake,
+                    timerRemainingSec = timerRemainingSec,
+                    timerActivePreset = timerActivePreset,
+                    onSetTimer = controller::startCooldownTimer,
                     isSkipping = isSkipping,
                     isPaused = isPaused,
                     isTappingLive = isTappingLive,

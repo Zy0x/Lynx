@@ -51,41 +51,13 @@ internal fun HudTools(
     snapshot: HudSnapshot = HudSnapshot(),
     shieldStatus: HudShieldStatus = HudShieldStatus(),
     onToggleHeadsUpShield: (Boolean) -> Unit = {},
-    onSelectFocusLevel: (Int) -> Unit = {}
+    onSelectFocusLevel: (Int) -> Unit = {},
+    onToggleAwake: (Boolean) -> Unit = { com.noir.lynx.feature.hud.addins.HudGamingAddins.current?.setAwake(it) },
+    timerRemainingSec: Int = 0,
+    timerActivePreset: Int = 0,
+    onSetTimer: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
-    var timerRemainingSec by rememberSaveable { mutableStateOf(0) }
-    var timerActivePreset by rememberSaveable { mutableStateOf(0) }
-
-    LaunchedEffect(timerRemainingSec > 0) {
-        val wasRunning = timerRemainingSec > 0
-        while (timerRemainingSec > 0) {
-            delay(1_000L)
-            timerRemainingSec = (timerRemainingSec - 1).coerceAtLeast(0)
-        }
-        if (wasRunning && timerRemainingSec == 0 && timerActivePreset > 0) {
-            // Tactile vibration alert upon cooldown completion
-            try {
-                val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager
-                    vm?.defaultVibrator
-                } else {
-                    @Suppress("DEPRECATION")
-                    context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
-                }
-                if (vibrator != null && vibrator.hasVibrator()) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        val timings = longArrayOf(0, 180, 80, 220)
-                        val amplitudes = intArrayOf(0, 255, 0, 255)
-                        vibrator.vibrate(android.os.VibrationEffect.createWaveform(timings, amplitudes, -1))
-                    } else {
-                        @Suppress("DEPRECATION")
-                        vibrator.vibrate(longArrayOf(0, 180, 80, 220), -1)
-                    }
-                }
-            } catch (_: Throwable) {}
-        }
-    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (selectedPage == null) {
@@ -159,21 +131,16 @@ internal fun HudTools(
                     HudToolTimer(
                         timerRemainingSec = timerRemainingSec,
                         timerActivePreset = timerActivePreset,
-                        presetSeconds = prefs.timerPresetsSec
-                    ) { seconds ->
-                        timerActivePreset = seconds
-                        timerRemainingSec = seconds
-                    }
+                        presetSeconds = prefs.timerPresetsSec,
+                        onSetTimer = onSetTimer
+                    )
                 }
 
                 // ⚙️ Alat Sistem & Kustomisasi (System Tools)
                 HudToolPage.Display -> {
                     HudToolDisplay(rates, activeHz, action, onHz, brightnessLocked, onToggleBrightnessLock)
                 }
-                HudToolPage.Console -> HudConsoleControls(
-                    brightnessLocked = brightnessLocked,
-                    onBrightness = onToggleBrightnessLock
-                )
+                HudToolPage.Console -> HudConsoleControls(onToggleAwake = onToggleAwake)
                 HudToolPage.Overlay -> {
                     HudSubpages(listOf(R.string.hud_mini_title, R.string.hud_floating_short)) { section ->
                         if (section == 0) {

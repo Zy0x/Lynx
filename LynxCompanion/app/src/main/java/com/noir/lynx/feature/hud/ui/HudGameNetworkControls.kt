@@ -85,7 +85,11 @@ internal fun HudGameNetworkControls(showSettings: Boolean = true) {
             hudString(if (network.wifi) R.string.hud_active else R.string.hud_addin_inactive),
             hudString(if (network.cellular) R.string.hud_active else R.string.hud_addin_inactive)), fontSize = 12.sp, color = HudMuted)
 
-        val qosNote = hudString(if (qos.capability == com.noir.lynx.feature.hud.data.HudCapability.READY) R.string.hud_network_qos_note else R.string.hud_network_qos_unavailable)
+        val qosNote = if (qos.capability == com.noir.lynx.feature.hud.data.HudCapability.READY) {
+            hudString(R.string.hud_network_qos_note)
+        } else {
+            "Kernel tidak mendukung target iptables DSCP (/proc/net/ip_tables_targets)."
+        }
         AddinToggle(
             label = hudString(R.string.hud_network_qos),
             checked = qos.enabled,

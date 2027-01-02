@@ -287,10 +287,15 @@ internal class FloatingBubbleDock(
         header.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
 
         val collapseBtn = FrameLayout(context).apply {
-            background = GradientDrawable().apply {
+            contentDescription = "Perkecil tray jendela apung"
+            isClickable = true
+            isFocusable = true
+            val pill = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(0x18FFFFFF)
             }
+            val inset = dp(8)
+            background = android.graphics.drawable.InsetDrawable(pill, inset, inset, inset, inset)
             addView(
                 ImageView(context).apply {
                     setImageDrawable(FloatingLineIcon(FloatingGlyph.CLOSE, 0xFFE8EAED.toInt()))
@@ -303,7 +308,7 @@ internal class FloatingBubbleDock(
                 sync()
             }
         }
-        header.addView(collapseBtn, LinearLayout.LayoutParams(dp(28), dp(28)))
+        header.addView(collapseBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
         attachDragAndClick(header) {
             expanded = false
             sync()
@@ -354,10 +359,15 @@ internal class FloatingBubbleDock(
             row.addView(labelView, LinearLayout.LayoutParams(0, -2, 1f))
 
             val closeAppBtn = FrameLayout(context).apply {
-                background = GradientDrawable().apply {
+                contentDescription = "Tutup ${entry.label}"
+                isClickable = true
+                isFocusable = true
+                val pill = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(0x14FFFFFF)
                 }
+                val inset = dp(9)
+                background = android.graphics.drawable.InsetDrawable(pill, inset, inset, inset, inset)
                 addView(
                     ImageView(context).apply {
                         setImageDrawable(FloatingLineIcon(FloatingGlyph.CLOSE, 0xFFC4C7C5.toInt()))
@@ -369,7 +379,7 @@ internal class FloatingBubbleDock(
                     entry.onClose()
                 }
             }
-            row.addView(closeAppBtn, LinearLayout.LayoutParams(dp(26), dp(26)).apply { leftMargin = dp(6) })
+            row.addView(closeAppBtn, LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(2) })
 
             card.addView(row, LinearLayout.LayoutParams(dp(212), -2))
         }

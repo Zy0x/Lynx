@@ -296,7 +296,7 @@ private fun DockHeaderAndFiltersCard(
                             shape = CircleShape,
                             color = colorScheme.surfaceContainerHigh,
                             border = BorderStroke(0.7.dp, colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                            modifier = Modifier.heightIn(min = 32.dp)
+                            modifier = Modifier.heightIn(min = 44.dp)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -497,7 +497,8 @@ private fun DockAppTileWrapper(
             store.setAppSize(app.packageName, null)
         },
         defaultWidth = prefs.floatingWidthPct,
-        defaultHeight = prefs.floatingHeightPct
+        defaultHeight = prefs.floatingHeightPct,
+        isSystemFreeform = prefs.floatingEngine == "system_freeform"
     )
 }
 
@@ -610,7 +611,8 @@ private fun AppItemBentoTile(
     onCustomSizeChange: (Int, Int) -> Unit,
     onClearCustomSize: () -> Unit,
     defaultWidth: Int,
-    defaultHeight: Int
+    defaultHeight: Int,
+    isSystemFreeform: Boolean = false
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val accent = colorScheme.primary
@@ -769,6 +771,22 @@ private fun AppItemBentoTile(
                                     Text("Turun", fontSize = 11.sp)
                                 }
                             }
+                        }
+                    }
+
+                    if (isSystemFreeform) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Freeform ROM mengabaikan lebar/tinggi khusus aplikasi. Gunakan Lynx Virtual bila ingin ukuran kustom.",
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                color = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            )
                         }
                     }
 

@@ -118,8 +118,8 @@ internal class FloatingWindowChrome(
 
         val header = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), 0, dp(4), 0)
-            addView(appIconButton, LinearLayout.LayoutParams(dp(32), dp(32)).apply { rightMargin = dp(10) })
+            setPadding(dp(6), 0, dp(4), 0)
+            addView(appIconButton, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(6) })
             addView(title, LinearLayout.LayoutParams(0, -1, 1f))
             addView(more, LinearLayout.LayoutParams(dp(44), dp(44)))
             addView(close, LinearLayout.LayoutParams(dp(44), dp(44)))
@@ -179,6 +179,12 @@ internal class FloatingWindowChrome(
                 }
             )
         ) { menu = null }
+    }
+
+    fun setShowToolbar(show: Boolean) {
+        if (toolbarShown == show) return
+        toolbarShown = show
+        placeResizeHandle()
     }
 
     fun dismissMenu() { menu?.close(); menu = null }

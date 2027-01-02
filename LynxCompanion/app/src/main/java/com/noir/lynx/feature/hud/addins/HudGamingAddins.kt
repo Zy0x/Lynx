@@ -435,15 +435,14 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
                             microAccuracyLevel = cfg.touchMicroAccuracy ?: globalPrefs.touchMicroAccuracy,
                             edgeGuardPx = cfg.touchEdgeGuardPx ?: globalPrefs.touchEdgeGuardPx
                         )
-                        val hasCustom = perGameStore.hasCustomConfig(nextGamePkg)
-                        val useNetTurbo = if (hasCustom) cfg.netTurboEnabled else globalPrefs.netTurboEnabled
-                        val useNetCellular = if (hasCustom) cfg.netCellularStandby else globalPrefs.netCellularStandby
-                        val useNetTcp = if (hasCustom) cfg.netTcpTuning else globalPrefs.netTcpTuning
-                        val useFocusAuto = if (hasCustom) cfg.focusAutoSession else globalPrefs.focusAutoSession
-                        val useFocusLevel = if (hasCustom) cfg.focusAutoLevel else globalPrefs.focusAutoLevel
-                        val useFocusBlockHu = if (hasCustom) cfg.focusBlockHeadsUp else globalPrefs.focusBlockHeadsUp
-                        val useAwakeAuto = if (hasCustom) cfg.awakeAutoSession else globalPrefs.awakeAutoSession
-                        val useBrightLockAuto = if (hasCustom) cfg.brightnessLockAutoSession else globalPrefs.brightnessLockAutoSession
+                        val useNetTurbo = isGamePkg && (if (cfg.netExplicit) cfg.netTurboEnabled else globalPrefs.netTurboEnabled)
+                        val useNetCellular = isGamePkg && (if (cfg.netExplicit) cfg.netCellularStandby else globalPrefs.netCellularStandby)
+                        val useNetTcp = isGamePkg && (if (cfg.netExplicit) cfg.netTcpTuning else globalPrefs.netTcpTuning)
+                        val useFocusAuto = isGamePkg && (if (cfg.focusExplicit) cfg.focusAutoSession else globalPrefs.focusAutoSession)
+                        val useFocusLevel = if (cfg.focusExplicit) cfg.focusAutoLevel else globalPrefs.focusAutoLevel
+                        val useFocusBlockHu = if (cfg.focusExplicit) cfg.focusBlockHeadsUp else globalPrefs.focusBlockHeadsUp
+                        val useAwakeAuto = isGamePkg && (if (cfg.awakeExplicit) cfg.awakeAutoSession else globalPrefs.awakeAutoSession)
+                        val useBrightLockAuto = isGamePkg && (if (cfg.brightLockExplicit) cfg.brightnessLockAutoSession else globalPrefs.brightnessLockAutoSession)
 
                         val useTouchAutoMaxHz = cfg.touchAutoMaxHz ?: globalPrefs.touchAutoMaxHz
                         zoneTouch.applyForGame(
@@ -454,31 +453,61 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
                             autoMaxHz = useTouchAutoMaxHz,
                             isGamePkg = isGamePkg
                         )
-                        networkTurbo.applyForGame(nextGamePkg, useNetTurbo, useNetCellular, useNetTcp)
+                        if (useNetTurbo) {
+                            networkTurbo.applyForGame(nextGamePkg, true, useNetCellular, useNetTcp)
+                        } else if (isGamePkg) {
+                            networkTurbo.applyForGame(nextGamePkg, false, useNetCellular, useNetTcp)
+                        }
                         if (cfg.kernelTouchBoost) touch.set(true)
                         if (cfg.bypassChargingEnabled) bypass.set(true)
+                        var headsUpBefore: String? = null
                         if (useFocusAuto) {
-                            focus.set("zen_mode", useFocusLevel.coerceIn(1, 3))
-                            if (useFocusBlockHu) focus.set("heads_up_notifications_enabled", 0)
-                            focused = true
+                            headsUpBefore = runCatching {
+                                com.topjohnwu.superuser.Shell.cmd("settings get global heads_up_notifications_enabled 2>/dev/null")
+                                    .exec().out.firstOrNull()?.trim()
+                            }.getOrNull()
+                            val zOk = focus.set("zen_mode", useFocusLevel.coerceIn(1, 3))
+                            val hOk = if (zOk && useFocusBlockHu) focus.set("heads_up_notifications_enabled", 0) else true
+                            if (zOk && !hOk) {
+                                focus.restore()
+                                focused = false
+                            } else {
+                                focused = zOk
+                            }
                         }
                         if (useAwakeAuto) console.setAwake(true)
                         if (useBrightLockAuto) console.setBrightnessLock(true)
-                        // Persist crash-safe HUD session journal so lynxd can reconcile if :hud dies unexpectedly
-                        runCatching {
-                            val j = org.json.JSONObject().apply {
-                                put("pkg", nextGamePkg)
-                                put("ts", System.currentTimeMillis())
-                                put("kernel_touch", cfg.kernelTouchBoost)
-                                put("touch_esports", useTouchEsports)
-                                put("touch_sampling", useTouchSampling)
-                                put("net_turbo", useNetTurbo)
-                                put("bypass_chg", cfg.bypassChargingEnabled)
-                                put("focus_auto", useFocusAuto)
-                            }.toString()
-                            com.topjohnwu.superuser.Shell.cmd(
-                                "printf '%s\\n' ${com.noir.lynx.core.shell.ShellEscape.quote(j)} > /dev/lynx_hud_session.json.tmp && chmod 644 /dev/lynx_hud_session.json.tmp && mv -f /dev/lynx_hud_session.json.tmp /dev/lynx_hud_session.json"
-                            ).exec()
+                        val anyActive = isGamePkg || cfg.kernelTouchBoost || cfg.bypassChargingEnabled ||
+                            useTouchEsports || useNetTurbo || useFocusAuto || useAwakeAuto || useBrightLockAuto
+                        if (anyActive) {
+                            // Persist crash-safe HUD session journal so lynxd can reconcile if :hud dies unexpectedly
+                            runCatching {
+                                val j = org.json.JSONObject().apply {
+                                    put("pkg", nextGamePkg)
+                                    put("ts", System.currentTimeMillis())
+                                    put("is_game", isGamePkg)
+                                    put("kernel_touch", cfg.kernelTouchBoost)
+                                    put("touch_esports", useTouchEsports)
+                                    put("touch_sampling", useTouchSampling)
+                                    put("net_turbo", useNetTurbo)
+                                    put("net_cellular", useNetCellular)
+                                    put("net_tcp", useNetTcp)
+                                    put("bypass_chg", cfg.bypassChargingEnabled)
+                                    put("focus_auto", useFocusAuto)
+                                    put("focus_level", useFocusLevel.coerceIn(1, 3))
+                                    put("focus_block_hu", useFocusBlockHu)
+                                    if (headsUpBefore in setOf("0", "1", "null")) {
+                                        put("heads_up_before", headsUpBefore)
+                                    }
+                                    put("awake_auto", useAwakeAuto)
+                                    put("bright_lock_auto", useBrightLockAuto)
+                                }.toString()
+                                com.topjohnwu.superuser.Shell.cmd(
+                                    "printf '%s\\n' ${com.noir.lynx.core.shell.ShellEscape.quote(j)} > /dev/lynx_hud_session.json.tmp && chmod 644 /dev/lynx_hud_session.json.tmp && mv -f /dev/lynx_hud_session.json.tmp /dev/lynx_hud_session.json"
+                                ).exec()
+                            }
+                        } else {
+                            com.topjohnwu.superuser.Shell.cmd("rm -f /dev/lynx_hud_session.json 2>/dev/null").exec()
                         }
                     } else if (nextGamePkg == null && gen == scopeGeneration.get()) {
                         inGame = false

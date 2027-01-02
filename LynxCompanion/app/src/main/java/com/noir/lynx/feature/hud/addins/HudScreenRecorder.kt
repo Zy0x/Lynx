@@ -3,27 +3,27 @@ package com.noir.lynx.feature.hud.addins
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.media.MediaMetadataRetriever
-import android.media.MediaCodecList
+import android.content.SharedPreferences
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.media.MediaRecorder
-import java.io.File
-import java.nio.ByteBuffer
 import android.net.Uri
 import android.os.Build
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.WindowManager
 import androidx.annotation.Keep
 import com.noir.lynx.core.cache.SystemProbeCache
+import com.noir.lynx.feature.hud.data.HudPreferencesStore
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+import java.nio.ByteBuffer
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -33,7 +33,7 @@ private fun isMediaTekDevice(): Boolean = runCatching {
     val board = Build.BOARD.lowercase()
     val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER.lowercase() else ""
     hardware.startsWith("mt") || board.startsWith("mt") || soc.contains("mediatek") ||
-            java.io.File("/proc/ged").exists() || java.io.File("/proc/ppm").exists()
+            File("/proc/ged").exists() || File("/proc/ppm").exists()
 }.getOrDefault(false)
 
 internal fun recorderSize(width: Int, height: Int, quality: Int): Pair<Int, Int> {
@@ -43,6 +43,17 @@ internal fun recorderSize(width: Int, height: Int, quality: Int): Pair<Int, Int>
     return maxOf(16, ((width * scale).roundToInt() / 16) * 16) to maxOf(16, ((height * scale).roundToInt() / 16) * 16)
 }
 
+internal fun recorderBitrateBps(bitrateIdx: Int): Int = when (bitrateIdx) {
+    0 -> 4_000_000
+    1 -> 8_000_000
+    2 -> 16_000_000
+    3 -> 24_000_000
+    else -> 8_000_000
+}
+
+internal fun recorderDurationSeconds(unlimited: Boolean, defaultSec: Int = 180): Int =
+    if (unlimited) 0 else defaultSec.coerceIn(10, 180)
+
 @Keep enum class HudRecordingPhase { CHECKING, IDLE, COUNTDOWN, RECORDING, SAVING, SAVED, FAILED, UNSUPPORTED }
 @Keep data class HudRecordingState(
     val phase: HudRecordingPhase = HudRecordingPhase.CHECKING,
@@ -50,31 +61,49 @@ internal fun recorderSize(width: Int, height: Int, quality: Int): Pair<Int, Int>
     val startedAt: Long = 0L,
     val segments: Int = 0,
     val lastUri: String? = null,
-    val software: Boolean = false
+    val software: Boolean = false,
+    val externalRecording: Boolean = false
 ) {
     val busy get() = phase in listOf(HudRecordingPhase.COUNTDOWN, HudRecordingPhase.RECORDING, HudRecordingPhase.SAVING)
 }
 
-/** Root AOSP recorder. MP4 segments remain independent; no audio or protected-content bypass. */
+/** Root AOSP recorder. MP4 segments remain independent; no internal audio or protected-content bypass. */
 @Keep
-class HudScreenRecorder(private val context: Context) {
+class HudScreenRecorder(private val context: Context, val isReadOnly: Boolean = false) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs = context.getSharedPreferences("hud_recorder", Context.MODE_PRIVATE)
+    private val syncedPrefs = context.getSharedPreferences("lynx_hud_prefs", Context.MODE_PRIVATE)
     private val mutable = MutableStateFlow(HudRecordingState())
     val state = mutable.asStateFlow()
-    private val mutableQuality = MutableStateFlow(prefs.getInt("quality", 1).coerceIn(0, 2))
-    val quality = mutableQuality.asStateFlow()
     private val isMtk = isMediaTekDevice()
-    private val mutableCompatibility = MutableStateFlow(prefs.getBoolean("compatibility", isMtk))
+
+    private fun readQuality(): Int =
+        (if (syncedPrefs.contains("hud_rec_quality")) syncedPrefs.getInt("hud_rec_quality", 1) else prefs.getInt("quality", 1)).coerceIn(0, 2)
+    private fun readCompatibility(): Boolean =
+        if (syncedPrefs.contains("hud_rec_compatibility")) syncedPrefs.getBoolean("hud_rec_compatibility", isMtk) else prefs.getBoolean("compatibility", isMtk)
+    private fun readAudioSource(): Int =
+        (if (syncedPrefs.contains("hud_rec_audio_source")) syncedPrefs.getInt("hud_rec_audio_source", 0) else prefs.getInt("audio_source", 0)).coerceIn(0, 2)
+    private fun readFps(): Int =
+        (if (syncedPrefs.contains("hud_rec_fps_target")) syncedPrefs.getInt("hud_rec_fps_target", 60) else prefs.getInt("fps_target", 60)).coerceIn(30, 120)
+    private fun readBitrate(): Int =
+        (if (syncedPrefs.contains("hud_rec_bitrate_idx")) syncedPrefs.getInt("hud_rec_bitrate_idx", 1) else prefs.getInt("bitrate_idx", 1)).coerceIn(0, 3)
+    private fun readUnlimitedDuration(): Boolean =
+        if (syncedPrefs.contains("hud_rec_unlimited_duration")) syncedPrefs.getBoolean("hud_rec_unlimited_duration", false) else prefs.getBoolean("unlimited_duration", false)
+
+    private val mutableQuality = MutableStateFlow(readQuality())
+    val quality = mutableQuality.asStateFlow()
+    private val mutableCompatibility = MutableStateFlow(readCompatibility())
     val compatibility = mutableCompatibility.asStateFlow()
-    private val mutableAudioSource = MutableStateFlow(prefs.getInt("audio_source", 0).coerceIn(0, 3))
+    private val mutableAudioSource = MutableStateFlow(readAudioSource())
     val audioSource = mutableAudioSource.asStateFlow()
-    private val mutableFps = MutableStateFlow(prefs.getInt("fps_target", 60).coerceIn(30, 120))
+    private val mutableFps = MutableStateFlow(readFps())
     val fps = mutableFps.asStateFlow()
-    private val mutableBitrate = MutableStateFlow(prefs.getInt("bitrate_idx", 1).coerceIn(0, 3))
+    private val mutableBitrate = MutableStateFlow(readBitrate())
     val bitrate = mutableBitrate.asStateFlow()
-    private val mutableStealthOverlay = MutableStateFlow(prefs.getBoolean("stealth_overlay", true))
-    val stealthOverlay = mutableStealthOverlay.asStateFlow()
+    private val mutableUnlimitedDuration = MutableStateFlow(readUnlimitedDuration())
+    val unlimitedDuration = mutableUnlimitedDuration.asStateFlow()
+
+    val isMediaTekSoC: Boolean get() = isMtk
     private var softwareCodec: String? = null
     @Volatile private var stopRequested = false
     @Volatile private var disposed = false
@@ -83,12 +112,39 @@ class HudScreenRecorder(private val context: Context) {
     private var interruptedPid = 0
     private var job: Job? = null
 
-    private data class Output(val path: String, val name: String, val uri: Uri?, val descriptor: ParcelFileDescriptor? = null)
-    init { scope.launch { runCatching { recover() }; probe() } }
+    private data class Output(val path: String, val name: String, val uri: Uri?)
+
+    private val syncedListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (state.value.busy) return@OnSharedPreferenceChangeListener
+        when (key) {
+            "hud_rec_quality" -> mutableQuality.value = readQuality()
+            "hud_rec_compatibility" -> mutableCompatibility.value = readCompatibility()
+            "hud_rec_audio_source" -> mutableAudioSource.value = readAudioSource()
+            "hud_rec_fps_target" -> mutableFps.value = readFps()
+            "hud_rec_bitrate_idx" -> mutableBitrate.value = readBitrate()
+            "hud_rec_unlimited_duration" -> mutableUnlimitedDuration.value = readUnlimitedDuration()
+        }
+    }
+
+    init {
+        // Ensure cross-process preference sync is active so UI edits apply live to :hud
+        runCatching { HudPreferencesStore(context) }
+        syncedPrefs.registerOnSharedPreferenceChangeListener(syncedListener)
+        scope.launch {
+            if (!isReadOnly) {
+                runCatching { recover() }
+            }
+            probe()
+        }
+    }
+
     fun getStatus(): HudRecordingState = mutable.value
-    fun outputSize(): Pair<Int, Int>? = runCatching {
-        val dimensions = dimensions()
-        recorderSize(dimensions.first, dimensions.second, if (compatibility.value || (state.value.busy && state.value.software)) 0 else quality.value)
+
+    fun nativeDimensions(): Pair<Int, Int>? = runCatching { dimensions() }.getOrNull()
+
+    fun outputSize(targetQuality: Int = quality.value): Pair<Int, Int>? = runCatching {
+        val d = dimensions()
+        recorderSize(d.first, d.second, targetQuality)
     }.getOrNull()
 
     private fun resolveSoftwareCodec(): String? {
@@ -106,6 +162,16 @@ class HudScreenRecorder(private val context: Context) {
         return softwareCodec
     }
 
+    private fun isExternalRecordingAlive(): Boolean = runCatching {
+        val check = Shell.cmd(
+            "for p in \$(pidof screenrecord 2>/dev/null); do " +
+                "cmd=\$(tr '\\000' ' ' < /proc/\$p/cmdline 2>/dev/null); " +
+                "case \"\$cmd\" in *Movies/Lynx/*) echo 1; exit 0;; esac; " +
+                "done; echo 0"
+        ).exec()
+        check.isSuccess && check.out.firstOrNull()?.trim() == "1"
+    }.getOrDefault(false)
+
     private fun probe() {
         val available = Build.VERSION.SDK_INT >= 29 && runCatching {
             Shell.getShell().isRoot && Shell.cmd("test -x /system/bin/screenrecord").exec().isSuccess
@@ -113,55 +179,90 @@ class HudScreenRecorder(private val context: Context) {
         if (Build.VERSION.SDK_INT >= 29) {
             resolveSoftwareCodec()
         }
-        mutable.value = mutable.value.copy(phase = if (available) HudRecordingPhase.IDLE else HudRecordingPhase.UNSUPPORTED,
-            lastUri = prefs.getString("last_saved", null))
+        val externalActive = if (isReadOnly && available) isExternalRecordingAlive() else false
+        mutable.value = mutable.value.copy(
+            phase = if (available) HudRecordingPhase.IDLE else HudRecordingPhase.UNSUPPORTED,
+            lastUri = prefs.getString("last_saved", null),
+            externalRecording = externalActive
+        )
+    }
+
+    fun refreshReadOnlyStatus() {
+        if (!isReadOnly) return
+        scope.launch { probe() }
     }
 
     fun setQuality(value: Int) {
         if (state.value.busy) return
-        mutableQuality.value = value.coerceIn(0, 2)
-        prefs.edit().putInt("quality", mutableQuality.value).apply()
+        val v = value.coerceIn(0, 2)
+        mutableQuality.value = v
+        syncedPrefs.edit().putInt("hud_rec_quality", v).apply()
+        prefs.edit().putInt("quality", v).apply()
     }
+
     fun setCompatibility(enabled: Boolean) {
         if (state.value.busy) return
         mutableCompatibility.value = enabled
+        syncedPrefs.edit().putBoolean("hud_rec_compatibility", enabled).apply()
         prefs.edit().putBoolean("compatibility", enabled).apply()
     }
+
     fun setAudioSource(source: Int) {
         if (state.value.busy) return
-        mutableAudioSource.value = source.coerceIn(0, 3)
-        prefs.edit().putInt("audio_source", mutableAudioSource.value).apply()
-    }
-    fun setFps(targetFps: Int) {
-        if (state.value.busy) return
-        // Stored as user preference/metadata: stock AOSP /system/bin/screenrecord does not support an --fps flag
-        // and derives frame pacing from the active display compositor refresh rate.
-        mutableFps.value = targetFps.coerceIn(30, 120)
-        prefs.edit().putInt("fps_target", mutableFps.value).apply()
-    }
-    fun setBitrate(index: Int) {
-        if (state.value.busy) return
-        mutableBitrate.value = index.coerceIn(0, 3)
-        prefs.edit().putInt("bitrate_idx", mutableBitrate.value).apply()
-    }
-    fun setStealthOverlay(enabled: Boolean) {
-        mutableStealthOverlay.value = enabled
-        prefs.edit().putBoolean("stealth_overlay", enabled).apply()
+        val v = source.coerceIn(0, 2)
+        mutableAudioSource.value = v
+        syncedPrefs.edit().putInt("hud_rec_audio_source", v).apply()
+        prefs.edit().putInt("audio_source", v).apply()
     }
 
-    fun start() = launchRecording(null, 180, true)
+    fun setFps(targetFps: Int) {
+        if (state.value.busy) return
+        val v = targetFps.coerceIn(30, 120)
+        mutableFps.value = v
+        syncedPrefs.edit().putInt("hud_rec_fps_target", v).apply()
+        prefs.edit().putInt("fps_target", v).apply()
+    }
+
+    fun setBitrate(index: Int) {
+        if (state.value.busy) return
+        val v = index.coerceIn(0, 3)
+        mutableBitrate.value = v
+        syncedPrefs.edit().putInt("hud_rec_bitrate_idx", v).apply()
+        prefs.edit().putInt("bitrate_idx", v).apply()
+    }
+
+    fun setUnlimitedDuration(enabled: Boolean) {
+        if (state.value.busy) return
+        mutableUnlimitedDuration.value = enabled
+        syncedPrefs.edit().putBoolean("hud_rec_unlimited_duration", enabled).apply()
+        prefs.edit().putBoolean("unlimited_duration", enabled).apply()
+    }
+
+    fun start() {
+        if (isReadOnly) return
+        val unlimited = readUnlimitedDuration()
+        val seconds = recorderDurationSeconds(unlimited, 180)
+        launchRecording(null, seconds, continuous = !unlimited)
+    }
 
     /** Signed instrumentation can exercise the same process lifecycle without writing outside Debug. */
     fun startValidation(path: String, seconds: Int) {
+        if (isReadOnly) return
         require(path.matches(Regex("/storage/emulated/0/Debug/LynxRecorderValidation_[A-Za-z0-9_]+\\.mp4")))
         launchRecording(path, seconds.coerceIn(2, 15), false)
     }
 
     @Synchronized private fun launchRecording(validationPath: String?, seconds: Int, continuous: Boolean) {
-        if (Build.VERSION.SDK_INT < 29) return
+        if (isReadOnly || Build.VERSION.SDK_INT < 29) return
         if (disposed || job?.isActive == true || state.value.busy || state.value.phase == HudRecordingPhase.UNSUPPORTED || state.value.phase == HudRecordingPhase.CHECKING) return
         stopRequested = false
         interruptedPid = 0
+        // Sync latest user choices before starting a recording session
+        mutableQuality.value = readQuality()
+        mutableBitrate.value = readBitrate()
+        mutableAudioSource.value = readAudioSource()
+        mutableCompatibility.value = readCompatibility()
+        mutableUnlimitedDuration.value = readUnlimitedDuration()
         mutable.value = HudRecordingState(HudRecordingPhase.COUNTDOWN, countdown = if (validationPath == null) 3 else 0)
         job = scope.launch {
             var completed = 0
@@ -180,8 +281,8 @@ class HudScreenRecorder(private val context: Context) {
                     val output = if (validationPath == null) createOutput() else Output(validationPath, validationPath.substringAfterLast('/'), null)
                     active = output
                     val (w, h) = dimensions()
-                    val size = recorderSize(w, h, if (software) 0 else quality.value)
-                    val bitrateBps = if (software) 2_000_000 else when (bitrate.value) { 0 -> 4_000_000; 1 -> 8_000_000; 2 -> 16_000_000; else -> 24_000_000 }
+                    val size = recorderSize(w, h, quality.value)
+                    val bitrateBps = recorderBitrateBps(bitrate.value)
                     check(prefs.edit().putString("active_uri", output.uri?.toString()).putString("active_path", output.path)
                         .putString("active_name", output.name).commit())
                     val resolvedCodec = if (software) resolveSoftwareCodec() ?: "c2.android.avc.encoder" else null
@@ -228,6 +329,7 @@ class HudScreenRecorder(private val context: Context) {
                     val audioSrc = audioSource.value
                     var tempAudioFile: File? = null
                     var mediaRecorder: MediaRecorder? = null
+                    var drainThread: Thread? = null
                     var successful = false
                     try {
                         val reader = process.inputStream.bufferedReader()
@@ -244,7 +346,7 @@ class HudScreenRecorder(private val context: Context) {
                             }
                             if (pid <= 1) {
                                 val filePid = runCatching {
-                                    com.topjohnwu.superuser.Shell.cmd("cat $qPidFile 2>/dev/null")
+                                    Shell.cmd("cat $qPidFile 2>/dev/null")
                                         .exec().out.firstOrNull()?.trim()?.toIntOrNull()
                                 }.getOrNull()
                                 if (filePid != null && filePid > 1) {
@@ -255,15 +357,24 @@ class HudScreenRecorder(private val context: Context) {
                             delay(40)
                         }
                         check(pid > 1)
+                        // Continuously drain combined stdout/stderr so screenrecord never deadlocks on a full pipe.
+                        drainThread = Thread({
+                            runCatching {
+                                val sink = ByteArray(1024)
+                                while (process.inputStream.read(sink) != -1) { /* discard */ }
+                            }
+                        }, "LynxRecDrain").apply {
+                            isDaemon = true
+                            start()
+                        }
                         prefs.edit().putInt("active_pid", pid).commit()
                         delay(200)
                         check(process.isAlive)
                         if (started == 0L) started = SystemClock.elapsedRealtime()
                         mutable.value = HudRecordingState(HudRecordingPhase.RECORDING, startedAt = started, segments = completed, lastUri = lastUri, software = software)
 
-                        // Optional parallel microphone capture:
-                        // NOTE: MediaRecorder.AudioSource.VOICE_PERFORMANCE records low-latency microphone input,
-                        // NOT internal app playback audio (AOSP forbids silent internal audio capture without AudioPlaybackCapture projection).
+                        // Optional parallel microphone capture (NOT internal playback audio).
+                        // AOSP forbids silent internal audio capture without AudioPlaybackCapture projection.
                         if (audioSrc > 0) {
                             runCatching {
                                 val qPkg = com.noir.lynx.core.shell.ShellEscape.quote(context.packageName)
@@ -289,7 +400,17 @@ class HudScreenRecorder(private val context: Context) {
                         }
 
                         if (stopRequested) signal("INT", pid, output)
-                        val exited = runInterruptible { process.waitFor(seconds.toLong() + 8, TimeUnit.SECONDS) }
+                        val exited = if (seconds == 0) {
+                            while (!stopRequested && !disposed && process.isAlive) {
+                                runInterruptible { process.waitFor(1, TimeUnit.SECONDS) }
+                            }
+                            if (process.isAlive) {
+                                signal("INT", pid, output)
+                                runInterruptible { process.waitFor(5, TimeUnit.SECONDS) }
+                            } else true
+                        } else {
+                            runInterruptible { process.waitFor(seconds.toLong() + 8, TimeUnit.SECONDS) }
+                        }
                         if (!exited) {
                             signal("INT", pid, output)
                             runInterruptible { process.waitFor(5, TimeUnit.SECONDS) }
@@ -307,8 +428,8 @@ class HudScreenRecorder(private val context: Context) {
                         if (process.isAlive) signal("INT", pid, output)
                         if (process.isAlive) runInterruptible { process.waitFor(3, TimeUnit.SECONDS) }
                         if (process.isAlive) signal("KILL", pid, output)
-                        output.descriptor?.close()
                         process.destroy()
+                        runCatching { drainThread?.join(300) }
                         pid = 0
                         val audioToMux = tempAudioFile
                         if (successful && audioToMux != null && audioToMux.exists() && audioToMux.length() > 512L) {
@@ -330,7 +451,11 @@ class HudScreenRecorder(private val context: Context) {
                     completed++
                     lastUri = output.uri?.toString()
                     if (lastUri != null) prefs.edit().putString("last_saved", lastUri).apply()
-                    if (software) { mutableCompatibility.value = true; prefs.edit().putBoolean("compatibility", true).apply() }
+                    if (software) {
+                        mutableCompatibility.value = true
+                        syncedPrefs.edit().putBoolean("hud_rec_compatibility", true).apply()
+                        prefs.edit().putBoolean("compatibility", true).apply()
+                    }
                     mutable.value = HudRecordingState(
                         if (continuous && !stopRequested && !disposed) HudRecordingPhase.SAVING else HudRecordingPhase.SAVED,
                         startedAt = started, segments = completed, lastUri = lastUri, software = software)
@@ -342,7 +467,6 @@ class HudScreenRecorder(private val context: Context) {
             } catch (_: Exception) {
                 active?.let { output ->
                     signal("INT", pid, output)
-                    runCatching { output.descriptor?.close() }
                     output.uri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
                 }
                 active = null; pid = 0; clearActive()
@@ -362,9 +486,9 @@ class HudScreenRecorder(private val context: Context) {
 
     private fun createOutput(): Output {
         val name = "Lynx_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.mp4"
-        val dir = java.io.File("/storage/emulated/0/Movies/Lynx")
+        val dir = File("/storage/emulated/0/Movies/Lynx")
         if (!dir.exists()) dir.mkdirs()
-        val directFile = java.io.File(dir, name)
+        val directFile = File(dir, name)
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, name)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
@@ -372,13 +496,11 @@ class HudScreenRecorder(private val context: Context) {
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
         val uri = runCatching { context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) }.getOrNull()
-        val descriptor = uri?.let { runCatching { context.contentResolver.openFileDescriptor(it, "rw") }.getOrNull() }
-        val path = directFile.absolutePath
-        return Output(path, name, uri, descriptor)
+        return Output(directFile.absolutePath, name, uri)
     }
 
     private fun finalizeOutput(output: Output, completed: Boolean): Boolean {
-        val file = java.io.File(output.path)
+        val file = File(output.path)
         val hasFile = completed && file.exists() && file.length() > 1024L
         if (output.uri == null) return hasFile
 
@@ -398,12 +520,10 @@ class HudScreenRecorder(private val context: Context) {
             runCatching {
                 context.contentResolver.update(output.uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
             }
-            // Do NOT call MediaScannerConnection.scanFile() when output.uri already exists in MediaStore
-            // (re-scanning the same Movies/Lynx path creates duplicate Gallery entries).
             prefs.edit().putString("last_saved", output.uri.toString()).apply()
             return true
         } else {
-            runCatching { file.delete() }
+            runCatching { if (!file.delete()) Shell.cmd("rm -f ${com.noir.lynx.core.shell.ShellEscape.quote(output.path)}").exec() }
             runCatching { context.contentResolver.delete(output.uri, null, null) }
             return false
         }
@@ -411,7 +531,6 @@ class HudScreenRecorder(private val context: Context) {
 
     @Synchronized private fun signal(signal: String, requestedPid: Int, output: Output) {
         if (signal !in listOf("INT", "KILL")) return
-        // A unique file name as well as the command and output path must match before signaling.
         val safeName = output.name.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+")) } ?: return
         val safePath = output.path.takeIf { it.matches(Regex("/proc/[0-9]+/fd/[0-9]+|/storage/emulated/0/(Debug|Movies/Lynx)/[A-Za-z0-9_.-]+\\.mp4|/sdcard/Movies/Lynx/[A-Za-z0-9_.-]+\\.mp4")) } ?: return
         val targetPid = if (requestedPid > 1) requestedPid else Shell.cmd("""
@@ -437,19 +556,29 @@ class HudScreenRecorder(private val context: Context) {
     }
 
     fun stop() {
+        if (isReadOnly) return
         stopRequested = true
         active?.let { output -> scope.launch { signal("INT", pid, output) } }
     }
+
     fun close() {
-        disposed = true; stop()
+        disposed = true
+        runCatching { syncedPrefs.unregisterOnSharedPreferenceChangeListener(syncedListener) }
+        if (isReadOnly) {
+            scope.cancel()
+            return
+        }
+        stop()
         if (job?.isActive != true) scope.cancel()
     }
+
     fun openLast() {
         state.value.lastUri?.let { uri -> runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), "video/mp4")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
         } }
     }
+
     private fun muxAudioIntoVideo(videoPath: String, audioPath: String): Boolean {
         val videoFile = File(videoPath)
         val audioFile = File(audioPath)
@@ -525,10 +654,18 @@ class HudScreenRecorder(private val context: Context) {
 
             val muxFile = File(tempMuxPath)
             if (muxFile.exists() && muxFile.length() > 1024L) {
-                videoFile.delete()
-                muxFile.renameTo(videoFile)
+                val replacedDirect = runCatching {
+                    val deleted = !videoFile.exists() || videoFile.delete()
+                    deleted && muxFile.renameTo(videoFile)
+                }.getOrDefault(false)
+                val replaced = if (replacedDirect) true else {
+                    val qMux = com.noir.lynx.core.shell.ShellEscape.quote(tempMuxPath)
+                    val qVid = com.noir.lynx.core.shell.ShellEscape.quote(videoPath)
+                    Shell.cmd("mv -f $qMux $qVid && chmod 644 $qVid").exec().isSuccess
+                }
+                if (!replaced) runCatching { muxFile.delete() }
                 audioFile.delete()
-                true
+                replaced
             } else {
                 muxFile.delete()
                 false
@@ -537,7 +674,10 @@ class HudScreenRecorder(private val context: Context) {
             runCatching { muxer?.release() }
             runCatching { videoExtractor.release() }
             runCatching { audioExtractor.release() }
-            runCatching { File(tempMuxPath).delete() }
+            runCatching {
+                val qMux = com.noir.lynx.core.shell.ShellEscape.quote(tempMuxPath)
+                if (!File(tempMuxPath).delete()) Shell.cmd("rm -f $qMux").exec()
+            }
             false
         } finally {
             runCatching { audioFile.delete() }

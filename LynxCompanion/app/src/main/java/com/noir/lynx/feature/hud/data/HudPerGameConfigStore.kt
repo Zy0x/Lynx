@@ -24,12 +24,16 @@ data class HudPerGameConfig(
     val netTurboEnabled: Boolean = false,
     val netCellularStandby: Boolean = false,
     val netTcpTuning: Boolean = false,
+    val netExplicit: Boolean = false,
     val bypassChargingEnabled: Boolean = false,
     val focusAutoSession: Boolean = false,
     val focusAutoLevel: Int = 2,
     val focusBlockHeadsUp: Boolean = true,
+    val focusExplicit: Boolean = false,
     val awakeAutoSession: Boolean = false,
+    val awakeExplicit: Boolean = false,
     val brightnessLockAutoSession: Boolean = false,
+    val brightLockExplicit: Boolean = false,
     val autoSkipEnabled: Boolean? = null,
     val autoSkipSpeedMs: Long? = null,
     val autoSkipChoiceRank: Int? = null,
@@ -62,14 +66,26 @@ data class HudPerGameConfig(
         }
         if (touchEsportsEnabled != null) put("touch_esports", touchEsportsEnabled)
         if (touchSamplingBoost != null) put("touch_sampling", touchSamplingBoost)
+        if (netExplicit || netTurboEnabled || netCellularStandby || netTcpTuning) {
+            put("net_explicit", true)
+        }
         put("net_turbo", netTurboEnabled)
         put("net_cellular", netCellularStandby)
         put("net_tcp", netTcpTuning)
         put("bypass_chg", bypassChargingEnabled)
+        if (focusExplicit || focusAutoSession) {
+            put("focus_explicit", true)
+        }
         put("focus_auto", focusAutoSession)
         put("focus_level", focusAutoLevel.coerceIn(1, 3))
         put("focus_block_hu", focusBlockHeadsUp)
+        if (awakeExplicit || awakeAutoSession) {
+            put("awake_explicit", true)
+        }
         put("awake_auto", awakeAutoSession)
+        if (brightLockExplicit || brightnessLockAutoSession) {
+            put("bright_lock_explicit", true)
+        }
         put("bright_lock_auto", brightnessLockAutoSession)
         if (autoSkipEnabled != null) put("autoskip_en", autoSkipEnabled)
         if (autoSkipSpeedMs != null) put("autoskip_spd", autoSkipSpeedMs.coerceIn(45L, 1000L))
@@ -124,12 +140,22 @@ data class HudPerGameConfig(
             netTurboEnabled = json.optBoolean("net_turbo", false),
             netCellularStandby = json.optBoolean("net_cellular", false),
             netTcpTuning = json.optBoolean("net_tcp", false),
+            netExplicit = json.optBoolean("net_explicit", false) ||
+                json.optBoolean("net_turbo", false) ||
+                json.optBoolean("net_cellular", false) ||
+                json.optBoolean("net_tcp", false),
             bypassChargingEnabled = json.optBoolean("bypass_chg", false),
             focusAutoSession = json.optBoolean("focus_auto", false),
             focusAutoLevel = json.optInt("focus_level", 2).coerceIn(1, 3),
             focusBlockHeadsUp = json.optBoolean("focus_block_hu", true),
+            focusExplicit = json.optBoolean("focus_explicit", false) ||
+                json.optBoolean("focus_auto", false),
             awakeAutoSession = json.optBoolean("awake_auto", false),
+            awakeExplicit = json.optBoolean("awake_explicit", false) ||
+                json.optBoolean("awake_auto", false),
             brightnessLockAutoSession = json.optBoolean("bright_lock_auto", false),
+            brightLockExplicit = json.optBoolean("bright_lock_explicit", false) ||
+                json.optBoolean("bright_lock_auto", false),
             autoSkipEnabled = if (json.has("autoskip_en") && !json.isNull("autoskip_en")) json.optBoolean("autoskip_en") else null,
             autoSkipSpeedMs = if (json.has("autoskip_spd") && !json.isNull("autoskip_spd")) json.optLong("autoskip_spd", 200L).coerceIn(45L, 1000L) else null,
             autoSkipChoiceRank = if (json.has("autoskip_rank") && !json.isNull("autoskip_rank")) json.optInt("autoskip_rank", 1).coerceIn(0, 5) else null,
@@ -193,6 +219,12 @@ data class HudPerGameConfig(
                 else -> ScopeTransition.SWITCH_GAME
             }
         }
+
+        fun resolveEffectiveTouchEsports(
+            perAppOverride: Boolean?,
+            globalEsportsEnabled: Boolean,
+            isGamePkg: Boolean
+        ): Boolean = perAppOverride ?: (globalEsportsEnabled && isGamePkg)
     }
 }
 

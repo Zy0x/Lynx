@@ -138,7 +138,7 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "net_stabilizer",
         title = "Penstabil Jaringan & Wi-Fi",
-        subtitle = "Wi-Fi latensi rendah, TCP anti-antrean & uji ping langsung",
+        subtitle = "Wi-Fi latensi rendah, TCP anti-antrean & uji latensi TCP 443",
         category = LynxAddonCategory.NETWORK_POWER,
         icon = Icons.Default.NetworkCheck,
         hasDetailScreen = true
@@ -170,7 +170,7 @@ private val BUILTIN_ADDON_CATALOG = listOf(
     LynxAddonCatalogItem(
         id = "recorder",
         title = "Perekam Layar",
-        subtitle = "Rekam gameplay 720p–Asli, audio game/mic & sembunyikan HUD",
+        subtitle = "Rekam 720p–Asli, mikrofon & opsi tanpa batas (via Sidebar HUD)",
         category = LynxAddonCategory.UTILITIES,
         icon = Icons.Default.Videocam,
         hasDetailScreen = true
@@ -191,7 +191,11 @@ internal fun hasNotificationListenerAccess(context: Context): Boolean = runCatch
     NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 }.getOrDefault(false)
 
-internal fun countActiveAddons(prefs: HudPreferences, hasNotifAccess: Boolean = true): Int {
+internal fun countActiveAddons(
+    prefs: HudPreferences,
+    hasNotifAccess: Boolean = true,
+    unlockerActive: Boolean = false
+): Int {
     val perGameCombos = MacroComboCodec.readAllGames(prefs.comboGameProfilesJson)
         .values.sumOf { cfg -> if (cfg.masterEnabled) cfg.combos.count { it.enabled } else 0 }
     val legacyCombos = if (prefs.comboGameProfilesJson.isNullOrBlank() && !prefs.macroCombosRaw.isNullOrBlank()) {
@@ -204,22 +208,33 @@ internal fun countActiveAddons(prefs: HudPreferences, hasNotifAccess: Boolean = 
         (if (prefs.touchEsportsEnabled) 1 else 0) +
         (if (prefs.netTurboEnabled) 1 else 0) +
         (if (prefs.focusAutoSession) 1 else 0) +
-        (if (prefs.awakeAutoSession || prefs.brightnessLockAutoSession) 1 else 0)
+        (if (prefs.awakeAutoSession || prefs.brightnessLockAutoSession) 1 else 0) +
+        (if (prefs.floatingEnabled) 1 else 0) +
+        (if (unlockerActive) 1 else 0)
 }
 
 internal fun addonDetailHeader(id: String?, isEnglish: Boolean = false): Pair<String, String>? = when (id) {
-    "autoskip" -> "Auto-Skip Dialog Game" to "Vision 2D Genshin & Rekam In-Game BETA"
+    "autoskip" -> if (isEnglish) "Game Dialogue Auto-Skip" to "Genshin 2D Vision & In-Game BETA Recorder"
+        else "Auto-Skip Dialog Game" to "Vision 2D Genshin & Rekam In-Game BETA"
     "glow" -> if (isEnglish) "Notification Glow (Edge Glow)" to "HUD sidebar pill & edge glow"
         else "Kilau Notifikasi (Edge Glow)" to "Kilau ikon sidebar HUD & tepi layar"
-    "combo" -> "Kombo Sentuh Per Game" to "Foto Layar Presisi, Jeda/Tahan & Aturan Tiap Kombo"
-    "zonetouch" -> "Zona Sentuh & Respons" to "Respons Sentuh & Uji Sentuh Langsung"
-    "net_stabilizer" -> "Penstabil Jaringan & Wi-Fi" to "Wi-Fi Latensi Rendah, TCP & Uji Ping"
-    "focus_shield" -> "Mode Fokus & Blokir Notifikasi" to "Preferensi Sesi Game & Uji DND Aman"
-    "awake_brightness" -> "Kunci Kecerahan & Tetap Menyala" to "Otomasi Layar Menyala Saat Sesi Game"
-    "cooldown_timer" -> "Timer Pengingat Cooldown" to "Kustomisasi Slot Preset & Tes Getar"
+    "combo" -> if (isEnglish) "Per-Game Touch Combos" to "Precise Snapshots, Hold/Interval & Per-Combo Rules"
+        else "Kombo Sentuh Per Game" to "Foto Layar Presisi, Jeda/Tahan & Aturan Tiap Kombo"
+    "zonetouch" -> if (isEnglish) "Touch Zone & Response" to "Touch Response Tuning & Live Motion Test"
+        else "Zona Sentuh & Respons" to "Respons Sentuh & Uji Sentuh Langsung"
+    "net_stabilizer" -> if (isEnglish) "Network & Wi-Fi Stabilizer" to "Low-Latency Wi-Fi, TCP & TCP 443 Probe"
+        else "Penstabil Jaringan & Wi-Fi" to "Wi-Fi Latensi Rendah, TCP & Uji TCP 443"
+    "focus_shield" -> if (isEnglish) "Focus Mode & Notification Shield" to "Game Session DND & Safe 3s Test"
+        else "Mode Fokus & Blokir Notifikasi" to "Preferensi Sesi Game & Uji DND Aman"
+    "awake_brightness" -> if (isEnglish) "Brightness Lock & Keep Awake" to "Screen Timeout & Manual Brightness for Games"
+        else "Kunci Kecerahan & Tetap Menyala" to "Otomasi Layar Menyala Saat Sesi Game"
+    "cooldown_timer" -> if (isEnglish) "Cooldown Reminder Timer" to "4 Persistent HUD Presets & Vibration Test"
+        else "Timer Pengingat Cooldown" to "Kustomisasi Slot Preset & Tes Getar"
     "game_unlocker" -> "Game Unlocker & FPS Boost" to if (isEnglish) "Game profiles & FPS" else "Profil grafis & FPS game"
-    "recorder" -> "Perekam Layar" to "Kualitas, Sumber Audio & Sembunyikan HUD"
-    "floating" -> "Jendela Apung & Pintasan" to "Mesin Virtual, Batas Jendela & Daftar Dock"
+    "recorder" -> if (isEnglish) "Screen Recorder" to "Quality, Microphone & Unlimited Mode"
+        else "Perekam Layar" to "Kualitas, Mikrofon & Mode Tanpa Batas"
+    "floating" -> if (isEnglish) "Floating Windows & Shortcuts" to "Virtual Engine, Window Limit & Dock List"
+        else "Jendela Apung & Pintasan" to "Mesin Virtual, Batas Jendela & Daftar Dock"
     else -> null
 }
 
@@ -391,10 +406,21 @@ private fun AddonsCatalogView(
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val labRepo = remember(context) { HudLabRepository(context) }
     var bypassStatus by remember { mutableStateOf(HudBypassStatus()) }
     var unlockerMasterOn by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
+    var resumeRefreshTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumeRefreshTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(resumeRefreshTick) {
         viewModel?.loadPerAppGraphicsRules(context)
         bypassStatus = runCatching { labRepo.probeBypass() }.getOrDefault(HudBypassStatus())
         unlockerMasterOn = runCatching { LynxGraphicsEngineRepository.readUnlockerMasterEnabled() }.getOrDefault(true)
@@ -432,7 +458,17 @@ private fun AddonsCatalogView(
     }
     val comboGamesCount = comboGamesMap.size
     val activeCombosCount = comboGamesMap.values.sumOf { cfg -> if (cfg.masterEnabled) cfg.combos.count { it.enabled } else 0 }
-    val activeConfiguredCount = countActiveAddons(prefs = prefs, hasNotifAccess = hasNotifAccess)
+    val unlockRuleCount = uiState?.perAppGraphicsRules?.count {
+        (it.fpsUnlockPreset.isNotBlank() && it.fpsUnlockPreset != "none") ||
+            it.unlockOverlayFps > 0 ||
+            it.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")
+    } ?: 0
+    val unlockerActiveNow = unlockerMasterOn && (unlockRuleCount > 0 || (uiState?.forcedFpsUnlockerHz ?: 0) > 0)
+    val activeConfiguredCount = countActiveAddons(
+        prefs = prefs,
+        hasNotifAccess = hasNotifAccess,
+        unlockerActive = unlockerActiveNow
+    )
 
     LazyColumn(
         flingBehavior = subscreenFling,
@@ -659,7 +695,7 @@ private fun AddonsCatalogView(
                         "net_stabilizer" -> AddonCatalogInteractiveCard(
                             item = item,
                             checked = prefs.netTurboEnabled,
-                            statusPill = if (prefs.netTurboEnabled) "Turbo Aktif · Uji Ping" else "Nonaktif · Uji Ping",
+                            statusPill = if (prefs.netTurboEnabled) "Turbo Aktif · Uji TCP" else "Nonaktif · Uji TCP",
                             highlighted = prefs.netTurboEnabled,
                             onCheckedChange = store::setNetTurboEnabled,
                             onOpenDetail = { onOpenAddon("net_stabilizer") }
@@ -667,7 +703,7 @@ private fun AddonsCatalogView(
                         "focus_shield" -> AddonCatalogInteractiveCard(
                             item = item,
                             checked = prefs.focusAutoSession,
-                            statusPill = if (prefs.focusAutoSession) "Auto Saat Game • Lv ${prefs.focusAutoLevel}" else "Manual • Uji 3d",
+                            statusPill = if (prefs.focusAutoSession) "Auto Saat Game · Lv ${prefs.focusAutoLevel}" else "Manual · Uji 3d",
                             highlighted = prefs.focusAutoSession,
                             onCheckedChange = store::setFocusAutoSession,
                             onOpenDetail = { onOpenAddon("focus_shield") }
@@ -701,11 +737,6 @@ private fun AddonsCatalogView(
                             onClick = { onOpenAddon("cooldown_timer") }
                         )
                         "game_unlocker" -> {
-                            val unlockRuleCount = uiState?.perAppGraphicsRules?.count {
-                                (it.fpsUnlockPreset.isNotBlank() && it.fpsUnlockPreset != "none") ||
-                                    it.unlockOverlayFps > 0 ||
-                                    it.unlockDownscaleFactor in setOf("0.9", "0.85", "0.75")
-                            } ?: 0
                             val badge = when {
                                 !unlockerMasterOn -> "Dijeda"
                                 unlockRuleCount > 0 -> "$unlockRuleCount Game Aktif"
@@ -714,7 +745,7 @@ private fun AddonsCatalogView(
                             AddonCatalogDetailCard(
                                 item = item,
                                 badgeText = badge,
-                                highlighted = unlockerMasterOn && unlockRuleCount > 0,
+                                highlighted = unlockerActiveNow,
                                 isShortcut = false,
                                 onClick = { onOpenAddon("game_unlocker") }
                             )
@@ -738,14 +769,11 @@ private fun AddonsCatalogView(
                         }
                         "bypass_session" -> {
                             val chgCaps = uiState?.chargingCapabilities
-                            val chipShort = bypassStatus.chipSummary
-                                .substringBefore(" (")
-                                .trim()
-                                .ifBlank { "Kernel" }
+                            val chipFull = bypassStatus.chipSummary.trim().ifBlank { "Kernel" }
                             val chipLabel = when {
                                 bypassStatus.active -> "Bypass Aktif"
                                 chgCaps != null && !chgCaps.hasDedicatedHwBypass -> "Lapis 2 · Buka Daya"
-                                bypassStatus.capability == HudCapability.READY -> "Siap · $chipShort"
+                                bypassStatus.capability == HudCapability.READY -> "Siap · $chipFull"
                                 bypassStatus.capability == HudCapability.NEEDS_ROOT -> "Perlu Root"
                                 bypassStatus.capability == HudCapability.CHECKING -> "Memeriksa..."
                                 else -> "Buka Pengisian Daya"

@@ -182,4 +182,33 @@ class HudGamingAddinsTest {
         assertFalse(isValidGlowHex("#1234567"))
         assertFalse(isValidGlowHex("#GGGGGG"))
     }
+
+    @Test fun qosTargetCheckRequiresExactProcTableEntry() {
+        val x698Tables = listOf("REJECT", "CLASSIFY", "NFQUEUE", "MARK", "ERROR")
+        assertFalse(hasIptablesTarget(x698Tables, "DSCP"))
+        assertFalse(hasIptablesTarget(listOf("DSCP_ALT", "Extension DSCP revision 0 not supported"), "DSCP"))
+        assertTrue(hasIptablesTarget(listOf("MARK", "  DSCP  ", "CLASSIFY"), "DSCP"))
+    }
+
+    @Test fun networkPresetNormalizationMatchesLynxdBranches() {
+        assertEquals("oem", com.noir.lynx.feature.hud.network.normalizeNetworkPreset("oem"))
+        assertEquals("oem", com.noir.lynx.feature.hud.network.normalizeNetworkPreset("DEFAULT"))
+        assertEquals("balance", com.noir.lynx.feature.hud.network.normalizeNetworkPreset("balance"))
+        assertEquals("balance", com.noir.lynx.feature.hud.network.normalizeNetworkPreset("balanced"))
+        assertEquals("gaming", com.noir.lynx.feature.hud.network.normalizeNetworkPreset("gaming"))
+        assertEquals("gaming", com.noir.lynx.feature.hud.network.normalizeNetworkPreset("esports"))
+        assertEquals("throughput", com.noir.lynx.feature.hud.network.normalizeNetworkPreset("throughput"))
+        assertNull(com.noir.lynx.feature.hud.network.normalizeNetworkPreset("powersave"))
+        assertNull(com.noir.lynx.feature.hud.network.normalizeNetworkPreset(""))
+    }
+
+    @Test fun recorderHelpersReturnConsistentBitrateAndDuration() {
+        assertEquals(4_000_000, recorderBitrateBps(0))
+        assertEquals(8_000_000, recorderBitrateBps(1))
+        assertEquals(16_000_000, recorderBitrateBps(2))
+        assertEquals(24_000_000, recorderBitrateBps(3))
+        assertEquals(8_000_000, recorderBitrateBps(99))
+        assertEquals(0, recorderDurationSeconds(unlimited = true))
+        assertEquals(180, recorderDurationSeconds(unlimited = false))
+    }
 }

@@ -46,6 +46,10 @@ fun HudSidebar(
     onToggleHeadsUpShield: (Boolean) -> Unit = {},
     onSelectFocusLevel: (Int) -> Unit = {},
     onToggleBrightnessLock: (Boolean) -> Unit = {},
+    onToggleAwake: (Boolean) -> Unit = { com.noir.lynx.feature.hud.addins.HudGamingAddins.current?.setAwake(it) },
+    timerRemainingSec: Int = 0,
+    timerActivePreset: Int = 0,
+    onSetTimer: (Int) -> Unit = {},
     isSkipping: Boolean = false,
     isPaused: Boolean = false,
     isTappingLive: Boolean = false,
@@ -231,7 +235,11 @@ fun HudSidebar(
                                     snapshot = snapshot,
                                     shieldStatus = shieldStatus,
                                     onToggleHeadsUpShield = onToggleHeadsUpShield,
-                                    onSelectFocusLevel = onSelectFocusLevel
+                                    onSelectFocusLevel = onSelectFocusLevel,
+                                    onToggleAwake = onToggleAwake,
+                                    timerRemainingSec = timerRemainingSec,
+                                    timerActivePreset = timerActivePreset,
+                                    onSetTimer = onSetTimer
                                 )
                             }
                         }

@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
+internal fun hasIptablesTarget(lines: List<String>, target: String): Boolean =
+    lines.any { it.trim() == target }
+
 internal fun gameQosRule(binary: String, operation: String, uid: Int, token: String): String {
     require(binary in listOf("iptables", "ip6tables") && operation in listOf("-A", "-C", "-D"))
     require(uid >= 10000 && token.matches(Regex("[0-9a-f]{32}")))
@@ -22,14 +25,21 @@ class HudGameQos(private val context: Context) {
     val state = mutable.asStateFlow()
     private var families = emptyList<String>()
 
+    private fun targetTablePath(binary: String): String =
+        if (binary == "ip6tables") "/proc/net/ip6_tables_targets" else "/proc/net/ip_tables_targets"
+
+    private fun supportsDscp(binary: String): Boolean {
+        val table = targetTablePath(binary)
+        val targets = Shell.cmd("cat $table 2>/dev/null").exec()
+        if (!targets.isSuccess) return false
+        return hasIptablesTarget(targets.out, "DSCP")
+    }
+
     @Synchronized fun probe() {
         if (!runCatching { Shell.getShell().isRoot }.getOrDefault(false)) {
             mutable.value = HudQosState(HudCapability.NEEDS_ROOT); return
         }
-        families = listOf("iptables", "ip6tables").filter { binary ->
-            val help = Shell.cmd("$binary -j DSCP -h 2>/dev/null").exec()
-            help.isSuccess && help.out.any { "--set-dscp" in it }
-        }
+        families = listOf("iptables", "ip6tables").filter(::supportsDscp)
         mutable.value = mutable.value.copy(capability = if (families.isEmpty()) HudCapability.UNSUPPORTED else HudCapability.READY)
     }
 
@@ -56,10 +66,22 @@ class HudGameQos(private val context: Context) {
     @Synchronized fun restore(): Boolean {
         val token = journal.getString("token", null) ?: return true
         val uid = journal.getInt("uid", -1)
-        if (uid < 10000 || !token.matches(Regex("[0-9a-f]{32}"))) return false
-        val families = journal.getStringSet("families", emptySet()).orEmpty()
-        if (families.any { it !in listOf("iptables", "ip6tables") }) return false
-        val restored = families.map { binary ->
+        if (uid < 10000 || !token.matches(Regex("[0-9a-f]{32}"))) {
+            journal.edit().clear().commit()
+            mutable.value = mutable.value.copy(enabled = false)
+            return true
+        }
+        val storedFamilies = journal.getStringSet("families", emptySet()).orEmpty()
+        if (storedFamilies.any { it !in listOf("iptables", "ip6tables") }) {
+            journal.edit().clear().commit()
+            mutable.value = mutable.value.copy(enabled = false)
+            return true
+        }
+        val restored = storedFamilies.map { binary ->
+            if (!supportsDscp(binary)) {
+                // Kernel lacks DSCP target; rule cannot exist in mangle table — clear stale journal safely.
+                return@map true
+            }
             val check = Shell.cmd(gameQosRule(binary, "-C", uid, token)).exec()
             when (check.code) {
                 1 -> true

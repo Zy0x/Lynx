@@ -9,8 +9,10 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.InputDevice
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1168,9 +1170,13 @@ internal fun NetworkAddonDetailContent(
     val colorScheme = MaterialTheme.colorScheme
     val repo = remember(context) { HudLabRepository(context) }
     val scope = rememberCoroutineScope()
+    val hudAlive = remember(context) {
+        com.noir.lynx.service.LynxFloatingHudService.isHudProcessAlive(context)
+    }
 
     var selectedHost by rememberSaveable { mutableStateOf("1.1.1.1") }
     var probing by remember { mutableStateOf(false) }
+    var showSideEffects by rememberSaveable { mutableStateOf(false) }
     var networkSample by remember { mutableStateOf<HudNetworkSample?>(null) }
 
     Column(
@@ -1180,8 +1186,12 @@ internal fun NetworkAddonDetailContent(
         AddonDetailHeroCard(
             icon = Icons.Default.NetworkCheck,
             title = "Penstabil Jaringan & Wi-Fi",
-            subtitle = "Mengunci Wi-Fi latensi rendah, menekan pemindaian latar, dan mengoptimalkan parameter antrean TCP saat sesi game.",
-            statusLabel = if (prefs.netTurboEnabled) "Mode Turbo Aktif di Layanan HUD" else "Mode Siaga • Menunggu Aktivasi",
+            subtitle = "Mengunci Wi-Fi latensi rendah, menekan pemindaian latar, dan mengoptimalkan antrean TCP khusus saat sesi game aktif.",
+            statusLabel = when {
+                prefs.netTurboEnabled && hudAlive -> "Siap Otomatis · Layanan HUD Aktif"
+                prefs.netTurboEnabled -> "Aktif Saat Game · HUD Belum Berjalan"
+                else -> "Mode Siaga · Menunggu Aktivasi"
+            },
             active = prefs.netTurboEnabled,
             checked = prefs.netTurboEnabled,
             onCheckedChange = store::setNetTurboEnabled
@@ -1214,14 +1224,52 @@ internal fun NetworkAddonDetailContent(
                 HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
                 AddonToggleOptionRow(
                     title = "Penstabil TCP Anti-Antrean",
-                    subtitle = "Menerapkan profil gaming pada engine jaringan saat Turbo menyala",
+                    subtitle = "Menerapkan profil gaming pada engine jaringan saat Turbo menyala (rollback otomatis saat dimatikan)",
                     checked = prefs.netTcpTuning,
                     onCheckedChange = store::setNetTcpTuning
                 )
+
+                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .clickable { showSideEffects = !showSideEffects },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Efek Samping Profil Gaming",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.primary
+                    )
+                    Icon(
+                        imageVector = if (showSideEffects) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (showSideEffects) "Tutup" else "Buka",
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                AnimatedVisibility(visible = showSideEffects) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Saat Profil Gaming aktif: CAM Wi-Fi=1 (hemat daya Wi-Fi dinonaktifkan), ble_scan_always_enabled=0, wifi_wakeup_enabled=0, interval pindai Wi-Fi 300 dtk, serta penyetelan tcp_buffers, tcp_fastopen & RPS/XPS. Semua dikembalikan ke preset asal saat keluar game.",
+                            fontSize = 11.sp,
+                            lineHeight = 15.5.sp,
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
             }
         }
 
-        // Live Latency & Jitter Probe
+        // Live TCP Connect Latency & Jitter Probe
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surfaceContainer,
@@ -1234,12 +1282,19 @@ internal fun NetworkAddonDetailContent(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "Uji Ping & Stabilitas Langsung",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Uji Latensi TCP (Port 443)",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Mengukur waktu jabat tangan TCP port 443 (bukan ICMP ping).",
+                        fontSize = 11.sp,
+                        color = colorScheme.onSurfaceVariant
+                    )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1281,14 +1336,14 @@ internal fun NetworkAddonDetailContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         MiniMetricBox(
-                            label = "Rata-rata",
+                            label = "TCP 443",
                             value = res.avgMs?.let { "${it.roundToInt()} ms" } ?: "Timeout",
                             highlight = res.avgMs != null,
                             modifier = Modifier.weight(1f)
                         )
                         MiniMetricBox(
                             label = "Jitter",
-                            value = res.jitterMs?.let { "${String.format("%.1f", it)} ms" } ?: "—",
+                            value = res.jitterMs?.let { "${String.format(java.util.Locale.US, "%.1f", it)} ms" } ?: "—",
                             highlight = res.jitterMs != null,
                             modifier = Modifier.weight(1f)
                         )
@@ -1321,11 +1376,11 @@ internal fun NetworkAddonDetailContent(
                     if (probing) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = colorScheme.onPrimary)
                         Spacer(Modifier.width(8.dp))
-                        Text("Mengukur Latensi ($selectedHost)...", fontSize = 12.sp)
+                        Text("Mengukur TCP 443 ($selectedHost)...", fontSize = 12.sp)
                     } else {
                         Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Uji Ping & Jitter Sekarang ($selectedHost)", fontSize = 12.sp)
+                        Text("Uji Latensi TCP 443 ($selectedHost)", fontSize = 12.sp)
                     }
                 }
             }
@@ -1344,7 +1399,7 @@ internal fun NetworkAddonDetailContent(
             ) {
                 Icon(Icons.Default.Info, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(18.dp))
                 Text(
-                    text = "Kontrol Wi-Fi Lock Latensi Rendah & Prioritas Game (QoS) tersedia saat game aktif lewat Sidebar HUD → Lab → Network.",
+                    text = "Kontrol Wi-Fi Lock Latensi Rendah & Prioritas Game (QoS, bila kernel mendukung DSCP) tersedia saat game aktif lewat Sidebar HUD → Boost → Network.",
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
                     color = colorScheme.onSurfaceVariant
@@ -1372,6 +1427,7 @@ internal fun FocusAddonDetailContent(
 
     var shieldStatus by remember { mutableStateOf(HudShieldStatus()) }
     var testCountdownSec by remember { mutableIntStateOf(0) }
+    var testInFlight by remember { mutableStateOf(false) }
 
     suspend fun refreshProbe() {
         shieldStatus = runCatching { repo.probeShield() }.getOrDefault(HudShieldStatus())
@@ -1379,10 +1435,10 @@ internal fun FocusAddonDetailContent(
 
     LaunchedEffect(Unit) { refreshProbe() }
 
-    // Safety guarantee: never leave a 3-second test DND stuck if user navigates away
+    // Safety guarantee: always restore if test started (even while withContext(IO) is in flight)
     DisposableEffect(Unit) {
         onDispose {
-            if (testCountdownSec > 0) {
+            if (testInFlight || testCountdownSec > 0) {
                 kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { session.restore() }
             }
         }
@@ -1510,35 +1566,50 @@ internal fun FocusAddonDetailContent(
                 )
                 FilledTonalButton(
                     onClick = {
-                        if (testCountdownSec == 0) {
+                        if (!testInFlight && testCountdownSec == 0) {
+                            testInFlight = true
                             scope.launch {
-                                val applied = withContext(Dispatchers.IO) {
-                                    val zOk = session.set("zen_mode", prefs.focusAutoLevel.coerceIn(1, 3))
-                                    val hOk = if (prefs.focusBlockHeadsUp) session.set("heads_up_notifications_enabled", 0) else true
-                                    zOk && hOk
-                                }
-                                refreshProbe()
-                                if (applied) {
-                                    for (s in 3 downTo 1) {
-                                        testCountdownSec = s
-                                        delay(1000L)
+                                try {
+                                    val applied = withContext(Dispatchers.IO) {
+                                        val zOk = session.set("zen_mode", prefs.focusAutoLevel.coerceIn(1, 3))
+                                        if (!zOk) return@withContext false
+                                        val hOk = if (prefs.focusBlockHeadsUp) session.set("heads_up_notifications_enabled", 0) else true
+                                        if (!hOk) {
+                                            // Atomic rollback when zen_mode succeeded but heads_up failed
+                                            session.restore()
+                                        }
+                                        hOk
                                     }
-                                    withContext(Dispatchers.IO) { session.restore() }
-                                    testCountdownSec = 0
                                     refreshProbe()
-                                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Uji selesai • Status notifikasi dipulihkan"), Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal menulis setelan DND (periksa akses root)"), Toast.LENGTH_SHORT).show()
+                                    if (applied) {
+                                        for (s in 3 downTo 1) {
+                                            testCountdownSec = s
+                                            delay(1000L)
+                                        }
+                                        withContext(Dispatchers.IO) { session.restore() }
+                                        testCountdownSec = 0
+                                        refreshProbe()
+                                        Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Uji selesai · Status notifikasi dipulihkan"), Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal menulis DND/Heads-Up · perubahan dibatalkan"), Toast.LENGTH_SHORT).show()
+                                    }
+                                } finally {
+                                    testCountdownSec = 0
+                                    testInFlight = false
                                 }
                             }
                         }
                     },
-                    enabled = testCountdownSec == 0 && shieldStatus.capability == HudCapability.READY,
+                    enabled = !testInFlight && testCountdownSec == 0 && shieldStatus.capability == HudCapability.READY,
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
                 ) {
                     Text(
-                        text = if (testCountdownSec > 0) "DND Aktif • Pulih dalam ${testCountdownSec}d..." else "Uji Mode Fokus 3 Detik",
+                        text = when {
+                            testCountdownSec > 0 -> "DND Aktif · Pulih dalam ${testCountdownSec}d..."
+                            testInFlight -> "Menerapkan..."
+                            else -> "Uji Mode Fokus 3 Detik"
+                        },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -1563,6 +1634,7 @@ internal fun AwakeAddonDetailContent(
     val consoleState by console.state.collectAsState()
     val scope = rememberCoroutineScope()
     var testCountdownSec by remember { mutableIntStateOf(0) }
+    var testInFlight by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { console.refreshSettings() }
@@ -1570,13 +1642,15 @@ internal fun AwakeAddonDetailContent(
 
     DisposableEffect(Unit) {
         onDispose {
-            if (testCountdownSec > 0) {
+            if (testInFlight || testCountdownSec > 0) {
                 kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { console.restore() }
             }
         }
     }
 
     val anyAuto = prefs.awakeAutoSession || prefs.brightnessLockAutoSession
+    val timeoutAlreadyLong = consoleState.screenTimeoutMs >= 30 * 60 * 1000
+    val timeoutMins = if (consoleState.screenTimeoutMs > 0) consoleState.screenTimeoutMs / 60_000 else 0
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1637,7 +1711,7 @@ internal fun AwakeAddonDetailContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Status Sistem & Uji Layar Menyala",
+                    text = "Status Sistem & Uji Jurnal Layar",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface
@@ -1648,45 +1722,116 @@ internal fun AwakeAddonDetailContent(
                 ) {
                     MiniMetricBox(
                         label = "Kecerahan",
-                        value = if (consoleState.brightnessLocked) "Terkunci Manual" else "Adaptif / OEM",
+                        value = when {
+                            consoleState.brightnessLocked -> "Terkunci Lynx"
+                            consoleState.brightnessUserManual -> "Manual Sistem"
+                            else -> "Adaptif / OEM"
+                        },
                         highlight = consoleState.brightnessLocked,
                         modifier = Modifier.weight(1f)
                     )
                     MiniMetricBox(
-                        label = "Tetap Menyala",
-                        value = if (consoleState.awakeRequested) "Aktif 30m" else "Normal Sistem",
+                        label = "Timeout Layar",
+                        value = when {
+                            consoleState.awakeRequested -> "Aktif 30m (Lynx)"
+                            timeoutMins > 0 -> "${timeoutMins}m (Sistem)"
+                            consoleState.screenTimeoutMs > 0 -> "${consoleState.screenTimeoutMs / 1000}d"
+                            else -> "Memeriksa..."
+                        },
                         highlight = consoleState.awakeRequested,
                         modifier = Modifier.weight(1f)
                     )
                 }
-                FilledTonalButton(
-                    onClick = {
-                        if (testCountdownSec == 0) {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { console.setAwake(true) }
-                                if (ok) {
-                                    for (s in 3 downTo 1) {
-                                        testCountdownSec = s
-                                        delay(1000L)
+                if (timeoutAlreadyLong && !consoleState.awakeRequested) {
+                    Text(
+                        text = "Timeout layar sistem sudah ≥ 30 menit — tidak ada perubahan timeout yang perlu diuji. Anda tetap bisa menguji Kunci Kecerahan.",
+                        fontSize = 11.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        lineHeight = 15.sp
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = {
+                            if (!testInFlight && testCountdownSec == 0) {
+                                testInFlight = true
+                                scope.launch {
+                                    try {
+                                        val ok = withContext(Dispatchers.IO) { console.setAwake(true) }
+                                        if (ok) {
+                                            for (s in 3 downTo 1) {
+                                                testCountdownSec = s
+                                                delay(1000L)
+                                            }
+                                            withContext(Dispatchers.IO) { console.restore() }
+                                            testCountdownSec = 0
+                                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Jurnal timeout diverifikasi & dipulihkan"), Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal menguji write timeout (perlu akses root)"), Toast.LENGTH_SHORT).show()
+                                        }
+                                    } finally {
+                                        testCountdownSec = 0
+                                        testInFlight = false
                                     }
-                                    withContext(Dispatchers.IO) { console.restore() }
-                                    testCountdownSec = 0
-                                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Jurnal layar diverifikasi & dipulihkan"), Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal menguji write timeout (perlu akses root)"), Toast.LENGTH_SHORT).show()
                                 }
                             }
-                        }
-                    },
-                    enabled = testCountdownSec == 0,
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
-                ) {
-                    Text(
-                        text = if (testCountdownSec > 0) "Menguji Tetap Menyala • ${testCountdownSec}d..." else "Uji Layar Menyala (3 Detik)",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                        },
+                        enabled = !testInFlight && testCountdownSec == 0 && !timeoutAlreadyLong,
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                    ) {
+                        Text(
+                            text = if (testCountdownSec > 0) "Pulih ${testCountdownSec}d..." else if (timeoutAlreadyLong) "Sudah 30m" else "Uji Timeout",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (!testInFlight && testCountdownSec == 0) {
+                                testInFlight = true
+                                scope.launch {
+                                    try {
+                                        val wasManual = consoleState.brightnessUserManual
+                                        val ok = withContext(Dispatchers.IO) { console.setBrightnessLock(true) }
+                                        if (ok) {
+                                            for (s in 3 downTo 1) {
+                                                testCountdownSec = s
+                                                delay(1000L)
+                                            }
+                                            withContext(Dispatchers.IO) { console.restore() }
+                                            testCountdownSec = 0
+                                            val msg = if (wasManual) {
+                                                "Kecerahan sudah manual — jurnal diverifikasi tanpa mengubah mode"
+                                            } else {
+                                                "Jurnal kunci kecerahan diverifikasi & dipulihkan"
+                                            }
+                                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, msg), Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Gagal menguji kunci kecerahan (perlu akses root)"), Toast.LENGTH_SHORT).show()
+                                        }
+                                    } finally {
+                                        testCountdownSec = 0
+                                        testInFlight = false
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !testInFlight && testCountdownSec == 0,
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                    ) {
+                        Text(
+                            text = if (testCountdownSec > 0) "Pulih ${testCountdownSec}d..." else "Uji Kecerahan",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -1706,7 +1851,7 @@ internal fun TimerAddonDetailContent(
     val colorScheme = MaterialTheme.colorScheme
     val slots = if (prefs.timerPresetsSec.size == 4) prefs.timerPresetsSec else DEFAULT_TIMER_PRESETS
     var activeSlotIndex by rememberSaveable { mutableIntStateOf(0) }
-    val presetChoices = listOf(15, 30, 45, 60, 90, 120, 180, 300, 600)
+    val presetChoices = listOf(5, 15, 30, 45, 60, 90, 120, 180, 300, 600, 1200, 1800)
 
     fun triggerTestVibration() {
         runCatching {
@@ -1729,6 +1874,12 @@ internal fun TimerAddonDetailContent(
             } else {
                 Toast.makeText(context, com.noir.lynx.core.locale.localizeUiText(context, "Motor getar tidak tersedia di perangkat"), Toast.LENGTH_SHORT).show()
             }
+        }.onFailure { err ->
+            Toast.makeText(
+                context,
+                com.noir.lynx.core.locale.localizeUiText(context, "Gagal memicu getar: ${err.message ?: "error"}"),
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -1739,8 +1890,8 @@ internal fun TimerAddonDetailContent(
         AddonDetailHeroCard(
             icon = Icons.Default.Timer,
             title = "Timer Pengingat Cooldown",
-            subtitle = "Atur 4 tombol preset timer cepat yang tampil di bilah samping game beserta uji pola getar peringatan.",
-            statusLabel = slots.joinToString(" • ") { formatTimerPresetLabel(it) },
+            subtitle = "Atur 4 slot preset (5 dtk – 30 mnt) yang tampil di Sidebar HUD. Timer tetap berjalan meski sidebar ditutup atau berganti tab.",
+            statusLabel = slots.joinToString(" · ") { formatTimerPresetLabel(it) },
             active = true
         )
 

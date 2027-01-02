@@ -68,4 +68,35 @@ class HudPerGameConfigStoreTest {
         assertNull(HudPerGameConfig.normalizePkgKey("bad pkg; rm -rf"))
         assertEquals("com.mihoyo.genshinimpact", HudPerGameConfig.normalizePkgKey(" com.miHoYo.GenshinImpact "))
     }
+
+    @Test
+    fun legacyAutoSkipOnlyJsonDoesNotShadowGlobalSessionToggles() {
+        val legacyJson = JSONObject(
+            """
+            {
+              "pkg": "com.hoyoverse.hkrpgoversea",
+              "autoskip_en": true,
+              "net_turbo": false,
+              "net_cellular": false,
+              "net_tcp": false,
+              "focus_auto": false,
+              "awake_auto": false,
+              "bright_lock_auto": false
+            }
+            """.trimIndent()
+        )
+        val parsed = HudPerGameConfig.fromJson("com.hoyoverse.hkrpgoversea", legacyJson)
+        assertEquals(true, parsed.autoSkipEnabled)
+        assertFalse(parsed.netExplicit)
+        assertFalse(parsed.focusExplicit)
+        assertFalse(parsed.awakeExplicit)
+        assertFalse(parsed.brightLockExplicit)
+
+        val explicitOff = parsed.copy(netTurboEnabled = false, netExplicit = true, focusExplicit = true)
+        val reparsed = HudPerGameConfig.fromJson(explicitOff.packageName, JSONObject(explicitOff.toJson().toString()))
+        assertTrue(reparsed.netExplicit)
+        assertTrue(reparsed.focusExplicit)
+        assertFalse(reparsed.awakeExplicit)
+        assertFalse(reparsed.brightLockExplicit)
+    }
 }

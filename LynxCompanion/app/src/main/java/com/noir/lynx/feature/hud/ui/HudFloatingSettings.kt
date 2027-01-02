@@ -215,16 +215,22 @@ private fun FloatingMasterSwitchCard(
     val isEnabled = prefs.floatingEnabled
     val engineShort = if (prefs.floatingEngine == "standalone") "Lynx Virtual" else "Freeform ROM"
 
-    val infiniteTransition = rememberInfiniteTransition(label = "floating_dot_pulse")
-    val dotAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "floating_dot_alpha"
-    )
+    val context = LocalContext.current
+    val hudAlive = remember(context, isEnabled) {
+        isEnabled && LynxFloatingHudService.isHudProcessAlive(context)
+    }
+    val dotAlpha = if (hudAlive) {
+        val infiniteTransition = rememberInfiniteTransition(label = "floating_dot_pulse")
+        infiniteTransition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "floating_dot_alpha"
+        ).value
+    } else 1.0f
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -357,12 +363,12 @@ private fun FloatingEngineAndBehaviorCard(
         runCatching { context.packageManager.getApplicationInfo("com.libremobileos.freeform", 0) }.isSuccess
     }
     val supportsVirtualDisplay = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-    var closeSentToast by remember { mutableStateOf(false) }
+    var closeStatusMsg by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(closeSentToast) {
-        if (closeSentToast) {
-            delay(1800)
-            closeSentToast = false
+    LaunchedEffect(closeStatusMsg) {
+        if (closeStatusMsg != null) {
+            delay(2000)
+            closeStatusMsg = null
         }
     }
 
@@ -492,7 +498,7 @@ private fun FloatingEngineAndBehaviorCard(
                                     if (selected) 1.dp else 0.7.dp,
                                     if (selected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.6f)
                                 ),
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(44.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
@@ -522,7 +528,7 @@ private fun FloatingEngineAndBehaviorCard(
                             color = colorScheme.onSurface
                         )
                         Text(
-                            text = "Tampilkan tombol Kembali & Putar secara permanen",
+                            text = "Tampilkan tombol Kembali, Putar & Maksimalkan secara permanen",
                             fontSize = 11.sp,
                             color = colorScheme.onSurfaceVariant
                         )
@@ -541,14 +547,18 @@ private fun FloatingEngineAndBehaviorCard(
                     )
                 }
 
-                // Close all active virtual windows via :hud broadcast
+                // Close all active virtual windows via :hud broadcast (honest when :hud is stopped)
                 FilledTonalButton(
                     onClick = {
-                        context.sendBroadcast(
-                            Intent(LynxFloatingHudService.ACTION_CLOSE_FLOATING_WINDOWS)
-                                .setPackage(context.packageName)
-                        )
-                        closeSentToast = true
+                        if (LynxFloatingHudService.isHudProcessAlive(context)) {
+                            context.sendBroadcast(
+                                Intent(LynxFloatingHudService.ACTION_CLOSE_FLOATING_WINDOWS)
+                                    .setPackage(context.packageName)
+                            )
+                            closeStatusMsg = "Perintah tutup semua jendela dikirim"
+                        } else {
+                            closeStatusMsg = "Layanan HUD tidak sedang berjalan"
+                        }
                     },
                     shape = CircleShape,
                     modifier = Modifier
@@ -556,13 +566,17 @@ private fun FloatingEngineAndBehaviorCard(
                         .heightIn(min = 46.dp)
                 ) {
                     Icon(
-                        imageVector = if (closeSentToast) Icons.Default.Check else Icons.Default.CloseFullscreen,
+                        imageVector = when {
+                            closeStatusMsg?.startsWith("Layanan") == true -> Icons.Default.Info
+                            closeStatusMsg != null -> Icons.Default.Check
+                            else -> Icons.Default.CloseFullscreen
+                        },
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (closeSentToast) "Perintah tutup semua jendela dikirim" else "Tutup Semua Jendela Virtual Aktif",
+                        text = closeStatusMsg ?: "Tutup Semua Jendela Virtual Aktif",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )

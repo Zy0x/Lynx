@@ -94,7 +94,7 @@ internal fun HudLab(
                     subpage = HudBoostSubpage.Network,
                     icon = Icons.Default.NetworkCheck,
                     title = hudString(R.string.hud_lab_network_title),
-                    subtitle = "Wi-Fi low latency & prioritas paket",
+                    subtitle = "Wi-Fi latensi rendah & uji ping TCP",
                     badge = "Low Latency",
                     accentColor = Color(0xFFFB923C)
                 ),

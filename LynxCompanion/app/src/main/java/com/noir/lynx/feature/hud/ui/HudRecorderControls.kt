@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,21 +26,31 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.designsystem.theme.LocalLynxSemanticColors
 import com.noir.lynx.feature.hud.addins.*
 
 /**
  * Game Screen Recording Studio (Tab Perekam & In-Game Sidebar):
- * Flattened MD3 Bento card layout (no 3-level nested subtabs), Title Case headers,
- * CircleShape status chips, and >= 48dp touch targets.
+ * Read-only in the main UI process so opening settings NEVER interrupts an active `:hud` recording.
  */
 @Composable
 internal fun HudRecorderMasterCard(context: Context) {
     val shared = HudGamingAddins.current?.recorder
-    val recorder = remember(context, shared) { shared ?: HudScreenRecorder(context) }
-    DisposableEffect(recorder) {
+    val recorder = remember(context, shared) { shared ?: HudScreenRecorder(context, isReadOnly = true) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(recorder, lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && recorder.isReadOnly) {
+                recorder.refreshReadOnlyStatus()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(obs)
             if (shared == null) recorder.close()
         }
     }
@@ -56,7 +65,7 @@ internal fun HudRecorderControls(provided: HudScreenRecorder? = null) {
     val audio by recorder.audioSource.collectAsState()
     val bitrate by recorder.bitrate.collectAsState()
     val compatibility by recorder.compatibility.collectAsState()
-    val stealth by recorder.stealthOverlay.collectAsState()
+    val unlimited by recorder.unlimitedDuration.collectAsState()
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -69,31 +78,32 @@ internal fun HudRecorderControls(provided: HudScreenRecorder? = null) {
             audio = audio,
             bitrate = bitrate,
             compatibility = compatibility,
-            stealth = stealth
+            unlimited = unlimited
         )
 
-        // 2. Video Quality & Bitrate (Stacked directly, no hidden nested tab)
+        // 2. Video Quality, Bitrate & Duration
         RecorderVideoCard(
             recorder = recorder,
             quality = quality,
             bitrate = bitrate,
-            isBusy = state.busy,
+            unlimited = unlimited,
+            isBusy = state.busy || state.externalRecording,
             compatibility = compatibility
         )
 
-        // 3. Audio Source Selector
+        // 3. Honest Microphone Audio Selector
         RecorderAudioCard(
             recorder = recorder,
             audio = audio,
-            isBusy = state.busy
+            isBusy = state.busy || state.externalRecording
         )
 
-        // 4. Collapsible Advanced Privacy, Encoder & Storage
+        // 4. Collapsible Encoder & Storage
         RecorderAdvancedCard(
             recorder = recorder,
             compatibility = compatibility,
-            stealth = stealth,
-            isBusy = state.busy,
+            unlimited = unlimited,
+            isBusy = state.busy || state.externalRecording,
             softwareActive = state.software
         )
     }
@@ -106,27 +116,29 @@ private fun RecorderHeroStudioCard(
     audio: Int,
     bitrate: Int,
     compatibility: Boolean,
-    stealth: Boolean
+    unlimited: Boolean
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val semantic = LocalLynxSemanticColors.current
     val primary = colorScheme.primary
 
-    val infiniteTransition = rememberInfiniteTransition(label = "recorder_dot_pulse")
-    val dotAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "recorder_dot_alpha"
-    )
-
-    val isRecording = state.phase == HudRecordingPhase.RECORDING
+    val isRecording = state.phase == HudRecordingPhase.RECORDING || state.externalRecording
     val isBusy = state.busy
     val isUnsupported = state.phase == HudRecordingPhase.UNSUPPORTED
     val isFailed = state.phase == HudRecordingPhase.FAILED
+
+    val dotAlpha = if (isBusy || state.externalRecording) {
+        val infiniteTransition = rememberInfiniteTransition(label = "recorder_dot_pulse")
+        infiniteTransition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "recorder_dot_alpha"
+        ).value
+    } else 1.0f
 
     val statusColor = when {
         isRecording || isFailed -> semantic.danger
@@ -134,25 +146,26 @@ private fun RecorderHeroStudioCard(
         else -> primary
     }
 
-    val statusText = when (state.phase) {
-        HudRecordingPhase.CHECKING -> "Memeriksa encoder..."
-        HudRecordingPhase.UNSUPPORTED -> "Encoder tidak didukung"
-        HudRecordingPhase.COUNTDOWN -> "Mulai dalam ${state.countdown} dtk..."
-        HudRecordingPhase.RECORDING -> "Sedang merekam game"
-        HudRecordingPhase.SAVING -> "Menyimpan video..."
-        HudRecordingPhase.SAVED -> "Rekaman tersimpan"
-        HudRecordingPhase.FAILED -> "Gagal merekam"
-        HudRecordingPhase.IDLE -> "Studio siap merekam"
+    val statusText = when {
+        state.externalRecording -> "Sedang merekam di Sidebar HUD"
+        state.phase == HudRecordingPhase.CHECKING -> "Memeriksa encoder..."
+        state.phase == HudRecordingPhase.UNSUPPORTED -> "Encoder tidak didukung"
+        state.phase == HudRecordingPhase.COUNTDOWN -> "Mulai dalam ${state.countdown} dtk..."
+        state.phase == HudRecordingPhase.RECORDING -> "Sedang merekam game"
+        state.phase == HudRecordingPhase.SAVING -> "Menyimpan video..."
+        state.phase == HudRecordingPhase.SAVED -> "Rekaman tersimpan"
+        state.phase == HudRecordingPhase.FAILED -> "Gagal merekam"
+        recorder.isReadOnly -> "Siap · Mulai dari Sidebar HUD"
+        else -> "Studio siap merekam"
     }
 
     val outputDimensions = recorder.outputSize()
     val resolutionLabel = if (outputDimensions != null) "${outputDimensions.first}×${outputDimensions.second}" else "Otomatis"
-    val bitrateLabel = "${listOf(4, 8, 16, 24).getOrElse(bitrate) { 16 }} Mbps"
+    val bitrateLabel = "${listOf(4, 8, 16, 24).getOrElse(bitrate) { 8 }} Mbps"
     val audioLabel = when (audio) {
         0 -> "Bisu"
-        1 -> "Mikrofon"
-        2 -> "Game"
-        else -> "Campur"
+        1 -> "Mic"
+        else -> "Mic LL"
     }
 
     Surface(
@@ -201,7 +214,7 @@ private fun RecorderHeroStudioCard(
 
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Studio Perekam Game",
+                            text = "Perekam Layar",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = colorScheme.onSurface
@@ -214,7 +227,7 @@ private fun RecorderHeroStudioCard(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(statusColor.copy(alpha = if (isBusy) dotAlpha else 1.0f))
+                                    .background(statusColor.copy(alpha = dotAlpha))
                             )
                             Text(
                                 text = statusText,
@@ -231,9 +244,9 @@ private fun RecorderHeroStudioCard(
                     color = if (compatibility) semantic.warn.copy(alpha = 0.15f) else colorScheme.surfaceContainerHigh
                 ) {
                     Text(
-                        text = if (isRecording && state.segments > 0) "Segmen #${state.segments + 1}"
-                        else if (compatibility) "Perangkat Lunak"
-                        else "Hardware GPU",
+                        text = if (state.phase == HudRecordingPhase.RECORDING && state.segments > 0) "Segmen #${state.segments + 1}"
+                        else if (compatibility) "CPU SW"
+                        else "GPU HW",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (compatibility) semantic.warn else primary,
@@ -247,70 +260,106 @@ private fun RecorderHeroStudioCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                RecorderSummaryChip(label = resolutionLabel, icon = Icons.Default.AspectRatio, modifier = Modifier.weight(1f))
-                RecorderSummaryChip(label = bitrateLabel, icon = Icons.Default.Speed, modifier = Modifier.weight(0.95f))
-                RecorderSummaryChip(label = audioLabel, icon = Icons.Default.Headphones, modifier = Modifier.weight(0.95f))
+                RecorderSummaryChip(label = resolutionLabel, icon = Icons.Default.AspectRatio, modifier = Modifier.weight(1.1f))
+                RecorderSummaryChip(label = bitrateLabel, icon = Icons.Default.Speed, modifier = Modifier.weight(0.9f))
+                RecorderSummaryChip(label = audioLabel, icon = Icons.Default.Mic, modifier = Modifier.weight(0.85f))
                 RecorderSummaryChip(
-                    label = if (stealth) "Stealth" else "Normal",
-                    icon = Icons.Default.Security,
-                    modifier = Modifier.weight(0.9f),
-                    activeColor = if (stealth) semantic.safe else colorScheme.onSurfaceVariant
+                    label = if (unlimited) "Tanpa Batas" else "3m / seg",
+                    icon = Icons.Default.Timelapse,
+                    modifier = Modifier.weight(1f),
+                    activeColor = if (unlimited) semantic.safe else colorScheme.onSurfaceVariant
                 )
             }
 
-            // Hero CTA Pill
-            val ctaContainerColor = when {
-                isRecording -> semantic.danger
-                isBusy -> semantic.warn
-                isUnsupported -> colorScheme.surfaceContainerHigh
-                else -> primary
-            }
-            val ctaTextColor = when {
-                isRecording -> semantic.onDanger
-                isBusy -> semantic.onWarn
-                isUnsupported -> colorScheme.onSurfaceVariant
-                else -> colorScheme.onPrimary
-            }
+            if (recorder.isReadOnly) {
+                // Honest main-UI state: never kill or steal :hud's recording session
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (state.externalRecording) semantic.danger.copy(alpha = 0.12f) else colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(
+                        0.8.dp,
+                        if (state.externalRecording) semantic.danger.copy(alpha = 0.45f) else colorScheme.outlineVariant.copy(alpha = 0.65f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (state.externalRecording) Icons.Default.FiberManualRecord else Icons.Default.Info,
+                            contentDescription = null,
+                            tint = if (state.externalRecording) semantic.danger else primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (state.externalRecording) {
+                                "Rekaman aktif berjalan di layanan HUD. Mengatur ulang opsi di sini akan aktif setelah rekaman dihentikan dari Sidebar HUD."
+                            } else {
+                                "Mulai & hentikan rekaman langsung lewat Sidebar HUD saat game berjalan. Semua pengaturan di bawah otomatis tersinkron ke HUD."
+                            },
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                // Hero CTA Pill (active inside :hud Sidebar)
+                val ctaContainerColor = when {
+                    isRecording -> semantic.danger
+                    isBusy -> semantic.warn
+                    isUnsupported -> colorScheme.surfaceContainerHigh
+                    else -> primary
+                }
+                val ctaTextColor = when {
+                    isRecording -> semantic.onDanger
+                    isBusy -> semantic.onWarn
+                    isUnsupported -> colorScheme.onSurfaceVariant
+                    else -> colorScheme.onPrimary
+                }
 
-            Surface(
-                onClick = { if (isBusy) recorder.stop() else recorder.start() },
-                enabled = !isUnsupported && state.phase != HudRecordingPhase.CHECKING && state.phase != HudRecordingPhase.SAVING,
-                shape = CircleShape,
-                color = ctaContainerColor,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 50.dp)
-            ) {
-                Row(
+                Surface(
+                    onClick = { if (isBusy) recorder.stop() else recorder.start() },
+                    enabled = !isUnsupported && state.phase != HudRecordingPhase.CHECKING && state.phase != HudRecordingPhase.SAVING,
+                    shape = CircleShape,
+                    color = ctaContainerColor,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                        .heightIn(min = 50.dp)
                 ) {
-                    Icon(
-                        imageVector = when {
-                            isRecording -> Icons.Default.Stop
-                            isBusy -> Icons.Default.HourglassTop
-                            else -> Icons.Default.FiberManualRecord
-                        },
-                        contentDescription = null,
-                        tint = ctaTextColor,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = when {
-                            isRecording -> "Hentikan & Simpan"
-                            state.phase == HudRecordingPhase.COUNTDOWN -> "Mulai (${state.countdown} dtk) • Batal"
-                            state.phase == HudRecordingPhase.SAVING -> "Menyimpan Video..."
-                            isFailed -> "Coba Rekam Lagi"
-                            else -> "Mulai Rekaman Game"
-                        },
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ctaTextColor
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = when {
+                                isRecording -> Icons.Default.Stop
+                                isBusy -> Icons.Default.HourglassTop
+                                else -> Icons.Default.FiberManualRecord
+                            },
+                            contentDescription = null,
+                            tint = ctaTextColor,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = when {
+                                isRecording -> "Hentikan & Simpan"
+                                state.phase == HudRecordingPhase.COUNTDOWN -> "Mulai (${state.countdown} dtk) · Batal"
+                                state.phase == HudRecordingPhase.SAVING -> "Menyimpan Video..."
+                                isFailed -> "Coba Rekam Lagi"
+                                else -> "Mulai Rekaman Game"
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ctaTextColor
+                        )
+                    }
                 }
             }
 
@@ -412,6 +461,7 @@ private fun RecorderVideoCard(
     recorder: HudScreenRecorder,
     quality: Int,
     bitrate: Int,
+    unlimited: Boolean,
     isBusy: Boolean,
     compatibility: Boolean
 ) {
@@ -419,10 +469,12 @@ private fun RecorderVideoCard(
     val semantic = LocalLynxSemanticColors.current
     val primary = colorScheme.primary
 
+    val nativeRounded = recorder.outputSize(2)
+    val nativeLabel = nativeRounded?.let { "${it.first}×${it.second}" } ?: "kelipatan 16 px"
     val qualityOptions = listOf(
-        Triple(0, "720p", "FPS stabil & hemat storage"),
+        Triple(0, "720p", "FPS stabil & hemat ruang"),
         Triple(1, "1080p", "Seimbang & jernih (Rekomendasi)"),
-        Triple(2, "Asli", "Resolusi layar penuh 1:1")
+        Triple(2, "Asli", "Resolusi layar dibulatkan kelipatan 16 ($nativeLabel)")
     )
     val bitrateOptions = listOf(
         0 to "4 Mbps\nHemat",
@@ -454,32 +506,37 @@ private fun RecorderVideoCard(
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface
                 )
-                if (compatibility) {
-                    Surface(
-                        shape = CircleShape,
-                        color = semantic.warn.copy(alpha = 0.15f)
-                    ) {
-                        Text(
-                            text = "Batas 2 Mbps",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = semantic.warn,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (compatibility) {
+                        Surface(
+                            shape = CircleShape,
+                            color = semantic.warn.copy(alpha = 0.15f)
+                        ) {
+                            Text(
+                                text = "Encoder CPU",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = semantic.warn,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
                     }
-                } else {
                     SmartSectionResetChip(
                         label = "Reset",
-                        visible = !isBusy && (quality != 1 || bitrate != 1),
+                        visible = !isBusy && (quality != 1 || bitrate != 1 || unlimited),
                         onClick = {
                             recorder.setQuality(1)
                             recorder.setBitrate(1)
+                            recorder.setUnlimitedDuration(false)
                         }
                     )
                 }
             }
 
-            // 3 Resolution Pills
+            // 3 Resolution Pills (unlocked even with SW encoder)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -487,8 +544,8 @@ private fun RecorderVideoCard(
                 qualityOptions.forEach { (value, label, _) ->
                     val isSelected = quality == value
                     Surface(
-                        onClick = { if (!isBusy && !compatibility) recorder.setQuality(value) },
-                        enabled = !isBusy && !compatibility,
+                        onClick = { if (!isBusy) recorder.setQuality(value) },
+                        enabled = !isBusy,
                         shape = CircleShape,
                         color = if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
                         border = BorderStroke(
@@ -515,12 +572,13 @@ private fun RecorderVideoCard(
             val selectedDesc = qualityOptions.firstOrNull { it.first == quality }?.third
                 ?: qualityOptions[1].third
             Text(
-                text = selectedDesc,
+                text = if (compatibility) "$selectedDesc · Encoder CPU aktif (beban CPU lebih tinggi pada bitrate besar)." else selectedDesc,
                 fontSize = 11.sp,
-                color = colorScheme.onSurfaceVariant
+                color = colorScheme.onSurfaceVariant,
+                lineHeight = 15.sp
             )
 
-            // 4 Bitrate Chips
+            // 4 Bitrate Chips (unlocked even with SW encoder)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -528,8 +586,8 @@ private fun RecorderVideoCard(
                 bitrateOptions.forEach { (idx, label) ->
                     val isSelected = bitrate == idx
                     Surface(
-                        onClick = { if (!isBusy && !compatibility) recorder.setBitrate(idx) },
-                        enabled = !isBusy && !compatibility,
+                        onClick = { if (!isBusy) recorder.setBitrate(idx) },
+                        enabled = !isBusy,
                         shape = RoundedCornerShape(12.dp),
                         color = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.65f) else colorScheme.surfaceContainerHigh,
                         border = BorderStroke(
@@ -556,6 +614,38 @@ private fun RecorderVideoCard(
                     }
                 }
             }
+
+            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f), thickness = 0.7.dp)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Rekam Tanpa Batas (--time-limit 0)",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (unlimited) "1 file MP4 kontinu sampai Anda tekan berhenti." else "Otomatis dibagi per 3 menit agar aman bila sesi terputus.",
+                        fontSize = 11.sp,
+                        color = colorScheme.onSurfaceVariant,
+                        lineHeight = 15.sp
+                    )
+                }
+                Switch(
+                    checked = unlimited,
+                    onCheckedChange = { if (!isBusy) recorder.setUnlimitedDuration(it) },
+                    enabled = !isBusy,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+            }
         }
     }
 }
@@ -572,14 +662,12 @@ private fun RecorderAudioCard(
     val audioOptions = listOf(
         Triple(0, "Tanpa Suara", Icons.AutoMirrored.Filled.VolumeOff),
         Triple(1, "Mikrofon", Icons.Default.Mic),
-        Triple(2, "Audio Game", Icons.AutoMirrored.Filled.VolumeUp),
-        Triple(3, "Game + Mic", Icons.Default.Headphones)
+        Triple(2, "Mic Latensi Rendah", Icons.Default.GraphicEq)
     )
     val audioDesc = when (audio) {
         0 -> "Video hening tanpa trek audio untuk ukuran file lebih kecil."
-        1 -> "Merekam suara mikrofon eksternal saja."
-        2 -> "Suara sistem game murni AAC 48 kHz tanpa kebisingan luar."
-        else -> "Menggabungkan audio internal game dan komentar mikrofon."
+        1 -> "Merekam suara mikrofon standar (AAC 48 kHz)."
+        else -> "Menggunakan input mikrofon VOICE_PERFORMANCE (latensi rendah). Bukan audio internal game — Android membatasi tangkapan suara internal tanpa izin proyeksi layar."
     }
 
     Surface(
@@ -629,51 +717,49 @@ private fun RecorderAudioCard(
                 }
             }
 
-            // 2x2 Bento Audio Grid
-            for (rowIndex in audioOptions.indices step 2) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    for (col in 0..1) {
-                        val (value, title, icon) = audioOptions[rowIndex + col]
-                        val isSelected = audio == value
-                        Surface(
-                            onClick = { if (!isBusy) recorder.setAudioSource(value) },
-                            enabled = !isBusy,
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(
-                                if (isSelected) 1.dp else 0.7.dp,
-                                if (isSelected) primary else colorScheme.outlineVariant.copy(alpha = 0.6f)
-                            ),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                audioOptions.forEach { (value, title, icon) ->
+                    val isSelected = audio == value
+                    Surface(
+                        onClick = { if (!isBusy) recorder.setAudioSource(value) },
+                        enabled = !isBusy,
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(
+                            if (isSelected) 1.dp else 0.7.dp,
+                            if (isSelected) primary else colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 58.dp)
+                    ) {
+                        Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 50.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) primary else colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = title,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) colorScheme.onSurface else colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSelected) primary else colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = title,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) colorScheme.onSurface else colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 13.sp,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -693,7 +779,7 @@ private fun RecorderAudioCard(
 private fun RecorderAdvancedCard(
     recorder: HudScreenRecorder,
     compatibility: Boolean,
-    stealth: Boolean,
+    unlimited: Boolean,
     isBusy: Boolean,
     softwareActive: Boolean
 ) {
@@ -730,7 +816,7 @@ private fun RecorderAdvancedCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Privasi, Encoder & Penyimpanan",
+                        text = "Encoder & Penyimpanan",
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface
@@ -746,10 +832,10 @@ private fun RecorderAdvancedCard(
                         color = colorScheme.surfaceContainerHigh
                     ) {
                         Text(
-                            text = if (stealth) "Stealth" else "Standar",
+                            text = if (isCompatEffective) "SW Aman" else "HW GPU",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (stealth) semantic.safe else colorScheme.onSurfaceVariant,
+                            color = if (isCompatEffective) semantic.warn else colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -771,7 +857,7 @@ private fun RecorderAdvancedCard(
                 ) {
                     HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.6f), thickness = 0.8.dp)
 
-                    // 1. Stealth Overlay Switch
+                    // Software Encoder Fallback
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = colorScheme.surfaceContainerHigh,
@@ -789,52 +875,20 @@ private fun RecorderAdvancedCard(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "Sembunyikan Overlay di Rekaman",
+                                    text = "Encoder Perangkat Lunak (c2.android.avc)",
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Sembunyikan overlay Lynx & jendela apung dari hasil video.",
+                                    text = if (recorder.isMediaTekSoC) {
+                                        "Default aktif pada MediaTek untuk mencegah bug layar hijau (AFBC -9) di c2.mtk.avc.encoder. Resolusi & bitrate tetap bebas dipilih."
+                                    } else {
+                                        "Gunakan encoder CPU jika encoder GPU bermasalah di ROM kustom."
+                                    },
                                     fontSize = 11.sp,
-                                    color = colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = stealth,
-                                onCheckedChange = recorder::setStealthOverlay,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            )
-                        }
-                    }
-
-                    // 2. Software Encoder Fallback
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = "Fallback Encoder Perangkat Lunak",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Gunakan encoder CPU (2 Mbps) jika encoder GPU bermasalah di ROM kustom.",
-                                    fontSize = 11.sp,
-                                    color = colorScheme.onSurfaceVariant
+                                    color = colorScheme.onSurfaceVariant,
+                                    lineHeight = 15.sp
                                 )
                             }
                             Switch(
@@ -846,7 +900,7 @@ private fun RecorderAdvancedCard(
                         }
                     }
 
-                    // 3. Storage Path Info
+                    // Storage Path Info
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = colorScheme.surfaceContainerLowest,
@@ -864,7 +918,11 @@ private fun RecorderAdvancedCard(
                                 color = colorScheme.primary
                             )
                             Text(
-                                text = "Otomatis dibagi per 3 menit sesuai batas AOSP dan dipulihkan jika sesi terhenti mendadak.",
+                                text = if (unlimited) {
+                                    "Mode tanpa batas aktif: satu file kontinu hingga dihentikan. File dipulihkan otomatis bila layanan HUD terhenti."
+                                } else {
+                                    "Otomatis dibagi per 3 menit sesuai default aman dan dipulihkan jika sesi terhenti mendadak. Frame rate mengikuti refresh rate layar (AOSP screenrecord tanpa flag --fps)."
+                                },
                                 fontSize = 10.5.sp,
                                 color = colorScheme.onSurfaceVariant,
                                 lineHeight = 14.5.sp

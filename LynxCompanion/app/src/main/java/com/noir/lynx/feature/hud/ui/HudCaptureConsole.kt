@@ -63,12 +63,15 @@ internal fun HudRecordingBar() {
 }
 
 @Composable
-internal fun HudConsoleControls(brightnessLocked: Boolean, onBrightness: (Boolean) -> Unit) {
+internal fun HudConsoleControls(onToggleAwake: (Boolean) -> Unit = { HudGamingAddins.current?.setAwake(it) }) {
     val runtime = HudGamingAddins.current ?: return
     val state by runtime.console.state.collectAsState()
     val root by runtime.rootAvailable.collectAsState()
     val volumeLabel = hudString(R.string.hud_console_volume)
-    LaunchedEffect(runtime) { while (true) { runtime.console.refreshVolume(); delay(1000) } }
+    LaunchedEffect(runtime) {
+        runtime.console.refreshSettings()
+        while (true) { runtime.console.refreshVolume(); delay(1000) }
+    }
     val consoleInfo = "${hudString(R.string.hud_console_brief)}\n\n• ${hudString(R.string.hud_console_restore_note)}"
     HudSubpages(listOf(R.string.hud_record_audio, R.string.hud_tool_display)) { section ->
         HudSection(hudString(R.string.hud_console_title), info = consoleInfo) {
@@ -79,7 +82,7 @@ internal fun HudConsoleControls(brightnessLocked: Boolean, onBrightness: (Boolea
             } else {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(hudString(R.string.hud_console_awake), fontSize = 12.sp, color = Color.White, modifier = Modifier.weight(1f))
-                    Switch(state.awakeRequested, runtime::setAwake, enabled = root, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = HudBlueBadge))
+                    Switch(state.awakeRequested, onToggleAwake, enabled = root, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = HudBlueBadge))
                 }
             }
             Text(hudString(R.string.hud_console_restore_note), fontSize = 12.sp, color = HudMuted)

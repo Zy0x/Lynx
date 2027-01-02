@@ -6,8 +6,15 @@ import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class HudConsoleState(val volume: Int = 0, val maxVolume: Int = 0, val fixedVolume: Boolean = true,
-    val brightnessLocked: Boolean = false, val awakeRequested: Boolean = false)
+data class HudConsoleState(
+    val volume: Int = 0,
+    val maxVolume: Int = 0,
+    val fixedVolume: Boolean = true,
+    val brightnessLocked: Boolean = false,
+    val brightnessUserManual: Boolean = false,
+    val awakeRequested: Boolean = false,
+    val screenTimeoutMs: Int = 0
+)
 
 /** Media volume is a deliberate user preference; temporary display settings are journaled. */
 class HudGameConsole(context: Context) {
@@ -32,8 +39,14 @@ class HudGameConsole(context: Context) {
     fun refreshSettings() {
         val mode = read("screen_brightness_mode")
         val timeout = read("screen_off_timeout")
-        mutable.value = mutable.value.copy(brightnessLocked = mode == "0",
-            awakeRequested = prefs.contains("screen_off_timeout_before") && timeout == prefs.getString("screen_off_timeout_after", null))
+        val ownedBrightness = prefs.contains("screen_brightness_mode_before") &&
+            mode == prefs.getString("screen_brightness_mode_after", null)
+        mutable.value = mutable.value.copy(
+            brightnessLocked = ownedBrightness && mode == "0",
+            brightnessUserManual = !ownedBrightness && mode == "0",
+            awakeRequested = prefs.contains("screen_off_timeout_before") && timeout == prefs.getString("screen_off_timeout_after", null),
+            screenTimeoutMs = timeout?.toIntOrNull() ?: 0
+        )
         refreshVolume()
     }
     @Synchronized private fun write(key: String, value: Int): Boolean {

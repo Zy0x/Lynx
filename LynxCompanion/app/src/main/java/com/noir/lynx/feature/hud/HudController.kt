@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.Display
 import com.noir.lynx.display.HudDisplaySession
@@ -111,6 +112,16 @@ class HudController(private val context: Context, private val scope: CoroutineSc
 
     private val focusState = MutableStateFlow(false)
     val focusActive = focusState.asStateFlow()
+
+    private val mutableTimerRemainingSec = MutableStateFlow(0)
+    val timerRemainingSec = mutableTimerRemainingSec.asStateFlow()
+
+    private val mutableTimerActivePreset = MutableStateFlow(0)
+    val timerActivePreset = mutableTimerActivePreset.asStateFlow()
+
+    private var cooldownTimerJob: kotlinx.coroutines.Job? = null
+    private var cooldownEndElapsedMs: Long = 0L
+
     private val hudForegroundDetector by lazy { com.noir.lynx.service.LynxForegroundDetector(context) }
 
     init {
@@ -166,8 +177,9 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             touchState.value = runCatching { labRepository.probeTouchBoost() }.getOrDefault(HudTouchStatus())
             val shield = runCatching { labRepository.probeShield() }.getOrDefault(HudShieldStatus())
             shieldState.value = shield
-            focusState.value = shield.zenMode > 0
-            gaming.focused = shield.zenMode > 0 || shield.headsUpBlocked
+            val isFocused = shield.zenMode > 0 || shield.headsUpBlocked
+            focusState.value = isFocused
+            gaming.focused = isFocused
             gaming.console.refreshSettings()
             brightnessLockState.value = gaming.console.state.value.brightnessLocked
             val catalog = HudAppCatalog(context)
@@ -185,8 +197,9 @@ class HudController(private val context: Context, private val scope: CoroutineSc
             touchState.value = runCatching { labRepository.probeTouchBoost() }.getOrDefault(touchState.value)
             val shield = runCatching { labRepository.probeShield() }.getOrDefault(shieldState.value)
             shieldState.value = shield
-            focusState.value = shield.zenMode > 0
-            gaming.focused = shield.zenMode > 0 || shield.headsUpBlocked
+            val isFocused = shield.zenMode > 0 || shield.headsUpBlocked
+            focusState.value = isFocused
+            gaming.focused = isFocused
             gaming.console.refreshSettings()
             brightnessLockState.value = gaming.console.state.value.brightnessLocked
         }
@@ -232,10 +245,18 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         val applied = gaming.focus.set("heads_up_notifications_enabled", targetVal)
         val shield = labRepository.probeShield()
         shieldState.value = shield
-        gaming.focused = shield.headsUpBlocked || shield.zenMode > 0
+        val isFocused = shield.headsUpBlocked || shield.zenMode > 0
+        focusState.value = isFocused
+        gaming.focused = isFocused
         val activeGame = gaming.activeScopedPackage
         if (applied && shield.headsUpBlocked == blocked && activeGame != null) {
-            gaming.perGameStore.update(activeGame) { it.copy(focusBlockHeadsUp = blocked, focusAutoSession = blocked || shield.zenMode > 0) }
+            gaming.perGameStore.update(activeGame) {
+                it.copy(
+                    focusBlockHeadsUp = blocked,
+                    focusAutoSession = blocked || shield.zenMode > 0,
+                    focusExplicit = true
+                )
+            }
         }
         if (applied && shield.headsUpBlocked == blocked) {
             if (blocked) R.string.hud_shield_on_verified else R.string.hud_shield_off_verified
@@ -249,14 +270,32 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         val applied = gaming.focus.set("zen_mode", zenTarget)
         val shield = labRepository.probeShield()
         shieldState.value = shield
-        focusState.value = shield.zenMode > 0
-        gaming.focused = shield.headsUpBlocked || shield.zenMode > 0
+        val isFocused = shield.zenMode > 0 || shield.headsUpBlocked
+        focusState.value = isFocused
+        gaming.focused = isFocused
         val activeGame = gaming.activeScopedPackage
         val verified = applied && shield.zenMode == zenTarget
         if (verified && activeGame != null) {
-            gaming.perGameStore.update(activeGame) { it.copy(focusAutoSession = zenTarget > 0, focusAutoLevel = if (zenTarget > 0) zenTarget else it.focusAutoLevel) }
+            gaming.perGameStore.update(activeGame) {
+                it.copy(
+                    focusAutoSession = zenTarget > 0 || shield.headsUpBlocked,
+                    focusAutoLevel = if (zenTarget > 0) zenTarget else it.focusAutoLevel,
+                    focusExplicit = true
+                )
+            }
         }
         if (!verified) R.string.hud_failed else if (zenTarget > 0) R.string.hud_focus_on else R.string.hud_focus_off
+    }
+
+    fun setAwake(enabled: Boolean) = perform {
+        val applied = gaming.console.setAwake(enabled)
+        val activeGame = gaming.activeScopedPackage
+        if (applied && activeGame != null) {
+            gaming.perGameStore.update(activeGame) {
+                it.copy(awakeAutoSession = enabled, awakeExplicit = true)
+            }
+        }
+        if (applied) R.string.hud_verified else R.string.hud_failed
     }
 
     fun setBrightnessLock(locked: Boolean) = perform {
@@ -264,7 +303,9 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         brightnessLockState.value = gaming.console.state.value.brightnessLocked
         val activeGame = gaming.activeScopedPackage
         if (applied && brightnessLockState.value == locked && activeGame != null) {
-            gaming.perGameStore.update(activeGame) { it.copy(brightnessLockAutoSession = locked) }
+            gaming.perGameStore.update(activeGame) {
+                it.copy(brightnessLockAutoSession = locked, brightLockExplicit = true)
+            }
         }
         if (applied && brightnessLockState.value == locked) {
             if (locked) R.string.hud_brightness_on_verified else R.string.hud_brightness_off_verified
@@ -273,19 +314,84 @@ class HudController(private val context: Context, private val scope: CoroutineSc
 
     fun toggleFocus() = perform {
         val enabled = !focusState.value
-        val zen = gaming.focus.set("zen_mode", if (enabled) 2 else 0)
-        val heads = gaming.focus.set("heads_up_notifications_enabled", if (enabled) 0 else 1)
+        val activeGame = gaming.activeScopedPackage
+        val targetLevel = activeGame?.let { gaming.perGameStore.load(it).focusAutoLevel }
+            ?.coerceIn(1, 3)
+            ?: com.noir.lynx.feature.hud.data.HudPreferencesStore(context).read().focusAutoLevel.coerceIn(1, 3)
+        val zen = gaming.focus.set("zen_mode", if (enabled) targetLevel else 0)
+        val heads = if (!enabled || zen) {
+            gaming.focus.set("heads_up_notifications_enabled", if (enabled) 0 else 1)
+        } else false
+        if (enabled && zen && !heads) {
+            gaming.focus.restore()
+        }
         val shield = labRepository.probeShield()
         shieldState.value = shield
-        focusState.value = shield.zenMode > 0
-        gaming.focused = shield.zenMode > 0 || shield.headsUpBlocked
-        val activeGame = gaming.activeScopedPackage
+        val isFocused = shield.zenMode > 0 || shield.headsUpBlocked
+        focusState.value = isFocused
+        gaming.focused = isFocused
         if (zen && heads && activeGame != null) {
-            gaming.perGameStore.update(activeGame) { it.copy(focusAutoSession = enabled, focusAutoLevel = 2, focusBlockHeadsUp = enabled) }
+            gaming.perGameStore.update(activeGame) {
+                it.copy(
+                    focusAutoSession = enabled,
+                    focusAutoLevel = if (enabled) targetLevel else it.focusAutoLevel,
+                    focusBlockHeadsUp = enabled,
+                    focusExplicit = true
+                )
+            }
         }
         if (zen && heads) {
             if (enabled) R.string.hud_focus_on else R.string.hud_focus_off
         } else R.string.hud_failed
+    }
+
+    /** Persistent `:hud` cooldown timer — keeps ticking across sidebar collapse & tab switches. */
+    fun startCooldownTimer(seconds: Int) {
+        cooldownTimerJob?.cancel()
+        cooldownTimerJob = null
+        if (seconds <= 0) {
+            cooldownEndElapsedMs = 0L
+            mutableTimerRemainingSec.value = 0
+            mutableTimerActivePreset.value = 0
+            return
+        }
+        val clamped = seconds.coerceIn(5, 1800)
+        mutableTimerActivePreset.value = clamped
+        cooldownEndElapsedMs = SystemClock.elapsedRealtime() + clamped * 1_000L
+        mutableTimerRemainingSec.value = clamped
+        cooldownTimerJob = scope.launch {
+            while (true) {
+                val leftMs = cooldownEndElapsedMs - SystemClock.elapsedRealtime()
+                if (leftMs <= 0L) {
+                    mutableTimerRemainingSec.value = 0
+                    triggerCooldownVibration()
+                    break
+                }
+                val leftSec = ((leftMs + 999L) / 1_000L).toInt().coerceAtLeast(1)
+                mutableTimerRemainingSec.value = leftSec
+                delay(250L)
+            }
+        }
+    }
+
+    private fun triggerCooldownVibration() {
+        runCatching {
+            val vibrator = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+            }
+            if (vibrator != null && vibrator.hasVibrator()) {
+                val timings = longArrayOf(0, 180, 80, 220)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    vibrator.vibrate(android.os.VibrationEffect.createWaveform(timings, intArrayOf(0, 255, 0, 255), -1))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(timings, -1)
+                }
+            }
+        }
     }
 
     suspend fun probeNetwork(): HudNetworkSample = labRepository.probeNetwork()
