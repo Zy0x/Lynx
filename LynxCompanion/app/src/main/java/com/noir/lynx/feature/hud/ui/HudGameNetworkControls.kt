@@ -18,6 +18,7 @@ import java.util.Locale
 internal fun HudGameNetworkControls(showSettings: Boolean = true) {
     val runtime = HudGamingAddins.current ?: return
     val boost by runtime.wifiBoost.collectAsState()
+    val wifiLockReasons by runtime.wifiLockReasons.collectAsState()
     val turboEnabled by runtime.networkTurbo.turboEnabled.collectAsState()
     val cellularStandby by runtime.networkTurbo.cellularStandby.collectAsState()
     val tcpTuning by runtime.networkTurbo.tcpTuning.collectAsState()
@@ -73,11 +74,22 @@ internal fun HudGameNetworkControls(showSettings: Boolean = true) {
             )
         }
 
+        val heldByTurboOnly = !boost && wifiLockReasons.contains(com.noir.lynx.feature.hud.network.WIFI_LOCK_REASON_TURBO)
+        val wifiLabel = if (heldByTurboOnly) {
+            "${hudString(R.string.hud_wifi_latency)} (aktif via Turbo)"
+        } else {
+            hudString(R.string.hud_wifi_latency)
+        }
+        val wifiNote = if (heldByTurboOnly) {
+            "WifiLock latensi rendah tunggal sedang ditahan oleh Mode Turbo. Matikan Turbo untuk melepas lock sepenuhnya."
+        } else {
+            "${hudString(R.string.hud_wifi_latency_note)} Berbagi satu WifiLock dengan Mode Turbo."
+        }
         AddinToggle(
-            label = hudString(R.string.hud_wifi_latency),
+            label = wifiLabel,
             checked = boost,
             enabled = Build.VERSION.SDK_INT >= 29 && (network.wifi || boost),
-            info = hudString(R.string.hud_wifi_latency_note),
+            info = wifiNote,
             onChange = runtime::setWifiBoost
         )
 

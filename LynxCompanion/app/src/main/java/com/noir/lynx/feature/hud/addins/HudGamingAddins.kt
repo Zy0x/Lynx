@@ -77,10 +77,20 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
     val magic = HudMagicBox(context, scope, prefs)
     val comboManager = HudComboManager(context, scope, prefs)
     val zoneTouch = HudZoneTouchManager(context, scope, prefs, perGameStore)
-    val networkTurbo = HudNetworkStabilizer(context, scope, prefs, perGameStore)
+    private val wifiLockTracker = com.noir.lynx.feature.hud.network.WifiLockReasonTracker()
+    private val wifiLockGuard = Any()
     private var wifiLock: WifiManager.WifiLock? = null
     private val mutableWifi = MutableStateFlow(false)
     val wifiBoost = mutableWifi.asStateFlow()
+    private val mutableWifiLockReasons = MutableStateFlow<Set<String>>(emptySet())
+    val wifiLockReasons = mutableWifiLockReasons.asStateFlow()
+    val networkTurbo = HudNetworkStabilizer(
+        context = context,
+        scope = scope,
+        prefs = prefs,
+        perGameStore = perGameStore,
+        onWifiLockReasonChanged = { reason, active -> updateWifiLockReason(reason, active) }
+    )
     val glowOverlay = HudNotificationGlow(context)
     @Volatile var focused = false
     @Volatile var inGame = false
@@ -97,7 +107,7 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                 magic.stop()
                 recorder.stop()
-                setWifiBoost(false)
+                clearAllWifiLocks()
                 glowOverlay.close()
                 screenshotPreview.close()
                 scope.launch(Dispatchers.IO) { qos.restore() }
@@ -268,21 +278,38 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
-    fun setWifiBoost(enabled: Boolean) {
-        if (enabled && wifiLock?.isHeld == true) return
-        if (!enabled) {
+    private fun updateWifiLockReason(reason: String, active: Boolean) = synchronized(wifiLockGuard) {
+        val shouldHold = wifiLockTracker.setReason(reason, active)
+        syncPhysicalWifiLock(shouldHold)
+    }
+
+    private fun clearAllWifiLocks() = synchronized(wifiLockGuard) {
+        wifiLockTracker.clear()
+        syncPhysicalWifiLock(false)
+    }
+
+    private fun syncPhysicalWifiLock(shouldHold: Boolean) {
+        if (shouldHold) {
+            if (Build.VERSION.SDK_INT >= 29 && wifiLock?.isHeld != true) {
+                runCatching {
+                    val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
+                    wifiLock = wifi?.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "Lynx:GameLowLatency")?.apply {
+                        setReferenceCounted(false)
+                        acquire()
+                    }
+                }.onFailure { wifiLock = null }
+            }
+        } else {
             runCatching { wifiLock?.takeIf { it.isHeld }?.release() }
             wifiLock = null
-        } else if (Build.VERSION.SDK_INT >= 29) {
-            runCatching {
-                val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
-                wifiLock = wifi?.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "Lynx:GameNetwork")?.apply {
-                    setReferenceCounted(false)
-                    acquire()
-                }
-            }.onFailure { wifiLock = null }
         }
-        mutableWifi.value = wifiLock?.isHeld == true
+        val activeReasons = wifiLockTracker.snapshot()
+        mutableWifiLockReasons.value = activeReasons
+        mutableWifi.value = wifiLock?.isHeld == true && activeReasons.contains(com.noir.lynx.feature.hud.network.WIFI_LOCK_REASON_MANUAL)
+    }
+
+    fun setWifiBoost(enabled: Boolean) {
+        updateWifiLockReason(com.noir.lynx.feature.hud.network.WIFI_LOCK_REASON_MANUAL, enabled)
     }
 
     fun network(): HudGameNetwork {
@@ -531,7 +558,7 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         magic.update(pkg, hudOpen, dimensions.first, dimensions.second)
         comboManager.updateDimensions(pkg, hudOpen, dimensions.first, dimensions.second)
         if (context.getSystemService(PowerManager::class.java)?.isInteractive != true) {
-            setWifiBoost(false)
+            clearAllWifiLocks()
             glowOverlay.close()
         }
     }
@@ -549,7 +576,7 @@ class HudGamingAddins(val context: Context, private val scope: CoroutineScope) {
         recorder.close()
         recordingIndicator.close()
         screenshotPreview.close()
-        setWifiBoost(false)
+        clearAllWifiLocks()
         glowOverlay.close()
         mutableSidebarGlowPulse.value = null
         inGame = false

@@ -211,4 +211,68 @@ class HudGamingAddinsTest {
         assertEquals(0, recorderDurationSeconds(unlimited = true))
         assertEquals(180, recorderDurationSeconds(unlimited = false))
     }
+
+    @Test fun wifiLockReasonTrackerSharesOnePhysicalLock() {
+        val tracker = com.noir.lynx.feature.hud.network.WifiLockReasonTracker()
+        assertFalse(tracker.shouldHold())
+        // Turbo acquires shared lock
+        assertTrue(tracker.setReason(com.noir.lynx.feature.hud.network.WIFI_LOCK_REASON_TURBO, true))
+        // Manual sidebar toggle joins same lock
+        assertTrue(tracker.setReason(com.noir.lynx.feature.hud.network.WIFI_LOCK_REASON_MANUAL, true))
+        // Turning manual OFF must keep lock held while Turbo is active
+        assertTrue(tracker.setReason(com.noir.lynx.feature.hud.network.WIFI_LOCK_REASON_MANUAL, false))
+        assertEquals(setOf(com.noir.lynx.feature.hud.network.WIFI_LOCK_REASON_TURBO), tracker.snapshot())
+        // Turning Turbo OFF releases physical lock
+        assertFalse(tracker.setReason(com.noir.lynx.feature.hud.network.WIFI_LOCK_REASON_TURBO, false))
+        assertFalse(tracker.shouldHold())
+        // clear() drops all reasons on screen-off / teardown
+        tracker.setReason(com.noir.lynx.feature.hud.network.WIFI_LOCK_REASON_TURBO, true)
+        tracker.setReason(com.noir.lynx.feature.hud.network.WIFI_LOCK_REASON_MANUAL, true)
+        assertFalse(tracker.clear())
+        assertTrue(tracker.snapshot().isEmpty())
+    }
+
+    @Test fun networkBaselineSnapshotPreservesCustomTuningAndBuildsSafeRestore() {
+        val custom = com.noir.lynx.feature.hud.network.HudNetworkBaselineSnapshot(
+            preset = "custom",
+            tcpAlgo = "westwood",
+            qdisc = "cake",
+            lowLatency = false,
+            scanGuard = true,
+            rps = true,
+            tcpBuffers = false,
+            tcpFastopen = false,
+            hwRadio = false,
+            ipv6Disable = true,
+            mobileStandby = false,
+            tetherOffload = true
+        )
+        val roundTripped = com.noir.lynx.feature.hud.network.HudNetworkBaselineSnapshot.fromJson(custom.toJson().toString())
+        assertEquals(custom, roundTripped)
+
+        val restoreCmds = com.noir.lynx.feature.hud.network.buildNetworkRestoreCommands(
+            bin = "/data/adb/modules/Lynx/system/bin/lynxd",
+            snapshot = custom,
+            reengageLiteTurbo = false
+        )
+        val joined = restoreCmds.joinToString("\n")
+        assertFalse("custom restore must NOT collapse to balance preset", joined.contains("network preset balance"))
+        assertTrue(joined.contains("network feature low_latency off"))
+        assertTrue(joined.contains("network feature scan_guard on"))
+        assertTrue(joined.contains("network feature rps_only on"))
+        assertTrue(joined.contains("network feature ipv6_disable on"))
+        assertTrue(joined.contains("network feature mobile_standby off"))
+        assertTrue(joined.contains("echo 'westwood' > /proc/sys/net/ipv4/tcp_congestion_control"))
+        assertTrue(joined.contains("network set-qdisc 'cake'"))
+
+        val liteCmds = com.noir.lynx.feature.hud.network.buildNetworkRestoreCommands(
+            bin = "/data/adb/modules/Lynx/system/bin/lynxd",
+            snapshot = custom,
+            reengageLiteTurbo = true,
+            liteCellularStandby = false
+        ).joinToString("\n")
+        assertTrue(liteCmds.contains("network feature low_latency on"))
+        assertTrue(liteCmds.contains("network feature mobile_standby off"))
+        assertTrue(liteCmds.contains("echo 'westwood' > /proc/sys/net/ipv4/tcp_congestion_control"))
+    }
 }

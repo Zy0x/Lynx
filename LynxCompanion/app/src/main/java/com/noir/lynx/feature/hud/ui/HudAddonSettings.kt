@@ -257,6 +257,7 @@ fun AddonsHubSubscreen(
     subscreenFling: FlingBehavior,
     modifier: Modifier = Modifier,
     onOpenCharging: () -> Unit = {},
+    onOpenNetwork: () -> Unit = {},
     uiState: LynxUiState? = null,
     viewModel: LynxViewModel? = null
 ) {
@@ -351,7 +352,12 @@ fun AddonsHubSubscreen(
                         )
                         "combo" -> ComboAddonDetailContent(prefs = prefs, store = store, context = context)
                         "zonetouch" -> ZoneTouchAddonDetailContent(prefs = prefs, store = store, context = context)
-                        "net_stabilizer" -> NetworkAddonDetailContent(prefs = prefs, store = store, context = context)
+                        "net_stabilizer" -> NetworkAddonDetailContent(
+                            prefs = prefs,
+                            store = store,
+                            context = context,
+                            onOpenNetwork = onOpenNetwork
+                        )
                         "focus_shield" -> FocusAddonDetailContent(prefs = prefs, store = store, context = context)
                         "awake_brightness" -> AwakeAddonDetailContent(prefs = prefs, store = store, context = context)
                         "cooldown_timer" -> TimerAddonDetailContent(prefs = prefs, store = store, context = context)

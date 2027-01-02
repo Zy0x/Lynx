@@ -495,47 +495,50 @@ internal fun NetworkPresetCard(
 
     val presets = listOf(
         Triple("oem", "Standar", "Kembalikan setelan pabrik & hemat baterai agar Wi-Fi/seluler tetap awet."),
+        Triple("balance", "Harian", "Kecepatan BBR + RPS penuh, tetap hemat daya Wi-Fi saat siaga (default daemon)."),
         Triple("gaming", "Gaming", "Utamakan ping stabil, redam scan latar & kurangi jeda paket saat bermain."),
         Triple("throughput", "Unduh Cepat", "Perbesar kapasitas buffer & optimalkan jalur untuk unduh & streaming kencang.")
     )
     val activeDesc = presets.firstOrNull { it.first.equals(activePreset, ignoreCase = true) }?.third
-        ?: "Konfigurasi kustom aktif — pilih salah satu profil di atas untuk penyetelan 1-ketuk."
+        ?: "Konfigurasi kustom aktif — perubahan manual Anda disimpan utuh saat keluar sesi game."
 
     LynxCard(
         title = "Mode Jaringan Cepat",
-        subtitle = "Pilih profil optimasi cepat sesuai kebutuhan",
+        subtitle = "Sumber utama profil harian · disinkronkan ke sesi HUD",
         icon = Icons.Default.Tune,
         accentColor = primary,
         modifier = modifier
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                presets.forEach { (key, title, _) ->
-                    val selected = activePreset.equals(key, ignoreCase = true)
-                    Surface(
-                        onClick = { viewModel.applyNetworkPreset(key) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (selected) primary.copy(alpha = 0.14f) else BgSurfaceLowest,
-                        border = BorderStroke(
-                            if (selected) 1.dp else 0.7.dp,
-                            if (selected) primary.copy(alpha = 0.50f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
-                        ),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+            presets.chunked(2).forEach { rowPresets ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowPresets.forEach { (key, title, _) ->
+                        val selected = activePreset.equals(key, ignoreCase = true)
+                        Surface(
+                            onClick = { viewModel.applyNetworkPreset(key) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) primary.copy(alpha = 0.14f) else BgSurfaceLowest,
+                            border = BorderStroke(
+                                if (selected) 1.dp else 0.7.dp,
+                                if (selected) primary.copy(alpha = 0.50f) else colorScheme.outlineVariant.copy(alpha = 0.7f)
+                            ),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
-                            Text(
-                                text = title,
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) primary else colorScheme.onSurface,
-                                maxLines = 1
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = title,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) primary else colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }

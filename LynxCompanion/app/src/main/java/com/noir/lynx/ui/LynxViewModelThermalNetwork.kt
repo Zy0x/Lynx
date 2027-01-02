@@ -233,6 +233,12 @@ private fun LynxViewModel.launchNetworkFeatureUpdate(
         val result = LynxRepository.applyNetworkFeature(featureKey, enabled)
         val freshInfo = LynxRepository.readNetworkEngineInfo()
         syncStateFromEngine(freshInfo)
+        runCatching {
+            com.noir.lynx.feature.hud.network.HudNetworkStabilizer.recordBaselineFromEngine(
+                com.noir.lynx.LynxApp.instance,
+                freshInfo
+            )
+        }
         _uiState.update {
             if (result.ok) {
                 it.copy(successMessage = "${result.message} [${result.status}]")
@@ -308,6 +314,12 @@ fun LynxViewModel.applyNetworkPreset(preset: String) {
         val freshInfo = LynxRepository.readNetworkEngineInfo()
         val freshTele = LynxRepository.readWifiTelemetry(includePing = false)
         syncStateFromEngine(freshInfo)
+        runCatching {
+            com.noir.lynx.feature.hud.network.HudNetworkStabilizer.recordBaselineFromEngine(
+                com.noir.lynx.LynxApp.instance,
+                freshInfo
+            )
+        }
         _uiState.update {
             it.copy(
                 wifiTelemetry = freshTele,
@@ -325,6 +337,12 @@ fun LynxViewModel.setNetworkQdisc(qdisc: String) {
         val result = LynxRepository.setNetworkQdisc(qdisc)
         val freshInfo = LynxRepository.readNetworkEngineInfo()
         syncStateFromEngine(freshInfo)
+        runCatching {
+            com.noir.lynx.feature.hud.network.HudNetworkStabilizer.recordBaselineFromEngine(
+                com.noir.lynx.LynxApp.instance,
+                freshInfo
+            )
+        }
         _uiState.update {
             if (result.ok) {
                 it.copy(successMessage = "Qdisc '$qdisc' diterapkan [${result.status}]")

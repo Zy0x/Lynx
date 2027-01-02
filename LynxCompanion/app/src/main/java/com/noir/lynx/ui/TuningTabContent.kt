@@ -864,6 +864,7 @@ fun TuningTabContent(
                                         isHudActive = uiState.isGameHudActive,
                                         onOpenEngine = { onSelectedCategoryChange("hud") },
                                         onOpenCharging = { onSelectedCategoryChange("charging") },
+                                        onOpenNetwork = { onSelectedCategoryChange("network") },
                                         subscreenFling = subscreenFling,
                                         uiState = uiState,
                                         viewModel = viewModel,

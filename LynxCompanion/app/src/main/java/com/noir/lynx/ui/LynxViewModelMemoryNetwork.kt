@@ -1170,6 +1170,12 @@ fun LynxViewModel.setTcpCongestion(algorithm: String) {
         if (ok) {
             val freshEngine = LynxRepository.readNetworkEngineInfo()
             val effective = freshEngine.currentAlgo.ifBlank { LynxRepository.readCurrentTcpCongestion() }.ifBlank { algorithm }
+            runCatching {
+                com.noir.lynx.feature.hud.network.HudNetworkStabilizer.recordBaselineFromEngine(
+                    com.noir.lynx.LynxApp.instance,
+                    freshEngine
+                )
+            }
             _uiState.update { it.copy(
                 networkEngineInfo = if (freshEngine.isLoaded) freshEngine else it.networkEngineInfo,
                 currentTcpCongestion = effective,

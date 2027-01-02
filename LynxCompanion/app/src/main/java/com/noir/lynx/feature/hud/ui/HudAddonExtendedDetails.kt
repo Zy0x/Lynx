@@ -1165,7 +1165,8 @@ private fun MiniMetricBox(
 internal fun NetworkAddonDetailContent(
     prefs: HudPreferences,
     store: HudPreferencesStore,
-    context: Context
+    context: Context,
+    onOpenNetwork: () -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val repo = remember(context) { HudLabRepository(context) }
@@ -1217,7 +1218,7 @@ internal fun NetworkAddonDetailContent(
                 )
                 AddonToggleOptionRow(
                     title = "Data Seluler Siaga (Hot-Standby)",
-                    subtitle = "Menjaga cadangan mobile_data_always_on agar tidak putus saat Wi-Fi melemah",
+                    subtitle = "Hanya menimpa mobile_data_always_on selama game aktif; dipulihkan ke Tuning Jaringan saat keluar game",
                     checked = prefs.netCellularStandby,
                     onCheckedChange = store::setNetCellularStandby
                 )
@@ -1392,18 +1393,32 @@ internal fun NetworkAddonDetailContent(
             border = BorderStroke(0.8.dp, colorScheme.outlineVariant.copy(alpha = 0.65f)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(Icons.Default.Info, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(18.dp))
-                Text(
-                    text = "Kontrol Wi-Fi Lock Latensi Rendah & Prioritas Game (QoS, bila kernel mendukung DSCP) tersedia saat game aktif lewat Sidebar HUD → Boost → Network.",
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
-                    color = colorScheme.onSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Default.SyncAlt, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(18.dp).padding(top = 2.dp))
+                    Text(
+                        text = "Sinkron dengan Tuning → Jaringan & Wi-Fi (sumber utama profil harian & kustom). Ekstensi ini hanya menumpuk pengaturan selama game aktif dan memulihkan snapshot asal (termasuk custom, TCP & qdisc) saat keluar. Kontrol Wi-Fi Lock tunggal & QoS tersedia di Sidebar HUD → Boost → Network. Catatan: hook daemon lynxd saat masuk/keluar game tetap terpisah (invarian RC646).",
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = colorScheme.onSurfaceVariant
+                    )
+                }
+                FilledTonalButton(
+                    onClick = onOpenNetwork,
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
+                ) {
+                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Buka Tuning Jaringan & Wi-Fi", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
