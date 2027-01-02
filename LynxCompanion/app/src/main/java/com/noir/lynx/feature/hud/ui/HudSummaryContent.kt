@@ -69,22 +69,26 @@ internal fun parseGameUnlockerSummaryForPackage(
             }
         }
         val obj = target ?: return@runCatching null
-        val preset = obj.optString("fpsUnlockPreset", "none").trim().lowercase(Locale.ROOT)
-        val customModel = obj.optString("customModel", "").trim()
+        val preset = if (obj.isNull("fpsUnlockPreset")) "none"
+        else obj.optString("fpsUnlockPreset", "none").trim().lowercase(Locale.ROOT)
+        val customModel = if (obj.isNull("customModel")) ""
+        else obj.optString("customModel", "").trim()
         val overlayFps = obj.optInt("unlockOverlayFps", 0)
-        val downscale = obj.optString("unlockDownscaleFactor", "off").trim()
+        val downscale = if (obj.isNull("unlockDownscaleFactor")) "off"
+        else obj.optString("unlockDownscaleFactor", "off").trim()
 
         val parts = ArrayList<String>(3)
         if (preset == "custom") {
             parts.add("Spoof · ${customModel.ifBlank { "Custom" }}")
-        } else if (preset.isNotEmpty() && preset != "none") {
+        } else if (preset.isNotEmpty() && preset != "none" && preset != "null") {
             val shortLabel = UNLOCKER_PRESET_SHORT_LABELS[preset] ?: preset.uppercase(Locale.ROOT)
             parts.add("Spoof · $shortLabel")
         }
         if (overlayFps > 0) {
             parts.add("FPS Overlay $overlayFps")
         }
-        if (downscale.isNotEmpty() && downscale != "off" && downscale != "1" && downscale != "1.0") {
+        val scaleVal = downscale.toDoubleOrNull()
+        if (scaleVal != null && scaleVal.isFinite() && scaleVal > 0.0 && scaleVal < 1.0) {
             parts.add("Render ${downscale}×")
         }
         if (parts.isEmpty()) null else parts.joinToString(" · ")
@@ -196,11 +200,13 @@ internal fun HudSummaryProfileCards(
                 }
             }
             if (busy) {
-                Text(
-                    text = hudString(R.string.hud_applying),
-                    fontSize = 11.sp,
-                    color = animatedPillColor
-                )
+                Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = hudString(R.string.hud_applying),
+                        fontSize = 11.sp,
+                        color = animatedPillColor
+                    )
+                }
             } else {
                 val autoAccent = hudProfileColor("auto")
                 Surface(
@@ -263,7 +269,7 @@ internal fun HudSummaryProfileCards(
                         enabled = !busy,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 46.dp),
+                            .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(12.dp),
                         color = animatedBgColor,
                         border = BorderStroke(if (isSelected) 1.2.dp else 1.dp, animatedBorderColor)

@@ -75,6 +75,7 @@ internal data class HudToolQuickItem(
     val onCheckedChange: ((Boolean) -> Unit)? = null,
     val actionLabel: String? = null,
     val actionDanger: Boolean = false,
+    val actionEnabled: Boolean = true,
     val onActionClick: (() -> Unit)? = null,
     val onClick: () -> Unit
 )
@@ -332,7 +333,6 @@ private fun HudToolQuickRow(item: HudToolQuickItem) {
                     Text(
                         text = item.subtitle,
                         fontSize = 9.5.sp,
-                        fontFamily = if (item.subtitle.any { it.isDigit() }) FontFamily.Monospace else FontFamily.Default,
                         fontWeight = if (item.active) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (item.active) item.accent else HudMuted,
                         maxLines = 1,
@@ -353,12 +353,13 @@ private fun HudToolQuickRow(item: HudToolQuickItem) {
                     )
                 )
             } else if (!item.actionLabel.isNullOrBlank() && item.onActionClick != null) {
-                val pillColor = if (item.actionDanger) HudRed else item.accent
+                val pillColor = if (!item.actionEnabled) HudMuted else if (item.actionDanger) HudRed else item.accent
                 Surface(
                     onClick = item.onActionClick,
+                    enabled = item.actionEnabled,
                     shape = RoundedCornerShape(9.dp),
-                    color = pillColor.copy(alpha = if (item.actionDanger) 0.24f else 0.18f),
-                    border = BorderStroke(0.9.dp, pillColor.copy(alpha = 0.72f)),
+                    color = pillColor.copy(alpha = if (!item.actionEnabled) 0.12f else if (item.actionDanger) 0.24f else 0.18f),
+                    border = BorderStroke(0.9.dp, pillColor.copy(alpha = if (!item.actionEnabled) 0.35f else 0.72f)),
                     modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 52.dp)
                 ) {
                     Box(
@@ -369,7 +370,7 @@ private fun HudToolQuickRow(item: HudToolQuickItem) {
                             text = item.actionLabel,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (item.actionDanger) Color(0xFFFF8A80) else pillColor,
+                            color = if (!item.actionEnabled) HudMuted else if (item.actionDanger) Color(0xFFFF8A80) else pillColor,
                             maxLines = 1
                         )
                     }

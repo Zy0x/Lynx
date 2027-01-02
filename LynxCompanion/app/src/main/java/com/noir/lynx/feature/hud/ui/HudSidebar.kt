@@ -41,6 +41,10 @@ fun HudSidebar(
     bypassStatus: HudBypassStatus = HudBypassStatus(),
     focusActive: Boolean = false,
     onToggleFocus: () -> Unit = {},
+    onSetFocus: ((Boolean) -> Unit)? = null,
+    benchmarkState: HudBenchmarkState? = null,
+    onStartBenchmark: (() -> Unit)? = null,
+    onCancelBenchmark: (() -> Unit)? = null,
     onToggleBypass: (Boolean) -> Unit = {},
     onRefreshBypass: () -> Unit = {},
     onSetBypassThreshold: ((Int) -> Unit)? = null,
@@ -116,7 +120,8 @@ fun HudSidebar(
 
     var appLabel by remember { mutableStateOf("") }
     var unlockerSummary by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(snapshot.packageName) {
+    LaunchedEffect(snapshot.packageName, open) {
+        if (!open) return@LaunchedEffect
         val pkg = snapshot.packageName
         if (pkg.isBlank()) {
             appLabel = "Lynx"
@@ -153,10 +158,11 @@ fun HudSidebar(
         }
     }
 
+    val effBypassActive = (bypassStatus.enabled || bypassStatus.active) && bypassStatus.isPlugged
+    val effFocusActive = focusActive || shieldStatus.headsUpBlocked || shieldStatus.zenMode > 0
     val boostActive = touchStatus.enabled ||
         esportsEnabled ||
-        bypassStatus.enabled ||
-        bypassStatus.active ||
+        effBypassActive ||
         turboEnabled ||
         wifiBoost ||
         qosState?.enabled == true
@@ -165,9 +171,7 @@ fun HudSidebar(
         comboGameCfg?.combos?.count { it.enabled } ?: 0
     } else 0
     val isRecording = recorderState?.busy == true
-    val toolsActive = focusActive ||
-        shieldStatus.headsUpBlocked ||
-        shieldStatus.zenMode > 0 ||
+    val toolsActive = effFocusActive ||
         timerRemainingSec > 0 ||
         prefs.autoSkipEnabled ||
         isSkipping ||
@@ -205,7 +209,7 @@ fun HudSidebar(
                 title = title,
                 snapshot = snapshot,
                 action = action,
-                bypassActive = bypassStatus.enabled || bypassStatus.active,
+                bypassActive = effBypassActive,
                 canNavigateBack = manageApps || page != HudPage.Summary || monitorSubpage != null || toolPage != null || boostSubpage != null,
                 panelBgOpacityPct = panelBgOpacityPct,
                 boostActive = boostActive,
@@ -267,7 +271,7 @@ fun HudSidebar(
                                     action = action,
                                     prefs = prefs,
                                     store = preferences,
-                                    focusActive = focusActive,
+                                    focusActive = effFocusActive,
                                     onProfile = onProfile,
                                     onDetails = { page = HudPage.Details },
                                     onCapture = onCapture,
@@ -288,7 +292,10 @@ fun HudSidebar(
                                 HudPage.Details -> HudDetails(
                                     snapshot = snapshot,
                                     selectedSubpage = monitorSubpage,
-                                    onSelectSubpage = { monitorSubpage = it }
+                                    onSelectSubpage = { monitorSubpage = it },
+                                    benchmarkState = benchmarkState,
+                                    onStartBenchmark = onStartBenchmark,
+                                    onCancelBenchmark = onCancelBenchmark
                                 )
                                 HudPage.Lab -> HudLab(
                                     snapshot = snapshot,
@@ -324,8 +331,9 @@ fun HudSidebar(
                                     onHz = onHz,
                                     onStop = onStop,
                                     onCloseDrawer = { onOpen(false) },
-                                    focusActive = focusActive,
+                                    focusActive = effFocusActive,
                                     onToggleFocus = onToggleFocus,
+                                    onSetFocus = onSetFocus,
                                     osdClickThrough = osdClickThrough,
                                     onToggleOsdClickThrough = onToggleOsdClickThrough,
                                     brightnessLocked = brightnessLocked,

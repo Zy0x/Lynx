@@ -47,6 +47,18 @@ class HudPageTest {
             "—",
             formatHudSessionSubline(null, null, null, null, -1L)
         )
+        assertEquals(
+            "37°C",
+            formatHudSessionSubline("NaN", 80, "37°C", null, -1L)
+        )
+        assertEquals(
+            "—",
+            formatHudSessionSubline("Infinity", 80, "NaN", null, -1L)
+        )
+        assertEquals(
+            "84% (-3%) · 39°C",
+            formatHudSessionSubline("84%", 87, "39°C", null, -1L)
+        )
     }
 
     @Test
@@ -55,7 +67,9 @@ class HudPageTest {
             [
               {"packageName":"com.miHoYo.GenshinImpact","fpsUnlockPreset":"s24u","unlockOverlayFps":120,"unlockDownscaleFactor":"0.85"},
               {"packageName":"com.custom.game","fpsUnlockPreset":"custom","customModel":"MyPhone X"},
-              {"packageName":"com.empty.game","fpsUnlockPreset":"none","unlockOverlayFps":0,"unlockDownscaleFactor":"off"}
+              {"packageName":"com.empty.game","fpsUnlockPreset":"none","unlockOverlayFps":0,"unlockDownscaleFactor":"off"},
+              {"packageName":"com.null.game","fpsUnlockPreset":null,"unlockOverlayFps":0,"unlockDownscaleFactor":null},
+              {"packageName":"com.badscale.game","fpsUnlockPreset":"null","unlockOverlayFps":0,"unlockDownscaleFactor":"0"}
             ]
         """.trimIndent()
         assertEquals(
@@ -68,6 +82,8 @@ class HudPageTest {
         )
         assertNull(parseGameUnlockerSummaryForPackage(json, "com.miHoYo.GenshinImpact", masterEnabled = false))
         assertNull(parseGameUnlockerSummaryForPackage(json, "com.empty.game", masterEnabled = true))
+        assertNull(parseGameUnlockerSummaryForPackage(json, "com.null.game", masterEnabled = true))
+        assertNull(parseGameUnlockerSummaryForPackage(json, "com.badscale.game", masterEnabled = true))
         assertNull(parseGameUnlockerSummaryForPackage(json, "com.missing.game", masterEnabled = true))
         assertNull(parseGameUnlockerSummaryForPackage("{not-json", "com.miHoYo.GenshinImpact", masterEnabled = true))
         assertNull(parseGameUnlockerSummaryForPackage("", "com.miHoYo.GenshinImpact", masterEnabled = true))

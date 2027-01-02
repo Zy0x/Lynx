@@ -32,7 +32,9 @@ import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.data.LynxBenchmarkResult
 import com.noir.lynx.data.LynxRepository
 import com.noir.lynx.feature.benchmark.BenchmarkSessionManager
+import com.noir.lynx.feature.hud.HudBenchmarkState
 import com.noir.lynx.feature.hud.data.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,7 +49,10 @@ import kotlin.math.roundToInt
 internal fun HudDetails(
     snapshot: HudSnapshot,
     selectedSubpage: HudMonitorSubpage? = null,
-    onSelectSubpage: (HudMonitorSubpage) -> Unit = {}
+    onSelectSubpage: (HudMonitorSubpage) -> Unit = {},
+    benchmarkState: HudBenchmarkState? = null,
+    onStartBenchmark: (() -> Unit)? = null,
+    onCancelBenchmark: (() -> Unit)? = null
 ) {
     if (selectedSubpage != null) {
         HudMonitorSubpageContent(
@@ -74,37 +79,62 @@ internal fun HudDetails(
             HudCockpitMemoryThermalCard(snapshot, onOpenDetails = { onSelectSubpage(HudMonitorSubpage.MEMORY_THERMAL) })
 
             // 5. Relocated Benchmark Frame Pacing 60s Runner
-            HudMonitorBenchmarkCard(snapshot)
+            HudMonitorBenchmarkCard(
+                snapshot = snapshot,
+                benchmarkState = benchmarkState,
+                onStartBenchmark = onStartBenchmark,
+                onCancelBenchmark = onCancelBenchmark
+            )
         }
     }
 }
 
 @Composable
-private fun HudMonitorBenchmarkCard(snapshot: HudSnapshot) {
+private fun HudMonitorBenchmarkCard(
+    snapshot: HudSnapshot,
+    benchmarkState: HudBenchmarkState? = null,
+    onStartBenchmark: (() -> Unit)? = null,
+    onCancelBenchmark: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
-    var isBenchmarking by remember { mutableStateOf(false) }
-    var countdown by remember { mutableIntStateOf(60) }
-    var summary by remember { mutableStateOf<LynxBenchmarkResult?>(null) }
+    var localBenchmarking by remember { mutableStateOf(false) }
+    var localCountdown by remember { mutableIntStateOf(60) }
+    var localSummary by remember { mutableStateOf<LynxBenchmarkResult?>(null) }
+
+    val useHosted = benchmarkState != null && onStartBenchmark != null
+    val isBenchmarking = if (useHosted) benchmarkState.running else localBenchmarking
+    val countdown = if (useHosted) benchmarkState.countdown else localCountdown
+    val summary = if (useHosted) benchmarkState.result else localSummary
 
     Surface(
         onClick = {
             if (!isBenchmarking) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                coroutineScope.launch {
-                    isBenchmarking = true
-                    countdown = 60
-                    val res = withContext(Dispatchers.IO) {
-                        LynxRepository.runHardwareBenchmark(
-                            durationSeconds = 60,
-                            targetPackage = snapshot.packageName.ifBlank { null },
-                            onProgress = { remaining -> countdown = remaining }
-                        )
+                if (useHosted) {
+                    onStartBenchmark()
+                } else {
+                    coroutineScope.launch {
+                        localBenchmarking = true
+                        localCountdown = 60
+                        try {
+                            val res = withContext(Dispatchers.IO) {
+                                LynxRepository.runHardwareBenchmark(
+                                    durationSeconds = 60,
+                                    targetPackage = snapshot.packageName.ifBlank { null },
+                                    onProgress = { remaining -> localCountdown = remaining }
+                                )
+                            }
+                            localSummary = res
+                            BenchmarkSessionManager.saveSession(context, res)
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (_: Throwable) {
+                        } finally {
+                            localBenchmarking = false
+                        }
                     }
-                    isBenchmarking = false
-                    summary = res
-                    BenchmarkSessionManager.saveSession(context, res)
                 }
             }
         },
@@ -138,7 +168,9 @@ private fun HudMonitorBenchmarkCard(snapshot: HudSnapshot) {
                         maxLines = 1
                     )
                     Text(
-                        text = if (isBenchmarking) "Tetap mainkan game selama pengukuran" else "Ukur stabilitas & 1% Low in-game",
+                        text = if (isBenchmarking) {
+                            if (useHosted) "Aman ditutup · tetap berjalan di game" else "Tetap mainkan game selama pengukuran"
+                        } else "Ukur stabilitas & 1% Low in-game",
                         fontSize = 9.5.sp,
                         color = HudMuted,
                         maxLines = 1
@@ -146,16 +178,34 @@ private fun HudMonitorBenchmarkCard(snapshot: HudSnapshot) {
                 }
             }
 
-            if (summary != null && !isBenchmarking) {
-                val res = summary!!
-                val stabPct = (100f - res.jankyFramesPercent).coerceIn(0f, 100f).toInt()
+            if (isBenchmarking && useHosted && onCancelBenchmark != null) {
+                Spacer(Modifier.width(6.dp))
+                Surface(
+                    onClick = onCancelBenchmark,
+                    shape = RoundedCornerShape(8.dp),
+                    color = HudCard,
+                    border = BorderStroke(0.8.dp, Color(0xFFE040FB).copy(alpha = 0.65f)),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                        Text(
+                            text = "Batal",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            } else if (summary != null && !isBenchmarking) {
+                val stabPct = (100f - summary.jankyFramesPercent).coerceIn(0f, 100f).toInt()
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = Color(0xFF00E676).copy(alpha = 0.16f),
                     border = BorderStroke(0.7.dp, Color(0xFF00E676).copy(alpha = 0.45f))
                 ) {
                     Text(
-                        text = "Stab $stabPct% · 1%L ${res.fps1PercentLow.toInt()}",
+                        text = "Stab $stabPct% · 1%L ${summary.fps1PercentLow.toInt()}",
                         color = Color(0xFF00E676),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,

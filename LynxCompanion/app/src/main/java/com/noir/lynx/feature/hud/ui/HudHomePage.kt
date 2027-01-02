@@ -57,6 +57,7 @@ internal fun HudHomePage(
     val recorder = HudGamingAddins.current?.recorder
     val recording by (recorder?.state?.collectAsState() ?: remember { mutableStateOf(null) })
     val isRecording = recording?.busy == true
+    val isSavingRecord = recording?.phase == HudRecordingPhase.SAVING
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(isRecording) {
         while (isRecording) {
@@ -210,9 +211,11 @@ internal fun HudHomePage(
                 focusActive = focusActive,
                 busy = action.busy,
                 isRecording = isRecording,
+                isSavingRecord = isSavingRecord,
                 recordDuration = duration,
                 onCapture = onCapture,
                 onToggleRecord = {
+                    if (isSavingRecord) return@HudQuickTileRow
                     if (isRecording) recorder?.stop()
                     else { onClose(); recorder?.start() }
                 },

@@ -88,6 +88,10 @@ internal fun HudLab(
         return
     }
 
+    LaunchedEffect(Unit) {
+        onRefreshBypass()
+    }
+
     val runtime = HudGamingAddins.current
     val esportsEnabled by (runtime?.zoneTouch?.esportsEnabled?.collectAsState() ?: remember { mutableStateOf(false) })
     val turboEnabled by (runtime?.networkTurbo?.turboEnabled?.collectAsState() ?: remember { mutableStateOf(false) })
@@ -115,9 +119,10 @@ internal fun HudLab(
 
     val netSubtitle = buildString {
         if (turboEnabled) append("Turbo ON")
-        else if (wifiBoost) append("Wi-Fi LL ON")
+        else if (wifiBoost) append("Turbo OFF · Wi-Fi LL")
+        else if (qosState?.enabled == true) append("Turbo OFF · QoS")
         else append("Wi-Fi / Seluler")
-        if (qosState?.enabled == true) append(" · QoS")
+        if (turboEnabled && qosState?.enabled == true) append(" · QoS")
         append(" · Uji ping")
     }
 

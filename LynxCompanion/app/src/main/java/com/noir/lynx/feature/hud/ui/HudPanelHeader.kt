@@ -57,23 +57,33 @@ internal fun formatHudSessionSubline(
     elapsedMs: Long
 ): String {
     val parts = ArrayList<String>(4)
-    val cleanBat = batteryPct?.trim()?.takeIf { it.isNotEmpty() && it != "—" }
+    val cleanBat = batteryPct?.trim()?.removeSuffix("%")?.trim()?.takeIf { it.isNotEmpty() && it != "—" }
     if (cleanBat != null) {
-        val currentInt = cleanBat.toDoubleOrNull()?.roundToInt()
-        val deltaText = if (batteryStartPct != null && currentInt != null) {
-            val delta = currentInt - batteryStartPct
-            when {
-                delta > 0 -> " (+$delta%)"
-                delta < 0 -> " ($delta%)"
-                else -> ""
-            }
-        } else ""
-        val displayPct = currentInt?.toString() ?: cleanBat
-        parts.add("$displayPct%$deltaText")
+        val parsedBat = cleanBat.toDoubleOrNull()
+        val isInvalidSpecial = cleanBat.equals("nan", ignoreCase = true) ||
+            cleanBat.equals("infinity", ignoreCase = true) ||
+            cleanBat.equals("+infinity", ignoreCase = true) ||
+            cleanBat.equals("-infinity", ignoreCase = true)
+        if (!isInvalidSpecial && (parsedBat == null || parsedBat.isFinite())) {
+            val currentInt = parsedBat?.roundToInt()
+            val deltaText = if (batteryStartPct != null && currentInt != null) {
+                val delta = currentInt - batteryStartPct
+                when {
+                    delta > 0 -> " (+$delta%)"
+                    delta < 0 -> " ($delta%)"
+                    else -> ""
+                }
+            } else ""
+            val displayPct = currentInt?.toString() ?: cleanBat
+            parts.add("$displayPct%$deltaText")
+        }
     }
-    val cleanTemp = tempC?.trim()?.takeIf { it.isNotEmpty() && it != "—" }
+    val cleanTemp = tempC?.trim()?.removeSuffix("°C")?.removeSuffix("C")?.trim()?.takeIf { it.isNotEmpty() && it != "—" }
     if (cleanTemp != null) {
-        parts.add("${cleanTemp}°C")
+        val parsedTemp = cleanTemp.toDoubleOrNull()
+        if (parsedTemp == null || parsedTemp.isFinite()) {
+            parts.add("${cleanTemp}°C")
+        }
     }
     val cleanBypass = bypassBadge?.trim()?.takeIf { it.isNotEmpty() }
     if (cleanBypass != null) {
@@ -267,6 +277,7 @@ internal fun HudQuickTileRow(
     focusActive: Boolean = false,
     busy: Boolean,
     isRecording: Boolean = false,
+    isSavingRecord: Boolean = false,
     recordDuration: String? = null,
     onCapture: () -> Unit,
     onToggleRecord: () -> Unit,
@@ -314,13 +325,21 @@ internal fun HudQuickTileRow(
             onClick = onCapture
         ),
         "record" to HudQuickToolItem(
-            icon = if (isRecording) Icons.Default.StopCircle else Icons.Default.Videocam,
-            title = if (isRecording) "Stop" else "Rekam",
-            statusText = if (isRecording) (recordDuration ?: "REC") else null,
-            accentColor = if (isRecording) Color(0xFFFF5252) else Color(0xFFFF7043),
+            icon = if (isRecording && !isSavingRecord) Icons.Default.StopCircle else Icons.Default.Videocam,
+            title = when {
+                isSavingRecord -> "Simpan"
+                isRecording -> "Stop"
+                else -> "Rekam"
+            },
+            statusText = when {
+                isSavingRecord -> "..."
+                isRecording -> (recordDuration ?: "REC")
+                else -> null
+            },
+            accentColor = if (isRecording && !isSavingRecord) Color(0xFFFF5252) else Color(0xFFFF7043),
             isHighlighted = isRecording,
-            isDanger = isRecording,
-            isEnabled = !busy || isRecording,
+            isDanger = isRecording && !isSavingRecord,
+            isEnabled = if (isSavingRecord) false else (!busy || isRecording),
             onClick = onToggleRecord
         ),
         "ram" to HudQuickToolItem(
@@ -393,7 +412,7 @@ internal fun HudQuickTileRow(
     ) {
         rows.forEach { rowPairs ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -404,7 +423,7 @@ internal fun HudQuickTileRow(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             tool.onClick()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
                 repeat(columns - rowPairs.size) {
@@ -451,11 +470,11 @@ private fun HudBentoQuickTile(
         shape = RoundedCornerShape(12.dp),
         color = bgColor,
         border = BorderStroke(if (isActive) 1.2.dp else 1.dp, strokeColor),
-        modifier = modifier.heightIn(min = 48.dp)
+        modifier = modifier.heightIn(min = 56.dp)
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(horizontal = 6.dp, vertical = 7.dp)
         ) {
             if (tool.isHighlighted || tool.isDanger) {
@@ -468,7 +487,7 @@ private fun HudBentoQuickTile(
                 )
             }
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {

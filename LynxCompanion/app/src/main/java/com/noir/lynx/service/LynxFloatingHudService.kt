@@ -1226,6 +1226,7 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
             val supported by rates.collectAsState()
             val bypassStatus by controller.bypassStatus.collectAsState()
             val focusActive by controller.focusActive.collectAsState()
+            val benchmarkState by controller.benchmarkState.collectAsState()
             val touchStatus by controller.touchStatus.collectAsState()
             val shieldStatus by controller.shieldStatus.collectAsState()
             val brightnessLocked by controller.brightnessLocked.collectAsState()
@@ -1285,6 +1286,10 @@ class LynxFloatingHudService : Service(), LifecycleOwner, SavedStateRegistryOwne
                     bypassStatus = bypassStatus,
                     focusActive = focusActive,
                     onToggleFocus = controller::toggleFocus,
+                    onSetFocus = controller::setFocusEnabled,
+                    benchmarkState = benchmarkState,
+                    onStartBenchmark = { controller.startBenchmark60s(sample.packageName) },
+                    onCancelBenchmark = controller::cancelBenchmark,
                     onToggleBypass = controller::setBypass,
                     onRefreshBypass = controller::refreshBypassStatus,
                     onSetBypassThreshold = controller::setBypassThreshold,

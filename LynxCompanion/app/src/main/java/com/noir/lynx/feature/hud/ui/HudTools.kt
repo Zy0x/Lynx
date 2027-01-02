@@ -25,8 +25,12 @@ import com.noir.lynx.R
 import com.noir.lynx.core.locale.LynxText as Text
 import com.noir.lynx.feature.hud.HudActionState
 import com.noir.lynx.feature.hud.addins.HudGamingAddins
+import com.noir.lynx.feature.hud.addins.HudRecordingPhase
 import com.noir.lynx.feature.hud.autoskip.GenshinSkipEngine
 import com.noir.lynx.feature.hud.data.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun HudTools(
@@ -43,6 +47,7 @@ internal fun HudTools(
     onCloseDrawer: () -> Unit = {},
     focusActive: Boolean = false,
     onToggleFocus: () -> Unit = {},
+    onSetFocus: ((Boolean) -> Unit)? = null,
     osdClickThrough: Boolean = prefs.osdClickThrough,
     onToggleOsdClickThrough: (() -> Unit)? = null,
     brightnessLocked: Boolean = false,
@@ -80,11 +85,17 @@ internal fun HudTools(
     awakeActive: Boolean = false
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val runtime = HudGamingAddins.current
     val recorder = runtime?.recorder
+    val recorderState by (recorder?.state?.collectAsState() ?: remember { mutableStateOf(null) })
+    val isSavingRecording = recorderState?.phase == HudRecordingPhase.SAVING
+    val effRecording = isRecording || (recorderState?.busy == true && !isSavingRecording)
     val comboManager = runtime?.comboManager
     val activeComboPkg by (comboManager?.activeGamePackage?.collectAsState() ?: remember { mutableStateOf("") })
     val comboGameCfg by (comboManager?.gameConfig?.collectAsState() ?: remember { mutableStateOf(null) })
+    val osdConfig = remember(prefs) { HudOsdConfig.fromPreferences(prefs) }
+    val activeOsdCount = remember(osdConfig) { HudOsdPolicy.activeSpecs(osdConfig).size }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (selectedPage == null) {
@@ -110,7 +121,7 @@ internal fun HudTools(
             val overlaySubtitle = if (prefs.pinned) {
                 if (osdClickThrough) "Pin ON · Tembus" else "Pin ON · Mode geser"
             } else {
-                "${prefs.selected.size} metrik · Pin OFF"
+                "$activeOsdCount metrik · Pin OFF"
             }
 
             val gamingItems = listOf(
@@ -145,24 +156,36 @@ internal fun HudTools(
                     checked = effFocusActive,
                     switchEnabled = !action.busy,
                     onCheckedChange = { want ->
-                        if (want != effFocusActive) onToggleFocus()
+                        if (onSetFocus != null) onSetFocus(want)
+                        else if (want != effFocusActive) onToggleFocus()
                     },
                     onClick = { onSelectPage(HudToolPage.Focus) }
                 ),
                 HudToolQuickItem(
                     title = hudString(HudToolPage.Recorder.title),
-                    subtitle = if (isRecording) "Sedang merekam layar" else "Rekam gameplay & audio",
+                    subtitle = when {
+                        isSavingRecording -> "Menyimpan rekaman..."
+                        effRecording -> "Sedang merekam layar"
+                        else -> "Rekam gameplay & audio"
+                    },
                     icon = HudToolPage.Recorder.icon,
                     accent = HudToolPage.Recorder.accentColor,
-                    active = isRecording,
-                    actionLabel = if (recorder != null) (if (isRecording) "Stop" else "Rekam") else null,
-                    actionDanger = isRecording,
+                    active = effRecording || isSavingRecording,
+                    actionLabel = if (recorder != null) when {
+                        isSavingRecording -> "Simpan..."
+                        effRecording -> "Stop"
+                        else -> "Rekam"
+                    } else null,
+                    actionDanger = effRecording && !isSavingRecording,
+                    actionEnabled = !isSavingRecording,
                     onActionClick = recorder?.let { rec ->
                         {
-                            if (isRecording) rec.stop()
-                            else {
-                                onCloseDrawer()
-                                rec.start()
+                            if (!isSavingRecording) {
+                                if (effRecording) rec.stop()
+                                else {
+                                    onCloseDrawer()
+                                    rec.start()
+                                }
                             }
                         }
                     },
@@ -225,6 +248,20 @@ internal fun HudTools(
                 HudToolPage.Combo -> HudComboControls()
                 HudToolPage.Recorder -> HudRecorderControls()
                 HudToolPage.Automation -> {
+                    val isBetaGame = foregroundPkg.isNotBlank() &&
+                        !com.noir.lynx.feature.hud.autoskip.GameSkipProfileRegistry.isGenshinVision(foregroundPkg)
+                    val installedPack = remember(isBetaGame, foregroundPkg, prefs.autoSkipVisionPacksRev) {
+                        if (isBetaGame) com.noir.lynx.feature.hud.autoskip.VisionPackStore.findForPackage(context, foregroundPkg) else null
+                    }
+                    val betaProfile = remember(isBetaGame, foregroundPkg, prefs.autoSkipBetaProfilesJson) {
+                        if (isBetaGame) com.noir.lynx.feature.hud.autoskip.AutoSkipBetaCodec.readProfileForPackage(prefs.autoSkipBetaProfilesJson, foregroundPkg)
+                        else null
+                    }
+                    val optionsDetail = when {
+                        isBetaGame && installedPack != null -> "${installedPack.pack.rules.size} rule"
+                        isBetaGame && betaProfile != null -> if (betaProfile.matchPatch) "Cocok ${betaProfile.similarityPct}%" else "${betaProfile.loopDelayMs} ms"
+                        else -> "${prefs.autoSkipSpeedMs} ms · #${if (prefs.autoSkipChoiceRank == 0) "Akhir" else prefs.autoSkipChoiceRank}"
+                    }
                     // Flattened single-screen Automation: main controls + collapsed options + collapsed scene diagnostics
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         HudAutomationControls(
@@ -249,19 +286,28 @@ internal fun HudTools(
                             onClearBetaRecord = {
                                 if (foregroundPkg.isNotBlank()) {
                                     onSetAutoSkipMode(com.noir.lynx.feature.hud.autoskip.GenshinSkipRunner.SkipMode.PAUSED)
+                                    val pkgToClear = foregroundPkg
+                                    val appCtx = context.applicationContext
                                     val current = com.noir.lynx.feature.hud.autoskip.AutoSkipBetaCodec
-                                        .readProfileForPackage(prefs.autoSkipBetaProfilesJson, foregroundPkg)
-                                    current.steps.forEach { step ->
-                                        step.patchPath?.let { path ->
-                                            runCatching { java.io.File(path).delete() }
+                                        .readProfileForPackage(prefs.autoSkipBetaProfilesJson, pkgToClear)
+                                    store.setAutoSkipBetaProfile(pkgToClear, current.copy(steps = emptyList()))
+                                    coroutineScope.launch(Dispatchers.IO) {
+                                        current.steps.forEach { step ->
+                                            step.patchPath?.let { path ->
+                                                try {
+                                                    java.io.File(path).delete()
+                                                } catch (_: Throwable) {
+                                                }
+                                            }
+                                        }
+                                        withContext(Dispatchers.Main) {
+                                            android.widget.Toast.makeText(
+                                                appCtx,
+                                                "Rekaman Auto-Skip dihapus",
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
                                         }
                                     }
-                                    store.setAutoSkipBetaProfile(foregroundPkg, current.copy(steps = emptyList()))
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        "Rekaman Auto-Skip dihapus",
-                                        android.widget.Toast.LENGTH_SHORT
-                                    ).show()
                                 }
                             },
                             dryRunResult = dryRunResult,
@@ -269,7 +315,7 @@ internal fun HudTools(
                         )
                         HudExpandableSection(
                             title = hudString(R.string.hud_detail_options),
-                            detail = "${prefs.autoSkipSpeedMs} ms · #${if (prefs.autoSkipChoiceRank == 0) "Akhir" else prefs.autoSkipChoiceRank}",
+                            detail = optionsDetail,
                             initiallyOpen = false
                         ) {
                             HudAutomationControls(
@@ -339,6 +385,7 @@ private fun HudOverlayQuickPage(
     onManageDock: () -> Unit
 ) {
     val osdConfig = remember(prefs) { HudOsdConfig.fromPreferences(prefs) }
+    val activeOsdCount = remember(osdConfig) { HudOsdPolicy.activeSpecs(osdConfig).size }
     val presets = remember {
         listOf(
             Triple(HudOsdPreset.RTSS_FULL, "Standar", "2 kolom lengkap"),
@@ -368,7 +415,7 @@ private fun HudOverlayQuickPage(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text("Tampilkan OSD di Game", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                     Text(
-                        text = if (prefs.pinned) "${prefs.selected.size} metrik aktif mengambang" else "OSD sedang disembunyikan",
+                        text = if (prefs.pinned) "$activeOsdCount metrik aktif mengambang" else "OSD sedang disembunyikan",
                         fontSize = 10.sp,
                         color = HudMuted
                     )
@@ -515,7 +562,7 @@ private fun HudOverlayQuickPage(
 
         HudExpandableSection(
             title = hudString(R.string.hud_mini_title),
-            detail = hudString(R.string.hud_selected_count, prefs.selected.size),
+            detail = hudString(R.string.hud_selected_count, activeOsdCount),
             initiallyOpen = false
         ) {
             HudMetricSelection(prefs, store, showPin = false)

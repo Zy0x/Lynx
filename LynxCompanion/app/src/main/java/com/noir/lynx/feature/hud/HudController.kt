@@ -76,6 +76,12 @@ private fun parseMemKb(line: String): Long {
     return line.substringAfter(':').trim().substringBefore(' ').toLongOrNull() ?: 0L
 }
 
+data class HudBenchmarkState(
+    val running: Boolean = false,
+    val countdown: Int = 60,
+    val result: com.noir.lynx.data.LynxBenchmarkResult? = null
+)
+
 /** Event-driven actions only; telemetry and presentation never execute these commands. */
 class HudController(private val context: Context, private val scope: CoroutineScope) {
     private val mutable = MutableStateFlow(HudActionState())
@@ -121,6 +127,10 @@ class HudController(private val context: Context, private val scope: CoroutineSc
 
     private var cooldownTimerJob: kotlinx.coroutines.Job? = null
     private var cooldownEndElapsedMs: Long = 0L
+
+    private val mutableBenchmarkState = MutableStateFlow(HudBenchmarkState())
+    val benchmarkState = mutableBenchmarkState.asStateFlow()
+    @Volatile private var benchmarkJob: kotlinx.coroutines.Job? = null
 
     private val hudForegroundDetector by lazy { com.noir.lynx.service.LynxForegroundDetector(context) }
 
@@ -223,7 +233,7 @@ class HudController(private val context: Context, private val scope: CoroutineSc
     fun setBypassThreshold(pct: Int) = perform {
         val status = labRepository.setBypassThreshold(pct)
         bypassState.value = status
-        R.string.hud_bypass_on_verified
+        R.string.hud_verified
     }
 
     fun setTouchBoost(enabled: Boolean) = perform {
@@ -312,8 +322,12 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         } else R.string.hud_failed
     }
 
-    fun toggleFocus() = perform {
-        val enabled = !focusState.value
+    private fun isEffectivelyFocused(): Boolean =
+        focusState.value || shieldState.value.headsUpBlocked || shieldState.value.zenMode > 0
+
+    fun toggleFocus() = setFocusEnabled(!isEffectivelyFocused())
+
+    fun setFocusEnabled(enabled: Boolean) = perform {
         val activeGame = gaming.activeScopedPackage
         val targetLevel = activeGame?.let { gaming.perGameStore.load(it).focusAutoLevel }
             ?.coerceIn(1, 3)
@@ -691,7 +705,55 @@ class HudController(private val context: Context, private val scope: CoroutineSc
         )
     }
 
+    fun startBenchmark60s(targetPackage: String?) {
+        if (mutableBenchmarkState.value.running) return
+        benchmarkJob?.cancel()
+        val prevResult = mutableBenchmarkState.value.result
+        mutableBenchmarkState.value = HudBenchmarkState(running = true, countdown = 60, result = prevResult)
+        val pkg = targetPackage?.ifBlank { null }
+        val launched = scope.launch(context = Dispatchers.IO, start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            try {
+                val res = LynxRepository.runHardwareBenchmark(
+                    durationSeconds = 60,
+                    targetPackage = pkg,
+                    onProgress = { remaining ->
+                        if (benchmarkJob === coroutineContext[kotlinx.coroutines.Job]) {
+                            mutableBenchmarkState.value = mutableBenchmarkState.value.copy(countdown = remaining)
+                        }
+                    }
+                )
+                com.noir.lynx.feature.benchmark.BenchmarkSessionManager.saveSession(context, res)
+                if (benchmarkJob === coroutineContext[kotlinx.coroutines.Job]) {
+                    mutableBenchmarkState.value = HudBenchmarkState(running = false, countdown = 60, result = res)
+                }
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                if (benchmarkJob === coroutineContext[kotlinx.coroutines.Job]) {
+                    mutableBenchmarkState.value = mutableBenchmarkState.value.copy(running = false, countdown = 60)
+                }
+                throw ce
+            } catch (_: Throwable) {
+                if (benchmarkJob === coroutineContext[kotlinx.coroutines.Job]) {
+                    mutableBenchmarkState.value = mutableBenchmarkState.value.copy(running = false, countdown = 60)
+                }
+            } finally {
+                if (benchmarkJob === coroutineContext[kotlinx.coroutines.Job]) {
+                    benchmarkJob = null
+                }
+            }
+        }
+        benchmarkJob = launched
+        launched.start()
+    }
+
+    fun cancelBenchmark() {
+        benchmarkJob?.cancel()
+        benchmarkJob = null
+        mutableBenchmarkState.value = mutableBenchmarkState.value.copy(running = false, countdown = 60)
+    }
+
     fun restoreDisplay() {
+        benchmarkJob?.cancel()
+        benchmarkJob = null
         gaming.close()
         skipRunner.stop()
         displaySession.restore()
